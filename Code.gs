@@ -121,6 +121,8 @@ function doPost(e) {
       res = saveBellTimingsInSheet(contents);
     } else if (action === 'saveAttendance') {
       res = saveAttendanceInSheet(contents);
+    } else if (action === 'saveClassStrengths') {
+      res = saveClassStrengthsInSheet(contents);
     } else if (action === 'authenticateUser') {
       res = authenticateUser(contents.password);
     } else {
@@ -1929,7 +1931,19 @@ function ensureHomeworkSheetsGAS() {
   attSheet.getRange('A:A').setNumberFormat('@');
   attSheet.getRange('G:G').setNumberFormat('@');
 
-  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet };
+  var strengthSheet = ss.getSheetByName('ClassStrength');
+  if (!strengthSheet) {
+    strengthSheet = ss.insertSheet('ClassStrength');
+  }
+  if (strengthSheet.getLastRow() === 0) {
+    var stRows = [['Class', 'TotalStrength']];
+    for (var sIdx = 0; sIdx < HW_DEFAULT_CLASSES.length; sIdx++) {
+      stRows.push([HW_DEFAULT_CLASSES[sIdx], 0]);
+    }
+    strengthSheet.getRange(1, 1, stRows.length, 2).setValues(stRows);
+  }
+
+  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet };
 }
 
 function getHomeworkBundle() {
@@ -2071,6 +2085,14 @@ function getHomeworkBundle() {
       });
     }
 
+    var stData = sheetsObj.strengthSheet.getDataRange().getValues();
+    var classStrengths = {};
+    for (var st = 1; st < stData.length; st++) {
+      var str = stData[st];
+      if (!str[0]) continue;
+      classStrengths[str[0].toString().trim()] = str[1] ? Number(str[1]) : 0;
+    }
+
     return {
       status: 'success',
       source: 'google-sheet',
@@ -2080,7 +2102,8 @@ function getHomeworkBundle() {
       timetable: timetable,
       sentLogs: sentLogs,
       bellTimings: bellTimings,
-      attendance: attendance
+      attendance: attendance,
+      classStrengths: classStrengths
     };
   } catch (err) {
     return { status: 'error', message: err.message };
@@ -2458,6 +2481,11 @@ function saveAttendanceInSheet(payload) {
     var markedAt = (payload.markedAt || Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss') + ' IST').toString();
     var notes = (payload.notes || '').toString().trim();
 
+    // Also remember class strength in ClassStrength tab
+    if (totalStudents > 0) {
+      saveClassStrengthsInSheet({ strengths: [{ className: targetClass, totalStrength: totalStudents }] });
+    }
+
     var data = attSheet.getDataRange().getValues();
     for (var i = 1; i < data.length; i++) {
       var d = formatHwDateValue(data[i][0]);
@@ -2469,6 +2497,38 @@ function saveAttendanceInSheet(payload) {
     }
     attSheet.appendRow([targetDate, targetClass, totalStudents, present, absent, markedBy, markedAt, notes]);
     return { status: 'success', markedAt: markedAt, message: 'Attendance marked for ' + targetClass + '.' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function saveClassStrengthsInSheet(payload) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var stSheet = sheetsObj.strengthSheet;
+    var updates = payload.strengths || [];
+    var data = stSheet.getDataRange().getValues();
+    var map = {};
+    for (var i = 1; i < data.length; i++) {
+      if (data[i][0]) {
+        map[data[i][0].toString().trim()] = data[i][1] ? Number(data[i][1]) : 0;
+      }
+    }
+    for (var j = 0; j < updates.length; j++) {
+      var u = updates[j];
+      if (u && u.className) {
+        map[u.className.toString().trim()] = Math.max(0, Number(u.totalStrength || 0));
+      }
+    }
+    var rows = [['Class', 'TotalStrength']];
+    for (var k in map) {
+      if (Object.prototype.hasOwnProperty.call(map, k)) {
+        rows.push([k, map[k]]);
+      }
+    }
+    stSheet.clearContents();
+    stSheet.getRange(1, 1, rows.length, 2).setValues(rows);
+    return { status: 'success', message: 'Class strengths saved.' };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
