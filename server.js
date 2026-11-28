@@ -48,6 +48,7 @@ app.use(session({
 
 // Dynamic PWA manifest (so updated app logo icon URLs bust browser cache)
 const CUSTOM_PUBLIC_LOGO = path.join(__dirname, 'public', 'custom-logo.png');
+const CUSTOM_LOGO_BG = path.join(__dirname, 'public', 'custom-logo-bg.png');
 app.get('/manifest.json', async (req, res) => {
   await ensurePersistentAppLogoLoaded();
   let version = '1';
@@ -807,11 +808,36 @@ app.post('/api/branding/logo-bg', auth.requireAdmin, async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'logoBg is required.' });
     }
     persistedBrandingUrls.logoBg = logoBg;
+    if (fs.existsSync(CUSTOM_PUBLIC_LOGO)) {
+      await regeneratePwaIconsFromBuffer(fs.readFileSync(CUSTOM_PUBLIC_LOGO));
+    }
     const gasRes = await googleService.savePersistedLogoBg(logoBg);
     if (gasRes && gasRes.status === 'success') {
-      return res.json({ status: 'success', logoBg, message: 'Logo background saved for all logins!' });
+      return res.json({ status: 'success', logoBg, message: 'Logo background & app icon updated for all logins!' });
     }
-    return res.json({ status: 'success', logoBg, message: 'Logo background updated.' });
+    return res.json({ status: 'success', logoBg, message: 'Logo background & app icon updated!' });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/branding/logo-bg-image', auth.requireAdmin, async (req, res) => {
+  try {
+    const { imageDataUrl } = req.body || {};
+    if (!imageDataUrl || typeof imageDataUrl !== 'string' || !imageDataUrl.startsWith('data:image/')) {
+      return res.status(400).json({ status: 'error', message: 'Valid background image is required.' });
+    }
+    const base64Part = imageDataUrl.split(',')[1];
+    const buf = Buffer.from(base64Part, 'base64');
+    fs.writeFileSync(CUSTOM_LOGO_BG, buf);
+    const localUrl = `/custom-logo-bg.png?v=${Date.now()}`;
+    const cssBg = `url('${localUrl}') center/cover no-repeat`;
+    persistedBrandingUrls.logoBg = cssBg;
+    if (fs.existsSync(CUSTOM_PUBLIC_LOGO)) {
+      await regeneratePwaIconsFromBuffer(fs.readFileSync(CUSTOM_PUBLIC_LOGO));
+    }
+    await googleService.savePersistedLogoBg(cssBg);
+    return res.json({ status: 'success', logoBg: cssBg, message: 'Logo background image uploaded & applied!' });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
   }
@@ -823,11 +849,34 @@ async function regeneratePwaIconsFromBuffer(buf) {
     const iconsDir = path.join(__dirname, 'public', 'icons');
     fs.mkdirSync(iconsDir, { recursive: true });
     const img = await loadImage(buf);
+    let bgImg = null;
+    const bgStr = String(persistedBrandingUrls.logoBg || '');
+    if (bgStr.includes('custom-logo-bg.png') && fs.existsSync(CUSTOM_LOGO_BG)) {
+      try { bgImg = await loadImage(fs.readFileSync(CUSTOM_LOGO_BG)); } catch (e0) {}
+    } else if (bgStr.startsWith('http')) {
+      try {
+        const bgResp = await fetch(bgStr);
+        if (bgResp.ok) bgImg = await loadImage(Buffer.from(await bgResp.arrayBuffer()));
+      } catch (e1) {}
+    }
+    const hexColors = bgStr.match(/#[0-9a-fA-F]{6}/g) || [];
+
     for (const size of [192, 512]) {
       const canvas = createCanvas(size, size);
       const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, size, size);
+      if (bgImg) {
+        ctx.drawImage(bgImg, 0, 0, size, size);
+      } else if (hexColors.length >= 2) {
+        const grad = ctx.createLinearGradient(0, 0, size, size);
+        hexColors.forEach((hex, idx) => {
+          grad.addColorStop(idx / (hexColors.length - 1), hex);
+        });
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+      } else {
+        ctx.fillStyle = hexColors[0] || '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+      }
       const pad = Math.round(size * 0.1);
       const maxBox = size - pad * 2;
       const scale = Math.min(maxBox / img.width, maxBox / img.height);
