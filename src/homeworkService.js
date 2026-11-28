@@ -1938,6 +1938,8 @@ async function getExaminationData(sessionUser) {
     status: 'success',
     teacherName: profile.teacherName,
     isAdmin: !!profile.isAdmin,
+    isClassTeacher: !!profile.isClassTeacher,
+    classTeacherOf: profile.classTeacherOf || [],
     assignedClasses: profile.assignedClasses || [],
     examNames,
     classes,
@@ -2013,6 +2015,106 @@ async function generateExamPatternPdf(sessionUser, payload) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to generate examination PDF.' };
 }
 
+async function getConsolidatedExamination(sessionUser, query = {}) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  if (!profile.isAdmin && !profile.isClassTeacher) {
+    return { status: 'error', message: 'Only Class Teachers or Admins can send consolidated class examination.' };
+  }
+
+  let examTimetable = [];
+  let examPatterns = [];
+  if (config.gasWebAppUrl) {
+    const gasBundle = await callGasBridge('getHomeworkBundle');
+    if (gasBundle && gasBundle.status === 'success') {
+      examTimetable = gasBundle.examTimetable || [];
+      examPatterns = gasBundle.examPatterns || [];
+    }
+  }
+
+  const className = (query.className || (profile.classTeacherOf && profile.classTeacherOf[0]) || '').trim();
+  if (!profile.isAdmin && className && !(profile.classTeacherOf || []).some(c => c.toLowerCase() === className.toLowerCase())) {
+    return { status: 'error', message: 'You can only view consolidated examination for your assigned class.' };
+  }
+
+  const examName = (query.examName || '').trim();
+  const submitted = examPatterns.filter(p =>
+    (!examName || p.examName.toLowerCase() === examName.toLowerCase()) &&
+    (!className || p.className.toLowerCase() === className.toLowerCase())
+  );
+
+  const ttMatch = examTimetable.find(t =>
+    (!examName || t.examName.toLowerCase() === examName.toLowerCase()) &&
+    (!className || t.className.toLowerCase() === className.toLowerCase())
+  );
+  const expectedSubjects = ttMatch ? (ttMatch.slots || []).map(s => s.subject) : [];
+  const submittedSubjectsSet = new Set(submitted.map(s => String(s.subject || '').toLowerCase()));
+  const pendingSubjects = expectedSubjects.filter(sub => !submittedSubjectsSet.has(String(sub || '').toLowerCase()));
+
+  const lines = [
+    '*SUCCESS SCHOOL INDI*',
+    '_Education for Excellence_',
+    '▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬',
+    `*📝 ${examName || 'Examination Pattern & Syllabus'}*`,
+    `*🏫 Class:* ${className}`,
+    '▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬',
+    ''
+  ];
+
+  submitted.forEach((p, idx) => {
+    const friendly = p.examDate ? formatDateFriendly(p.examDate) : '-';
+    lines.push(`*${idx + 1}. 📘 ${p.subject}*`);
+    lines.push(`   📅 Date: ${friendly}${p.duration ? ` | ⏱️ ${p.duration}` : ''}`);
+    lines.push(`   🎯 Max Marks: *${p.maxMarks}*`);
+    if (Array.isArray(p.questionStructure) && p.questionStructure.length > 0) {
+      lines.push('   📋 *Pattern:*');
+      p.questionStructure.forEach(q => {
+        const tot = (Number(q.count) || 0) * (Number(q.marksEach) || 0);
+        lines.push(`      • ${q.type}: ${q.count} × ${q.marksEach} = *${tot} Marks*`);
+      });
+    }
+    if (p.syllabus) {
+      lines.push(`   📚 *Syllabus:* ${p.syllabus}`);
+    }
+    if (p.instructions) {
+      lines.push(`   ℹ️ *Instructions:* ${p.instructions}`);
+    }
+    lines.push('');
+  });
+
+  lines.push('▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬');
+  lines.push('#Bhyavanti Nagar, Indi, Karnataka');
+  lines.push('📞 +91 99648 82070');
+  lines.push('▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬');
+
+  return {
+    status: 'success',
+    examName,
+    className,
+    submitted,
+    pendingSubjects,
+    whatsappText: submitted.length > 0 ? lines.join('\n') : ''
+  };
+}
+
+async function generateConsolidatedExamPdf(sessionUser, payload) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  if (!profile.isAdmin && !profile.isClassTeacher) {
+    return { status: 'error', message: 'Only Class Teachers or Admins can generate consolidated exam PDF.' };
+  }
+  if (!config.gasWebAppUrl) return { status: 'error', message: 'GAS WebApp URL is required.' };
+  const items = (payload.items || []).map(it => ({
+    ...it,
+    friendlyDate: it.examDate ? formatDateFriendly(it.examDate) : ''
+  }));
+  const gasRes = await callGasBridge('generateConsolidatedExamPdf', {
+    examName: payload.examName || '',
+    className: payload.className || '',
+    items
+  });
+  if (gasRes && gasRes.status === 'success') return gasRes;
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to generate consolidated PDF.' };
+}
+
 module.exports = {
   ensureHomeworkSheets,
   resolveTeacherProfile,
@@ -2036,5 +2138,7 @@ module.exports = {
   getExaminationData,
   saveExamPattern,
   deleteExamPattern,
-  generateExamPatternPdf
+  generateExamPatternPdf,
+  getConsolidatedExamination,
+  generateConsolidatedExamPdf
 };
