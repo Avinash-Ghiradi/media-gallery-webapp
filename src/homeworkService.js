@@ -1873,11 +1873,8 @@ async function getExaminationData(sessionUser) {
     ? sheetExamNames
     : ['Formative Assessment 1', 'Formative Assessment 2', 'Summative Assessment 1', 'Summative Assessment 2'];
 
-  const sheetClasses = uniqueList([
-    ...examTimetable.map(e => e.className),
-    ...examPatterns.map(p => p.className)
-  ]);
-  const classes = sheetClasses.length > 0 ? sheetClasses : uniqueList(DEFAULT_CLASSES);
+  const strengthClasses = uniqueList(Object.keys(classStrengths || {}));
+  const classes = strengthClasses.length > 0 ? strengthClasses : uniqueList(DEFAULT_CLASSES);
 
   const subjectsSet = [];
   examTimetable.forEach(e => (e.slots || []).forEach(s => {
@@ -1899,6 +1896,44 @@ async function getExaminationData(sessionUser) {
   }));
   const teachers = uniqueList(teachersList).sort((a, b) => a.localeCompare(b));
 
+  // Build per-teacher allotted classes & subjects from TimeTable (filtered to ClassStrengths classes)
+  const teacherAssignments = {};
+  teachers.forEach(tName => {
+    const tClasses = [];
+    const tSubjects = [];
+    const tSubjectsByClass = {};
+    timetableRows.forEach(row => {
+      const rowCls = String(row.className || '').replace(/\s+/g, ' ').trim();
+      const matchedCls = classes.find(c => c.toLowerCase() === rowCls.toLowerCase()) || rowCls;
+      if (strengthClasses.length > 0 && !classes.some(c => c.toLowerCase() === matchedCls.toLowerCase())) {
+        return;
+      }
+      (row.periods || []).forEach(p => {
+        const pTeacher = typeof p === 'object' ? String(p.teacher || '').trim() : '';
+        const pSubject = typeof p === 'object' ? String(p.subject || '').replace(/\s+/g, ' ').trim() : '';
+        if (pTeacher && teachersMatch(pTeacher, tName)) {
+          tClasses.push(matchedCls);
+          if (pSubject && !/^\d+(\.\d+)?$/.test(pSubject)) {
+            tSubjects.push(pSubject);
+            if (!tSubjectsByClass[matchedCls]) tSubjectsByClass[matchedCls] = [];
+            tSubjectsByClass[matchedCls].push(pSubject);
+          }
+        }
+      });
+    });
+
+    const uniqueSubByCls = {};
+    Object.keys(tSubjectsByClass).forEach(clsKey => {
+      uniqueSubByCls[clsKey] = uniqueList(tSubjectsByClass[clsKey]);
+    });
+
+    teacherAssignments[tName] = {
+      classes: uniqueList(tClasses),
+      subjects: uniqueList(tSubjects),
+      subjectsByClass: uniqueSubByCls
+    };
+  });
+
   return {
     status: 'success',
     teacherName: profile.teacherName,
@@ -1908,6 +1943,7 @@ async function getExaminationData(sessionUser) {
     classes,
     subjects,
     teachers,
+    teacherAssignments,
     examTimetable,
     examPatterns
   };
