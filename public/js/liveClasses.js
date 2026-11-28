@@ -114,7 +114,9 @@ async function loadLiveClasses() {
     const url = `/api/live-classes${day ? `?day=${encodeURIComponent(day)}` : ''}`;
     const res = await apiCall(url);
     if (!res || res.status !== 'success') {
-      if (card) card.innerHTML = '<p style="color:#ef4444;">Failed to load live timetable.</p>';
+      if (card) {
+        card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">${escapeLcHtml((res && res.message) || 'Failed to load live timetable.')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
+      }
       return;
     }
 
@@ -129,7 +131,9 @@ async function loadLiveClasses() {
     populateBellControls();
   } catch (err) {
     console.error('loadLiveClasses error:', err);
-    if (card) card.innerHTML = '<p style="color:#ef4444;">Error loading live classes.</p>';
+    if (card) {
+      card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">Error loading live classes: ${escapeLcHtml(err.message || '')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
+    }
   }
 }
 
