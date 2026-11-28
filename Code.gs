@@ -2423,9 +2423,10 @@ function uploadHomeworkFileToDrive(payload) {
     var bytes = Utilities.base64Decode(base64Data);
     var blob = Utilities.newBlob(bytes, contentType, fileName);
 
-    var rootFolder = DriveApp.getFolderById(DRIVE_ROOT_FOLDER_ID);
-    var subFolders = rootFolder.getFoldersByName('Daily Homework Attachments');
-    var targetFolder = subFolders.hasNext() ? subFolders.next() : rootFolder.createFolder('Daily Homework Attachments');
+    // Save homework photos/images in a separate Drive folder outside the Gallery root folder
+    var myDriveRoot = DriveApp.getRootFolder();
+    var subFolders = myDriveRoot.getFoldersByName('Daily Homework Attachments');
+    var targetFolder = subFolders.hasNext() ? subFolders.next() : myDriveRoot.createFolder('Daily Homework Attachments');
 
     var file = targetFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
