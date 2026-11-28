@@ -73,7 +73,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -1438,6 +1438,89 @@ async function saveAttendance(sessionUser, payload) {
   return { status: 'error', message: 'GAS WebApp URL is required to save attendance.' };
 }
 
+async function getAttendanceSummary(sessionUser, dateStr) {
+  const targetDate = normalizeDateStr(dateStr || todayIso());
+  let classStrengths = {};
+  let attendanceRows = [];
+  let timetableRows = [];
+
+  if (config.gasWebAppUrl) {
+    const gasBundle = await callGasBridge('getHomeworkBundle');
+    if (gasBundle && gasBundle.status === 'success') {
+      classStrengths = gasBundle.classStrengths || {};
+      attendanceRows = (gasBundle.attendance || []).map(a => ({ ...a, date: normalizeDateStr(a.date) }));
+      timetableRows = gasBundle.timetable || [];
+    }
+  }
+
+  const classNames = uniqueList([
+    ...DEFAULT_CLASSES,
+    ...Object.keys(classStrengths),
+    ...timetableRows.map(r => r.className)
+  ]);
+
+  let totalStudentsSum = 0;
+  let presentSum = 0;
+  let absentSum = 0;
+  let notMarkedCount = 0;
+
+  const rows = classNames.map(cls => {
+    const att = attendanceRows.find(a => a.date === targetDate && a.className.toLowerCase() === cls.toLowerCase()) || null;
+    const savedTotal = Number(classStrengths[cls] || 0);
+    const totalStrength = att && att.totalStudents > 0 ? att.totalStudents : savedTotal;
+    const marked = !!att;
+    const present = marked ? Number(att.present || 0) : 0;
+    const absent = marked ? Math.max(0, totalStrength - present) : 0;
+
+    totalStudentsSum += totalStrength;
+    if (marked) {
+      presentSum += present;
+      absentSum += absent;
+    } else {
+      notMarkedCount += 1;
+    }
+
+    return {
+      className: cls,
+      totalStrength,
+      marked,
+      present: marked ? present : null,
+      absent: marked ? absent : null,
+      markedBy: att ? att.markedBy : '',
+      markedAt: att ? att.markedAt : '',
+      notes: att ? att.notes : ''
+    };
+  });
+
+  return {
+    status: 'success',
+    date: targetDate,
+    friendlyDate: formatDateFriendly(targetDate),
+    totals: {
+      totalStudents: totalStudentsSum,
+      present: presentSum,
+      absent: absentSum,
+      notMarked: notMarkedCount
+    },
+    rows
+  };
+}
+
+async function saveClassStrengths(sessionUser, payload) {
+  const strengths = Array.isArray(payload.strengths) ? payload.strengths : [];
+  if (strengths.length === 0) {
+    return { status: 'error', message: 'No class strengths provided.' };
+  }
+  if (config.gasWebAppUrl) {
+    const gasRes = await callGasBridge('saveClassStrengths', { strengths });
+    if (gasRes && gasRes.status === 'success') {
+      return gasRes;
+    }
+    return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save class strengths.' };
+  }
+  return { status: 'error', message: 'GAS WebApp URL is required to save class strengths.' };
+}
+
 module.exports = {
   ensureHomeworkSheets,
   resolveTeacherProfile,
@@ -1452,5 +1535,7 @@ module.exports = {
   getDailyTrafficLights,
   getLiveTimetableData,
   saveBellTimings,
-  saveAttendance
+  saveAttendance,
+  getAttendanceSummary,
+  saveClassStrengths
 };
