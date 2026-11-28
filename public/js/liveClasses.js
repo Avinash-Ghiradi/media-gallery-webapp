@@ -281,12 +281,12 @@ function renderLiveClassesMyPeriods() {
     html += `
       <div style="margin-bottom:14px;padding:12px;border:1px solid #f59e0b;background:#fffbeb;border-radius:10px;">
         <div style="font-weight:700;color:#92400e;margin-bottom:8px;">
-          <i class="fas fa-exchange-alt"></i> Assigned Substitution Periods Today (${subs.length})
+          <i class="fas fa-exchange-alt"></i> Assigned Substitution Periods (${subs.length})
         </div>
         ${subs.map(s => `
           <div style="border:1px solid ${s.isLiveNow ? '#16a34a' : '#fcd34d'};background:${s.isLiveNow ? '#f0fdf4' : '#fff'};border-radius:8px;padding:9px 12px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
-              <span class="assigned-class-badge" style="background:#fef3c7;color:#92400e;">Sub • Period ${s.period}</span>
+              <span class="assigned-class-badge" style="background:#fef3c7;color:#92400e;">${s.isToday ? 'Today' : escapeLcHtml((s.dayName ? s.dayName.slice(0, 3) + ', ' : '') + (s.friendlyDate || s.date))} • Period ${s.period}</span>
               <strong style="margin-left:6px;color:#0f172a;">${escapeLcHtml(s.className)}</strong>
               <span style="margin-left:8px;color:#4338ca;font-weight:600;">${escapeLcHtml(s.subject)}</span>
               <span style="margin-left:8px;color:#64748b;font-size:0.82rem;">(In place of: ${escapeLcHtml(s.absentTeacher)})</span>
@@ -948,4 +948,66 @@ function sendSubstitutionToWhatsApp() {
   if (!ta || !ta.value) return;
   const url = `https://wa.me/?text=${encodeURIComponent(ta.value)}`;
   window.open(url, '_blank', 'noopener');
+}
+
+function openMySubstitutionsFromBanner() {
+  if (typeof switchModule === 'function') {
+    switchModule('liveClasses');
+  }
+  setTimeout(() => {
+    switchLiveClassesView('myPeriods');
+  }, 150);
+}
+
+async function checkMySubstitutionNotifications() {
+  try {
+    const res = await apiCall('/api/live-classes');
+    if (!res || res.status !== 'success') return;
+    lcData = res;
+    const subs = Array.isArray(res.mySubstitutions) ? res.mySubstitutions : [];
+
+    const mainBadge = document.getElementById('liveClassesSubBadge');
+    const subBadge = document.getElementById('lcMyPeriodsBadge');
+    [mainBadge, subBadge].forEach(b => {
+      if (!b) return;
+      if (subs.length > 0) {
+        b.textContent = String(subs.length);
+        b.style.display = 'inline-block';
+      } else {
+        b.style.display = 'none';
+      }
+    });
+
+    const banner = document.getElementById('loginSubstitutionBanner');
+    const bannerTitle = document.getElementById('loginSubBannerTitle');
+    const bannerList = document.getElementById('loginSubBannerList');
+    if (banner && bannerTitle && bannerList) {
+      if (subs.length > 0) {
+        bannerTitle.textContent = `You have ${subs.length} Substitution Period${subs.length > 1 ? 's' : ''} Assigned`;
+        bannerList.innerHTML = subs.map(s => {
+          const when = s.isToday ? 'Today' : `${s.dayName ? s.dayName.slice(0, 3) + ', ' : ''}${s.friendlyDate || s.date}`;
+          return `<div>• <strong>${escapeLcHtml(when)}</strong> — <strong>${escapeLcHtml(s.className)}</strong> (Period ${s.period}, ${escapeLcHtml(s.subject || 'General')}) in place of <em>${escapeLcHtml(s.absentTeacher)}</em></div>`;
+        }).join('');
+        banner.style.display = 'block';
+
+        const sig = subs.map(s => s.subId || `${s.date}-${s.className}-${s.period}`).join('|');
+        const storeKey = `lc_sub_seen_${res.teacherName || 'user'}`;
+        if (sessionStorage.getItem(storeKey) !== sig && typeof showNoticeModal === 'function') {
+          sessionStorage.setItem(storeKey, sig);
+          const summaryLines = subs.map(s => {
+            const when = s.isToday ? 'Today' : `${s.friendlyDate || s.date}`;
+            return `• ${when}: ${s.className} — Period ${s.period} (${s.subject || 'General'}) in place of ${s.absentTeacher}`;
+          }).join('\n');
+          showNoticeModal(
+            '🔄 Substitution Assigned',
+            `You have ${subs.length} substitution period${subs.length > 1 ? 's' : ''} assigned:\n\n${summaryLines}\n\nOpen Live Classes → My Periods to view full details.`
+          );
+        }
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+  } catch (err) {
+    console.warn('checkMySubstitutionNotifications error:', err);
+  }
 }
