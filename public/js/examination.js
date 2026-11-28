@@ -108,7 +108,33 @@ function populateExamDropdowns() {
   fillSelect('exTtFilterExam', exData.examNames, 'All Exams', '');
   fillSelect('exTtFilterClass', exData.classes, 'All Classes', '');
 
-  updateExamSummaryCard();
+  onExamTeacherChanged();
+}
+
+function onExamTeacherChanged() {
+  if (!exData) {
+    updateExamSummaryCard();
+    return;
+  }
+  const teacher = (document.getElementById('exTeacher') || {}).value || '';
+  const assign = teacher && exData.teacherAssignments ? exData.teacherAssignments[teacher] : null;
+
+  const classSel = document.getElementById('exClassName');
+  if (classSel) {
+    const prevCls = classSel.value;
+    const clsList = (assign && assign.classes && assign.classes.length > 0)
+      ? assign.classes
+      : (exData.classes || []);
+    classSel.innerHTML = '<option value="">Select Class</option>' +
+      clsList.map(c => `<option value="${escapeExHtml(c)}">${escapeExHtml(c)}</option>`).join('');
+    if (prevCls && clsList.includes(prevCls)) {
+      classSel.value = prevCls;
+    } else if (clsList.length === 1) {
+      classSel.value = clsList[0];
+    }
+  }
+
+  onExamSelectionChanged();
 }
 
 function onExamSelectionChanged() {
@@ -118,20 +144,35 @@ function onExamSelectionChanged() {
   }
   const examName = (document.getElementById('exExamName') || {}).value || '';
   const className = (document.getElementById('exClassName') || {}).value || '';
+  const teacher = (document.getElementById('exTeacher') || {}).value || '';
+  const assign = teacher && exData.teacherAssignments ? exData.teacherAssignments[teacher] : null;
 
-  if (examName && className) {
+  let subjectList = [];
+  if (assign && className && assign.subjectsByClass && assign.subjectsByClass[className] && assign.subjectsByClass[className].length > 0) {
+    subjectList = assign.subjectsByClass[className];
+  } else if (assign && assign.subjects && assign.subjects.length > 0) {
+    subjectList = assign.subjects;
+  } else if (examName && className) {
     const match = (exData.examTimetable || []).find(
       t => t.examName.toLowerCase() === examName.toLowerCase() && t.className.toLowerCase() === className.toLowerCase()
     );
     if (match && match.slots && match.slots.length > 0) {
-      const subSel = document.getElementById('exSubject');
-      if (subSel) {
-        const prevSub = subSel.value;
-        const sheetSubjects = Array.from(new Set(match.slots.map(s => s.subject).filter(Boolean)));
-        subSel.innerHTML = '<option value="">Select Subject</option>' +
-          sheetSubjects.map(s => `<option value="${escapeExHtml(s)}">${escapeExHtml(s)}</option>`).join('');
-        if (prevSub && sheetSubjects.includes(prevSub)) subSel.value = prevSub;
-      }
+      subjectList = Array.from(new Set(match.slots.map(s => s.subject).filter(Boolean)));
+    }
+  }
+  if (subjectList.length === 0) {
+    subjectList = exData.subjects || [];
+  }
+
+  const subSel = document.getElementById('exSubject');
+  if (subSel) {
+    const prevSub = subSel.value;
+    subSel.innerHTML = '<option value="">Select Subject</option>' +
+      subjectList.map(s => `<option value="${escapeExHtml(s)}">${escapeExHtml(s)}</option>`).join('');
+    if (prevSub && subjectList.includes(prevSub)) {
+      subSel.value = prevSub;
+    } else if (subjectList.length === 1) {
+      subSel.value = subjectList[0];
     }
   }
   onExamSubjectChanged();
