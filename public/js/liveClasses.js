@@ -6,6 +6,8 @@ let lcData = null;
 let lcCurrentIndex = 0;
 let lcActiveView = 'live';
 let lcClockTimer = null;
+let lcAutoSlideTimer = null;
+let lcHoverPaused = false;
 
 function escapeLcHtml(str) {
   return String(str || '')
@@ -49,7 +51,26 @@ async function initializeLiveClassesTab() {
   startLiveClassesClock();
   const attDate = document.getElementById('lcAttDate');
   if (attDate && !attDate.value) attDate.value = getTodayIstIso();
+  const card = document.getElementById('lcCarouselCard');
+  if (card && !card.dataset.hoverBound) {
+    card.dataset.hoverBound = '1';
+    card.addEventListener('mouseenter', () => { lcHoverPaused = true; });
+    card.addEventListener('mouseleave', () => { lcHoverPaused = false; });
+  }
   await loadLiveClasses();
+  startLiveClassesAutoSlide();
+}
+
+function startLiveClassesAutoSlide() {
+  if (lcAutoSlideTimer) clearInterval(lcAutoSlideTimer);
+  lcAutoSlideTimer = setInterval(() => {
+    const tab = document.getElementById('liveClassesTab');
+    if (!tab || !tab.classList.contains('active')) return;
+    if (lcActiveView !== 'live' || lcHoverPaused) return;
+    if (!lcData || !lcData.classesTimetable || lcData.classesTimetable.length <= 1) return;
+    lcCurrentIndex = (lcCurrentIndex + 1) % lcData.classesTimetable.length;
+    renderLiveClassesCarousel();
+  }, 4500);
 }
 
 function switchLiveClassesView(view) {
@@ -114,18 +135,21 @@ async function loadLiveClasses() {
 function selectLiveClassIndex(idx) {
   lcCurrentIndex = idx;
   renderLiveClassesCarousel();
+  startLiveClassesAutoSlide();
 }
 
 function prevLiveClassCard() {
   if (!lcData || !lcData.classesTimetable.length) return;
   lcCurrentIndex = (lcCurrentIndex - 1 + lcData.classesTimetable.length) % lcData.classesTimetable.length;
   renderLiveClassesCarousel();
+  startLiveClassesAutoSlide();
 }
 
 function nextLiveClassCard() {
   if (!lcData || !lcData.classesTimetable.length) return;
   lcCurrentIndex = (lcCurrentIndex + 1) % lcData.classesTimetable.length;
   renderLiveClassesCarousel();
+  startLiveClassesAutoSlide();
 }
 
 function renderLiveClassesCarousel() {
@@ -196,13 +220,15 @@ function renderLiveClassesCarousel() {
     : '<div style="font-size:0.84rem;color:#64748b;">No timetable rows found for this day in TimeTable sheet.</div>';
 
   card.innerHTML = `
-    <div style="font-size:1.45rem;font-weight:800;color:#0f172a;">🏫 ${escapeLcHtml(cls.className)}</div>
-    ${statusBadge}
-    ${liveSubjectHtml}
-    ${attHtml}
-    ${nextHtml}
-    <div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;">
-      ${periodsStrip}
+    <div class="lc-carousel-card-inner">
+      <div style="font-size:1.45rem;font-weight:800;color:#0f172a;">🏫 ${escapeLcHtml(cls.className)}</div>
+      ${statusBadge}
+      ${liveSubjectHtml}
+      ${attHtml}
+      ${nextHtml}
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;">
+        ${periodsStrip}
+      </div>
     </div>
   `;
 
@@ -213,7 +239,7 @@ function renderLiveClassesCarousel() {
   }
 
   if (tickerEl) {
-    tickerEl.innerHTML = list.map((c, idx) => {
+    const itemsMarkup = list.map((c, idx) => {
       const attBadge = c.attendanceToday ? `${c.attendanceToday.present}/${c.attendanceToday.totalStudents}` : 'Not Marked';
       return `
         <div class="lc-ticker-item ${idx === lcCurrentIndex ? 'active' : ''}" onclick="selectLiveClassIndex(${idx})">
@@ -221,6 +247,7 @@ function renderLiveClassesCarousel() {
         </div>
       `;
     }).join('');
+    tickerEl.innerHTML = `<div class="lc-ticker-track">${itemsMarkup}${itemsMarkup}</div>`;
   }
 }
 
