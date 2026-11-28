@@ -803,7 +803,12 @@ async function getConsolidatedHomework(sessionUser, date, className, pdfUrl = ''
     t.className.toLowerCase() === selectedClass.toLowerCase() &&
     t.day.toLowerCase().includes(tomorrowDayName.toLowerCase())
   );
-  const tomorrowPeriods = ttMatch ? (ttMatch.periods || []) : [];
+  const tomorrowPeriods = ttMatch
+    ? (ttMatch.periods || []).map(p => {
+        if (typeof p === 'string') return p;
+        return p.teacher ? `${p.subject} (${p.teacher})` : p.subject;
+      })
+    : [];
 
   const friendlyDate = formatDateWithWeekday(targetDate);
 
@@ -1168,6 +1173,154 @@ async function getDailyTrafficLights(sessionUser, date) {
   };
 }
 
+const BELL_SCHEDULE_WEEKDAY = [
+  { type: 'period', period: 1, label: '1st Period', start: '09:30', end: '10:15' },
+  { type: 'period', period: 2, label: '2nd Period', start: '10:15', end: '11:00' },
+  { type: 'break', label: 'Short Break', start: '11:00', end: '11:15' },
+  { type: 'period', period: 3, label: '3rd Period', start: '11:15', end: '12:00' },
+  { type: 'period', period: 4, label: '4th Period', start: '12:00', end: '12:45' },
+  { type: 'break', label: 'Lunch Break', start: '12:45', end: '13:30' },
+  { type: 'period', period: 5, label: '5th Period', start: '13:30', end: '14:15' },
+  { type: 'period', period: 6, label: '6th Period', start: '14:15', end: '15:00' },
+  { type: 'period', period: 7, label: '7th Period', start: '15:00', end: '15:45' }
+];
+
+const BELL_SCHEDULE_SATURDAY = [
+  { type: 'period', period: 1, label: '1st Period', start: '09:00', end: '09:35' },
+  { type: 'period', period: 2, label: '2nd Period', start: '09:35', end: '10:10' },
+  { type: 'period', period: 3, label: '3rd Period', start: '10:10', end: '10:45' },
+  { type: 'break', label: 'Short Break', start: '10:45', end: '11:00' },
+  { type: 'period', period: 4, label: '4th Period', start: '11:00', end: '11:35' },
+  { type: 'period', period: 5, label: '5th Period', start: '11:35', end: '12:10' },
+  { type: 'period', period: 6, label: '6th Period', start: '12:10', end: '12:45' }
+];
+
+function timeToMinutes(hhmm) {
+  const [h, m] = String(hhmm || '00:00').split(':').map(Number);
+  return (h || 0) * 60 + (m || 0);
+}
+
+function getIstDayAndMinutes() {
+  const now = new Date();
+  const istStr = now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour12: false });
+  const d = new Date(istStr);
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dayName = days[d.getDay()];
+  const minutes = d.getHours() * 60 + d.getMinutes();
+  return { dayName, minutes };
+}
+
+async function getLiveTimetableData(sessionUser, dayOverride = '') {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const { dayName: istDayName, minutes: istMinutes } = getIstDayAndMinutes();
+  const activeDay = (dayOverride || istDayName).trim();
+  const isSaturday = activeDay.toLowerCase().includes('saturday');
+  const isSunday = activeDay.toLowerCase().includes('sunday');
+  const schedule = isSaturday ? BELL_SCHEDULE_SATURDAY : BELL_SCHEDULE_WEEKDAY;
+
+  let timetableRows = [];
+  let source = 'fallback';
+  if (config.gasWebAppUrl) {
+    const gasBundle = await callGasBridge('getHomeworkBundle');
+    if (gasBundle && gasBundle.status === 'success') {
+      source = 'google-sheet';
+      timetableRows = gasBundle.timetable || [];
+    }
+  }
+
+  // Determine current slot based on IST time (if viewing today and not Sunday)
+  let currentSlot = null;
+  let dayState = 'live'; // 'before' | 'live' | 'break' | 'ended' | 'holiday'
+  if (isSunday) {
+    dayState = 'holiday';
+  } else {
+    const firstStart = timeToMinutes(schedule[0].start);
+    const lastEnd = timeToMinutes(schedule[schedule.length - 1].end);
+    if (istMinutes < firstStart) {
+      dayState = 'before';
+    } else if (istMinutes >= lastEnd) {
+      dayState = 'ended';
+    } else {
+      currentSlot = schedule.find(s => istMinutes >= timeToMinutes(s.start) && istMinutes < timeToMinutes(s.end)) || null;
+      dayState = currentSlot && currentSlot.type === 'break' ? 'break' : 'live';
+    }
+  }
+
+  const dayRows = timetableRows.filter(t => t.day.toLowerCase().includes(activeDay.toLowerCase()));
+  const classNames = uniqueList([
+    ...DEFAULT_CLASSES,
+    ...dayRows.map(r => r.className)
+  ]);
+
+  const classesTimetable = classNames.map(cls => {
+    const row = dayRows.find(r => r.className.toLowerCase() === cls.toLowerCase());
+    const periods = (row && row.periods) ? row.periods.map((p, idx) => {
+      if (typeof p === 'string') return { period: idx + 1, subject: p, teacher: '' };
+      return { period: p.period || (idx + 1), subject: p.subject || '', teacher: p.teacher || '' };
+    }) : [];
+
+    let currentPeriodObj = null;
+    let nextPeriodObj = null;
+
+    if (dayState === 'live' && currentSlot && currentSlot.type === 'period') {
+      currentPeriodObj = periods.find(p => p.period === currentSlot.period) || null;
+      nextPeriodObj = periods.find(p => p.period === currentSlot.period + 1) || null;
+    } else if (dayState === 'before') {
+      nextPeriodObj = periods[0] || null;
+    } else if (dayState === 'break' && currentSlot) {
+      const nextBell = schedule.find(s => s.type === 'period' && timeToMinutes(s.start) >= timeToMinutes(currentSlot.end));
+      if (nextBell) {
+        nextPeriodObj = periods.find(p => p.period === nextBell.period) || null;
+      }
+    }
+
+    return {
+      className: cls,
+      periods,
+      currentSlot,
+      currentPeriod: currentPeriodObj,
+      nextPeriod: nextPeriodObj
+    };
+  });
+
+  // Extract logged-in teacher's periods for the active day
+  const teacherNorm = normalizeName(profile.teacherName);
+  const myPeriods = [];
+  classesTimetable.forEach(clsObj => {
+    clsObj.periods.forEach(p => {
+      if (p.teacher && teacherNorm && (
+        normalizeName(p.teacher) === teacherNorm ||
+        normalizeName(p.teacher).includes(teacherNorm) ||
+        teacherNorm.includes(normalizeName(p.teacher))
+      )) {
+        const bell = schedule.find(s => s.type === 'period' && s.period === p.period);
+        myPeriods.push({
+          className: clsObj.className,
+          period: p.period,
+          subject: p.subject,
+          teacher: p.teacher,
+          time: bell ? `${bell.start} - ${bell.end}` : `Period ${p.period}`,
+          isLiveNow: dayState === 'live' && currentSlot && currentSlot.period === p.period
+        });
+      }
+    });
+  });
+  myPeriods.sort((a, b) => a.period - b.period);
+
+  return {
+    status: 'success',
+    source,
+    activeDay,
+    istDayName,
+    dayState,
+    currentSlot,
+    bellSchedule: schedule,
+    classesTimetable,
+    myPeriods,
+    teacherName: profile.teacherName
+  };
+}
+
 module.exports = {
   ensureHomeworkSheets,
   resolveTeacherProfile,
@@ -1179,5 +1332,6 @@ module.exports = {
   generateHomeworkPdf,
   uploadHomeworkAttachment,
   markHomeworkSent,
-  getDailyTrafficLights
+  getDailyTrafficLights,
+  getLiveTimetableData
 };
