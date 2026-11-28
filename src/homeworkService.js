@@ -1216,35 +1216,37 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
   const activeDay = (dayOverride || istDayName).trim();
   const isSaturday = activeDay.toLowerCase().includes('saturday');
   const isSunday = activeDay.toLowerCase().includes('sunday');
-  const schedule = isSaturday ? BELL_SCHEDULE_SATURDAY : BELL_SCHEDULE_WEEKDAY;
+  const dayType = isSaturday ? 'Saturday' : 'Weekday';
+  const defaultSchedule = isSaturday ? BELL_SCHEDULE_SATURDAY : BELL_SCHEDULE_WEEKDAY;
+  const todayDate = todayIso();
 
   let timetableRows = [];
+  let bellTimingsRows = [];
+  let attendanceRows = [];
   let source = 'fallback';
   if (config.gasWebAppUrl) {
     const gasBundle = await callGasBridge('getHomeworkBundle');
     if (gasBundle && gasBundle.status === 'success') {
       source = 'google-sheet';
       timetableRows = gasBundle.timetable || [];
+      bellTimingsRows = gasBundle.bellTimings || [];
+      attendanceRows = (gasBundle.attendance || []).map(a => ({ ...a, date: normalizeDateStr(a.date) }));
     }
   }
 
-  // Determine current slot based on IST time (if viewing today and not Sunday)
-  let currentSlot = null;
-  let dayState = 'live'; // 'before' | 'live' | 'break' | 'ended' | 'holiday'
-  if (isSunday) {
-    dayState = 'holiday';
-  } else {
-    const firstStart = timeToMinutes(schedule[0].start);
-    const lastEnd = timeToMinutes(schedule[schedule.length - 1].end);
-    if (istMinutes < firstStart) {
-      dayState = 'before';
-    } else if (istMinutes >= lastEnd) {
-      dayState = 'ended';
-    } else {
-      currentSlot = schedule.find(s => istMinutes >= timeToMinutes(s.start) && istMinutes < timeToMinutes(s.end)) || null;
-      dayState = currentSlot && currentSlot.type === 'break' ? 'break' : 'live';
-    }
+  function evaluateScheduleState(sched) {
+    if (isSunday) return { dayState: 'holiday', currentSlot: null };
+    if (!sched || sched.length === 0) return { dayState: 'ended', currentSlot: null };
+    const firstStart = timeToMinutes(sched[0].start);
+    const lastEnd = timeToMinutes(sched[sched.length - 1].end);
+    if (istMinutes < firstStart) return { dayState: 'before', currentSlot: null };
+    if (istMinutes >= lastEnd) return { dayState: 'ended', currentSlot: null };
+    const slot = sched.find(s => istMinutes >= timeToMinutes(s.start) && istMinutes < timeToMinutes(s.end)) || null;
+    const state = slot && slot.type === 'break' ? 'break' : 'live';
+    return { dayState: state, currentSlot: slot };
   }
+
+  const defaultState = evaluateScheduleState(defaultSchedule);
 
   const dayRows = timetableRows.filter(t => t.day.toLowerCase().includes(activeDay.toLowerCase()));
   const classNames = uniqueList([
@@ -1253,6 +1255,14 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
   ]);
 
   const classesTimetable = classNames.map(cls => {
+    const customBell = bellTimingsRows.find(
+      b => b.className.toLowerCase() === cls.toLowerCase() && b.dayType.toLowerCase() === dayType.toLowerCase()
+    );
+    const clsSchedule = (customBell && Array.isArray(customBell.slots) && customBell.slots.length > 0)
+      ? customBell.slots
+      : defaultSchedule;
+    const clsEval = evaluateScheduleState(clsSchedule);
+
     const row = dayRows.find(r => r.className.toLowerCase() === cls.toLowerCase());
     const periods = (row && row.periods) ? row.periods.map((p, idx) => {
       if (typeof p === 'string') return { period: idx + 1, subject: p, teacher: '' };
@@ -1262,24 +1272,32 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
     let currentPeriodObj = null;
     let nextPeriodObj = null;
 
-    if (dayState === 'live' && currentSlot && currentSlot.type === 'period') {
-      currentPeriodObj = periods.find(p => p.period === currentSlot.period) || null;
-      nextPeriodObj = periods.find(p => p.period === currentSlot.period + 1) || null;
-    } else if (dayState === 'before') {
+    if (clsEval.dayState === 'live' && clsEval.currentSlot && clsEval.currentSlot.type === 'period') {
+      currentPeriodObj = periods.find(p => p.period === clsEval.currentSlot.period) || null;
+      nextPeriodObj = periods.find(p => p.period === clsEval.currentSlot.period + 1) || null;
+    } else if (clsEval.dayState === 'before') {
       nextPeriodObj = periods[0] || null;
-    } else if (dayState === 'break' && currentSlot) {
-      const nextBell = schedule.find(s => s.type === 'period' && timeToMinutes(s.start) >= timeToMinutes(currentSlot.end));
+    } else if (clsEval.dayState === 'break' && clsEval.currentSlot) {
+      const nextBell = clsSchedule.find(s => s.type === 'period' && timeToMinutes(s.start) >= timeToMinutes(clsEval.currentSlot.end));
       if (nextBell) {
         nextPeriodObj = periods.find(p => p.period === nextBell.period) || null;
       }
     }
 
+    const attToday = attendanceRows.find(
+      a => a.date === todayDate && a.className.toLowerCase() === cls.toLowerCase()
+    ) || null;
+
     return {
       className: cls,
       periods,
-      currentSlot,
+      bellSchedule: clsSchedule,
+      hasCustomBell: !!customBell,
+      dayState: clsEval.dayState,
+      currentSlot: clsEval.currentSlot,
       currentPeriod: currentPeriodObj,
-      nextPeriod: nextPeriodObj
+      nextPeriod: nextPeriodObj,
+      attendanceToday: attToday
     };
   });
 
@@ -1293,14 +1311,14 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
         normalizeName(p.teacher).includes(teacherNorm) ||
         teacherNorm.includes(normalizeName(p.teacher))
       )) {
-        const bell = schedule.find(s => s.type === 'period' && s.period === p.period);
+        const bell = (clsObj.bellSchedule || defaultSchedule).find(s => s.type === 'period' && s.period === p.period);
         myPeriods.push({
           className: clsObj.className,
           period: p.period,
           subject: p.subject,
           teacher: p.teacher,
           time: bell ? `${bell.start} - ${bell.end}` : `Period ${p.period}`,
-          isLiveNow: dayState === 'live' && currentSlot && currentSlot.period === p.period
+          isLiveNow: clsObj.dayState === 'live' && clsObj.currentSlot && clsObj.currentSlot.period === p.period
         });
       }
     });
@@ -1310,15 +1328,78 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
   return {
     status: 'success',
     source,
+    todayDate,
     activeDay,
+    dayType,
     istDayName,
-    dayState,
-    currentSlot,
-    bellSchedule: schedule,
+    dayState: defaultState.dayState,
+    currentSlot: defaultState.currentSlot,
+    bellSchedule: defaultSchedule,
     classesTimetable,
     myPeriods,
-    teacherName: profile.teacherName
+    teacherName: profile.teacherName,
+    canEditTimings: !!(profile.isAdmin || profile.isClassTeacher)
   };
+}
+
+async function saveBellTimings(sessionUser, payload) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  if (!profile.isAdmin && !profile.isClassTeacher) {
+    return { status: 'error', message: 'Only Class Teachers or Admins can update period timings.' };
+  }
+  const classes = Array.isArray(payload.classes) ? payload.classes.filter(Boolean) : [];
+  const dayType = payload.dayType === 'Saturday' ? 'Saturday' : 'Weekday';
+  const slots = Array.isArray(payload.slots) ? payload.slots : [];
+
+  if (classes.length === 0 || slots.length === 0) {
+    return { status: 'error', message: 'Select at least one class and provide period timings.' };
+  }
+
+  if (config.gasWebAppUrl) {
+    const gasRes = await callGasBridge('saveBellTimings', { classes, dayType, slots });
+    if (gasRes && gasRes.status === 'success') {
+      return gasRes;
+    }
+    return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save timings to Google Sheet.' };
+  }
+  return { status: 'error', message: 'GAS WebApp URL is required to save timings.' };
+}
+
+async function saveAttendance(sessionUser, payload) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const date = normalizeDateStr(payload.date || todayIso());
+  const className = (payload.className || '').trim();
+  const totalStudents = Math.max(0, parseInt(payload.totalStudents, 10) || 0);
+  const present = Math.max(0, parseInt(payload.present, 10) || 0);
+  const absent = Math.max(0, totalStudents - present);
+  const notes = (payload.notes || '').trim();
+
+  if (!className || totalStudents <= 0) {
+    return { status: 'error', message: 'Class and Total Students (> 0) are required.' };
+  }
+  if (present > totalStudents) {
+    return { status: 'error', message: 'Present count cannot exceed Total Students.' };
+  }
+
+  const record = {
+    date,
+    className,
+    totalStudents,
+    present,
+    absent,
+    markedBy: profile.teacherName,
+    markedAt: nowIstString(),
+    notes
+  };
+
+  if (config.gasWebAppUrl) {
+    const gasRes = await callGasBridge('saveAttendance', record);
+    if (gasRes && gasRes.status === 'success') {
+      return { status: 'success', record, message: gasRes.message || 'Attendance saved.' };
+    }
+    return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save attendance to Google Sheet.' };
+  }
+  return { status: 'error', message: 'GAS WebApp URL is required to save attendance.' };
 }
 
 module.exports = {
@@ -1333,5 +1414,7 @@ module.exports = {
   uploadHomeworkAttachment,
   markHomeworkSent,
   getDailyTrafficLights,
-  getLiveTimetableData
+  getLiveTimetableData,
+  saveBellTimings,
+  saveAttendance
 };
