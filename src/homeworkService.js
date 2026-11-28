@@ -73,7 +73,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -2024,6 +2024,11 @@ async function saveExamPattern(sessionUser, payload) {
   const className = normalizeExamClass(payload.className || '');
   const subject = (payload.subject || '').trim();
   const maxMarks = Number(payload.maxMarks || 0);
+  const examDate = normalizeDateStr(payload.examDate || todayIso());
+
+  if (examDate && examDate < todayIso()) {
+    return { status: 'error', message: 'This examination date has already passed and is locked.' };
+  }
 
   if (!examName || !className || !subject || maxMarks <= 0) {
     return { status: 'error', message: 'Exam Name, Class, Subject, and Maximum Marks (> 0) are required.' };
@@ -2195,6 +2200,9 @@ async function uploadExamQuestionPaper(sessionUser, payload) {
   if (!examName || !className || !subject || !base64Data) {
     return { status: 'error', message: 'Exam Name, Class, Subject, and PDF file are required.' };
   }
+  if (examDate && examDate < todayIso()) {
+    return { status: 'error', message: 'This examination date has already passed and is locked.' };
+  }
   if (fileName && !fileName.toLowerCase().endsWith('.pdf')) {
     return { status: 'error', message: 'Only PDF files are allowed for Question Papers.' };
   }
@@ -2218,6 +2226,23 @@ async function uploadExamQuestionPaper(sessionUser, payload) {
     return gasRes;
   }
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to upload question paper PDF.' };
+}
+
+async function markExamPaperPrinted(sessionUser, payload) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'GAS WebApp URL is required.' };
+  }
+  const gasRes = await callGasBridge('markExamPaperPrinted', {
+    id: (payload.id || '').trim(),
+    examName: (payload.examName || '').trim(),
+    className: normalizeExamClass(payload.className || ''),
+    subject: (payload.subject || '').trim(),
+    printedBy: profile.teacherName,
+    printedAt: nowIstString()
+  });
+  if (gasRes && gasRes.status === 'success') return gasRes;
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to mark question paper as printed.' };
 }
 
 module.exports = {
@@ -2246,5 +2271,6 @@ module.exports = {
   generateExamPatternPdf,
   getConsolidatedExamination,
   generateConsolidatedExamPdf,
-  uploadExamQuestionPaper
+  uploadExamQuestionPaper,
+  markExamPaperPrinted
 };
