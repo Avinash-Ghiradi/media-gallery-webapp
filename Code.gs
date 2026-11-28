@@ -2501,6 +2501,31 @@ function saveBellTimingsInSheet(payload) {
     bellSheet.clearContents();
     var allRows = [['Class', 'DayType', 'SlotsJSON']].concat(rows);
     bellSheet.getRange(1, 1, allRows.length, 3).setValues(allRows);
+
+    // Ensure any newly added classes also reflect in ClassStrengths sheet
+    var strengthsSheet = sheetsObj.strengthsSheet;
+    if (strengthsSheet) {
+      var stData = strengthsSheet.getDataRange().getValues();
+      var existingClasses = {};
+      for (var sIdx = 1; sIdx < stData.length; sIdx++) {
+        if (stData[sIdx][0]) {
+          existingClasses[stData[sIdx][0].toString().trim().toLowerCase()] = true;
+        }
+      }
+      var addedStrengthRows = [];
+      for (var cIdx = 0; cIdx < classes.length; cIdx++) {
+        var clsName = classes[cIdx].toString().trim();
+        if (clsName && !existingClasses[clsName.toLowerCase()]) {
+          existingClasses[clsName.toLowerCase()] = true;
+          addedStrengthRows.push([clsName, 0]);
+        }
+      }
+      if (addedStrengthRows.length > 0) {
+        var startRow = Math.max(2, strengthsSheet.getLastRow() + 1);
+        strengthsSheet.getRange(startRow, 1, addedStrengthRows.length, 2).setValues(addedStrengthRows);
+      }
+    }
+
     return { status: 'success', message: 'Period timings saved for ' + classes.length + ' class(es).' };
   } catch (err) {
     return { status: 'error', message: err.message };
