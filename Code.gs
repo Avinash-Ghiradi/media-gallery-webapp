@@ -135,6 +135,8 @@ function doPost(e) {
       res = deleteExamPatternInSheet(contents.id);
     } else if (action === 'generateExamPatternPdf') {
       res = generateExamPatternPdfInDrive(contents);
+    } else if (action === 'generateConsolidatedExamPdf') {
+      res = generateConsolidatedExamPdfInDrive(contents);
     } else if (action === 'authenticateUser') {
       res = authenticateUser(contents.password);
     } else {
@@ -3066,6 +3068,87 @@ function generateExamPatternPdfInDrive(payload) {
     try {
       pdfFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     } catch (e2) {}
+
+    var file = pdfFolder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return { status: 'success', pdfUrl: 'https://drive.google.com/file/d/' + file.getId() + '/view?usp=drivesdk', fileName: fileName };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function generateConsolidatedExamPdfInDrive(payload) {
+  try {
+    var p = payload || {};
+    var items = p.items || [];
+    var logoDataUri = '';
+    try {
+      var branding = getBrandingFromSheet();
+      var logoUrl = (branding && (branding.appLogoUrl || branding.photoLogoUrl)) || 'https://lh3.googleusercontent.com/d/1stbNALlpjg5CCGlXXX84l29UoolnvrbN';
+      var logoIdMatch = String(logoUrl).match(/[-\w]{25,}/);
+      if (logoIdMatch) {
+        try {
+          var logoBlob = DriveApp.getFileById(logoIdMatch[0]).getBlob();
+          logoDataUri = 'data:' + (logoBlob.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(logoBlob.getBytes());
+        } catch (e1) {}
+      }
+    } catch (logoErr) {}
+
+    var logoImgHtml = logoDataUri
+      ? '<img src="' + logoDataUri + '" style="width:56px;height:56px;object-fit:contain;border-radius:50%;border:1px solid #e2e8f0;" />'
+      : '';
+
+    var cardsHtml = '';
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var qRows = '';
+      var qList = it.questionStructure || [];
+      for (var j = 0; j < qList.length; j++) {
+        var q = qList[j];
+        var qTot = (Number(q.count || 0) * Number(q.marksEach || 0));
+        qRows += '<tr><td>' + escapeHtmlGAS(q.type) + '</td><td style="text-align:center;">' + escapeHtmlGAS(q.count) + '</td><td style="text-align:center;">' + escapeHtmlGAS(q.marksEach) + '</td><td style="text-align:center;font-weight:700;">' + qTot + '</td></tr>';
+      }
+      cardsHtml += '<div class="subcard">' +
+        '<div class="subhead"><span>' + (i + 1) + '. ' + escapeHtmlGAS(it.subject) + '</span><span>Date: ' + escapeHtmlGAS(it.friendlyDate || it.examDate || '-') + ' &bull; Max Marks: ' + escapeHtmlGAS(it.maxMarks || 0) + '</span></div>' +
+        (qRows ? '<table class="qt"><thead><tr><th style="text-align:left;">Question Type</th><th>Qs</th><th>Marks</th><th>Total</th></tr></thead><tbody>' + qRows + '</tbody></table>' : '') +
+        (it.syllabus ? '<div class="syl"><strong>Syllabus:</strong> ' + escapeHtmlGAS(it.syllabus).replace(/\n/g, '<br>') + '</div>' : '') +
+        (it.instructions ? '<div class="syl"><strong>Instructions:</strong> ' + escapeHtmlGAS(it.instructions).replace(/\n/g, '<br>') + '</div>' : '') +
+      '</div>';
+    }
+    if (!cardsHtml) {
+      cardsHtml = '<p style="color:#64748b;">No subject patterns submitted yet.</p>';
+    }
+
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
+      'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:22px 26px;font-size:11.5px;}' +
+      '.header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #7f1d1d;padding-bottom:10px;margin-bottom:12px;}' +
+      '.school{font-family:Georgia,serif;font-size:21px;font-weight:bold;color:#7f1d1d;}' +
+      '.tagline{font-size:10.5px;color:#92400e;letter-spacing:1px;text-transform:uppercase;font-weight:600;}' +
+      '.addr{font-size:10.5px;color:#475569;margin-top:2px;}' +
+      '.subbar{display:flex;justify-content:space-between;background:#fef2f2;padding:8px 12px;border-radius:8px;font-size:12px;font-weight:700;color:#7f1d1d;margin-bottom:12px;}' +
+      '.subcard{border:1px solid #cbd5e1;border-radius:8px;padding:10px;margin-bottom:10px;page-break-inside:avoid;}' +
+      '.subhead{display:flex;justify-content:space-between;font-weight:700;color:#1e293b;margin-bottom:6px;border-bottom:1px solid #e2e8f0;padding-bottom:4px;}' +
+      '.qt{width:100%;border-collapse:collapse;margin-bottom:6px;font-size:11px;}' +
+      '.qt th{background:#1e293b;color:#fff;padding:4px 6px;}' +
+      '.qt td{border:1px solid #cbd5e1;padding:4px 6px;}' +
+      '.syl{margin-top:4px;line-height:1.4;}' +
+      '</style></head><body>' +
+      '<div class="header">' + (logoImgHtml ? '<div>' + logoImgHtml + '</div>' : '') +
+        '<div><div class="school">Success School Indi</div><div class="tagline">EDUCATION FOR EXCELLENCE</div><div class="addr">#Bhyavanti Nagar, Indi, Karnataka &bull; +91 99648 82070</div></div>' +
+      '</div>' +
+      '<div class="subbar"><div>' + escapeHtmlGAS(p.examName || 'EXAMINATION') + ' &mdash; ' + escapeHtmlGAS(p.className || '') + '</div><div>Consolidated Blueprint</div></div>' +
+      cardsHtml +
+      '</body></html>';
+
+    var blob = HtmlService.createHtmlOutput(html).getAs('application/pdf');
+    var safeCls = (p.className || 'Class').replace(/[^a-zA-Z0-9_-]/g, '_');
+    var fileName = 'ConsolidatedExam_' + safeCls + '_' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'HHmmss') + '.pdf';
+    blob.setName(fileName);
+
+    var myDriveRoot = DriveApp.getRootFolder();
+    var subFolders = myDriveRoot.getFoldersByName('Examination Pattern PDFs');
+    var pdfFolder = subFolders.hasNext() ? subFolders.next() : myDriveRoot.createFolder('Examination Pattern PDFs');
+    try { pdfFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e2) {}
 
     var file = pdfFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
