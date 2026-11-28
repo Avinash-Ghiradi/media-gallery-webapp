@@ -92,15 +92,17 @@ function switchLiveClassesView(view) {
   const activeMap = { live: 'lcBtnLive', attendance: 'lcBtnAttendance', myPeriods: 'lcBtnMyPeriods', bell: 'lcBtnBell' };
   const activeBtn = document.getElementById(activeMap[lcActiveView]);
   if (activeBtn) activeBtn.classList.add('active');
+
+  if (lcActiveView === 'attendance') {
+    loadAttendanceSummary();
+  }
 }
 
 function openMarkAttendanceForClass(className) {
   switchLiveClassesView('attendance');
-  const sel = document.getElementById('lcAttClassSelect');
-  if (sel && className) {
-    sel.value = className;
-    prefillAttendanceForClass();
-  }
+  setTimeout(() => {
+    openAttendanceEditor(className);
+  }, 150);
 }
 
 async function loadLiveClasses() {
@@ -279,83 +281,138 @@ function renderLiveClassesMyPeriods() {
 }
 
 /* ==========================================================================
-   ATTENDANCE MANAGEMENT
+   ATTENDANCE SUMMARY & ONE-TIME CLASS STRENGTHS
    ========================================================================== */
 
+let lcAttSummaryData = null;
+
+function setAttendanceDateToday() {
+  const el = document.getElementById('lcAttDate');
+  if (el) el.value = getTodayIstIso();
+  loadAttendanceSummary();
+}
+
+function toggleClassStrengthsPanel() {
+  const panel = document.getElementById('lcStrengthsPanel');
+  if (!panel) return;
+  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+}
+
 function populateAttendanceControls() {
-  if (!lcData) return;
-  const sel = document.getElementById('lcAttClassSelect');
-  const sumEl = document.getElementById('lcAttendanceSummaryTable');
-  const classes = (lcData.classesTimetable || []).map(c => c.className);
-
-  if (sel) {
-    const prev = sel.value;
-    sel.innerHTML = '';
-    classes.forEach(c => {
-      const opt = document.createElement('option');
-      opt.value = c;
-      opt.textContent = c;
-      sel.appendChild(opt);
-    });
-    if (prev && classes.includes(prev)) sel.value = prev;
-    prefillAttendanceForClass();
-  }
-
-  if (sumEl) {
-    const rows = (lcData.classesTimetable || []).map(c => {
-      const a = c.attendanceToday;
-      const badge = a
-        ? `<span style="color:#15803d;font-weight:700;">&#10003; ${a.present}/${a.totalStudents} (${a.absent} Absent)</span>`
-        : `<span style="color:#dc2626;font-weight:600;">&#10007; Not Marked</span>`;
-      return `
-        <tr style="border-bottom:1px solid #e2e8f0;">
-          <td style="padding:8px;"><strong>${escapeLcHtml(c.className)}</strong></td>
-          <td style="padding:8px;">${badge}</td>
-          <td style="padding:8px;font-size:0.8rem;color:#64748b;">${a ? escapeLcHtml(a.markedBy) : '-'}</td>
-          <td style="padding:8px;text-align:right;">
-            <button type="button" class="btn-secondary" style="padding:4px 10px;font-size:0.78rem;" onclick="openMarkAttendanceForClass('${escapeLcHtml(c.className)}')">Mark</button>
-          </td>
-        </tr>
-      `;
-    }).join('');
-    sumEl.innerHTML = `
-      <div style="overflow-x:auto;">
-        <table style="width:100%;border-collapse:collapse;font-size:0.86rem;">
-          <thead>
-            <tr style="background:#f8fafc;border-bottom:2px solid #e2e8f0;text-align:left;color:#475569;font-size:0.78rem;text-transform:uppercase;">
-              <th style="padding:8px;">Class</th>
-              <th style="padding:8px;">Status</th>
-              <th style="padding:8px;">Marked By</th>
-              <th style="padding:8px;text-align:right;">Action</th>
-            </tr>
-          </thead>
-          <tbody>${rows}</tbody>
-        </table>
-      </div>
-    `;
+  if (lcActiveView === 'attendance') {
+    loadAttendanceSummary();
   }
 }
 
-function prefillAttendanceForClass() {
-  if (!lcData) return;
-  const cls = (document.getElementById('lcAttClassSelect') || {}).value || '';
-  const match = (lcData.classesTimetable || []).find(c => c.className === cls);
-  const att = match ? match.attendanceToday : null;
+async function loadAttendanceSummary() {
+  const dateEl = document.getElementById('lcAttDate');
+  const date = (dateEl && dateEl.value) ? dateEl.value : getTodayIstIso();
+  if (dateEl && !dateEl.value) dateEl.value = date;
 
+  const tableEl = document.getElementById('lcAttendanceSummaryTable');
+  if (tableEl) {
+    tableEl.innerHTML = '<div class="loading-recent"><div class="spinner"></div><p>Loading attendance summary...</p></div>';
+  }
+
+  try {
+    const res = await apiCall(`/api/live-classes/attendance?date=${encodeURIComponent(date)}`);
+    if (!res || res.status !== 'success') {
+      if (tableEl) tableEl.innerHTML = '<p style="color:#ef4444;">Failed to load attendance summary.</p>';
+      return;
+    }
+
+    lcAttSummaryData = res;
+    const dateLabel = document.getElementById('lcAttSummaryDateLabel');
+    if (dateLabel) dateLabel.textContent = res.friendlyDate || date;
+
+    const t = res.totals || {};
+    const kTotal = document.getElementById('lcKpiTotal');
+    const kPres = document.getElementById('lcKpiPresent');
+    const kAbs = document.getElementById('lcKpiAbsent');
+    const kNot = document.getElementById('lcKpiNotMarked');
+    if (kTotal) kTotal.textContent = t.totalStudents || 0;
+    if (kPres) kPres.textContent = t.present || 0;
+    if (kAbs) kAbs.textContent = t.absent || 0;
+    if (kNot) kNot.textContent = t.notMarked || 0;
+
+    // Populate one-time class strengths grid
+    const stGrid = document.getElementById('lcStrengthsGrid');
+    if (stGrid) {
+      stGrid.innerHTML = (res.rows || []).map(r => `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:#fff;padding:8px 10px;border-radius:8px;border:1px solid #fde68a;">
+          <span style="font-size:0.84rem;font-weight:600;color:#0f172a;">${escapeLcHtml(r.className)}</span>
+          <input type="number" class="lc-strength-input" data-cls="${escapeLcHtml(r.className)}" value="${r.totalStrength || ''}" min="0" placeholder="0" style="width:72px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
+        </div>
+      `).join('');
+    }
+
+    if (tableEl) {
+      const rowsHtml = (res.rows || []).map(r => `
+        <tr style="border-bottom:1px solid #e2e8f0;background:#fff;">
+          <td style="padding:12px 14px;font-weight:600;color:#0f172a;">🏫 ${escapeLcHtml(r.className)}</td>
+          <td style="padding:12px 10px;text-align:center;font-weight:700;color:#0f172a;">${r.totalStrength || '&mdash;'}</td>
+          <td style="padding:12px 10px;text-align:center;font-weight:700;color:#16a34a;">${r.marked ? r.present : '&mdash;'}</td>
+          <td style="padding:12px 10px;text-align:center;font-weight:700;color:#dc2626;">${r.marked ? r.absent : '&mdash;'}</td>
+          <td style="padding:12px 14px;text-align:right;">
+            <button type="button" class="btn-secondary" style="padding:5px 14px;font-size:0.8rem;border-radius:999px;" onclick="openAttendanceEditor('${escapeLcHtml(r.className)}')">
+              <i class="fas fa-pen"></i> ${r.marked ? 'Update' : 'Mark'}
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      tableEl.innerHTML = `
+        <div style="overflow-x:auto;border:1px solid #e2e8f0;border-radius:12px;">
+          <table style="width:100%;border-collapse:collapse;font-size:0.9rem;">
+            <thead>
+              <tr style="background:#0f172a;color:#fff;font-size:0.75rem;text-transform:uppercase;letter-spacing:0.06em;">
+                <th style="padding:11px 14px;text-align:left;">Class</th>
+                <th style="padding:11px 10px;text-align:center;">Total</th>
+                <th style="padding:11px 10px;text-align:center;">Present</th>
+                <th style="padding:11px 10px;text-align:center;">Absent</th>
+                <th style="padding:11px 14px;text-align:right;"></th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+      `;
+    }
+  } catch (err) {
+    console.error('loadAttendanceSummary error:', err);
+    if (tableEl) tableEl.innerHTML = '<p style="color:#ef4444;">Error loading attendance summary.</p>';
+  }
+}
+
+function openAttendanceEditor(className) {
+  const box = document.getElementById('lcAttEditorBox');
+  const label = document.getElementById('lcAttEditorClassLabel');
+  const clsInput = document.getElementById('lcAttClassSelect');
   const totalEl = document.getElementById('lcAttTotal');
   const presEl = document.getElementById('lcAttPresent');
   const notesEl = document.getElementById('lcAttNotes');
 
-  if (att) {
-    if (totalEl) totalEl.value = att.totalStudents;
-    if (presEl) presEl.value = att.present;
-    if (notesEl) notesEl.value = att.notes || '';
-  } else {
-    if (totalEl) totalEl.value = '';
-    if (presEl) presEl.value = '';
-    if (notesEl) notesEl.value = '';
-  }
+  if (!box || !clsInput) return;
+  clsInput.value = className;
+  if (label) label.textContent = className;
+
+  const row = lcAttSummaryData && (lcAttSummaryData.rows || []).find(r => r.className === className);
+  if (totalEl) totalEl.value = row && row.totalStrength ? row.totalStrength : '';
+  if (presEl) presEl.value = row && row.marked ? row.present : '';
+  if (notesEl) notesEl.value = row ? (row.notes || '') : '';
+
+  box.style.display = 'block';
   updateAttendanceAbsentPreview();
+  if (presEl && totalEl && totalEl.value) {
+    presEl.focus();
+  } else if (totalEl) {
+    totalEl.focus();
+  }
+}
+
+function closeAttendanceEditor() {
+  const box = document.getElementById('lcAttEditorBox');
+  if (box) box.style.display = 'none';
 }
 
 function updateAttendanceAbsentPreview() {
@@ -363,7 +420,39 @@ function updateAttendanceAbsentPreview() {
   const present = parseInt((document.getElementById('lcAttPresent') || {}).value, 10) || 0;
   const absent = Math.max(0, total - present);
   const el = document.getElementById('lcAttAbsentPreview');
-  if (el) el.textContent = `Absent: ${absent}`;
+  if (el) el.textContent = absent;
+}
+
+async function saveAllClassStrengths() {
+  const inputs = Array.from(document.querySelectorAll('.lc-strength-input'));
+  const strengths = inputs.map(inp => ({
+    className: inp.getAttribute('data-cls'),
+    totalStrength: parseInt(inp.value, 10) || 0
+  })).filter(x => x.className);
+
+  const btn = document.getElementById('lcSaveStrengthsBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+  }
+  try {
+    const res = await apiCall('/api/live-classes/strengths', 'POST', { strengths });
+    if (res && res.status === 'success') {
+      showStatus('Class strengths saved!', 'success');
+      toggleClassStrengthsPanel();
+      await loadAttendanceSummary();
+      await loadLiveClasses();
+    } else {
+      showStatus((res && res.message) || 'Failed to save strengths.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error saving class strengths.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-save"></i> Save Class Strengths';
+    }
+  }
 }
 
 async function saveClassAttendance() {
@@ -375,11 +464,11 @@ async function saveClassAttendance() {
   const btn = document.getElementById('lcSaveAttBtn');
 
   if (!className || totalStudents <= 0) {
-    showStatus('Please select Class and enter Total Students (> 0).', 'error');
+    showStatus('Please enter Total Strength (> 0) for this class.', 'error');
     return;
   }
   if (present > totalStudents) {
-    showStatus('Present count cannot exceed Total Students.', 'error');
+    showStatus('Present count cannot exceed Total Strength.', 'error');
     return;
   }
 
@@ -394,6 +483,8 @@ async function saveClassAttendance() {
     });
     if (res && res.status === 'success') {
       showStatus(res.message || 'Attendance saved!', 'success');
+      closeAttendanceEditor();
+      await loadAttendanceSummary();
       await loadLiveClasses();
     } else {
       showStatus((res && res.message) || 'Failed to save attendance.', 'error');
@@ -403,7 +494,7 @@ async function saveClassAttendance() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-save"></i> Save Attendance';
+      btn.innerHTML = '<i class="fas fa-check"></i> Save Present Count';
     }
   }
 }
