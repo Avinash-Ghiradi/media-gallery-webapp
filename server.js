@@ -554,6 +554,33 @@ app.post('/api/live-classes/strengths', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/live-classes/substitutions', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.getSubstitutionBoard(req.session.user, req.query.date || '');
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/live-classes/substitutions', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.saveSubstitutions(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.delete('/api/live-classes/substitutions/:id', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.deleteSubstitution(req.session.user, req.params.id);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 /* ==========================================================================
    MANAGE & DELETE ROUTES (Protected)
    ========================================================================== */
