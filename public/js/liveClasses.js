@@ -612,16 +612,16 @@ function drawBellEditorRows() {
   const container = document.getElementById('lcBellEditorRows');
   if (!container) return;
   container.innerHTML = lcEditingSlots.map((s, idx) => `
-    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;">
-      <select onchange="updateBellSlotField(${idx}, 'type', this.value)" style="width:auto;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.82rem;">
+    <div style="display:flex;align-items:center;gap:4px;margin-bottom:5px;flex-wrap:nowrap;padding:4px 6px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;overflow-x:auto;">
+      <select onchange="updateBellSlotField(${idx}, 'type', this.value)" style="width:64px;min-width:64px;flex-shrink:0;padding:4px 3px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.75rem;">
         <option value="period" ${s.type === 'period' ? 'selected' : ''}>Period</option>
         <option value="break" ${s.type === 'break' ? 'selected' : ''}>Break</option>
       </select>
-      <input type="text" value="${escapeLcHtml(s.label)}" oninput="updateBellSlotField(${idx}, 'label', this.value)" placeholder="Label" style="width:auto;flex:1;min-width:110px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.84rem;">
-      <input type="time" value="${escapeLcHtml(s.start)}" oninput="updateBellSlotField(${idx}, 'start', this.value)" style="width:auto;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.84rem;">
-      <span style="color:#64748b;">to</span>
-      <input type="time" value="${escapeLcHtml(s.end)}" oninput="updateBellSlotField(${idx}, 'end', this.value)" style="width:auto;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.84rem;">
-      <button type="button" onclick="removeBellEditorSlot(${idx})" style="width:28px;height:28px;min-width:28px;border-radius:6px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer;padding:0;"><i class="fas fa-times"></i></button>
+      <input type="text" value="${escapeLcHtml(s.label)}" oninput="updateBellSlotField(${idx}, 'label', this.value)" placeholder="Label" style="flex:1 1 70px;min-width:65px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.75rem;">
+      <input type="time" value="${escapeLcHtml(s.start)}" oninput="updateBellSlotField(${idx}, 'start', this.value)" style="width:88px;min-width:84px;flex-shrink:0;padding:4px 3px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;">
+      <span style="color:#64748b;font-size:0.72rem;flex-shrink:0;">-</span>
+      <input type="time" value="${escapeLcHtml(s.end)}" oninput="updateBellSlotField(${idx}, 'end', this.value)" style="width:88px;min-width:84px;flex-shrink:0;padding:4px 3px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;">
+      <button type="button" onclick="removeBellEditorSlot(${idx})" style="width:24px;height:24px;min-width:24px;flex-shrink:0;border-radius:6px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer;padding:0;font-size:0.75rem;"><i class="fas fa-times"></i></button>
     </div>
   `).join('');
 }
