@@ -1,10 +1,11 @@
-const CACHE_NAME = 'media-gallery-v46';
+const CACHE_NAME = 'media-gallery-v47';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
   '/css/styles.css',
   '/js/app.js',
-  '/js/homework.js'
+  '/js/homework.js',
+  '/js/liveClasses.js'
 ];
 
 const IDB_NAME = 'SuccessGalleryUploadDB';
