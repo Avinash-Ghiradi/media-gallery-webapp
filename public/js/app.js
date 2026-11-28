@@ -362,11 +362,18 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   }
 }
 
-function setAppLogoBackground(bgGradient) {
+async function setAppLogoBackground(bgGradient) {
   if (!bgGradient) return;
   try { localStorage.setItem('mysuccess_logo_bg', bgGradient); } catch (e) {}
   applySavedAppLogoBackground();
-  if (typeof showStatus === 'function') showStatus('Logo background updated!', 'success');
+  try {
+    const res = await apiCall('/api/branding/logo-bg', 'POST', { logoBg: bgGradient });
+    if (res && res.status === 'success' && typeof showStatus === 'function') {
+      showStatus(res.message || 'Logo background saved for all logins!', 'success');
+    }
+  } catch (e) {
+    if (typeof showStatus === 'function') showStatus('Logo background updated locally.', 'info');
+  }
 }
 
 function applySavedAppLogoBackground() {
@@ -710,6 +717,10 @@ async function loadAppBranding() {
     }
     if (res && (res.photoLogoUrl || res.logoUrl)) {
       applyPhotoWatermarkLogoUrl(res.photoLogoUrl || res.logoUrl);
+    }
+    if (res && res.logoBg) {
+      try { localStorage.setItem('mysuccess_logo_bg', res.logoBg); } catch (e) {}
+      applySavedAppLogoBackground();
     }
     const appLinkEl = document.getElementById('appLogoLinkInput');
     const photoLinkEl = document.getElementById('photoLogoLinkInput');
