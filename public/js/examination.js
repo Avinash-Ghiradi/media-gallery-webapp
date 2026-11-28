@@ -92,6 +92,20 @@ function escapeExHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function getTodayExIstIso() {
+  try {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  } catch (e) {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
+function isExamDateLocked(dateStr) {
+  const s = String(dateStr || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  return s < getTodayExIstIso();
+}
+
 function formatExDateDMY(dateStr) {
   const s = String(dateStr || '').trim();
   if (!s) return '';
@@ -478,6 +492,17 @@ function updateExamSummaryCard() {
     remEl.textContent = remaining;
     remEl.style.color = remaining === 0 && maxMarks > 0 ? '#4ade80' : '#f87171';
   }
+
+  const examDateVal = (document.getElementById('exExamDate') || {}).value || '';
+  const saveBtn = document.getElementById('exSaveBtn');
+  if (saveBtn) {
+    const locked = isExamDateLocked(examDateVal);
+    saveBtn.disabled = locked;
+    saveBtn.innerHTML = locked
+      ? '<i class="fas fa-lock"></i> Exam Date Passed (Locked)'
+      : '<i class="fas fa-check-square"></i> Save / Update';
+    saveBtn.style.background = locked ? '#64748b' : '#1b5e3f';
+  }
 }
 
 function formatExamSyllabus(mode) {
@@ -608,12 +633,15 @@ function renderExamPatternCards(list, targetId) {
     return;
   }
 
-  el.innerHTML = list.map(p => `
+  el.innerHTML = list.map(p => {
+    const locked = isExamDateLocked(p.examDate);
+    return `
     <div class="ex-pattern-card">
       <div class="ex-pattern-head">
         <div>
           <span class="assigned-class-badge" style="background:#fef2f2;color:#7f1d1d;">${escapeExHtml(p.examName)}</span>
           <strong style="margin-left:6px;color:#0f172a;">${escapeExHtml(p.className)}${p.section ? ' (' + escapeExHtml(p.section) + ')' : ''} &bull; ${escapeExHtml(p.subject)}</strong>
+          ${locked ? '<span style="margin-left:6px;background:#f1f5f9;color:#475569;padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;"><i class="fas fa-lock"></i> Locked</span>' : ''}
         </div>
         <span style="font-size:0.8rem;font-weight:700;color:#15803d;">Max Marks: ${p.maxMarks}</span>
       </div>
@@ -621,21 +649,26 @@ function renderExamPatternCards(list, targetId) {
         👤 ${escapeExHtml(p.teacher || '-')} &bull; 📅 ${escapeExHtml(formatExDateDMY(p.examDate) || '-')} &bull; ⏱️ ${escapeExHtml(p.duration || '-')} &bull; ❓ ${p.totalQuestions || 0} Qs (${p.totalMarks || 0} Marks)
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
-        <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;" onclick="editExamPattern('${escapeExHtml(p.id)}')">
-          <i class="fas fa-edit"></i> Edit
-        </button>
+        ${!locked ? `
+          <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;" onclick="editExamPattern('${escapeExHtml(p.id)}')">
+            <i class="fas fa-edit"></i> Edit
+          </button>
+        ` : ''}
         <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;color:#dc2626;border-color:#fecaca;" onclick="generateAndOpenExamPdf('${escapeExHtml(p.id)}')">
           <i class="fas fa-file-pdf"></i> PDF
         </button>
         <button type="button" class="btn-primary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;background:#16a34a;" onclick="sendExamPatternWhatsApp('${escapeExHtml(p.id)}')">
           <i class="fab fa-whatsapp"></i> Send WhatsApp
         </button>
-        <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;color:#dc2626;" onclick="deleteExamPatternEntry('${escapeExHtml(p.id)}')">
-          <i class="fas fa-trash-alt"></i>
-        </button>
+        ${!locked ? `
+          <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;color:#dc2626;" onclick="deleteExamPatternEntry('${escapeExHtml(p.id)}')">
+            <i class="fas fa-trash-alt"></i>
+          </button>
+        ` : ''}
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function renderExistingExamPatterns() {
@@ -960,6 +993,7 @@ function renderExamQuestionPapers() {
                   p.className.toLowerCase() === r.className.toLowerCase() &&
                   p.subject.toLowerCase() === r.subject.toLowerCase()
                 );
+                const locked = isExamDateLocked(r.date);
                 return `
                   <tr>
                     <td><span class="ex-class-pill">${escapeExHtml(r.className)}</span></td>
@@ -971,20 +1005,25 @@ function renderExamQuestionPapers() {
                             <i class="fas fa-file-pdf" style="color:#dc2626;"></i> ${escapeExHtml(uploaded.fileName)}
                           </a>
                         </div>
-                        <button type="button" class="ex-replace-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
-                          <i class="fas fa-sync-alt"></i> Replace
-                        </button>
-                      ` : `
-                        <button type="button" class="ex-upload-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
-                          <i class="fas fa-upload"></i> Upload PDF
-                        </button>
-                      `}
+                        ${locked
+                          ? '<span style="font-size:0.74rem;color:#64748b;font-weight:600;"><i class="fas fa-lock"></i> Locked</span>'
+                          : `<button type="button" class="ex-replace-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
+                              <i class="fas fa-sync-alt"></i> Replace
+                            </button>`}
+                      ` : (locked
+                        ? '<span style="font-size:0.74rem;color:#64748b;font-weight:600;"><i class="fas fa-lock"></i> Exam Passed (Locked)</span>'
+                        : `<button type="button" class="ex-upload-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
+                            <i class="fas fa-upload"></i> Upload PDF
+                          </button>`)}
                     </td>
                     <td style="text-align:right;">
                       ${uploaded ? `
-                        <button type="button" class="ex-print-btn lc-inline-btn" onclick="printExamQuestionPaper('${escapeExHtml(uploaded.fileUrl)}')">
-                          <i class="fas fa-print"></i> Print
-                        </button>
+                        <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                          ${uploaded.printedAt ? `<span title="Printed by ${escapeExHtml(uploaded.printedBy || '')} at ${escapeExHtml(uploaded.printedAt)}" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:3px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;white-space:nowrap;"><i class="fas fa-check-circle"></i> Printed</span>` : ''}
+                          <button type="button" class="ex-print-btn lc-inline-btn" onclick="printExamQuestionPaper('${escapeExHtml(uploaded.id)}','${escapeExHtml(uploaded.examName)}','${escapeExHtml(uploaded.className)}','${escapeExHtml(uploaded.subject)}','${escapeExHtml(uploaded.fileUrl)}')">
+                            <i class="fas fa-print"></i> Print
+                          </button>
+                        </div>
                       ` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`}
                     </td>
                   </tr>
@@ -1042,10 +1081,24 @@ function handleExamPaperFileSelected(event) {
   reader.readAsDataURL(file);
 }
 
-function printExamQuestionPaper(fileUrl) {
+async function printExamQuestionPaper(id, examName, className, subject, fileUrl) {
   if (!fileUrl) return;
   const win = window.open(fileUrl, '_blank', 'noopener');
   if (win) {
     try { win.focus(); } catch (e) {}
   }
+  try {
+    const res = await apiCall('/api/examination/question-paper/printed', 'POST', { id, examName, className, subject });
+    if (res && res.status === 'success' && exData && Array.isArray(exData.examQuestionPapers)) {
+      const match = exData.examQuestionPapers.find(p =>
+        (id && p.id === id) ||
+        (p.examName === examName && p.className === className && p.subject === subject)
+      );
+      if (match) {
+        match.printedBy = res.printedBy || 'User';
+        match.printedAt = res.printedAt || 'Printed';
+      }
+      renderExamQuestionPapers();
+    }
+  } catch (e) {}
 }
