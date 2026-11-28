@@ -55,9 +55,9 @@ app.get('/manifest.json', async (req, res) => {
     version = String(Math.floor(fs.statSync(CUSTOM_PUBLIC_LOGO).mtimeMs));
   }
   res.json({
-    name: 'Success Gallery',
-    short_name: 'Success Gallery',
-    description: 'Success Gallery — Digital Media Gallery for Success School Indi',
+    name: 'MySuccess',
+    short_name: 'MySuccess',
+    description: 'MySuccess — Digital School Platform for Success School Indi',
     start_url: '/',
     scope: '/',
     display: 'standalone',
@@ -791,12 +791,30 @@ app.get('/api/branding', async (req, res) => {
   }
   res.json({
     status: 'success',
-    appName: 'Success Gallery',
+    appName: 'MySuccess',
     logoUrl,
     photoLogoUrl,
+    logoBg: persistedBrandingUrls.logoBg || '',
     savedAppLogoLink: persistedBrandingUrls.appLogoUrl || '',
     savedPhotoLogoLink: persistedBrandingUrls.photoLogoUrl || ''
   });
+});
+
+app.post('/api/branding/logo-bg', auth.requireAdmin, async (req, res) => {
+  try {
+    const logoBg = String((req.body && req.body.logoBg) || '').trim();
+    if (!logoBg) {
+      return res.status(400).json({ status: 'error', message: 'logoBg is required.' });
+    }
+    persistedBrandingUrls.logoBg = logoBg;
+    const gasRes = await googleService.savePersistedLogoBg(logoBg);
+    if (gasRes && gasRes.status === 'success') {
+      return res.json({ status: 'success', logoBg, message: 'Logo background saved for all logins!' });
+    }
+    return res.json({ status: 'success', logoBg, message: 'Logo background updated.' });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
 });
 
 async function regeneratePwaIconsFromBuffer(buf) {
