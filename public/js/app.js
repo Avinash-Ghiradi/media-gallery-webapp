@@ -106,17 +106,27 @@ let lastGalleryTab = 'upload';
 function switchAppSection(section) {
   const galBtn = document.getElementById('sectionBtnGallery');
   const hwBtn = document.getElementById('sectionBtnHomework');
+  const lcBtn = document.getElementById('sectionBtnLiveClasses');
   const subNav = document.getElementById('gallerySubNav');
   const hwSubNav = document.getElementById('homeworkSubNav');
 
   if (section === 'homework') {
     if (galBtn) galBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = '';
     switchTab('homework');
+  } else if (section === 'liveClasses') {
+    if (galBtn) galBtn.classList.remove('active');
+    if (hwBtn) hwBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.add('active');
+    if (subNav) subNav.style.display = 'none';
+    if (hwSubNav) hwSubNav.style.display = 'none';
+    switchTab('liveClasses');
   } else {
     if (hwBtn) hwBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.remove('active');
     if (galBtn) galBtn.classList.add('active');
     if (subNav) subNav.style.display = '';
     if (hwSubNav) hwSubNav.style.display = 'none';
@@ -127,17 +137,26 @@ function switchAppSection(section) {
 function switchTab(tabName) {
   const galBtn = document.getElementById('sectionBtnGallery');
   const hwBtn = document.getElementById('sectionBtnHomework');
+  const lcBtn = document.getElementById('sectionBtnLiveClasses');
   const subNav = document.getElementById('gallerySubNav');
   const hwSubNav = document.getElementById('homeworkSubNav');
 
   if (tabName === 'homework') {
     if (galBtn) galBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = '';
+  } else if (tabName === 'liveClasses') {
+    if (galBtn) galBtn.classList.remove('active');
+    if (hwBtn) hwBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.add('active');
+    if (subNav) subNav.style.display = 'none';
+    if (hwSubNav) hwSubNav.style.display = 'none';
   } else {
     lastGalleryTab = tabName;
     if (hwBtn) hwBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.remove('active');
     if (galBtn) galBtn.classList.add('active');
     if (subNav) subNav.style.display = '';
     if (hwSubNav) hwSubNav.style.display = 'none';
@@ -176,6 +195,10 @@ function switchTab(tabName) {
   } else if (tabName === 'homework') {
     if (typeof initializeHomeworkTab === 'function') {
       initializeHomeworkTab();
+    }
+  } else if (tabName === 'liveClasses') {
+    if (typeof initializeLiveClassesTab === 'function') {
+      initializeLiveClassesTab();
     }
   } else if (tabName === 'delete') {
     loadEventsForDeletion();
