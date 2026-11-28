@@ -1934,6 +1934,53 @@ async function getExaminationData(sessionUser) {
     };
   });
 
+  // For non-admin teachers, scope classes, examPatterns, and examTimetable to their allotted subjects & classTeacherOf class
+  let visibleClasses = classes;
+  let visibleExamPatterns = examPatterns;
+  let visibleExamTimetable = examTimetable;
+  let visibleTeachers = teachers;
+
+  if (!profile.isAdmin) {
+    const myAssign = (profile.teacherName && teacherAssignments[profile.teacherName]) || { classes: [], subjects: [], subjectsByClass: {} };
+    const ctSet = new Set((profile.classTeacherOf || []).map(c => c.toLowerCase()));
+    const allowedClsSet = new Set([
+      ...ctSet,
+      ...(myAssign.classes || []).map(c => c.toLowerCase()),
+      ...(profile.assignedClasses || []).map(c => c.toLowerCase())
+    ]);
+
+    visibleClasses = classes.filter(c => allowedClsSet.has(c.toLowerCase()));
+    if (visibleClasses.length === 0 && ctSet.size > 0) {
+      visibleClasses = uniqueList(profile.classTeacherOf);
+    }
+
+    const teachesSubjectInClass = (cls, sub) => {
+      const clsKey = Object.keys(myAssign.subjectsByClass || {}).find(k => k.toLowerCase() === String(cls || '').toLowerCase());
+      if (clsKey) {
+        return (myAssign.subjectsByClass[clsKey] || []).some(s => s.toLowerCase() === String(sub || '').toLowerCase());
+      }
+      return false;
+    };
+
+    visibleExamPatterns = examPatterns.filter(p => {
+      const clsLower = String(p.className || '').toLowerCase();
+      if (ctSet.has(clsLower)) return true;
+      if (profile.teacherName && teachersMatch(p.teacher, profile.teacherName)) return true;
+      return allowedClsSet.has(clsLower) && teachesSubjectInClass(p.className, p.subject);
+    });
+
+    visibleExamTimetable = examTimetable
+      .filter(t => allowedClsSet.has(String(t.className || '').toLowerCase()))
+      .map(t => {
+        if (ctSet.has(String(t.className || '').toLowerCase())) return t;
+        const filteredSlots = (t.slots || []).filter(s => teachesSubjectInClass(t.className, s.subject));
+        return { ...t, slots: filteredSlots };
+      })
+      .filter(t => (t.slots || []).length > 0);
+
+    visibleTeachers = profile.teacherName ? [profile.teacherName] : teachers;
+  }
+
   return {
     status: 'success',
     teacherName: profile.teacherName,
@@ -1942,12 +1989,12 @@ async function getExaminationData(sessionUser) {
     classTeacherOf: profile.classTeacherOf || [],
     assignedClasses: profile.assignedClasses || [],
     examNames,
-    classes,
+    classes: visibleClasses,
     subjects,
-    teachers,
+    teachers: visibleTeachers,
     teacherAssignments,
-    examTimetable,
-    examPatterns
+    examTimetable: visibleExamTimetable,
+    examPatterns: visibleExamPatterns
   };
 }
 
