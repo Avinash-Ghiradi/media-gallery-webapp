@@ -123,6 +123,12 @@ function doPost(e) {
       res = saveAttendanceInSheet(contents);
     } else if (action === 'saveClassStrengths') {
       res = saveClassStrengthsInSheet(contents);
+    } else if (action === 'saveSubstitutions') {
+      res = saveSubstitutionsInSheet(contents);
+    } else if (action === 'deleteSubstitution') {
+      res = deleteSubstitutionInSheet(contents.id);
+    } else if (action === 'generateSubstitutionPdf') {
+      res = generateSubstitutionPdfInDrive(contents);
     } else if (action === 'authenticateUser') {
       res = authenticateUser(contents.password);
     } else {
@@ -1943,7 +1949,19 @@ function ensureHomeworkSheetsGAS() {
     strengthSheet.getRange(1, 1, stRows.length, 2).setValues(stRows);
   }
 
-  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet };
+  var subSheet = ss.getSheetByName('Substitutions');
+  if (!subSheet) {
+    subSheet = ss.insertSheet('Substitutions');
+  }
+  if (subSheet.getLastRow() === 0) {
+    subSheet.getRange(1, 1, 1, 9).setValues([
+      ['SubID', 'Date', 'Class', 'Period', 'Subject', 'AbsentTeacher', 'SubstituteTeacher', 'AssignedBy', 'UpdatedAt']
+    ]);
+  }
+  subSheet.getRange('B:B').setNumberFormat('@');
+  subSheet.getRange('I:I').setNumberFormat('@');
+
+  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet };
 }
 
 function getHomeworkBundle() {
@@ -2093,6 +2111,26 @@ function getHomeworkBundle() {
       classStrengths[str[0].toString().trim()] = str[1] ? Number(str[1]) : 0;
     }
 
+    var subData = sheetsObj.subSheet.getDataRange().getValues();
+    var substitutions = [];
+    for (var sb = 1; sb < subData.length; sb++) {
+      var sbr = subData[sb];
+      if (!sbr[0] && !sbr[1]) continue;
+      substitutions.push({
+        id: sbr[0] ? sbr[0].toString().trim() : ('SUB-' + sb),
+        date: formatHwDateValue(sbr[1]),
+        className: sbr[2] ? sbr[2].toString().trim() : '',
+        period: sbr[3] ? Number(sbr[3]) : 0,
+        subject: sbr[4] ? sbr[4].toString().trim() : '',
+        absentTeacher: sbr[5] ? sbr[5].toString().trim() : '',
+        substituteTeacher: sbr[6] ? sbr[6].toString().trim() : '',
+        assignedBy: sbr[7] ? sbr[7].toString().trim() : '',
+        updatedAt: (Object.prototype.toString.call(sbr[8]) === '[object Date]' && !isNaN(sbr[8].getTime()))
+          ? Utilities.formatDate(sbr[8], 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss')
+          : (sbr[8] ? sbr[8].toString().trim() : '')
+      });
+    }
+
     return {
       status: 'success',
       source: 'google-sheet',
@@ -2103,7 +2141,8 @@ function getHomeworkBundle() {
       sentLogs: sentLogs,
       bellTimings: bellTimings,
       attendance: attendance,
-      classStrengths: classStrengths
+      classStrengths: classStrengths,
+      substitutions: substitutions
     };
   } catch (err) {
     return { status: 'error', message: err.message };
@@ -2529,6 +2568,183 @@ function saveClassStrengthsInSheet(payload) {
     stSheet.clearContents();
     stSheet.getRange(1, 1, rows.length, 2).setValues(rows);
     return { status: 'success', message: 'Class strengths saved.' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function saveSubstitutionsInSheet(payload) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var subSheet = sheetsObj.subSheet;
+    var entries = payload.entries || [];
+    var data = subSheet.getDataRange().getValues();
+    var rows = [];
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (!r[0] && !r[1]) continue;
+      var d = formatHwDateValue(r[1]);
+      var c = r[2] ? r[2].toString().trim() : '';
+      var p = r[3] ? Number(r[3]) : 0;
+      var replaced = false;
+      for (var j = 0; j < entries.length; j++) {
+        var e = entries[j];
+        if (formatHwDateValue(e.date) === d && e.className.toLowerCase() === c.toLowerCase() && Number(e.period) === p) {
+          replaced = true;
+          break;
+        }
+      }
+      if (!replaced) {
+        rows.push([
+          r[0] ? r[0].toString().trim() : '',
+          d, c, p,
+          r[4] ? r[4].toString().trim() : '',
+          r[5] ? r[5].toString().trim() : '',
+          r[6] ? r[6].toString().trim() : '',
+          r[7] ? r[7].toString().trim() : '',
+          r[8] ? r[8].toString().trim() : ''
+        ]);
+      }
+    }
+
+    for (var k = 0; k < entries.length; k++) {
+      var ent = entries[k];
+      if (!ent.substituteTeacher) continue;
+      rows.push([
+        ent.id || ('SUB-' + new Date().getTime() + '-' + k),
+        formatHwDateValue(ent.date),
+        ent.className,
+        Number(ent.period),
+        ent.subject || '',
+        ent.absentTeacher || '',
+        ent.substituteTeacher,
+        ent.assignedBy || '',
+        ent.updatedAt || ''
+      ]);
+    }
+
+    rows.sort(function(a, b) {
+      if (a[1] !== b[1]) return b[1] > a[1] ? 1 : -1;
+      return Number(a[3]) - Number(b[3]);
+    });
+
+    var header = ['SubID', 'Date', 'Class', 'Period', 'Subject', 'AbsentTeacher', 'SubstituteTeacher', 'AssignedBy', 'UpdatedAt'];
+    var allRows = [header].concat(rows);
+    subSheet.clearContents();
+    subSheet.getRange('B:B').setNumberFormat('@');
+    subSheet.getRange('I:I').setNumberFormat('@');
+    subSheet.getRange(1, 1, allRows.length, 9).setValues(allRows);
+    return { status: 'success', message: 'Substitutions saved.' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function deleteSubstitutionInSheet(subId) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var subSheet = sheetsObj.subSheet;
+    var data = subSheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (data[i][0] && data[i][0].toString().trim() === subId) {
+        subSheet.deleteRow(i + 1);
+        return { status: 'success', message: 'Substitution deleted.' };
+      }
+    }
+    return { status: 'error', message: 'Substitution not found.' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function generateSubstitutionPdfInDrive(payload) {
+  try {
+    var dateIso = (payload.date || '').toString().trim();
+    var friendlyDate = (payload.friendlyDate || dateIso).toString().trim();
+    var items = payload.items || [];
+
+    var logoDataUri = '';
+    try {
+      var branding = getBrandingFromSheet();
+      var logoUrl = (branding && (branding.appLogoUrl || branding.photoLogoUrl)) || 'https://lh3.googleusercontent.com/d/1stbNALlpjg5CCGlXXX84l29UoolnvrbN';
+      var logoIdMatch = String(logoUrl).match(/[-\w]{25,}/);
+      if (logoIdMatch) {
+        try {
+          var logoBlob = DriveApp.getFileById(logoIdMatch[0]).getBlob();
+          logoDataUri = 'data:' + (logoBlob.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(logoBlob.getBytes());
+        } catch (e1) {}
+      }
+      if (!logoDataUri && /^https?:\/\//i.test(logoUrl)) {
+        var resp = UrlFetchApp.fetch(logoUrl, { muteHttpExceptions: true, followRedirects: true });
+        if (resp.getResponseCode() === 200) {
+          var fb = resp.getBlob();
+          logoDataUri = 'data:' + (fb.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(fb.getBytes());
+        }
+      }
+    } catch (logoErr) {}
+
+    var rowsHtml = '';
+    if (items.length === 0) {
+      rowsHtml = '<tr><td colspan="6" style="text-align:center;color:#64748b;padding:16px;">No substitutions assigned for this date.</td></tr>';
+    } else {
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        rowsHtml += '<tr>' +
+          '<td style="text-align:center;font-weight:700;">' + (i + 1) + '</td>' +
+          '<td><strong>' + escapeHtmlGAS(it.className) + '</strong><br><span style="font-size:11px;color:#4f46e5;">Period ' + escapeHtmlGAS(it.period) + '</span></td>' +
+          '<td>' + escapeHtmlGAS(it.subject) + '</td>' +
+          '<td>' + escapeHtmlGAS(it.absentTeacher) + '</td>' +
+          '<td><strong>' + escapeHtmlGAS(it.substituteTeacher) + '</strong></td>' +
+          '<td style="height:36px;"></td>' +
+          '</tr>';
+      }
+    }
+
+    var logoImgHtml = logoDataUri
+      ? '<img src="' + logoDataUri + '" style="width:58px;height:58px;object-fit:contain;border-radius:50%;border:1px solid #e2e8f0;" />'
+      : '';
+
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
+      'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:24px 28px;}' +
+      '.header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #0f172a;padding-bottom:12px;margin-bottom:12px;}' +
+      '.school{font-family:Georgia,serif;font-size:23px;font-weight:bold;color:#0f172a;}' +
+      '.tagline{font-size:11px;color:#92400e;letter-spacing:1.1px;text-transform:uppercase;font-weight:600;}' +
+      '.addr{font-size:11px;color:#475569;margin-top:2px;}' +
+      '.subbar{display:flex;justify-content:space-between;background:#eef2ff;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:700;color:#1e1b4b;margin-bottom:16px;}' +
+      'table{width:100%;border-collapse:collapse;font-size:12px;}' +
+      'th{background:#0f172a;color:#fff;padding:8px;text-align:left;font-size:11px;text-transform:uppercase;}' +
+      'td{border:1px solid #cbd5e1;padding:8px;vertical-align:middle;}' +
+      '.footer{margin-top:28px;display:flex;justify-content:space-between;font-size:12px;color:#475569;}' +
+      '</style></head><body>' +
+      '<div class="header">' +
+        (logoImgHtml ? '<div>' + logoImgHtml + '</div>' : '') +
+        '<div>' +
+          '<div class="school">Success School Indi</div>' +
+          '<div class="tagline">EDUCATION FOR EXCELLENCE</div>' +
+          '<div class="addr">#Bhyavanti Nagar, Indi, Karnataka &bull; +91 99648 82070</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="subbar"><div>SUBSTITUTION &amp; SIGNATURE SHEET</div><div>' + escapeHtmlGAS(friendlyDate) + '</div></div>' +
+      '<table><thead><tr><th style="width:32px;text-align:center;">#</th><th>Class &amp; Period</th><th>Subject</th><th>In Place Of</th><th>Substitute Teacher</th><th style="width:120px;">Signature</th></tr></thead>' +
+      '<tbody>' + rowsHtml + '</tbody></table>' +
+      '<div class="footer"><div>Prepared by: Administration</div><div>Principal Signature</div></div>' +
+      '</body></html>';
+
+    var blob = HtmlService.createHtmlOutput(html).getAs('application/pdf');
+    var timeSuffix = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'HHmmss');
+    var fileName = 'Substitution_' + (dateIso || 'List') + '_' + timeSuffix + '.pdf';
+    blob.setName(fileName);
+
+    var rootFolder = DriveApp.getFolderById(DRIVE_ROOT_FOLDER_ID);
+    var subFolders = rootFolder.getFoldersByName('Daily Substitutions PDFs');
+    var pdfFolder = subFolders.hasNext() ? subFolders.next() : rootFolder.createFolder('Daily Substitutions PDFs');
+    try {
+      pdfFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (e2) {}
+
+    var file = pdfFolder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return { status: 'success', pdfUrl: 'https://drive.google.com/file/d/' + file.getId() + '/view?usp=drivesdk', fileName: fileName };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
