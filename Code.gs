@@ -2578,6 +2578,7 @@ function saveSubstitutionsInSheet(payload) {
     var sheetsObj = ensureHomeworkSheetsGAS();
     var subSheet = sheetsObj.subSheet;
     var entries = payload.entries || [];
+    var payloadDate = formatHwDateValue(payload.date || '');
     var data = subSheet.getDataRange().getValues();
     var rows = [];
     for (var i = 1; i < data.length; i++) {
@@ -2589,7 +2590,8 @@ function saveSubstitutionsInSheet(payload) {
       var replaced = false;
       for (var j = 0; j < entries.length; j++) {
         var e = entries[j];
-        if (formatHwDateValue(e.date) === d && e.className.toLowerCase() === c.toLowerCase() && Number(e.period) === p) {
+        var eDate = formatHwDateValue(e.date || payloadDate);
+        if (eDate === d && String(e.className || '').toLowerCase() === c.toLowerCase() && Number(e.period) === p) {
           replaced = true;
           break;
         }
@@ -2611,15 +2613,15 @@ function saveSubstitutionsInSheet(payload) {
       var ent = entries[k];
       if (!ent.substituteTeacher) continue;
       rows.push([
-        ent.id || ('SUB-' + new Date().getTime() + '-' + k),
-        formatHwDateValue(ent.date),
+        ent.id || ent.subId || ('SUB-' + new Date().getTime() + '-' + k),
+        formatHwDateValue(ent.date || payloadDate),
         ent.className,
         Number(ent.period),
         ent.subject || '',
         ent.absentTeacher || '',
         ent.substituteTeacher,
-        ent.assignedBy || '',
-        ent.updatedAt || ''
+        ent.assignedBy || payload.assignedBy || '',
+        ent.updatedAt || payload.updatedAt || ''
       ]);
     }
 
@@ -2634,7 +2636,25 @@ function saveSubstitutionsInSheet(payload) {
     subSheet.getRange('B:B').setNumberFormat('@');
     subSheet.getRange('I:I').setNumberFormat('@');
     subSheet.getRange(1, 1, allRows.length, 9).setValues(allRows);
-    return { status: 'success', message: 'Substitutions saved.' };
+
+    var savedForDate = [];
+    for (var m = 0; m < rows.length; m++) {
+      if (!payloadDate || rows[m][1] === payloadDate) {
+        savedForDate.push({
+          subId: rows[m][0],
+          date: rows[m][1],
+          className: rows[m][2],
+          period: Number(rows[m][3]),
+          subject: rows[m][4],
+          absentTeacher: rows[m][5],
+          substituteTeacher: rows[m][6],
+          assignedBy: rows[m][7],
+          updatedAt: rows[m][8]
+        });
+      }
+    }
+
+    return { status: 'success', message: 'Substitutions saved.', savedSubstitutions: savedForDate };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
@@ -2661,7 +2681,7 @@ function generateSubstitutionPdfInDrive(payload) {
   try {
     var dateIso = (payload.date || '').toString().trim();
     var friendlyDate = (payload.friendlyDate || dateIso).toString().trim();
-    var items = payload.items || [];
+    var items = payload.items || payload.entries || [];
 
     var logoDataUri = '';
     try {
