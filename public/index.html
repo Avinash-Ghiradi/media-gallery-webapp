@@ -1353,13 +1353,15 @@
                 <div class="form-col">
                   <div class="form-group">
                     <label for="exDuration">Duration</label>
-                    <select id="exDuration">
+                    <select id="exDuration" onchange="onExamDurationChanged()">
                       <option value="">Select Duration</option>
-                      <option value="45 Mins">45 Mins</option>
+                      <option value="15 Minutes">15 Minutes</option>
+                      <option value="30 Minutes">30 Minutes</option>
+                      <option value="45 Minutes">45 Minutes</option>
                       <option value="1 Hour">1 Hour</option>
-                      <option value="1 Hour 30 Mins">1 Hour 30 Mins</option>
+                      <option value="1 Hour 30 Minutes">1 Hour 30 Minutes</option>
                       <option value="2 Hours">2 Hours</option>
-                      <option value="2 Hours 30 Mins">2 Hours 30 Mins</option>
+                      <option value="2 Hours 30 Minutes">2 Hours 30 Minutes</option>
                       <option value="3 Hours">3 Hours</option>
                     </select>
                   </div>
@@ -1369,7 +1371,20 @@
                 <div class="form-col">
                   <div class="form-group">
                     <label for="exMaxMarks">Maximum Marks *</label>
-                    <input type="number" id="exMaxMarks" min="1" placeholder="e.g. 25, 50, 100" oninput="updateExamSummaryCard()">
+                    <select id="exMaxMarks" onchange="onExamMaxMarksChanged()">
+                      <option value="">Select Maximum Marks</option>
+                      <option value="10">10 Marks</option>
+                      <option value="15">15 Marks</option>
+                      <option value="20">20 Marks</option>
+                      <option value="25">25 Marks</option>
+                      <option value="30">30 Marks</option>
+                      <option value="40">40 Marks</option>
+                      <option value="50">50 Marks</option>
+                      <option value="60">60 Marks</option>
+                      <option value="80">80 Marks</option>
+                      <option value="100">100 Marks</option>
+                    </select>
+                    <div id="exMarksSplitHint" style="display:none;margin-top:5px;font-size:0.78rem;font-weight:600;color:#7f1d1d;background:#fef2f2;padding:5px 8px;border-radius:6px;border:1px solid #fecaca;"></div>
                   </div>
                 </div>
                 <div class="form-col">
