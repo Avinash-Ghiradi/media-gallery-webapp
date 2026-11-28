@@ -6,18 +6,80 @@ let exData = null;
 let exActiveView = 'create';
 let exQuestionStructure = [{ type: 'MCQ', count: 5, marksEach: 1 }];
 
-const EX_QUESTION_TYPES = [
-  'MCQ',
-  'Fill in the Blanks',
-  'True / False',
-  'Match the Following',
-  'One Word / Sentence',
-  'Short Answer',
-  'Long Answer',
-  'Diagram / Map',
-  'Essay / Paragraph',
-  'Oral / Practical'
+const QUESTION_TYPES = [
+  'Activity Based', 'Addition', 'Backward Counting', 'Case Study',
+  'Complete the Pattern', 'Complete the Table', 'Convert Kg to Gram',
+  'Convert Km to Metre', 'Convert Litre to Millilitre',
+  'Convert Rupees to Paisa and Paisa to Rupees', 'Count the Money',
+  'Division', 'Draw 2D and 3D Shapes', 'Draw Diagram', 'Essay',
+  'Expand the Number', 'Fill in the Blanks',
+  'Fill in the Boxes with Correct Symbol (<, =, >)',
+  'Find the Place Value and Face Value', 'Find the Unit Place and Tens Place',
+  'Forward Counting', 'Give Examples of the Given Objects', 'Label Diagram',
+  'Long Answer', 'Map Work', 'Match the Following', 'MCQ', 'Multiplication',
+  'One Word Answer', 'Oral Questions', 'Picture Identification', 'Practical',
+  'Read the Clock and Say the Time', 'Reasoning', 'Short Answer',
+  'Solve the Word Problem', 'Subtraction', 'True / False', 'Very Short Answer',
+  'Write in Short Form', 'Write the Number Name', 'Write the Tables',
+  'Writing Descriptive', 'Other'
 ];
+
+function getQuestionTypesForSubject(subject) {
+  const s = String(subject || '').trim().toLowerCase();
+  if (!s) return QUESTION_TYPES;
+
+  const common = [
+    'MCQ', 'Fill in the Blanks', 'True / False', 'Match the Following',
+    'One Word Answer', 'Very Short Answer', 'Short Answer', 'Long Answer',
+    'Oral Questions', 'Picture Identification', 'Activity Based', 'Case Study',
+    'Reasoning', 'Other'
+  ];
+
+  if (s.includes('math')) {
+    return [
+      'Addition', 'Subtraction', 'Multiplication', 'Division',
+      'Backward Counting', 'Forward Counting', 'Complete the Pattern',
+      'Complete the Table', 'Convert Kg to Gram', 'Convert Km to Metre',
+      'Convert Litre to Millilitre', 'Convert Rupees to Paisa and Paisa to Rupees',
+      'Count the Money', 'Draw 2D and 3D Shapes', 'Expand the Number',
+      'Fill in the Boxes with Correct Symbol (<, =, >)',
+      'Find the Place Value and Face Value', 'Find the Unit Place and Tens Place',
+      'Read the Clock and Say the Time', 'Solve the Word Problem',
+      'Write in Short Form', 'Write the Number Name', 'Write the Tables',
+      ...common
+    ];
+  }
+
+  if (s.includes('science') || s.includes('evs')) {
+    return [
+      'Draw Diagram', 'Label Diagram', 'Give Examples of the Given Objects',
+      'Practical', ...common
+    ];
+  }
+
+  if (s.includes('social')) {
+    return [
+      'Map Work', 'Draw Diagram', 'Label Diagram', 'Essay',
+      'Give Examples of the Given Objects', ...common
+    ];
+  }
+
+  if (s.includes('english') || s.includes('kannada') || s.includes('hindi')) {
+    return [
+      'Essay', 'Writing Descriptive', 'Give Examples of the Given Objects',
+      ...common
+    ];
+  }
+
+  if (s.includes('computer') || s.includes('gk') || s.includes('g.k')) {
+    return [
+      'Practical', 'Draw Diagram', 'Label Diagram',
+      'Give Examples of the Given Objects', ...common
+    ];
+  }
+
+  return QUESTION_TYPES;
+}
 
 function escapeExHtml(str) {
   return String(str || '')
@@ -194,19 +256,23 @@ function onExamSubjectChanged() {
       }
     }
   }
+  renderExamQuestionRows();
   updateExamSummaryCard();
 }
 
 function renderExamQuestionRows() {
   const container = document.getElementById('exQuestionRows');
   if (!container) return;
+  const selectedSubject = (document.getElementById('exSubject') || {}).value || '';
+  const baseTypes = getQuestionTypesForSubject(selectedSubject);
 
   container.innerHTML = exQuestionStructure.map((row, idx) => {
     const rowTotal = (Number(row.count) || 0) * (Number(row.marksEach) || 0);
+    const rowTypes = (row.type && !baseTypes.includes(row.type)) ? [row.type, ...baseTypes] : baseTypes;
     return `
       <div style="display:grid;grid-template-columns:1.5fr 0.7fr 0.8fr 0.6fr 28px;gap:6px;align-items:center;margin-bottom:6px;">
         <select onchange="updateExamQuestionField(${idx}, 'type', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;">
-          ${EX_QUESTION_TYPES.map(qt => `<option value="${escapeExHtml(qt)}" ${row.type === qt ? 'selected' : ''}>${escapeExHtml(qt)}</option>`).join('')}
+          ${rowTypes.map(qt => `<option value="${escapeExHtml(qt)}" ${row.type === qt ? 'selected' : ''}>${escapeExHtml(qt)}</option>`).join('')}
         </select>
         <input type="number" min="0" value="${row.count || ''}" placeholder="Qs" oninput="updateExamQuestionField(${idx}, 'count', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
         <input type="number" min="0" step="0.5" value="${row.marksEach || ''}" placeholder="Marks" oninput="updateExamQuestionField(${idx}, 'marksEach', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
