@@ -647,6 +647,15 @@ app.post('/api/examination/question-paper', auth.requireAuth, async (req, res) =
   }
 });
 
+app.post('/api/examination/question-paper/printed', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.markExamPaperPrinted(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 /* ==========================================================================
    MANAGE & DELETE ROUTES (Protected)
    ========================================================================== */
