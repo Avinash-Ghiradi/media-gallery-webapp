@@ -413,12 +413,15 @@ function populateBellControls() {
 
   if (cbBox) {
     const currentSel = sel ? sel.value : '';
-    cbBox.innerHTML = classes.map(c => `
-      <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;font-size:0.82rem;cursor:pointer;">
-        <input type="checkbox" class="lc-bell-class-cb" value="${escapeLcHtml(c)}" ${c === currentSel ? 'checked' : ''} style="width:auto;">
-        ${escapeLcHtml(c)}
-      </label>
-    `).join('');
+    cbBox.innerHTML = classes.map(c => {
+      const checked = c === currentSel;
+      return `
+        <label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1.5px solid ${checked ? '#1b5e3f' : '#cbd5e1'};border-radius:999px;background:${checked ? '#dcfce7' : '#fff'};color:${checked ? '#14532d' : '#334155'};font-size:0.84rem;font-weight:600;cursor:pointer;">
+          <input type="checkbox" class="lc-bell-class-cb" value="${escapeLcHtml(c)}" ${checked ? 'checked' : ''} onchange="refreshBellCheckboxStyles()" style="appearance:auto;-webkit-appearance:checkbox;width:16px!important;height:16px!important;min-width:16px!important;padding:0!important;margin:0!important;border:none!important;accent-color:#1b5e3f;cursor:pointer;">
+          <span>${escapeLcHtml(c)}</span>
+        </label>
+      `;
+    }).join('');
   }
 
   renderBellEditorSlots();
@@ -473,10 +476,21 @@ function removeBellEditorSlot(idx) {
   drawBellEditorRows();
 }
 
+function refreshBellCheckboxStyles() {
+  document.querySelectorAll('.lc-bell-class-cb').forEach(cb => {
+    const lbl = cb.closest('label');
+    if (!lbl) return;
+    lbl.style.borderColor = cb.checked ? '#1b5e3f' : '#cbd5e1';
+    lbl.style.background = cb.checked ? '#dcfce7' : '#fff';
+    lbl.style.color = cb.checked ? '#14532d' : '#334155';
+  });
+}
+
 function toggleAllBellClasses(checked) {
   document.querySelectorAll('.lc-bell-class-cb').forEach(cb => {
     cb.checked = !!checked;
   });
+  refreshBellCheckboxStyles();
 }
 
 async function saveBellTimingsForm() {
