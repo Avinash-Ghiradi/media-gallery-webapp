@@ -194,6 +194,26 @@
       </button>
     </nav>
 
+    <!-- Live Classes Sub-Navigation (Same Laptop & Mobile Layout as Gallery & Homework) -->
+    <nav id="liveClassesSubNav" class="tabs-navigation" style="display: none;" aria-label="Live Classes Navigation">
+      <button type="button" class="tab-button lc-tab-button active" id="lcBtnLive" data-lc-tab="live" onclick="switchLiveClassesView('live')">
+        <i class="fas fa-tv"></i>
+        <span>Live View</span>
+      </button>
+      <button type="button" class="tab-button lc-tab-button" id="lcBtnAttendance" data-lc-tab="attendance" onclick="switchLiveClassesView('attendance')">
+        <i class="fas fa-user-check"></i>
+        <span>Attendance</span>
+      </button>
+      <button type="button" class="tab-button lc-tab-button" id="lcBtnMyPeriods" data-lc-tab="myPeriods" onclick="switchLiveClassesView('myPeriods')">
+        <i class="fas fa-user-clock"></i>
+        <span>My Periods</span>
+      </button>
+      <button type="button" class="tab-button lc-tab-button" id="lcBtnBell" data-lc-tab="bell" onclick="switchLiveClassesView('bell')">
+        <i class="fas fa-bell"></i>
+        <span>Bell</span>
+      </button>
+    </nav>
+
     <main class="app-main">
       <!-- Upload Tab -->
       <div id="uploadTab" class="tab-content active">
@@ -964,18 +984,6 @@
                 <option value="Friday">Friday</option>
                 <option value="Saturday">Saturday</option>
               </select>
-              <button type="button" class="lc-pill-btn active" id="lcBtnLive" onclick="switchLiveClassesView('live')">
-                <i class="fas fa-tv"></i> Live View
-              </button>
-              <button type="button" class="lc-pill-btn" id="lcBtnAttendance" onclick="switchLiveClassesView('attendance')">
-                <i class="fas fa-user-check"></i> Attendance
-              </button>
-              <button type="button" class="lc-pill-btn" id="lcBtnMyPeriods" onclick="switchLiveClassesView('myPeriods')">
-                <i class="fas fa-user-clock"></i> My Periods
-              </button>
-              <button type="button" class="lc-pill-btn" id="lcBtnBell" onclick="switchLiveClassesView('bell')">
-                <i class="fas fa-bell"></i> Bell
-              </button>
             </div>
           </div>
 
