@@ -129,6 +129,12 @@ function doPost(e) {
       res = deleteSubstitutionInSheet(contents.id);
     } else if (action === 'generateSubstitutionPdf') {
       res = generateSubstitutionPdfInDrive(contents);
+    } else if (action === 'saveExamPattern') {
+      res = saveExamPatternInSheet(contents);
+    } else if (action === 'deleteExamPattern') {
+      res = deleteExamPatternInSheet(contents.id);
+    } else if (action === 'generateExamPatternPdf') {
+      res = generateExamPatternPdfInDrive(contents);
     } else if (action === 'authenticateUser') {
       res = authenticateUser(contents.password);
     } else {
@@ -1961,7 +1967,19 @@ function ensureHomeworkSheetsGAS() {
   subSheet.getRange('B:B').setNumberFormat('@');
   subSheet.getRange('I:I').setNumberFormat('@');
 
-  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet };
+  var examPatSheet = ss.getSheetByName('ExamPatterns');
+  if (!examPatSheet) {
+    examPatSheet = ss.insertSheet('ExamPatterns');
+  }
+  if (examPatSheet.getLastRow() === 0) {
+    examPatSheet.getRange(1, 1, 1, 17).setValues([
+      ['ExamID', 'AcademicYear', 'ExamName', 'Class', 'Section', 'Subject', 'Teacher', 'ExamDate', 'Duration', 'MaxMarks', 'Instructions', 'QuestionStructureJSON', 'Syllabus', 'TotalQuestions', 'TotalMarks', 'UpdatedBy', 'UpdatedAt']
+    ]);
+  }
+  examPatSheet.getRange('H:H').setNumberFormat('@');
+  examPatSheet.getRange('Q:Q').setNumberFormat('@');
+
+  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet };
 }
 
 function getHomeworkBundle() {
@@ -2131,6 +2149,75 @@ function getHomeworkBundle() {
       });
     }
 
+    // Read Examination timetable tab (if present)
+    var examTimetable = [];
+    var allSheetsForExam = sheetsObj.ss.getSheets();
+    var examTtSheet = null;
+    for (var es = 0; es < allSheetsForExam.length; es++) {
+      if (allSheetsForExam[es].getName().toLowerCase() === 'examination') {
+        examTtSheet = allSheetsForExam[es];
+        break;
+      }
+    }
+    if (examTtSheet) {
+      var exData = examTtSheet.getDataRange().getValues();
+      for (var exRowIdx = 1; exRowIdx < exData.length; exRowIdx++) {
+        var exr = exData[exRowIdx];
+        var exCls = exr[0] ? exr[0].toString().trim() : '';
+        var exName = exr[1] ? exr[1].toString().trim() : '';
+        if (!exCls && !exName) continue;
+        var slots = [];
+        for (var c = 2; c < exr.length; c += 4) {
+          var subName = exr[c] ? exr[c].toString().trim() : '';
+          if (!subName) continue;
+          slots.push({
+            subject: subName,
+            date: formatHwDateValue(exr[c + 1]),
+            day: exr[c + 2] ? exr[c + 2].toString().trim() : '',
+            timings: exr[c + 3] ? exr[c + 3].toString().trim() : ''
+          });
+        }
+        if (slots.length > 0 || exName) {
+          examTimetable.push({
+            className: exCls,
+            examName: exName,
+            slots: slots
+          });
+        }
+      }
+    }
+
+    // Read ExamPatterns sheet
+    var epData = sheetsObj.examPatSheet.getDataRange().getValues();
+    var examPatterns = [];
+    for (var ep = 1; ep < epData.length; ep++) {
+      var epr = epData[ep];
+      if (!epr[0] && !epr[2]) continue;
+      var qStruct = [];
+      try { qStruct = JSON.parse(epr[11] ? epr[11].toString() : '[]'); } catch (qe) { qStruct = []; }
+      examPatterns.push({
+        id: epr[0] ? epr[0].toString().trim() : ('EXM-' + ep),
+        academicYear: epr[1] ? epr[1].toString().trim() : '2026-27',
+        examName: epr[2] ? epr[2].toString().trim() : '',
+        className: epr[3] ? epr[3].toString().trim() : '',
+        section: epr[4] ? epr[4].toString().trim() : '',
+        subject: epr[5] ? epr[5].toString().trim() : '',
+        teacher: epr[6] ? epr[6].toString().trim() : '',
+        examDate: formatHwDateValue(epr[7]),
+        duration: epr[8] ? epr[8].toString().trim() : '',
+        maxMarks: Number(epr[9] || 0),
+        instructions: epr[10] ? epr[10].toString().trim() : '',
+        questionStructure: qStruct,
+        syllabus: epr[12] ? epr[12].toString() : '',
+        totalQuestions: Number(epr[13] || 0),
+        totalMarks: Number(epr[14] || 0),
+        updatedBy: epr[15] ? epr[15].toString().trim() : '',
+        updatedAt: (Object.prototype.toString.call(epr[16]) === '[object Date]' && !isNaN(epr[16].getTime()))
+          ? Utilities.formatDate(epr[16], 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss')
+          : (epr[16] ? epr[16].toString().trim() : '')
+      });
+    }
+
     return {
       status: 'success',
       source: 'google-sheet',
@@ -2142,7 +2229,9 @@ function getHomeworkBundle() {
       bellTimings: bellTimings,
       attendance: attendance,
       classStrengths: classStrengths,
-      substitutions: substitutions
+      substitutions: substitutions,
+      examTimetable: examTimetable,
+      examPatterns: examPatterns
     };
   } catch (err) {
     return { status: 'error', message: err.message };
@@ -2787,6 +2876,190 @@ function generateSubstitutionPdfInDrive(payload) {
     var rootFolder = DriveApp.getFolderById(DRIVE_ROOT_FOLDER_ID);
     var subFolders = rootFolder.getFoldersByName('Daily Substitutions PDFs');
     var pdfFolder = subFolders.hasNext() ? subFolders.next() : rootFolder.createFolder('Daily Substitutions PDFs');
+    try {
+      pdfFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (e2) {}
+
+    var file = pdfFolder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    return { status: 'success', pdfUrl: 'https://drive.google.com/file/d/' + file.getId() + '/view?usp=drivesdk', fileName: fileName };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function saveExamPatternInSheet(payload) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.examPatSheet;
+    var data = sheet.getDataRange().getValues();
+
+    var finalId = (payload.id || '').toString().trim();
+    var academicYear = (payload.academicYear || '2026-27').toString().trim();
+    var examName = (payload.examName || '').toString().trim();
+    var className = (payload.className || '').toString().trim();
+    var section = (payload.section || '').toString().trim();
+    var subject = (payload.subject || '').toString().trim();
+    var teacher = (payload.teacher || '').toString().trim();
+    var examDate = formatHwDateValue(payload.examDate || '');
+    var duration = (payload.duration || '').toString().trim();
+    var maxMarks = Number(payload.maxMarks || 0);
+    var instructions = (payload.instructions || '').toString().trim();
+    var qStructJson = JSON.stringify(payload.questionStructure || []);
+    var syllabus = (payload.syllabus || '').toString();
+    var totalQuestions = Number(payload.totalQuestions || 0);
+    var totalMarks = Number(payload.totalMarks || 0);
+    var updatedBy = (payload.updatedBy || teacher).toString().trim();
+    var updatedAt = (payload.updatedAt || Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss') + ' IST').toString();
+
+    var targetRow = -1;
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (finalId && r[0] && r[0].toString().trim() === finalId) {
+        targetRow = i + 1;
+        break;
+      }
+      if (!finalId &&
+          String(r[1] || '').trim().toLowerCase() === academicYear.toLowerCase() &&
+          String(r[2] || '').trim().toLowerCase() === examName.toLowerCase() &&
+          String(r[3] || '').trim().toLowerCase() === className.toLowerCase() &&
+          String(r[4] || '').trim().toLowerCase() === section.toLowerCase() &&
+          String(r[5] || '').trim().toLowerCase() === subject.toLowerCase()) {
+        targetRow = i + 1;
+        finalId = r[0] ? r[0].toString().trim() : ('EXM-' + new Date().getTime());
+        break;
+      }
+    }
+
+    if (!finalId) {
+      finalId = 'EXM-' + new Date().getTime();
+    }
+
+    var rowValues = [
+      finalId, academicYear, examName, className, section, subject, teacher,
+      examDate, duration, maxMarks, instructions, qStructJson, syllabus,
+      totalQuestions, totalMarks, updatedBy, updatedAt
+    ];
+
+    if (targetRow > 0) {
+      sheet.getRange(targetRow, 1, 1, 17).setValues([rowValues]);
+    } else {
+      sheet.appendRow(rowValues);
+      targetRow = sheet.getLastRow();
+    }
+    sheet.getRange(targetRow, 8).setNumberFormat('@');
+    sheet.getRange(targetRow, 17).setNumberFormat('@');
+
+    return { status: 'success', id: finalId, message: 'Examination pattern saved to Google Sheet!' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function deleteExamPatternInSheet(examId) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.examPatSheet;
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (data[i][0] && data[i][0].toString().trim() === examId) {
+        sheet.deleteRow(i + 1);
+        return { status: 'success', message: 'Examination pattern deleted.' };
+      }
+    }
+    return { status: 'error', message: 'Examination pattern not found.' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function generateExamPatternPdfInDrive(payload) {
+  try {
+    var p = payload || {};
+    var logoDataUri = '';
+    try {
+      var branding = getBrandingFromSheet();
+      var logoUrl = (branding && (branding.appLogoUrl || branding.photoLogoUrl)) || 'https://lh3.googleusercontent.com/d/1stbNALlpjg5CCGlXXX84l29UoolnvrbN';
+      var logoIdMatch = String(logoUrl).match(/[-\w]{25,}/);
+      if (logoIdMatch) {
+        try {
+          var logoBlob = DriveApp.getFileById(logoIdMatch[0]).getBlob();
+          logoDataUri = 'data:' + (logoBlob.getContentType() || 'image/png') + ';base64,' + Utilities.base64Encode(logoBlob.getBytes());
+        } catch (e1) {}
+      }
+    } catch (logoErr) {}
+
+    var logoImgHtml = logoDataUri
+      ? '<img src="' + logoDataUri + '" style="width:56px;height:56px;object-fit:contain;border-radius:50%;border:1px solid #e2e8f0;" />'
+      : '';
+
+    var qList = p.questionStructure || [];
+    var qRowsHtml = '';
+    for (var i = 0; i < qList.length; i++) {
+      var q = qList[i];
+      var qTot = (Number(q.count || 0) * Number(q.marksEach || 0));
+      qRowsHtml += '<tr>' +
+        '<td style="text-align:center;">' + (i + 1) + '</td>' +
+        '<td><strong>' + escapeHtmlGAS(q.type) + '</strong></td>' +
+        '<td style="text-align:center;">' + escapeHtmlGAS(q.count) + '</td>' +
+        '<td style="text-align:center;">' + escapeHtmlGAS(q.marksEach) + '</td>' +
+        '<td style="text-align:center;font-weight:700;">' + qTot + '</td>' +
+        '</tr>';
+    }
+    if (!qRowsHtml) {
+      qRowsHtml = '<tr><td colspan="5" style="text-align:center;color:#64748b;">No question structure added.</td></tr>';
+    }
+
+    var syllabusHtml = escapeHtmlGAS(p.syllabus || '').replace(/\n/g, '<br>');
+    var instHtml = escapeHtmlGAS(p.instructions || '').replace(/\n/g, '<br>');
+
+    var html = '<!DOCTYPE html><html><head><meta charset="utf-8"><style>' +
+      'body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:24px 28px;font-size:12px;}' +
+      '.header{display:flex;align-items:center;gap:14px;border-bottom:3px solid #7f1d1d;padding-bottom:12px;margin-bottom:14px;}' +
+      '.school{font-family:Georgia,serif;font-size:22px;font-weight:bold;color:#7f1d1d;}' +
+      '.tagline{font-size:11px;color:#92400e;letter-spacing:1px;text-transform:uppercase;font-weight:600;}' +
+      '.addr{font-size:11px;color:#475569;margin-top:2px;}' +
+      '.subbar{display:flex;justify-content:space-between;background:#fef2f2;padding:10px 14px;border-radius:8px;font-size:12px;font-weight:700;color:#7f1d1d;margin-bottom:14px;}' +
+      '.meta{width:100%;border-collapse:collapse;margin-bottom:14px;}' +
+      '.meta td{border:1px solid #cbd5e1;padding:6px 10px;}' +
+      '.meta .lbl{background:#f8fafc;font-weight:700;color:#334155;width:18%;}' +
+      '.qtable{width:100%;border-collapse:collapse;margin-bottom:14px;}' +
+      '.qtable th{background:#1e293b;color:#fff;padding:7px 8px;font-size:11px;text-transform:uppercase;}' +
+      '.qtable td{border:1px solid #cbd5e1;padding:7px 8px;}' +
+      '.box{border:1px solid #cbd5e1;border-radius:8px;padding:10px 12px;margin-bottom:12px;background:#fff;}' +
+      '.box-title{font-weight:700;color:#7f1d1d;margin-bottom:6px;text-transform:uppercase;font-size:11px;}' +
+      '</style></head><body>' +
+      '<div class="header">' +
+        (logoImgHtml ? '<div>' + logoImgHtml + '</div>' : '') +
+        '<div>' +
+          '<div class="school">Success School Indi</div>' +
+          '<div class="tagline">EDUCATION FOR EXCELLENCE</div>' +
+          '<div class="addr">#Bhyavanti Nagar, Indi, Karnataka &bull; +91 99648 82070</div>' +
+        '</div>' +
+      '</div>' +
+      '<div class="subbar"><div>EXAMINATION PATTERN &amp; SYLLABUS</div><div>Academic Year: ' + escapeHtmlGAS(p.academicYear || '2026-27') + '</div></div>' +
+      '<table class="meta">' +
+        '<tr><td class="lbl">Exam Name</td><td><strong>' + escapeHtmlGAS(p.examName) + '</strong></td><td class="lbl">Class</td><td><strong>' + escapeHtmlGAS(p.className) + (p.section ? ' (' + escapeHtmlGAS(p.section) + ')' : '') + '</strong></td></tr>' +
+        '<tr><td class="lbl">Subject</td><td><strong>' + escapeHtmlGAS(p.subject) + '</strong></td><td class="lbl">Teacher</td><td>' + escapeHtmlGAS(p.teacher) + '</td></tr>' +
+        '<tr><td class="lbl">Exam Date</td><td>' + escapeHtmlGAS(p.friendlyDate || p.examDate) + '</td><td class="lbl">Duration / Marks</td><td>' + escapeHtmlGAS(p.duration || '-') + ' &bull; Max Marks: <strong>' + escapeHtmlGAS(p.maxMarks) + '</strong></td></tr>' +
+      '</table>' +
+      '<table class="qtable"><thead><tr><th style="width:36px;">#</th><th style="text-align:left;">Question Type</th><th>No. of Qs</th><th>Marks Each</th><th>Total</th></tr></thead><tbody>' +
+      qRowsHtml +
+      '<tr style="background:#f8fafc;font-weight:700;"><td colspan="2" style="text-align:right;">TOTAL</td><td style="text-align:center;">' + escapeHtmlGAS(p.totalQuestions || 0) + '</td><td></td><td style="text-align:center;">' + escapeHtmlGAS(p.totalMarks || 0) + '</td></tr>' +
+      '</tbody></table>' +
+      (syllabusHtml ? '<div class="box"><div class="box-title">Syllabus</div><div>' + syllabusHtml + '</div></div>' : '') +
+      (instHtml ? '<div class="box"><div class="box-title">Instructions</div><div>' + instHtml + '</div></div>' : '') +
+      '</body></html>';
+
+    var blob = HtmlService.createHtmlOutput(html).getAs('application/pdf');
+    var safeCls = (p.className || 'Class').replace(/[^a-zA-Z0-9_-]/g, '_');
+    var safeSub = (p.subject || 'Subject').replace(/[^a-zA-Z0-9_-]/g, '_');
+    var fileName = 'ExamPattern_' + safeCls + '_' + safeSub + '_' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'HHmmss') + '.pdf';
+    blob.setName(fileName);
+
+    var myDriveRoot = DriveApp.getRootFolder();
+    var subFolders = myDriveRoot.getFoldersByName('Examination Pattern PDFs');
+    var pdfFolder = subFolders.hasNext() ? subFolders.next() : myDriveRoot.createFolder('Examination Pattern PDFs');
     try {
       pdfFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     } catch (e2) {}
