@@ -127,11 +127,10 @@ function onExamSelectionChanged() {
       const subSel = document.getElementById('exSubject');
       if (subSel) {
         const prevSub = subSel.value;
-        const sheetSubjects = match.slots.map(s => s.subject);
-        const merged = Array.from(new Set([...sheetSubjects, ...(exData.subjects || [])]));
+        const sheetSubjects = Array.from(new Set(match.slots.map(s => s.subject).filter(Boolean)));
         subSel.innerHTML = '<option value="">Select Subject</option>' +
-          merged.map(s => `<option value="${escapeExHtml(s)}">${escapeExHtml(s)}</option>`).join('');
-        if (prevSub && merged.includes(prevSub)) subSel.value = prevSub;
+          sheetSubjects.map(s => `<option value="${escapeExHtml(s)}">${escapeExHtml(s)}</option>`).join('');
+        if (prevSub && sheetSubjects.includes(prevSub)) subSel.value = prevSub;
       }
     }
   }
