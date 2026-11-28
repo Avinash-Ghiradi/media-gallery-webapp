@@ -1044,10 +1044,10 @@
                 <div style="font-size: 0.96rem; font-weight: 800;">
                   <i class="fas fa-chart-bar"></i> Attendance Summary &mdash; <span id="lcAttSummaryDateLabel">Today</span>
                 </div>
-                <div style="display: flex; align-items: center; gap: 4px; flex-wrap: nowrap; width: 100%; max-width: 360px;">
-                  <input type="date" id="lcAttDate" onchange="loadAttendanceSummary()" style="flex: 1 1 0; min-width: 0; width: auto; padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.35); background: #fff; color: #0f172a; font-size: 0.72rem; height: 28px;">
-                  <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 0.72rem; white-space: nowrap; flex-shrink: 0; height: 28px; line-height: 1; background: #f8fafc;" onclick="setAttendanceDateToday()">Today</button>
-                  <button type="button" class="btn-secondary" style="padding: 4px 8px; font-size: 0.72rem; white-space: nowrap; flex-shrink: 0; height: 28px; line-height: 1; background: #fef3c7; color: #92400e; border-color: #fcd34d;" onclick="toggleClassStrengthsPanel()">
+                <div style="display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; width: 100%; max-width: 380px;">
+                  <input type="date" id="lcAttDate" onchange="loadAttendanceSummary()" style="flex: 1 1 0; min-width: 105px; width: auto; padding: 4px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.35); background: #fff; color: #0f172a; font-size: 0.74rem; height: 30px;">
+                  <button type="button" class="btn-secondary lc-inline-btn" style="padding: 5px 9px; font-size: 0.74rem; white-space: nowrap; height: 30px; line-height: 1; background: #f8fafc;" onclick="setAttendanceDateToday()">Today</button>
+                  <button type="button" class="btn-secondary lc-inline-btn" style="padding: 5px 9px; font-size: 0.74rem; white-space: nowrap; height: 30px; line-height: 1; background: #fef3c7; color: #92400e; border-color: #fcd34d;" onclick="toggleClassStrengthsPanel()">
                     <i class="fas fa-sliders-h"></i> Class Strengths
                   </button>
                 </div>
@@ -1078,12 +1078,12 @@
                 <div id="lcStrengthsPanel" style="display: none; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; padding: 14px; margin-bottom: 16px;">
                   <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
                     <strong style="color: #92400e; font-size: 0.92rem;"><i class="fas fa-users"></i> Set Each Class Strength Once (Auto-used every day)</strong>
-                    <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" onclick="toggleClassStrengthsPanel()">Close</button>
+                    <button type="button" class="btn-secondary lc-inline-btn" style="padding: 4px 10px; font-size: 0.78rem;" onclick="toggleClassStrengthsPanel()">Close</button>
                   </div>
                   <div id="lcStrengthsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 12px;"></div>
                   <div style="display:flex;gap:6px;margin-bottom:12px;align-items:center;flex-wrap:wrap;">
                     <input type="text" id="lcStrengthsNewClassInput" placeholder="Add new class (e.g. 7th Standard)" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;background:#fff;">
-                    <button type="button" class="btn-secondary" style="padding:6px 12px;font-size:0.78rem;white-space:nowrap;" onclick="addStrengthsCustomClass()">
+                    <button type="button" class="btn-secondary lc-inline-btn" style="padding:6px 12px;font-size:0.78rem;white-space:nowrap;" onclick="addStrengthsCustomClass()">
                       <i class="fas fa-plus"></i> Add Class
                     </button>
                   </div>
@@ -1096,7 +1096,7 @@
                 <div id="lcAttEditorBox" style="display: none; background: #f0fdf4; border: 1.5px solid #16a34a; border-radius: 12px; padding: 14px; margin-bottom: 16px;">
                   <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
                     <strong style="color: #14532d; font-size: 1rem;">Update Attendance: <span id="lcAttEditorClassLabel"></span></strong>
-                    <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" onclick="closeAttendanceEditor()">Cancel</button>
+                    <button type="button" class="btn-secondary lc-inline-btn" style="padding: 4px 10px; font-size: 0.78rem;" onclick="closeAttendanceEditor()">Cancel</button>
                   </div>
                   <input type="hidden" id="lcAttClassSelect">
                   <div class="form-row">
@@ -1168,14 +1168,14 @@
                 <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
                   <strong style="font-size:0.84rem;color:#334155;">Apply Timings To (Single or Bulk):</strong>
                   <div style="display:flex;gap:6px;">
-                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:0.74rem;" onclick="toggleAllBellClasses(true)">Select All</button>
-                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:0.74rem;" onclick="toggleAllBellClasses(false)">Clear</button>
+                    <button type="button" class="btn-secondary lc-inline-btn" style="padding:3px 8px;font-size:0.74rem;" onclick="toggleAllBellClasses(true)">Select All</button>
+                    <button type="button" class="btn-secondary lc-inline-btn" style="padding:3px 8px;font-size:0.74rem;" onclick="toggleAllBellClasses(false)">Clear</button>
                   </div>
                 </div>
                 <div id="lcBellClassCheckboxes" style="display:flex;flex-wrap:wrap;gap:6px 10px;"></div>
                 <div style="display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap;">
                   <input type="text" id="lcBellNewClassInput" placeholder="New class name (e.g. 7th Standard)" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
-                  <button type="button" class="btn-secondary" style="padding:6px 12px;font-size:0.78rem;white-space:nowrap;" onclick="addBellCustomClass()">
+                  <button type="button" class="btn-secondary lc-inline-btn" style="padding:6px 12px;font-size:0.78rem;white-space:nowrap;" onclick="addBellCustomClass()">
                     <i class="fas fa-plus"></i> Add Class
                   </button>
                 </div>
