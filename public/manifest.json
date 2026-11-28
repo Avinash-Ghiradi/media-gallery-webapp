@@ -1,7 +1,7 @@
 {
-  "name": "Success Gallery",
-  "short_name": "Success Gallery",
-  "description": "Success Gallery — Digital Media Gallery for Success School Indi",
+  "name": "MySuccess",
+  "short_name": "MySuccess",
+  "description": "MySuccess — Digital School Platform for Success School Indi",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
