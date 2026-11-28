@@ -527,9 +527,27 @@ app.post('/api/live-classes/timings', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/live-classes/attendance', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.getAttendanceSummary(req.session.user, req.query.date || '');
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.post('/api/live-classes/attendance', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.saveAttendance(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/live-classes/strengths', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.saveClassStrengths(req.session.user, req.body || {});
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
