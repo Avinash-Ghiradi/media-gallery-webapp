@@ -1081,6 +1081,12 @@
                     <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" onclick="toggleClassStrengthsPanel()">Close</button>
                   </div>
                   <div id="lcStrengthsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 12px;"></div>
+                  <div style="display:flex;gap:6px;margin-bottom:12px;align-items:center;flex-wrap:wrap;">
+                    <input type="text" id="lcStrengthsNewClassInput" placeholder="Add new class (e.g. 7th Standard)" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;background:#fff;">
+                    <button type="button" class="btn-secondary" style="padding:6px 12px;font-size:0.78rem;white-space:nowrap;" onclick="addStrengthsCustomClass()">
+                      <i class="fas fa-plus"></i> Add Class
+                    </button>
+                  </div>
                   <button type="button" class="btn-primary" id="lcSaveStrengthsBtn" onclick="saveAllClassStrengths()" style="background: #b45309;">
                     <i class="fas fa-save"></i> Save Class Strengths
                   </button>
