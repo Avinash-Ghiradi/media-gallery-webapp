@@ -1514,13 +1514,15 @@ async function saveBrandingUrlToSheet(kind = 'app', directUrl = '') {
 async function getPersistedBrandingUrls() {
   let appLogoUrl = '';
   let photoLogoUrl = '';
+  let logoBg = '';
   if (config.gasWebAppUrl) {
     try {
       const bRes = await callGasBridge('getBrandingFromSheet');
       if (bRes && bRes.status === 'success') {
         appLogoUrl = bRes.appLogoUrl || '';
         photoLogoUrl = bRes.photoLogoUrl || '';
-        if (appLogoUrl && photoLogoUrl) return { appLogoUrl, photoLogoUrl };
+        logoBg = bRes.logoBg || '';
+        if (appLogoUrl && photoLogoUrl) return { appLogoUrl, photoLogoUrl, logoBg };
       }
     } catch (e) {}
   }
@@ -1544,7 +1546,13 @@ async function getPersistedBrandingUrls() {
     } catch (e) {}
   }
 
-  return { appLogoUrl, photoLogoUrl };
+  return { appLogoUrl, photoLogoUrl, logoBg };
+}
+
+async function savePersistedLogoBg(logoBg) {
+  if (!config.gasWebAppUrl) return { status: 'error', message: 'GAS WebApp URL is required.' };
+  const res = await callGasBridge('saveBrandingToSheet', { kind: 'logo_bg', url: String(logoBg || '') });
+  return res || { status: 'error', message: 'Failed to save logo background.' };
 }
 
 async function saveAppLogoToDrive(buffer, kind = 'app') {
@@ -1687,5 +1695,6 @@ module.exports = {
   loadAppLogoFromDrive,
   saveBrandingUrlToSheet,
   getPersistedBrandingUrls,
+  savePersistedLogoBg,
   extractDriveDirectImageUrl
 };
