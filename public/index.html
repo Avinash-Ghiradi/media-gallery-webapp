@@ -1013,48 +1013,94 @@
           </div>
 
           <div id="lcViewAttendance" style="display: none;">
-            <div class="card" style="margin-bottom: 18px;">
-              <div class="card-title"><i class="fas fa-user-check"></i> Mark Class Attendance</div>
-              <div class="form-row">
-                <div class="form-col">
-                  <div class="form-group">
-                    <label for="lcAttDate">Date</label>
-                    <input type="date" id="lcAttDate">
-                  </div>
+            <div class="card" style="padding: 0; overflow: hidden; margin-bottom: 18px;">
+              <div style="background: linear-gradient(135deg, #1b5e3f, #276e4c); color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;">
+                <div style="font-size: 1.08rem; font-weight: 800;">
+                  <i class="fas fa-chart-bar"></i> Attendance Summary &mdash; <span id="lcAttSummaryDateLabel">Today</span>
                 </div>
-                <div class="form-col">
-                  <div class="form-group">
-                    <label for="lcAttClassSelect">Class</label>
-                    <select id="lcAttClassSelect" onchange="prefillAttendanceForClass()"></select>
-                  </div>
-                </div>
-                <div class="form-col">
-                  <div class="form-group">
-                    <label for="lcAttTotal">Total Students</label>
-                    <input type="number" id="lcAttTotal" min="1" placeholder="e.g. 30" oninput="updateAttendanceAbsentPreview()">
-                  </div>
-                </div>
-                <div class="form-col">
-                  <div class="form-group">
-                    <label for="lcAttPresent">Present</label>
-                    <input type="number" id="lcAttPresent" min="0" placeholder="e.g. 28" oninput="updateAttendanceAbsentPreview()">
-                  </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <input type="date" id="lcAttDate" onchange="loadAttendanceSummary()" style="width: auto; padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.35); background: #fff; color: #0f172a; font-size: 0.85rem;">
+                  <button type="button" class="btn-secondary" style="padding: 6px 12px; font-size: 0.82rem; background: #f8fafc;" onclick="setAttendanceDateToday()">Today</button>
+                  <button type="button" class="btn-secondary" style="padding: 6px 12px; font-size: 0.82rem; background: #fef3c7; color: #92400e; border-color: #fcd34d;" onclick="toggleClassStrengthsPanel()">
+                    <i class="fas fa-sliders-h"></i> Class Strengths
+                  </button>
                 </div>
               </div>
-              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-                <div id="lcAttAbsentPreview" style="font-size:0.9rem;font-weight:700;color:#b45309;">Absent: 0</div>
+
+              <div style="padding: 16px;">
+                <!-- 4 KPI Summary Cards -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 18px;">
+                  <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; text-align: center; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
+                    <div id="lcKpiTotal" style="font-size: 1.6rem; font-weight: 800; color: #0f172a;">0</div>
+                    <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; letter-spacing: 0.05em; text-transform: uppercase;">Total Students</div>
+                  </div>
+                  <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; text-align: center; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
+                    <div id="lcKpiPresent" style="font-size: 1.6rem; font-weight: 800; color: #16a34a;">0</div>
+                    <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; letter-spacing: 0.05em; text-transform: uppercase;">Present</div>
+                  </div>
+                  <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; text-align: center; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
+                    <div id="lcKpiAbsent" style="font-size: 1.6rem; font-weight: 800; color: #dc2626;">0</div>
+                    <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; letter-spacing: 0.05em; text-transform: uppercase;">Absent</div>
+                  </div>
+                  <div style="background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 14px; text-align: center; box-shadow: 0 2px 8px rgba(15,23,42,0.04);">
+                    <div id="lcKpiNotMarked" style="font-size: 1.6rem; font-weight: 800; color: #d97706;">0</div>
+                    <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; letter-spacing: 0.05em; text-transform: uppercase;">Not Marked</div>
+                  </div>
+                </div>
+
+                <!-- One-Time Class Strengths Editor -->
+                <div id="lcStrengthsPanel" style="display: none; background: #fffbeb; border: 1px solid #fcd34d; border-radius: 12px; padding: 14px; margin-bottom: 16px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+                    <strong style="color: #92400e; font-size: 0.92rem;"><i class="fas fa-users"></i> Set Each Class Strength Once (Auto-used every day)</strong>
+                    <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" onclick="toggleClassStrengthsPanel()">Close</button>
+                  </div>
+                  <div id="lcStrengthsGrid" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 12px;"></div>
+                  <button type="button" class="btn-primary" id="lcSaveStrengthsBtn" onclick="saveAllClassStrengths()" style="background: #b45309;">
+                    <i class="fas fa-save"></i> Save Class Strengths
+                  </button>
+                </div>
+
+                <!-- Inline Update Present Form -->
+                <div id="lcAttEditorBox" style="display: none; background: #f0fdf4; border: 1.5px solid #16a34a; border-radius: 12px; padding: 14px; margin-bottom: 16px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+                    <strong style="color: #14532d; font-size: 1rem;">Update Attendance: <span id="lcAttEditorClassLabel"></span></strong>
+                    <button type="button" class="btn-secondary" style="padding: 4px 10px; font-size: 0.78rem;" onclick="closeAttendanceEditor()">Cancel</button>
+                  </div>
+                  <input type="hidden" id="lcAttClassSelect">
+                  <div class="form-row">
+                    <div class="form-col">
+                      <div class="form-group">
+                        <label for="lcAttTotal">Total Strength</label>
+                        <input type="number" id="lcAttTotal" min="1" placeholder="Enter total once" oninput="updateAttendanceAbsentPreview()">
+                      </div>
+                    </div>
+                    <div class="form-col">
+                      <div class="form-group">
+                        <label for="lcAttPresent">Present Today</label>
+                        <input type="number" id="lcAttPresent" min="0" placeholder="Enter present count" oninput="updateAttendanceAbsentPreview()">
+                      </div>
+                    </div>
+                    <div class="form-col">
+                      <div class="form-group">
+                        <label>Absent (Auto)</label>
+                        <div id="lcAttAbsentPreview" style="padding: 10px 12px; border-radius: 8px; background: #fee2e2; color: #dc2626; font-weight: 800;">0</div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="form-group">
+                    <label for="lcAttNotes">Notes (optional)</label>
+                    <input type="text" id="lcAttNotes" placeholder="Optional remarks or absent student names">
+                  </div>
+                  <button type="button" class="btn-primary" id="lcSaveAttBtn" onclick="saveClassAttendance()" style="background: #1b5e3f;">
+                    <i class="fas fa-check"></i> Save Present Count
+                  </button>
+                </div>
+
+                <!-- Attendance Summary Table -->
+                <div id="lcAttendanceSummaryTable">
+                  <div class="loading-recent"><div class="spinner"></div><p>Loading attendance summary...</p></div>
+                </div>
               </div>
-              <div class="form-group">
-                <label for="lcAttNotes">Notes / Absent Student Names (optional)</label>
-                <input type="text" id="lcAttNotes" placeholder="Optional remarks or absent student names">
-              </div>
-              <button type="button" class="btn-primary" id="lcSaveAttBtn" onclick="saveClassAttendance()" style="background:#1b5e3f;">
-                <i class="fas fa-save"></i> Save Attendance
-              </button>
-            </div>
-            <div class="card">
-              <div class="card-title"><i class="fas fa-clipboard-list"></i> Today's Attendance Summary</div>
-              <div id="lcAttendanceSummaryTable"></div>
             </div>
           </div>
 
