@@ -73,7 +73,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -1848,18 +1848,28 @@ async function deleteSubstitution(sessionUser, subId) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to delete substitution.' };
 }
 
+function normalizeExamClass(cls) {
+  return String(cls || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\s+[A-Z]$/i, '')
+    .trim();
+}
+
 async function getExaminationData(sessionUser) {
   const profile = await resolveTeacherProfile(sessionUser);
   let examTimetable = [];
   let examPatterns = [];
+  let examQuestionPapers = [];
   let timetableRows = [];
   let classStrengths = {};
 
   if (config.gasWebAppUrl) {
     const gasBundle = await callGasBridge('getHomeworkBundle');
     if (gasBundle && gasBundle.status === 'success') {
-      examTimetable = gasBundle.examTimetable || [];
-      examPatterns = gasBundle.examPatterns || [];
+      examTimetable = (gasBundle.examTimetable || []).map(e => ({ ...e, className: normalizeExamClass(e.className) }));
+      examPatterns = (gasBundle.examPatterns || []).map(p => ({ ...p, className: normalizeExamClass(p.className) }));
+      examQuestionPapers = (gasBundle.examQuestionPapers || []).map(q => ({ ...q, className: normalizeExamClass(q.className) }));
       timetableRows = gasBundle.timetable || [];
       classStrengths = gasBundle.classStrengths || {};
     }
@@ -1873,8 +1883,8 @@ async function getExaminationData(sessionUser) {
     ? sheetExamNames
     : ['Formative Assessment 1', 'Formative Assessment 2', 'Summative Assessment 1', 'Summative Assessment 2'];
 
-  const strengthClasses = uniqueList(Object.keys(classStrengths || {}));
-  const classes = strengthClasses.length > 0 ? strengthClasses : uniqueList(DEFAULT_CLASSES);
+  const strengthClasses = uniqueList(Object.keys(classStrengths || {}).map(normalizeExamClass));
+  const classes = strengthClasses.length > 0 ? strengthClasses : uniqueList(DEFAULT_CLASSES.map(normalizeExamClass));
 
   const subjectsSet = [];
   examTimetable.forEach(e => (e.slots || []).forEach(s => {
@@ -1903,7 +1913,7 @@ async function getExaminationData(sessionUser) {
     const tSubjects = [];
     const tSubjectsByClass = {};
     timetableRows.forEach(row => {
-      const rowCls = String(row.className || '').replace(/\s+/g, ' ').trim();
+      const rowCls = normalizeExamClass(row.className);
       const matchedCls = classes.find(c => c.toLowerCase() === rowCls.toLowerCase()) || rowCls;
       if (strengthClasses.length > 0 && !classes.some(c => c.toLowerCase() === matchedCls.toLowerCase())) {
         return;
@@ -1938,24 +1948,27 @@ async function getExaminationData(sessionUser) {
   let visibleClasses = classes;
   let visibleExamPatterns = examPatterns;
   let visibleExamTimetable = examTimetable;
+  let visibleExamQuestionPapers = examQuestionPapers;
   let visibleTeachers = teachers;
+  const normalizedCtClasses = uniqueList((profile.classTeacherOf || []).map(normalizeExamClass));
 
   if (!profile.isAdmin) {
     const myAssign = (profile.teacherName && teacherAssignments[profile.teacherName]) || { classes: [], subjects: [], subjectsByClass: {} };
-    const ctSet = new Set((profile.classTeacherOf || []).map(c => c.toLowerCase()));
+    const ctSet = new Set(normalizedCtClasses.map(c => c.toLowerCase()));
     const allowedClsSet = new Set([
       ...ctSet,
-      ...(myAssign.classes || []).map(c => c.toLowerCase()),
-      ...(profile.assignedClasses || []).map(c => c.toLowerCase())
+      ...(myAssign.classes || []).map(c => normalizeExamClass(c).toLowerCase()),
+      ...(profile.assignedClasses || []).map(c => normalizeExamClass(c).toLowerCase())
     ]);
 
     visibleClasses = classes.filter(c => allowedClsSet.has(c.toLowerCase()));
     if (visibleClasses.length === 0 && ctSet.size > 0) {
-      visibleClasses = uniqueList(profile.classTeacherOf);
+      visibleClasses = normalizedCtClasses;
     }
 
     const teachesSubjectInClass = (cls, sub) => {
-      const clsKey = Object.keys(myAssign.subjectsByClass || {}).find(k => k.toLowerCase() === String(cls || '').toLowerCase());
+      const normCls = normalizeExamClass(cls);
+      const clsKey = Object.keys(myAssign.subjectsByClass || {}).find(k => normalizeExamClass(k).toLowerCase() === normCls.toLowerCase());
       if (clsKey) {
         return (myAssign.subjectsByClass[clsKey] || []).some(s => s.toLowerCase() === String(sub || '').toLowerCase());
       }
@@ -1963,16 +1976,22 @@ async function getExaminationData(sessionUser) {
     };
 
     visibleExamPatterns = examPatterns.filter(p => {
-      const clsLower = String(p.className || '').toLowerCase();
+      const clsLower = normalizeExamClass(p.className).toLowerCase();
       if (ctSet.has(clsLower)) return true;
       if (profile.teacherName && teachersMatch(p.teacher, profile.teacherName)) return true;
       return allowedClsSet.has(clsLower) && teachesSubjectInClass(p.className, p.subject);
     });
 
+    visibleExamQuestionPapers = examQuestionPapers.filter(qp => {
+      const clsLower = normalizeExamClass(qp.className).toLowerCase();
+      if (ctSet.has(clsLower)) return true;
+      return allowedClsSet.has(clsLower) && teachesSubjectInClass(qp.className, qp.subject);
+    });
+
     visibleExamTimetable = examTimetable
-      .filter(t => allowedClsSet.has(String(t.className || '').toLowerCase()))
+      .filter(t => allowedClsSet.has(normalizeExamClass(t.className).toLowerCase()))
       .map(t => {
-        if (ctSet.has(String(t.className || '').toLowerCase())) return t;
+        if (ctSet.has(normalizeExamClass(t.className).toLowerCase())) return t;
         const filteredSlots = (t.slots || []).filter(s => teachesSubjectInClass(t.className, s.subject));
         return { ...t, slots: filteredSlots };
       })
@@ -1986,22 +2005,23 @@ async function getExaminationData(sessionUser) {
     teacherName: profile.teacherName,
     isAdmin: !!profile.isAdmin,
     isClassTeacher: !!profile.isClassTeacher,
-    classTeacherOf: profile.classTeacherOf || [],
-    assignedClasses: profile.assignedClasses || [],
+    classTeacherOf: normalizedCtClasses,
+    assignedClasses: uniqueList((profile.assignedClasses || []).map(normalizeExamClass)),
     examNames,
     classes: visibleClasses,
     subjects,
     teachers: visibleTeachers,
     teacherAssignments,
     examTimetable: visibleExamTimetable,
-    examPatterns: visibleExamPatterns
+    examPatterns: visibleExamPatterns,
+    examQuestionPapers: visibleExamQuestionPapers
   };
 }
 
 async function saveExamPattern(sessionUser, payload) {
   const profile = await resolveTeacherProfile(sessionUser);
   const examName = (payload.examName || '').trim();
-  const className = (payload.className || '').trim();
+  const className = normalizeExamClass(payload.className || '');
   const subject = (payload.subject || '').trim();
   const maxMarks = Number(payload.maxMarks || 0);
 
@@ -2078,20 +2098,21 @@ async function getConsolidatedExamination(sessionUser, query = {}) {
     }
   }
 
-  const className = (query.className || (profile.classTeacherOf && profile.classTeacherOf[0]) || '').trim();
-  if (!profile.isAdmin && className && !(profile.classTeacherOf || []).some(c => c.toLowerCase() === className.toLowerCase())) {
+  const className = normalizeExamClass(query.className || (profile.classTeacherOf && profile.classTeacherOf[0]) || '');
+  const normCtList = (profile.classTeacherOf || []).map(c => normalizeExamClass(c).toLowerCase());
+  if (!profile.isAdmin && className && !normCtList.includes(className.toLowerCase())) {
     return { status: 'error', message: 'You can only view consolidated examination for your assigned class.' };
   }
 
   const examName = (query.examName || '').trim();
   const submitted = examPatterns.filter(p =>
     (!examName || p.examName.toLowerCase() === examName.toLowerCase()) &&
-    (!className || p.className.toLowerCase() === className.toLowerCase())
+    (!className || normalizeExamClass(p.className).toLowerCase() === className.toLowerCase())
   );
 
   const ttMatch = examTimetable.find(t =>
     (!examName || t.examName.toLowerCase() === examName.toLowerCase()) &&
-    (!className || t.className.toLowerCase() === className.toLowerCase())
+    (!className || normalizeExamClass(t.className).toLowerCase() === className.toLowerCase())
   );
   const expectedSubjects = ttMatch ? (ttMatch.slots || []).map(s => s.subject) : [];
   const submittedSubjectsSet = new Set(submitted.map(s => String(s.subject || '').toLowerCase()));
@@ -2162,6 +2183,43 @@ async function generateConsolidatedExamPdf(sessionUser, payload) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to generate consolidated PDF.' };
 }
 
+async function uploadExamQuestionPaper(sessionUser, payload) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const examName = (payload.examName || '').trim();
+  const className = normalizeExamClass(payload.className || '');
+  const subject = (payload.subject || '').trim();
+  const examDate = normalizeDateStr(payload.examDate || todayIso());
+  const fileName = (payload.fileName || '').trim();
+  const base64Data = payload.base64Data || '';
+
+  if (!examName || !className || !subject || !base64Data) {
+    return { status: 'error', message: 'Exam Name, Class, Subject, and PDF file are required.' };
+  }
+  if (fileName && !fileName.toLowerCase().endsWith('.pdf')) {
+    return { status: 'error', message: 'Only PDF files are allowed for Question Papers.' };
+  }
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'GAS WebApp URL is required.' };
+  }
+
+  const gasRes = await callGasBridge('uploadExamPaperPdf', {
+    examName,
+    className,
+    subject,
+    examDate,
+    fileName: fileName || `${className}_${subject}.pdf`,
+    contentType: 'application/pdf',
+    base64Data,
+    uploadedBy: profile.teacherName,
+    updatedAt: nowIstString()
+  });
+
+  if (gasRes && gasRes.status === 'success') {
+    return gasRes;
+  }
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to upload question paper PDF.' };
+}
+
 module.exports = {
   ensureHomeworkSheets,
   resolveTeacherProfile,
@@ -2187,5 +2245,6 @@ module.exports = {
   deleteExamPattern,
   generateExamPatternPdf,
   getConsolidatedExamination,
-  generateConsolidatedExamPdf
+  generateConsolidatedExamPdf,
+  uploadExamQuestionPaper
 };
