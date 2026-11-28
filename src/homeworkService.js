@@ -73,7 +73,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -1259,6 +1259,7 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
   let timetableRows = [];
   let bellTimingsRows = [];
   let attendanceRows = [];
+  let substitutionsRows = [];
   let source = 'fallback';
   if (config.gasWebAppUrl) {
     const gasBundle = await callGasBridge('getHomeworkBundle');
@@ -1267,6 +1268,7 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
       timetableRows = gasBundle.timetable || [];
       bellTimingsRows = gasBundle.bellTimings || [];
       attendanceRows = (gasBundle.attendance || []).map(a => ({ ...a, date: normalizeDateStr(a.date) }));
+      substitutionsRows = (gasBundle.substitutions || []).map(s => ({ ...s, date: normalizeDateStr(s.date) }));
     }
   }
 
@@ -1361,6 +1363,33 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
   });
   myPeriods.sort((a, b) => a.period - b.period);
 
+  const mySubstitutions = [];
+  if (teacherNorm) {
+    substitutionsRows
+      .filter(s => s.date === todayDate && s.substituteTeacher && (
+        normalizeName(s.substituteTeacher) === teacherNorm ||
+        normalizeName(s.substituteTeacher).includes(teacherNorm) ||
+        teacherNorm.includes(normalizeName(s.substituteTeacher))
+      ))
+      .forEach(s => {
+        const clsObj = classesTimetable.find(c => c.className.toLowerCase() === String(s.className || '').toLowerCase());
+        const sched = (clsObj && clsObj.bellSchedule) || defaultSchedule;
+        const bell = sched.find(b => b.type === 'period' && b.period === Number(s.period));
+        mySubstitutions.push({
+          subId: s.subId,
+          date: s.date,
+          className: s.className,
+          period: Number(s.period),
+          subject: s.subject,
+          absentTeacher: s.absentTeacher,
+          substituteTeacher: s.substituteTeacher,
+          time: bell ? `${bell.start} - ${bell.end}` : `Period ${s.period}`,
+          isLiveNow: !!(clsObj && clsObj.dayState === 'live' && clsObj.currentSlot && clsObj.currentSlot.period === Number(s.period))
+        });
+      });
+    mySubstitutions.sort((a, b) => a.period - b.period);
+  }
+
   return {
     status: 'success',
     source,
@@ -1373,7 +1402,9 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
     bellSchedule: defaultSchedule,
     classesTimetable,
     myPeriods,
+    mySubstitutions,
     teacherName: profile.teacherName,
+    isAdmin: !!profile.isAdmin,
     canEditTimings: !!(profile.isAdmin || profile.isClassTeacher)
   };
 }
@@ -1507,6 +1538,9 @@ async function getAttendanceSummary(sessionUser, dateStr) {
 }
 
 async function saveClassStrengths(sessionUser, payload) {
+  if (String(payload.authCode || '').trim() !== 'Principal@123') {
+    return { status: 'error', message: 'Invalid Principal code. Class strengths are locked.' };
+  }
   const strengths = Array.isArray(payload.strengths) ? payload.strengths : [];
   if (strengths.length === 0) {
     return { status: 'error', message: 'No class strengths provided.' };
@@ -1519,6 +1553,258 @@ async function saveClassStrengths(sessionUser, payload) {
     return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save class strengths.' };
   }
   return { status: 'error', message: 'GAS WebApp URL is required to save class strengths.' };
+}
+
+function getDayNameFromDate(dateStr) {
+  const iso = normalizeDateStr(dateStr || todayIso());
+  const parts = iso.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(isNaN)) return getIstDayAndMinutes().dayName;
+  const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2], 12, 0, 0));
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  return days[d.getUTCDay()];
+}
+
+function formatSubstitutionWhatsAppText(dateStr, entries, pdfUrl) {
+  const dayName = getDayNameFromDate(dateStr);
+  const friendly = formatDateFriendly(dateStr);
+  const lines = [
+    '*SUCCESS SCHOOL INDI*',
+    '_Education for Excellence_',
+    '▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬',
+    '*🔄 Substitution List*',
+    `*📅 ${dayName}, ${friendly}*`,
+    '▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬',
+    ''
+  ];
+
+  const sorted = [...(entries || [])].sort((a, b) => Number(a.period) - Number(b.period));
+  sorted.forEach((item, idx) => {
+    lines.push(`*${idx + 1}. 🏫 ${item.className} — Period ${item.period}*`);
+    lines.push(`   📘 Subject: ${item.subject || 'General'}`);
+    lines.push(`   👤 In place of: ${item.absentTeacher}`);
+    lines.push(`   🔄 Substitute: *${item.substituteTeacher}*`);
+    lines.push('');
+  });
+
+  lines.push('▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬');
+  lines.push('#Bhyavanti Nagar, Indi, Karnataka');
+  lines.push('📞 +91 99648 82070');
+  lines.push('▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬');
+  if (pdfUrl) {
+    lines.push('');
+    lines.push(`📎 *Signature Sheet PDF:* ${pdfUrl}`);
+  }
+  return lines.join('\n');
+}
+
+function computeTimetableSubstitutionState(timetableRows, bellTimingsRows, substitutionsRows, targetDate) {
+  const dayName = getDayNameFromDate(targetDate);
+  const isSaturday = dayName.toLowerCase().includes('saturday');
+  const defaultSchedule = isSaturday ? BELL_SCHEDULE_SATURDAY : BELL_SCHEDULE_WEEKDAY;
+  const dayType = isSaturday ? 'Saturday' : 'Weekday';
+
+  const dayRows = timetableRows.filter(t => String(t.day || '').toLowerCase().includes(dayName.toLowerCase()));
+  const allTeachersSet = new Set();
+  timetableRows.forEach(row => {
+    (row.periods || []).forEach(p => {
+      const t = String((typeof p === 'object' ? p.teacher : '') || '').trim();
+      if (t.length > 2) allTeachersSet.add(t);
+    });
+  });
+  const teachers = Array.from(allTeachersSet).sort((a, b) => a.localeCompare(b));
+
+  const busyByPeriod = {};
+  const teacherPeriods = {};
+  const maxPeriod = isSaturday ? 6 : 8;
+  for (let p = 1; p <= maxPeriod; p++) busyByPeriod[p] = new Set();
+
+  dayRows.forEach(row => {
+    const customBell = bellTimingsRows.find(
+      b => b.className.toLowerCase() === row.className.toLowerCase() && b.dayType.toLowerCase() === dayType.toLowerCase()
+    );
+    const sched = (customBell && Array.isArray(customBell.slots) && customBell.slots.length > 0) ? customBell.slots : defaultSchedule;
+
+    (row.periods || []).forEach((p, idx) => {
+      const periodNum = typeof p === 'object' ? Number(p.period || idx + 1) : (idx + 1);
+      const subject = typeof p === 'object' ? String(p.subject || '').trim() : String(p || '').trim();
+      const teacher = typeof p === 'object' ? String(p.teacher || '').trim() : '';
+      if (!teacher || teacher.length <= 2) return;
+
+      if (!busyByPeriod[periodNum]) busyByPeriod[periodNum] = new Set();
+      busyByPeriod[periodNum].add(normalizeName(teacher));
+
+      if (!teacherPeriods[teacher]) teacherPeriods[teacher] = [];
+      const bell = sched.find(s => s.type === 'period' && s.period === periodNum);
+      teacherPeriods[teacher].push({
+        className: row.className,
+        period: periodNum,
+        subject,
+        time: bell ? `${bell.start} - ${bell.end}` : `Period ${periodNum}`
+      });
+    });
+  });
+
+  Object.keys(teacherPeriods).forEach(t => {
+    teacherPeriods[t].sort((a, b) => a.period - b.period);
+  });
+
+  const savedSubstitutions = (substitutionsRows || [])
+    .filter(s => normalizeDateStr(s.date) === targetDate)
+    .sort((a, b) => Number(a.period) - Number(b.period));
+
+  const subAssignedByPeriod = {};
+  savedSubstitutions.forEach(s => {
+    const p = Number(s.period);
+    if (!subAssignedByPeriod[p]) subAssignedByPeriod[p] = new Set();
+    if (s.substituteTeacher) subAssignedByPeriod[p].add(normalizeName(s.substituteTeacher));
+  });
+
+  const freeTeachersByPeriod = {};
+  for (let p = 1; p <= maxPeriod; p++) {
+    const busy = busyByPeriod[p] || new Set();
+    const subBusy = subAssignedByPeriod[p] || new Set();
+    freeTeachersByPeriod[p] = teachers.filter(t => {
+      const norm = normalizeName(t);
+      return !busy.has(norm) && !subBusy.has(norm);
+    });
+  }
+
+  return {
+    dayName,
+    teachers,
+    teacherPeriods,
+    freeTeachersByPeriod,
+    savedSubstitutions,
+    busyByPeriod
+  };
+}
+
+async function getSubstitutionBoard(sessionUser, dateStr) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  if (!profile.isAdmin) {
+    return { status: 'error', message: 'Only Principal / Admin can manage substitutions.' };
+  }
+  const targetDate = normalizeDateStr(dateStr || todayIso());
+  let timetableRows = [];
+  let bellTimingsRows = [];
+  let substitutionsRows = [];
+
+  if (config.gasWebAppUrl) {
+    const gasBundle = await callGasBridge('getHomeworkBundle');
+    if (gasBundle && gasBundle.status === 'success') {
+      timetableRows = gasBundle.timetable || [];
+      bellTimingsRows = gasBundle.bellTimings || [];
+      substitutionsRows = gasBundle.substitutions || [];
+    }
+  }
+
+  const state = computeTimetableSubstitutionState(timetableRows, bellTimingsRows, substitutionsRows, targetDate);
+  const whatsappText = state.savedSubstitutions.length > 0
+    ? formatSubstitutionWhatsAppText(targetDate, state.savedSubstitutions, '')
+    : '';
+
+  return {
+    status: 'success',
+    date: targetDate,
+    friendlyDate: formatDateFriendly(targetDate),
+    dayName: state.dayName,
+    teachers: state.teachers,
+    teacherPeriods: state.teacherPeriods,
+    freeTeachersByPeriod: state.freeTeachersByPeriod,
+    savedSubstitutions: state.savedSubstitutions,
+    whatsappText
+  };
+}
+
+async function saveSubstitutions(sessionUser, payload) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  if (!profile.isAdmin) {
+    return { status: 'error', message: 'Only Principal / Admin can assign substitutions.' };
+  }
+  const targetDate = normalizeDateStr(payload.date || todayIso());
+  const entries = Array.isArray(payload.entries) ? payload.entries : [];
+  if (entries.length === 0) {
+    return { status: 'error', message: 'Select at least one substitute teacher to save.' };
+  }
+
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'GAS WebApp URL is required to save substitutions.' };
+  }
+
+  const gasBundle = await callGasBridge('getHomeworkBundle');
+  const timetableRows = (gasBundle && gasBundle.timetable) || [];
+  const bellTimingsRows = (gasBundle && gasBundle.bellTimings) || [];
+  const substitutionsRows = (gasBundle && gasBundle.substitutions) || [];
+  const state = computeTimetableSubstitutionState(timetableRows, bellTimingsRows, substitutionsRows, targetDate);
+
+  for (const e of entries) {
+    const p = Number(e.period);
+    const subNorm = normalizeName(e.substituteTeacher);
+    const absNorm = normalizeName(e.absentTeacher);
+    if (!e.className || !p || !e.absentTeacher || !e.substituteTeacher) {
+      return { status: 'error', message: 'Each substitution needs class, period, absent teacher, and substitute teacher.' };
+    }
+    if (subNorm === absNorm) {
+      return { status: 'error', message: `${e.substituteTeacher} cannot substitute for themselves.` };
+    }
+    if (state.busyByPeriod[p] && state.busyByPeriod[p].has(subNorm)) {
+      return { status: 'error', message: `${e.substituteTeacher} already has a regular class in Period ${p} on ${state.dayName}.` };
+    }
+  }
+
+  const gasRes = await callGasBridge('saveSubstitutions', {
+    date: targetDate,
+    entries,
+    assignedBy: profile.teacherName,
+    updatedAt: nowIstString()
+  });
+
+  if (!gasRes || gasRes.status !== 'success') {
+    return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save substitutions.' };
+  }
+
+  const allDateSubs = Array.isArray(gasRes.savedSubstitutions) ? gasRes.savedSubstitutions : entries;
+  let pdfUrl = '';
+  try {
+    const pdfRes = await callGasBridge('generateSubstitutionPdf', {
+      date: targetDate,
+      friendlyDate: formatDateFriendly(targetDate),
+      dayName: state.dayName,
+      entries: allDateSubs
+    });
+    if (pdfRes && pdfRes.status === 'success' && pdfRes.pdfUrl) {
+      pdfUrl = pdfRes.pdfUrl;
+    }
+  } catch (err) {
+    console.warn('[Substitution] PDF generation failed:', err.message);
+  }
+
+  const whatsappText = formatSubstitutionWhatsAppText(targetDate, allDateSubs, pdfUrl);
+  return {
+    status: 'success',
+    message: gasRes.message || 'Substitutions saved.',
+    savedSubstitutions: allDateSubs,
+    pdfUrl,
+    whatsappText
+  };
+}
+
+async function deleteSubstitution(sessionUser, subId) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  if (!profile.isAdmin) {
+    return { status: 'error', message: 'Only Principal / Admin can delete substitutions.' };
+  }
+  if (!subId) {
+    return { status: 'error', message: 'Substitution ID is required.' };
+  }
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'GAS WebApp URL is required.' };
+  }
+  const gasRes = await callGasBridge('deleteSubstitution', { subId });
+  if (gasRes && gasRes.status === 'success') {
+    return gasRes;
+  }
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to delete substitution.' };
 }
 
 module.exports = {
@@ -1537,5 +1823,8 @@ module.exports = {
   saveBellTimings,
   saveAttendance,
   getAttendanceSummary,
-  saveClassStrengths
+  saveClassStrengths,
+  getSubstitutionBoard,
+  saveSubstitutions,
+  deleteSubstitution
 };
