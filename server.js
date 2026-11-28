@@ -581,6 +581,42 @@ app.delete('/api/live-classes/substitutions/:id', auth.requireAuth, async (req, 
   }
 });
 
+app.get('/api/examination', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.getExaminationData(req.session.user);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/examination/pattern', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.saveExamPattern(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.delete('/api/examination/pattern/:id', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.deleteExamPattern(req.session.user, req.params.id);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/examination/pdf', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.generateExamPatternPdf(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 /* ==========================================================================
    MANAGE & DELETE ROUTES (Protected)
    ========================================================================== */
