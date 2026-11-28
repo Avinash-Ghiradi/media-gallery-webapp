@@ -125,7 +125,7 @@
       </div>
     </header>
 
-    <!-- Top Section Switcher: Gallery vs Homework -->
+    <!-- Top Section Switcher: Gallery vs Homework vs Live Classes -->
     <div class="section-switcher" role="tablist" aria-label="App Sections">
       <button type="button" id="sectionBtnGallery" class="section-switch-btn active" onclick="switchAppSection('gallery')">
         <i class="fas fa-images"></i>
@@ -134,6 +134,10 @@
       <button type="button" id="sectionBtnHomework" class="section-switch-btn" onclick="switchAppSection('homework')">
         <i class="fas fa-book-open"></i>
         <span>Homework</span>
+      </button>
+      <button type="button" id="sectionBtnLiveClasses" class="section-switch-btn" onclick="switchAppSection('liveClasses')">
+        <i class="fas fa-chalkboard"></i>
+        <span>Live Classes</span>
       </button>
     </div>
 
@@ -941,6 +945,70 @@
           </div>
         </div>
       </div>
+
+      <!-- Live Classes Tab -->
+      <div id="liveClassesTab" class="tab-content">
+        <div class="content">
+          <div class="lc-banner">
+            <div>
+              <div class="lc-banner-title"><i class="fas fa-broadcast-tower"></i> Live Class Periods</div>
+              <div class="lc-banner-sub" id="lcBannerDayTime">Loading IST clock...</div>
+            </div>
+            <div class="lc-banner-actions">
+              <select id="lcDaySelect" onchange="loadLiveClasses()" class="lc-day-select">
+                <option value="">Today (Live)</option>
+                <option value="Monday">Monday</option>
+                <option value="Tuesday">Tuesday</option>
+                <option value="Wednesday">Wednesday</option>
+                <option value="Thursday">Thursday</option>
+                <option value="Friday">Friday</option>
+                <option value="Saturday">Saturday</option>
+              </select>
+              <button type="button" class="lc-pill-btn active" id="lcBtnLive" onclick="switchLiveClassesView('live')">
+                <i class="fas fa-tv"></i> Live View
+              </button>
+              <button type="button" class="lc-pill-btn" id="lcBtnMyPeriods" onclick="switchLiveClassesView('myPeriods')">
+                <i class="fas fa-user-clock"></i> My Periods
+              </button>
+              <button type="button" class="lc-pill-btn" id="lcBtnBell" onclick="switchLiveClassesView('bell')">
+                <i class="fas fa-bell"></i> Bell
+              </button>
+            </div>
+          </div>
+
+          <div id="lcViewLive">
+            <div id="lcCarouselCard" class="lc-carousel-card">
+              <div class="loading-recent"><div class="spinner"></div><p>Loading live timetable...</p></div>
+            </div>
+            <div class="lc-carousel-nav">
+              <button type="button" class="lc-arrow-btn" onclick="prevLiveClassCard()" aria-label="Previous Class">
+                <i class="fas fa-chevron-left"></i>
+              </button>
+              <div id="lcCarouselDots" class="lc-dots"></div>
+              <button type="button" class="lc-arrow-btn" onclick="nextLiveClassCard()" aria-label="Next Class">
+                <i class="fas fa-chevron-right"></i>
+              </button>
+            </div>
+            <div id="lcBottomTicker" class="lc-bottom-ticker"></div>
+          </div>
+
+          <div id="lcViewMyPeriods" style="display: none;">
+            <div class="card">
+              <div class="card-title"><i class="fas fa-user-clock"></i> My Periods (<span id="lcMyPeriodsDayLabel">Today</span>)</div>
+              <div id="lcMyPeriodsList">
+                <p style="color: #64748b;">Loading your periods...</p>
+              </div>
+            </div>
+          </div>
+
+          <div id="lcViewBell" style="display: none;">
+            <div class="card">
+              <div class="card-title"><i class="fas fa-bell"></i> Daily Bell Schedule (<span id="lcBellDayLabel">Today</span>)</div>
+              <div id="lcBellScheduleList"></div>
+            </div>
+          </div>
+        </div>
+      </div>
     </main>
   </div>
 
@@ -1131,5 +1199,6 @@
 
   <script src="/js/app.js"></script>
   <script src="/js/homework.js"></script>
+  <script src="/js/liveClasses.js"></script>
 </body>
 </html>
