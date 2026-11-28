@@ -117,6 +117,10 @@ function doPost(e) {
       res = uploadHomeworkFileToDrive(contents);
     } else if (action === 'markHomeworkSent') {
       res = markHomeworkSentInSheet(contents);
+    } else if (action === 'saveBellTimings') {
+      res = saveBellTimingsInSheet(contents);
+    } else if (action === 'saveAttendance') {
+      res = saveAttendanceInSheet(contents);
     } else if (action === 'authenticateUser') {
       res = authenticateUser(contents.password);
     } else {
@@ -1905,7 +1909,27 @@ function ensureHomeworkSheetsGAS() {
   sentSheet.getRange('A:A').setNumberFormat('@');
   sentSheet.getRange('D:D').setNumberFormat('@');
 
-  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet };
+  var bellSheet = ss.getSheetByName('BellTimings');
+  if (!bellSheet) {
+    bellSheet = ss.insertSheet('BellTimings');
+  }
+  if (bellSheet.getLastRow() === 0) {
+    bellSheet.getRange(1, 1, 1, 3).setValues([['Class', 'DayType', 'SlotsJSON']]);
+  }
+
+  var attSheet = ss.getSheetByName('Attendance');
+  if (!attSheet) {
+    attSheet = ss.insertSheet('Attendance');
+  }
+  if (attSheet.getLastRow() === 0) {
+    attSheet.getRange(1, 1, 1, 8).setValues([
+      ['Date', 'Class', 'TotalStudents', 'Present', 'Absent', 'MarkedBy', 'MarkedAt', 'Notes']
+    ]);
+  }
+  attSheet.getRange('A:A').setNumberFormat('@');
+  attSheet.getRange('G:G').setNumberFormat('@');
+
+  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet };
 }
 
 function getHomeworkBundle() {
@@ -2014,6 +2038,39 @@ function getHomeworkBundle() {
       });
     }
 
+    var bellData = sheetsObj.bellSheet.getDataRange().getValues();
+    var bellTimings = [];
+    for (var b = 1; b < bellData.length; b++) {
+      var br = bellData[b];
+      if (!br[0] || !br[2]) continue;
+      try {
+        bellTimings.push({
+          className: br[0].toString().trim(),
+          dayType: br[1] ? br[1].toString().trim() : 'Weekday',
+          slots: JSON.parse(br[2].toString())
+        });
+      } catch (parseErr) {}
+    }
+
+    var attData = sheetsObj.attSheet.getDataRange().getValues();
+    var attendance = [];
+    for (var a = 1; a < attData.length; a++) {
+      var ar = attData[a];
+      if (!ar[0] && !ar[1]) continue;
+      attendance.push({
+        date: formatHwDateValue(ar[0]),
+        className: ar[1] ? ar[1].toString().trim() : '',
+        totalStudents: ar[2] ? Number(ar[2]) : 0,
+        present: ar[3] ? Number(ar[3]) : 0,
+        absent: ar[4] ? Number(ar[4]) : 0,
+        markedBy: ar[5] ? ar[5].toString().trim() : '',
+        markedAt: (Object.prototype.toString.call(ar[6]) === '[object Date]' && !isNaN(ar[6].getTime()))
+          ? Utilities.formatDate(ar[6], 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss')
+          : (ar[6] ? ar[6].toString().trim() : ''),
+        notes: ar[7] ? ar[7].toString().trim() : ''
+      });
+    }
+
     return {
       status: 'success',
       source: 'google-sheet',
@@ -2021,7 +2078,9 @@ function getHomeworkBundle() {
       groups: groups,
       homework: homework,
       timetable: timetable,
-      sentLogs: sentLogs
+      sentLogs: sentLogs,
+      bellTimings: bellTimings,
+      attendance: attendance
     };
   } catch (err) {
     return { status: 'error', message: err.message };
@@ -2337,6 +2396,79 @@ function markHomeworkSentInSheet(payload) {
     }
     sentSheet.appendRow([targetDate, targetClass, classTeacher, sentAt, subjectsCount, pdfUrl]);
     return { status: 'success', sentAt: sentAt };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function saveBellTimingsInSheet(payload) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var bellSheet = sheetsObj.bellSheet;
+    var classes = payload.classes || [];
+    var dayType = (payload.dayType || 'Weekday').toString().trim();
+    var slotsJson = JSON.stringify(payload.slots || []);
+
+    if (!classes.length) {
+      return { status: 'error', message: 'Select at least one class.' };
+    }
+
+    var data = bellSheet.getDataRange().getValues();
+    var rows = [];
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (!r[0]) continue;
+      var c = r[0].toString().trim();
+      var dt = r[1] ? r[1].toString().trim() : 'Weekday';
+      var isTarget = false;
+      for (var k = 0; k < classes.length; k++) {
+        if (c.toLowerCase() === classes[k].toString().trim().toLowerCase() && dt.toLowerCase() === dayType.toLowerCase()) {
+          isTarget = true;
+          break;
+        }
+      }
+      if (!isTarget) {
+        rows.push([c, dt, r[2] ? r[2].toString() : '[]']);
+      }
+    }
+
+    for (var j = 0; j < classes.length; j++) {
+      rows.push([classes[j].toString().trim(), dayType, slotsJson]);
+    }
+
+    bellSheet.clearContents();
+    var allRows = [['Class', 'DayType', 'SlotsJSON']].concat(rows);
+    bellSheet.getRange(1, 1, allRows.length, 3).setValues(allRows);
+    return { status: 'success', message: 'Period timings saved for ' + classes.length + ' class(es).' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function saveAttendanceInSheet(payload) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var attSheet = sheetsObj.attSheet;
+    var targetDate = formatHwDateValue(payload.date);
+    var targetClass = (payload.className || '').toString().trim();
+    var totalStudents = Number(payload.totalStudents || 0);
+    var present = Number(payload.present || 0);
+    var absent = Number(payload.absent || 0);
+    var markedBy = (payload.markedBy || '').toString().trim();
+    var markedAt = (payload.markedAt || Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss') + ' IST').toString();
+    var notes = (payload.notes || '').toString().trim();
+
+    var data = attSheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      var d = formatHwDateValue(data[i][0]);
+      var c = data[i][1] ? data[i][1].toString().trim() : '';
+      if (d === targetDate && c.toLowerCase() === targetClass.toLowerCase()) {
+        attSheet.getRange(i + 1, 1, 1, 8).setValues([[targetDate, targetClass, totalStudents, present, absent, markedBy, markedAt, notes]]);
+        return { status: 'success', markedAt: markedAt, message: 'Attendance updated for ' + targetClass + '.' };
+      }
+    }
+    attSheet.appendRow([targetDate, targetClass, totalStudents, present, absent, markedBy, markedAt, notes]);
+    return { status: 'success', markedAt: markedAt, message: 'Attendance marked for ' + targetClass + '.' };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
