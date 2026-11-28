@@ -617,6 +617,27 @@ app.post('/api/examination/pdf', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/examination/consolidated', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.getConsolidatedExamination(req.session.user, {
+      examName: req.query.examName || '',
+      className: req.query.className || ''
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/examination/consolidated-pdf', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.generateConsolidatedExamPdf(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 /* ==========================================================================
    MANAGE & DELETE ROUTES (Protected)
    ========================================================================== */
