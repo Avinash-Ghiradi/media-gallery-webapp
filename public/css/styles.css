@@ -2611,6 +2611,13 @@ select:disabled {
     min-height: 46px;
   }
 
+  #liveClassesTab .lc-inline-btn,
+  .lc-inline-btn {
+    width: auto !important;
+    min-height: 0 !important;
+    flex-shrink: 0;
+  }
+
   .recent-folders-grid {
     grid-template-columns: minmax(0, 1fr);
   }
