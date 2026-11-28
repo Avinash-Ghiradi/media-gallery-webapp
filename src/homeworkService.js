@@ -1366,7 +1366,7 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
   const mySubstitutions = [];
   if (teacherNorm) {
     substitutionsRows
-      .filter(s => s.date === todayDate && s.substituteTeacher && (
+      .filter(s => s.date >= todayDate && s.substituteTeacher && (
         normalizeName(s.substituteTeacher) === teacherNorm ||
         normalizeName(s.substituteTeacher).includes(teacherNorm) ||
         teacherNorm.includes(normalizeName(s.substituteTeacher))
@@ -1375,19 +1375,26 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
         const clsObj = classesTimetable.find(c => c.className.toLowerCase() === String(s.className || '').toLowerCase());
         const sched = (clsObj && clsObj.bellSchedule) || defaultSchedule;
         const bell = sched.find(b => b.type === 'period' && b.period === Number(s.period));
+        const isToday = s.date === todayDate;
         mySubstitutions.push({
           subId: s.subId,
           date: s.date,
+          isToday,
+          friendlyDate: formatDateFriendly(s.date),
+          dayName: getDayNameFromDate(s.date),
           className: s.className,
           period: Number(s.period),
           subject: s.subject,
           absentTeacher: s.absentTeacher,
           substituteTeacher: s.substituteTeacher,
           time: bell ? `${bell.start} - ${bell.end}` : `Period ${s.period}`,
-          isLiveNow: !!(clsObj && clsObj.dayState === 'live' && clsObj.currentSlot && clsObj.currentSlot.period === Number(s.period))
+          isLiveNow: !!(isToday && clsObj && clsObj.dayState === 'live' && clsObj.currentSlot && clsObj.currentSlot.period === Number(s.period))
         });
       });
-    mySubstitutions.sort((a, b) => a.period - b.period);
+    mySubstitutions.sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return a.period - b.period;
+    });
   }
 
   return {
@@ -1752,24 +1759,35 @@ async function saveSubstitutions(sessionUser, payload) {
     }
   }
 
+  const assignedAt = nowIstString();
+  const enrichedEntries = entries.map(e => ({
+    ...e,
+    date: targetDate,
+    assignedBy: profile.teacherName,
+    updatedAt: assignedAt
+  }));
+
   const gasRes = await callGasBridge('saveSubstitutions', {
     date: targetDate,
-    entries,
+    entries: enrichedEntries,
     assignedBy: profile.teacherName,
-    updatedAt: nowIstString()
+    updatedAt: assignedAt
   });
 
   if (!gasRes || gasRes.status !== 'success') {
     return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save substitutions.' };
   }
 
-  const allDateSubs = Array.isArray(gasRes.savedSubstitutions) ? gasRes.savedSubstitutions : entries;
+  const allDateSubs = (Array.isArray(gasRes.savedSubstitutions) && gasRes.savedSubstitutions.length > 0)
+    ? gasRes.savedSubstitutions
+    : enrichedEntries;
   let pdfUrl = '';
   try {
     const pdfRes = await callGasBridge('generateSubstitutionPdf', {
       date: targetDate,
       friendlyDate: formatDateFriendly(targetDate),
       dayName: state.dayName,
+      items: allDateSubs,
       entries: allDateSubs
     });
     if (pdfRes && pdfRes.status === 'success' && pdfRes.pdfUrl) {
