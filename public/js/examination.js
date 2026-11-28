@@ -92,6 +92,16 @@ function escapeExHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function formatExDateDMY(dateStr) {
+  const s = String(dateStr || '').trim();
+  if (!s) return '';
+  const iso = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (iso) return `${iso[3]}/${iso[2]}/${iso[1]}`;
+  const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+  if (dmy) return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${dmy[3]}`;
+  return s;
+}
+
 function initializeExaminationTab() {
   renderExamQuestionRows();
   updateExamSummaryCard();
@@ -561,7 +571,7 @@ function buildExamPatternWhatsAppText(p, pdfUrl) {
     `*📝 ${p.examName}*`,
     `*🏫 Class:* ${p.className}${p.section ? ' (' + p.section + ')' : ''}`,
     `*📘 Subject:* ${p.subject}`,
-    p.examDate ? `*📅 Date:* ${p.examDate}` : '',
+    p.examDate ? `*📅 Date:* ${formatExDateDMY(p.examDate)}` : '',
     p.duration ? `*⏱️ Duration:* ${p.duration}` : '',
     `*🎯 Maximum Marks:* ${p.maxMarks}`,
     '▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬',
@@ -599,8 +609,8 @@ function renderExamPatternCards(list, targetId) {
   }
 
   el.innerHTML = list.map(p => `
-    <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:10px;background:#fff;">
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+    <div class="ex-pattern-card">
+      <div class="ex-pattern-head">
         <div>
           <span class="assigned-class-badge" style="background:#fef2f2;color:#7f1d1d;">${escapeExHtml(p.examName)}</span>
           <strong style="margin-left:6px;color:#0f172a;">${escapeExHtml(p.className)}${p.section ? ' (' + escapeExHtml(p.section) + ')' : ''} &bull; ${escapeExHtml(p.subject)}</strong>
@@ -608,7 +618,7 @@ function renderExamPatternCards(list, targetId) {
         <span style="font-size:0.8rem;font-weight:700;color:#15803d;">Max Marks: ${p.maxMarks}</span>
       </div>
       <div style="font-size:0.8rem;color:#475569;margin-bottom:8px;">
-        👤 ${escapeExHtml(p.teacher || '-')} &bull; 📅 ${escapeExHtml(p.examDate || '-')} &bull; ⏱️ ${escapeExHtml(p.duration || '-')} &bull; ❓ ${p.totalQuestions || 0} Qs (${p.totalMarks || 0} Marks)
+        👤 ${escapeExHtml(p.teacher || '-')} &bull; 📅 ${escapeExHtml(formatExDateDMY(p.examDate) || '-')} &bull; ⏱️ ${escapeExHtml(p.duration || '-')} &bull; ❓ ${p.totalQuestions || 0} Qs (${p.totalMarks || 0} Marks)
       </div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;">
         <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;" onclick="editExamPattern('${escapeExHtml(p.id)}')">
@@ -755,7 +765,7 @@ function renderExamTimetable() {
             ${(r.slots || []).map(s => `
               <tr>
                 <td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;font-weight:700;color:#0f172a;">${escapeExHtml(s.subject)}</td>
-                <td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;">${escapeExHtml(s.date)}</td>
+                <td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;white-space:nowrap;">${escapeExHtml(formatExDateDMY(s.date))}</td>
                 <td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;">${escapeExHtml(s.day)}</td>
                 <td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;">${escapeExHtml(s.timings)}</td>
               </tr>
@@ -780,7 +790,7 @@ function buildExamTimetableText() {
   rows.forEach(r => {
     lines.push(`*🏫 ${r.className} — ${r.examName}*`);
     (r.slots || []).forEach(s => {
-      lines.push(`• *${s.subject}*: ${s.date} (${s.day}) | ${s.timings}`);
+      lines.push(`• *${s.subject}*: ${formatExDateDMY(s.date)} (${s.day}) | ${s.timings}`);
     });
     lines.push('');
   });
@@ -927,19 +937,20 @@ function renderExamQuestionPapers() {
 
   let html = '';
   Array.from(groupsMap.values()).sort((a, b) => a.date.localeCompare(b.date)).forEach(grp => {
+    const displayDate = formatExDateDMY(grp.date) || 'Date TBD';
     html += `
-      <div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:14px;background:#fff;">
-        <div style="background:#5c191f;color:#fff;padding:10px 14px;font-weight:700;font-size:0.9rem;">
-          📅 ${escapeExHtml(grp.date || 'Date TBD')}${grp.day ? ' &mdash; ' + escapeExHtml(grp.day) : ''} - ${escapeExHtml(grp.examName)}
+      <div class="ex-paper-card">
+        <div class="ex-paper-header">
+          📅 ${escapeExHtml(displayDate)}${grp.day ? ' &mdash; ' + escapeExHtml(grp.day) : ''} - ${escapeExHtml(grp.examName)}
         </div>
         <div style="overflow-x:auto;">
-          <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+          <table class="ex-paper-table">
             <thead>
-              <tr style="background:#f8fafc;color:#64748b;font-size:0.74rem;text-transform:uppercase;">
-                <th style="text-align:left;padding:8px 12px;border-bottom:1px solid #e2e8f0;">Class</th>
-                <th style="text-align:left;padding:8px 12px;border-bottom:1px solid #e2e8f0;">Subject / Exam</th>
-                <th style="text-align:left;padding:8px 12px;border-bottom:1px solid #e2e8f0;">Question Paper</th>
-                <th style="text-align:right;padding:8px 12px;border-bottom:1px solid #e2e8f0;">Print</th>
+              <tr>
+                <th>Class</th>
+                <th>Subject / Exam</th>
+                <th>Question Paper</th>
+                <th style="text-align:right;">Print</th>
               </tr>
             </thead>
             <tbody>
@@ -951,29 +962,27 @@ function renderExamQuestionPapers() {
                 );
                 return `
                   <tr>
-                    <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;">
-                      <span style="display:inline-block;background:#0f172a;color:#fff;padding:3px 10px;border-radius:999px;font-size:0.75rem;font-weight:700;">${escapeExHtml(r.className)}</span>
-                    </td>
-                    <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;font-weight:700;color:#0f172a;">${escapeExHtml(r.subject)}</td>
-                    <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;">
+                    <td><span class="ex-class-pill">${escapeExHtml(r.className)}</span></td>
+                    <td style="font-weight:700;color:#0f172a;">${escapeExHtml(r.subject)}</td>
+                    <td>
                       ${uploaded ? `
-                        <div style="margin-bottom:4px;">
-                          <a href="${escapeExHtml(uploaded.fileUrl)}" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:600;text-decoration:underline;font-size:0.82rem;">
+                        <div style="margin-bottom:5px;">
+                          <a href="${escapeExHtml(uploaded.fileUrl)}" target="_blank" rel="noopener" class="ex-file-link">
                             <i class="fas fa-file-pdf" style="color:#dc2626;"></i> ${escapeExHtml(uploaded.fileName)}
                           </a>
                         </div>
-                        <button type="button" class="btn-secondary lc-inline-btn" style="padding:3px 9px;font-size:0.75rem;border-style:dashed;" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
+                        <button type="button" class="ex-replace-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
                           <i class="fas fa-sync-alt"></i> Replace
                         </button>
                       ` : `
-                        <button type="button" class="btn-secondary lc-inline-btn" style="padding:4px 10px;font-size:0.78rem;color:#7f1d1d;border-color:#fecaca;background:#fef2f2;" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
+                        <button type="button" class="ex-upload-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
                           <i class="fas fa-upload"></i> Upload PDF
                         </button>
                       `}
                     </td>
-                    <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;text-align:right;">
+                    <td style="text-align:right;">
                       ${uploaded ? `
-                        <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 12px;font-size:0.78rem;" onclick="printExamQuestionPaper('${escapeExHtml(uploaded.fileUrl)}')">
+                        <button type="button" class="ex-print-btn lc-inline-btn" onclick="printExamQuestionPaper('${escapeExHtml(uploaded.fileUrl)}')">
                           <i class="fas fa-print"></i> Print
                         </button>
                       ` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`}
