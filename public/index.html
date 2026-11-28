@@ -138,6 +138,7 @@
       <button type="button" id="sectionBtnLiveClasses" class="section-switch-btn" onclick="switchAppSection('liveClasses')">
         <i class="fas fa-chalkboard"></i>
         <span>Live Classes</span>
+        <span class="badge" id="liveClassesSubBadge" style="display: none; background:#dc2626; color:#fff; margin-left:4px;">0</span>
       </button>
     </div>
 
@@ -207,6 +208,7 @@
       <button type="button" class="tab-button lc-tab-button" id="lcBtnMyPeriods" data-lc-tab="myPeriods" onclick="switchLiveClassesView('myPeriods')">
         <i class="fas fa-user-clock"></i>
         <span>My Periods</span>
+        <span class="badge" id="lcMyPeriodsBadge" style="display: none; background:#dc2626; color:#fff; margin-left:4px;">0</span>
       </button>
       <button type="button" class="tab-button lc-tab-button" id="lcBtnBell" data-lc-tab="bell" onclick="switchLiveClassesView('bell')">
         <i class="fas fa-bell"></i>
@@ -219,6 +221,26 @@
     </nav>
 
     <main class="app-main">
+      <!-- Substitution Notification Banner (shown on login when teacher has assigned substitutions) -->
+      <div id="loginSubstitutionBanner" style="display: none; margin: 12px 16px 0; padding: 12px 16px; border: 1px solid #f59e0b; background: #fffbeb; border-radius: 12px; box-shadow: 0 2px 8px rgba(245, 158, 11, 0.15);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;">
+          <div style="flex:1;min-width:220px;">
+            <div style="font-weight:700;color:#92400e;font-size:0.96rem;margin-bottom:4px;">
+              <i class="fas fa-bell"></i> <span id="loginSubBannerTitle">Substitution Assigned</span>
+            </div>
+            <div id="loginSubBannerList" style="font-size:0.86rem;color:#78350f;line-height:1.45;"></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;">
+            <button type="button" class="btn-primary" style="background:#b45309;padding:6px 12px;font-size:0.82rem;" onclick="openMySubstitutionsFromBanner()">
+              <i class="fas fa-user-clock"></i> View My Periods
+            </button>
+            <button type="button" class="btn-secondary" style="padding:6px 10px;font-size:0.8rem;" onclick="document.getElementById('loginSubstitutionBanner').style.display='none';">
+              Dismiss
+            </button>
+          </div>
+        </div>
+      </div>
+
       <!-- Upload Tab -->
       <div id="uploadTab" class="tab-content active">
         <div class="content">
