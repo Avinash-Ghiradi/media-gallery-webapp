@@ -1,5 +1,5 @@
 /* ==========================================================================
-   LIVE CLASS PERIODS & TIMETABLE VIEWER
+   LIVE CLASS PERIODS, TIMETABLE, BELL TIMINGS & ATTENDANCE
    ========================================================================== */
 
 let lcData = null;
@@ -14,6 +14,14 @@ function escapeLcHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function getTodayIstIso() {
+  try {
+    return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  } catch (e) {
+    return new Date().toISOString().slice(0, 10);
+  }
 }
 
 function startLiveClassesClock() {
@@ -39,26 +47,39 @@ function startLiveClassesClock() {
 
 async function initializeLiveClassesTab() {
   startLiveClassesClock();
+  const attDate = document.getElementById('lcAttDate');
+  if (attDate && !attDate.value) attDate.value = getTodayIstIso();
   await loadLiveClasses();
 }
 
 function switchLiveClassesView(view) {
   lcActiveView = view || 'live';
   const liveEl = document.getElementById('lcViewLive');
+  const attEl = document.getElementById('lcViewAttendance');
   const myEl = document.getElementById('lcViewMyPeriods');
   const bellEl = document.getElementById('lcViewBell');
 
   if (liveEl) liveEl.style.display = lcActiveView === 'live' ? 'block' : 'none';
+  if (attEl) attEl.style.display = lcActiveView === 'attendance' ? 'block' : 'none';
   if (myEl) myEl.style.display = lcActiveView === 'myPeriods' ? 'block' : 'none';
   if (bellEl) bellEl.style.display = lcActiveView === 'bell' ? 'block' : 'none';
 
-  ['lcBtnLive', 'lcBtnMyPeriods', 'lcBtnBell'].forEach(id => {
+  ['lcBtnLive', 'lcBtnAttendance', 'lcBtnMyPeriods', 'lcBtnBell'].forEach(id => {
     const b = document.getElementById(id);
     if (b) b.classList.remove('active');
   });
-  const activeMap = { live: 'lcBtnLive', myPeriods: 'lcBtnMyPeriods', bell: 'lcBtnBell' };
+  const activeMap = { live: 'lcBtnLive', attendance: 'lcBtnAttendance', myPeriods: 'lcBtnMyPeriods', bell: 'lcBtnBell' };
   const activeBtn = document.getElementById(activeMap[lcActiveView]);
   if (activeBtn) activeBtn.classList.add('active');
+}
+
+function openMarkAttendanceForClass(className) {
+  switchLiveClassesView('attendance');
+  const sel = document.getElementById('lcAttClassSelect');
+  if (sel && className) {
+    sel.value = className;
+    prefillAttendanceForClass();
+  }
 }
 
 async function loadLiveClasses() {
@@ -82,7 +103,8 @@ async function loadLiveClasses() {
     }
     renderLiveClassesCarousel();
     renderLiveClassesMyPeriods();
-    renderLiveClassesBellSchedule();
+    populateAttendanceControls();
+    populateBellControls();
   } catch (err) {
     console.error('loadLiveClasses error:', err);
     if (card) card.innerHTML = '<p style="color:#ef4444;">Error loading live classes.</p>';
@@ -115,19 +137,22 @@ function renderLiveClassesCarousel() {
   if (!card || list.length === 0) return;
 
   const cls = list[lcCurrentIndex] || list[0];
+  const state = cls.dayState || lcData.dayState;
+  const slot = cls.currentSlot || lcData.currentSlot;
+
   let statusBadge = '';
   let liveSubjectHtml = '';
 
-  if (lcData.dayState === 'holiday') {
+  if (state === 'holiday') {
     statusBadge = '<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#fef3c7;color:#b45309;font-weight:700;font-size:0.88rem;margin:10px 0;">Holiday (Sunday)</div>';
-  } else if (lcData.dayState === 'ended') {
+  } else if (state === 'ended') {
     statusBadge = '<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;font-size:0.88rem;margin:10px 0;"><i class="fas fa-check-square"></i> Day Ended</div>';
-  } else if (lcData.dayState === 'before') {
+  } else if (state === 'before') {
     statusBadge = '<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#eef2ff;color:#4338ca;font-weight:700;font-size:0.88rem;margin:10px 0;"><i class="fas fa-clock"></i> School Starts Soon</div>';
-  } else if (lcData.dayState === 'break' && lcData.currentSlot) {
-    statusBadge = `<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#fef3c7;color:#b45309;font-weight:700;font-size:0.88rem;margin:10px 0;"><i class="fas fa-coffee"></i> ${escapeLcHtml(lcData.currentSlot.label)} (${escapeLcHtml(lcData.currentSlot.start)} - ${escapeLcHtml(lcData.currentSlot.end)})</div>`;
+  } else if (state === 'break' && slot) {
+    statusBadge = `<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#fef3c7;color:#b45309;font-weight:700;font-size:0.88rem;margin:10px 0;"><i class="fas fa-coffee"></i> ${escapeLcHtml(slot.label)} (${escapeLcHtml(slot.start)} - ${escapeLcHtml(slot.end)})</div>`;
   } else if (cls.currentPeriod) {
-    statusBadge = `<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;font-size:0.88rem;margin:10px 0;"><i class="fas fa-circle" style="font-size:0.65rem;vertical-align:middle;"></i> ${escapeLcHtml(lcData.currentSlot ? lcData.currentSlot.label : 'Live')} (${escapeLcHtml(lcData.currentSlot ? `${lcData.currentSlot.start} - ${lcData.currentSlot.end}` : '')})</div>`;
+    statusBadge = `<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;font-size:0.88rem;margin:10px 0;"><i class="fas fa-circle" style="font-size:0.65rem;vertical-align:middle;"></i> ${escapeLcHtml(slot ? slot.label : 'Live')} (${escapeLcHtml(slot ? `${slot.start} - ${slot.end}` : '')})</div>`;
     liveSubjectHtml = `
       <div style="margin:8px 0 12px 0;">
         <div style="font-size:1.35rem;font-weight:800;color:#1e1b4b;">${escapeLcHtml(cls.currentPeriod.subject)}</div>
@@ -139,12 +164,28 @@ function renderLiveClassesCarousel() {
   }
 
   const nextHtml = cls.nextPeriod
-    ? `<div style="font-size:0.85rem;color:#475569;margin-bottom:12px;">Up Next: <strong>${escapeLcHtml(cls.nextPeriod.subject)}</strong>${cls.nextPeriod.teacher ? ` (${escapeLcHtml(cls.nextPeriod.teacher)})` : ''}</div>`
+    ? `<div style="font-size:0.85rem;color:#475569;margin-bottom:10px;">Up Next: <strong>${escapeLcHtml(cls.nextPeriod.subject)}</strong>${cls.nextPeriod.teacher ? ` (${escapeLcHtml(cls.nextPeriod.teacher)})` : ''}</div>`
     : '';
+
+  const att = cls.attendanceToday;
+  const attHtml = att
+    ? `<div style="margin:8px 0 12px 0;">
+         <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;font-size:0.84rem;">
+           <i class="fas fa-user-check"></i> Attendance: ${att.present}/${att.totalStudents} Present (${att.absent} Absent)
+         </span>
+       </div>`
+    : `<div style="margin:8px 0 12px 0;">
+         <div style="display:inline-block;padding:5px 12px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:600;font-size:0.84rem;margin-bottom:8px;">
+           <i class="fas fa-hourglass-half"></i> Attendance not marked yet
+         </div><br>
+         <button type="button" class="btn-secondary" style="padding:5px 12px;font-size:0.82rem;border-radius:999px;" onclick="openMarkAttendanceForClass('${escapeLcHtml(cls.className)}')">
+           <i class="fas fa-pen"></i> Mark Attendance
+         </button>
+       </div>`;
 
   const periodsStrip = (cls.periods || []).length > 0
     ? cls.periods.map(p => {
-        const isNow = lcData.dayState === 'live' && lcData.currentSlot && lcData.currentSlot.period === p.period;
+        const isNow = state === 'live' && slot && slot.period === p.period;
         return `
           <div style="padding:6px 10px;border-radius:8px;border:1px solid ${isNow ? '#16a34a' : '#e2e8f0'};background:${isNow ? '#dcfce7' : '#f8fafc'};font-size:0.78rem;text-align:left;">
             <div style="font-weight:700;color:${isNow ? '#15803d' : '#4338ca'};">P${p.period}: ${escapeLcHtml(p.subject)}</div>
@@ -158,6 +199,7 @@ function renderLiveClassesCarousel() {
     <div style="font-size:1.45rem;font-weight:800;color:#0f172a;">🏫 ${escapeLcHtml(cls.className)}</div>
     ${statusBadge}
     ${liveSubjectHtml}
+    ${attHtml}
     ${nextHtml}
     <div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;">
       ${periodsStrip}
@@ -172,16 +214,10 @@ function renderLiveClassesCarousel() {
 
   if (tickerEl) {
     tickerEl.innerHTML = list.map((c, idx) => {
-      let summary = 'Free';
-      if (lcData.dayState === 'ended') summary = 'Day Ended';
-      else if (lcData.dayState === 'holiday') summary = 'Holiday';
-      else if (lcData.dayState === 'break') summary = 'Break';
-      else if (c.currentPeriod) summary = c.currentPeriod.subject;
-      else if (c.nextPeriod) summary = `Next: ${c.nextPeriod.subject}`;
-
+      const attBadge = c.attendanceToday ? `${c.attendanceToday.present}/${c.attendanceToday.totalStudents}` : 'Not Marked';
       return `
         <div class="lc-ticker-item ${idx === lcCurrentIndex ? 'active' : ''}" onclick="selectLiveClassIndex(${idx})">
-          <strong>🏫 ${escapeLcHtml(c.className)}</strong> <span style="opacity:0.85;">${escapeLcHtml(summary)}</span>
+          <strong>🏫 ${escapeLcHtml(c.className)}</strong> <span style="opacity:0.85;">${escapeLcHtml(attBadge)}</span>
         </div>
       `;
     }).join('');
@@ -216,18 +252,276 @@ function renderLiveClassesMyPeriods() {
   `).join('');
 }
 
-function renderLiveClassesBellSchedule() {
-  if (!lcData) return;
-  const labelEl = document.getElementById('lcBellDayLabel');
-  const listEl = document.getElementById('lcBellScheduleList');
-  if (labelEl) labelEl.textContent = lcData.activeDay;
-  if (!listEl) return;
+/* ==========================================================================
+   ATTENDANCE MANAGEMENT
+   ========================================================================== */
 
-  const bell = lcData.bellSchedule || [];
-  listEl.innerHTML = bell.map(b => `
-    <div style="display:flex;justify-content:space-between;padding:8px 12px;border-bottom:1px solid #e2e8f0;font-size:0.9rem;background:${b.type === 'break' ? '#fffbeb' : '#fff'};">
-      <strong>${escapeLcHtml(b.label)}</strong>
-      <span style="color:#475569;font-weight:600;">${escapeLcHtml(b.start)} &ndash; ${escapeLcHtml(b.end)} IST</span>
+function populateAttendanceControls() {
+  if (!lcData) return;
+  const sel = document.getElementById('lcAttClassSelect');
+  const sumEl = document.getElementById('lcAttendanceSummaryTable');
+  const classes = (lcData.classesTimetable || []).map(c => c.className);
+
+  if (sel) {
+    const prev = sel.value;
+    sel.innerHTML = '';
+    classes.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c;
+      sel.appendChild(opt);
+    });
+    if (prev && classes.includes(prev)) sel.value = prev;
+    prefillAttendanceForClass();
+  }
+
+  if (sumEl) {
+    const rows = (lcData.classesTimetable || []).map(c => {
+      const a = c.attendanceToday;
+      const badge = a
+        ? `<span style="color:#15803d;font-weight:700;">&#10003; ${a.present}/${a.totalStudents} (${a.absent} Absent)</span>`
+        : `<span style="color:#dc2626;font-weight:600;">&#10007; Not Marked</span>`;
+      return `
+        <tr style="border-bottom:1px solid #e2e8f0;">
+          <td style="padding:8px;"><strong>${escapeLcHtml(c.className)}</strong></td>
+          <td style="padding:8px;">${badge}</td>
+          <td style="padding:8px;font-size:0.8rem;color:#64748b;">${a ? escapeLcHtml(a.markedBy) : '-'}</td>
+          <td style="padding:8px;text-align:right;">
+            <button type="button" class="btn-secondary" style="padding:4px 10px;font-size:0.78rem;" onclick="openMarkAttendanceForClass('${escapeLcHtml(c.className)}')">Mark</button>
+          </td>
+        </tr>
+      `;
+    }).join('');
+    sumEl.innerHTML = `
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.86rem;">
+          <thead>
+            <tr style="background:#f8fafc;border-bottom:2px solid #e2e8f0;text-align:left;color:#475569;font-size:0.78rem;text-transform:uppercase;">
+              <th style="padding:8px;">Class</th>
+              <th style="padding:8px;">Status</th>
+              <th style="padding:8px;">Marked By</th>
+              <th style="padding:8px;text-align:right;">Action</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    `;
+  }
+}
+
+function prefillAttendanceForClass() {
+  if (!lcData) return;
+  const cls = (document.getElementById('lcAttClassSelect') || {}).value || '';
+  const match = (lcData.classesTimetable || []).find(c => c.className === cls);
+  const att = match ? match.attendanceToday : null;
+
+  const totalEl = document.getElementById('lcAttTotal');
+  const presEl = document.getElementById('lcAttPresent');
+  const notesEl = document.getElementById('lcAttNotes');
+
+  if (att) {
+    if (totalEl) totalEl.value = att.totalStudents;
+    if (presEl) presEl.value = att.present;
+    if (notesEl) notesEl.value = att.notes || '';
+  } else {
+    if (totalEl) totalEl.value = '';
+    if (presEl) presEl.value = '';
+    if (notesEl) notesEl.value = '';
+  }
+  updateAttendanceAbsentPreview();
+}
+
+function updateAttendanceAbsentPreview() {
+  const total = parseInt((document.getElementById('lcAttTotal') || {}).value, 10) || 0;
+  const present = parseInt((document.getElementById('lcAttPresent') || {}).value, 10) || 0;
+  const absent = Math.max(0, total - present);
+  const el = document.getElementById('lcAttAbsentPreview');
+  if (el) el.textContent = `Absent: ${absent}`;
+}
+
+async function saveClassAttendance() {
+  const date = (document.getElementById('lcAttDate') || {}).value || getTodayIstIso();
+  const className = (document.getElementById('lcAttClassSelect') || {}).value || '';
+  const totalStudents = parseInt((document.getElementById('lcAttTotal') || {}).value, 10) || 0;
+  const present = parseInt((document.getElementById('lcAttPresent') || {}).value, 10) || 0;
+  const notes = ((document.getElementById('lcAttNotes') || {}).value || '').trim();
+  const btn = document.getElementById('lcSaveAttBtn');
+
+  if (!className || totalStudents <= 0) {
+    showStatus('Please select Class and enter Total Students (> 0).', 'error');
+    return;
+  }
+  if (present > totalStudents) {
+    showStatus('Present count cannot exceed Total Students.', 'error');
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+  }
+
+  try {
+    const res = await apiCall('/api/live-classes/attendance', 'POST', {
+      date, className, totalStudents, present, notes
+    });
+    if (res && res.status === 'success') {
+      showStatus(res.message || 'Attendance saved!', 'success');
+      await loadLiveClasses();
+    } else {
+      showStatus((res && res.message) || 'Failed to save attendance.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error saving attendance.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-save"></i> Save Attendance';
+    }
+  }
+}
+
+/* ==========================================================================
+   PER-CLASS & BULK BELL TIMINGS EDITOR
+   ========================================================================== */
+
+let lcEditingSlots = [];
+
+function populateBellControls() {
+  if (!lcData) return;
+  const sel = document.getElementById('lcBellClassSelect');
+  const dayTypeSel = document.getElementById('lcBellDayType');
+  const cbBox = document.getElementById('lcBellClassCheckboxes');
+  const classes = (lcData.classesTimetable || []).map(c => c.className);
+
+  if (dayTypeSel && lcData.dayType) {
+    dayTypeSel.value = lcData.dayType;
+  }
+
+  if (sel) {
+    const prev = sel.value;
+    sel.innerHTML = '';
+    classes.forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      opt.textContent = c;
+      sel.appendChild(opt);
+    });
+    if (prev && classes.includes(prev)) sel.value = prev;
+  }
+
+  if (cbBox) {
+    const currentSel = sel ? sel.value : '';
+    cbBox.innerHTML = classes.map(c => `
+      <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid #cbd5e1;border-radius:999px;background:#fff;font-size:0.82rem;cursor:pointer;">
+        <input type="checkbox" class="lc-bell-class-cb" value="${escapeLcHtml(c)}" ${c === currentSel ? 'checked' : ''} style="width:auto;">
+        ${escapeLcHtml(c)}
+      </label>
+    `).join('');
+  }
+
+  renderBellEditorSlots();
+}
+
+function renderBellEditorSlots() {
+  if (!lcData) return;
+  const cls = (document.getElementById('lcBellClassSelect') || {}).value || '';
+  const match = (lcData.classesTimetable || []).find(c => c.className === cls);
+  const base = (match && match.bellSchedule) ? match.bellSchedule : (lcData.bellSchedule || []);
+  lcEditingSlots = base.map(s => ({ ...s }));
+  drawBellEditorRows();
+}
+
+function drawBellEditorRows() {
+  const container = document.getElementById('lcBellEditorRows');
+  if (!container) return;
+  container.innerHTML = lcEditingSlots.map((s, idx) => `
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;padding:8px;border:1px solid #e2e8f0;border-radius:8px;background:#fff;">
+      <select onchange="updateBellSlotField(${idx}, 'type', this.value)" style="width:auto;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.82rem;">
+        <option value="period" ${s.type === 'period' ? 'selected' : ''}>Period</option>
+        <option value="break" ${s.type === 'break' ? 'selected' : ''}>Break</option>
+      </select>
+      <input type="text" value="${escapeLcHtml(s.label)}" oninput="updateBellSlotField(${idx}, 'label', this.value)" placeholder="Label" style="width:auto;flex:1;min-width:110px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.84rem;">
+      <input type="time" value="${escapeLcHtml(s.start)}" oninput="updateBellSlotField(${idx}, 'start', this.value)" style="width:auto;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.84rem;">
+      <span style="color:#64748b;">to</span>
+      <input type="time" value="${escapeLcHtml(s.end)}" oninput="updateBellSlotField(${idx}, 'end', this.value)" style="width:auto;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.84rem;">
+      <button type="button" onclick="removeBellEditorSlot(${idx})" style="width:28px;height:28px;min-width:28px;border-radius:6px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer;padding:0;"><i class="fas fa-times"></i></button>
     </div>
   `).join('');
+}
+
+function updateBellSlotField(idx, field, val) {
+  if (!lcEditingSlots[idx]) return;
+  lcEditingSlots[idx][field] = val;
+}
+
+function addBellEditorSlot() {
+  const nextPeriodNum = lcEditingSlots.filter(s => s.type === 'period').length + 1;
+  lcEditingSlots.push({
+    type: 'period',
+    period: nextPeriodNum,
+    label: `${nextPeriodNum}th Period`,
+    start: '15:00',
+    end: '15:45'
+  });
+  drawBellEditorRows();
+}
+
+function removeBellEditorSlot(idx) {
+  lcEditingSlots.splice(idx, 1);
+  drawBellEditorRows();
+}
+
+function toggleAllBellClasses(checked) {
+  document.querySelectorAll('.lc-bell-class-cb').forEach(cb => {
+    cb.checked = !!checked;
+  });
+}
+
+async function saveBellTimingsForm() {
+  const dayType = (document.getElementById('lcBellDayType') || {}).value || 'Weekday';
+  const selectedClasses = Array.from(document.querySelectorAll('.lc-bell-class-cb:checked')).map(cb => cb.value);
+  const btn = document.getElementById('lcSaveBellBtn');
+
+  if (selectedClasses.length === 0) {
+    showStatus('Select at least one class under "Apply Timings To".', 'error');
+    return;
+  }
+
+  // Re-index period numbers cleanly
+  let pNum = 0;
+  const cleanSlots = lcEditingSlots.map(s => {
+    if (s.type === 'period') {
+      pNum += 1;
+      return { type: 'period', period: pNum, label: s.label || `Period ${pNum}`, start: s.start, end: s.end };
+    }
+    return { type: 'break', label: s.label || 'Break', start: s.start, end: s.end };
+  });
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+  }
+
+  try {
+    const res = await apiCall('/api/live-classes/timings', 'POST', {
+      classes: selectedClasses,
+      dayType,
+      slots: cleanSlots
+    });
+    if (res && res.status === 'success') {
+      showStatus(res.message || 'Period timings saved!', 'success');
+      await loadLiveClasses();
+    } else {
+      showStatus((res && res.message) || 'Failed to save period timings.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error saving period timings.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-save"></i> Save Period Timings';
+    }
+  }
 }
