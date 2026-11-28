@@ -1973,15 +1973,25 @@ function getHomeworkBundle() {
       var ttData = ttSheet.getDataRange().getValues();
       for (var t = 1; t < ttData.length; t++) {
         var tr = ttData[t];
-        if (!tr[0] && !tr[1]) continue;
+        var clsName = tr[0] ? tr[0].toString().trim() : '';
+        var dayName = tr[1] ? tr[1].toString().trim() : '';
+        if (!clsName || !dayName) continue;
+        if (clsName.toLowerCase() === 'class' && dayName.toLowerCase() === 'day') continue;
         var periods = [];
-        for (var p = 2; p < tr.length; p++) {
-          var pv = tr[p] ? tr[p].toString().trim() : '';
-          if (pv) periods.push(pv);
+        for (var p = 2; p < tr.length; p += 2) {
+          var subj = tr[p] ? tr[p].toString().trim() : '';
+          var tchr = (p + 1 < tr.length && tr[p + 1]) ? tr[p + 1].toString().trim() : '';
+          if (subj) {
+            periods.push({
+              period: (p - 2) / 2 + 1,
+              subject: subj,
+              teacher: tchr
+            });
+          }
         }
         timetable.push({
-          className: tr[0] ? tr[0].toString().trim() : '',
-          day: tr[1] ? tr[1].toString().trim() : '',
+          className: clsName,
+          day: dayName,
           periods: periods
         });
       }
