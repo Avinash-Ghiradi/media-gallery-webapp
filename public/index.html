@@ -622,6 +622,10 @@
                 <button type="button" class="lc-inline-btn" title="Lavender Silk" onclick="setAppLogoBackground('linear-gradient(135deg, #f3e8ff 0%, #c084fc 50%, #581c87 100%)')" style="width:34px!important;height:34px;border-radius:50%;border:2px solid #a855f7;background:linear-gradient(135deg, #f3e8ff 0%, #c084fc 50%, #581c87 100%);cursor:pointer;box-shadow:0 2px 6px rgba(88,28,135,0.25);"></button>
                 <button type="button" class="lc-inline-btn" title="Sunset Peach" onclick="setAppLogoBackground('linear-gradient(135deg, #ffedd5 0%, #fb923c 50%, #9a3412 100%)')" style="width:34px!important;height:34px;border-radius:50%;border:2px solid #f97316;background:linear-gradient(135deg, #ffedd5 0%, #fb923c 50%, #9a3412 100%);cursor:pointer;box-shadow:0 2px 6px rgba(154,52,18,0.25);"></button>
                 <button type="button" class="lc-inline-btn" title="Midnight Obsidian" onclick="setAppLogoBackground('linear-gradient(135deg, #475569 0%, #1e293b 50%, #0f172a 100%)')" style="width:34px!important;height:34px;border-radius:50%;border:2px solid #334155;background:linear-gradient(135deg, #475569 0%, #1e293b 50%, #0f172a 100%);cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,0.3);"></button>
+                <button type="button" class="btn-secondary lc-inline-btn" id="uploadLogoBgImageBtn" onclick="document.getElementById('logoBgImageInput').click()" style="padding:6px 12px;font-size:0.78rem;margin-left:4px;">
+                  <i class="fas fa-image"></i> Upload Background Image
+                </button>
+                <input type="file" id="logoBgImageInput" accept="image/*" onchange="handleLogoBgImageUpload()" style="display: none;">
               </div>
             </div>
           </div>
