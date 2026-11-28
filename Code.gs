@@ -139,6 +139,8 @@ function doPost(e) {
       res = generateConsolidatedExamPdfInDrive(contents);
     } else if (action === 'uploadExamPaperPdf') {
       res = uploadExamPaperPdfToDrive(contents);
+    } else if (action === 'markExamPaperPrinted') {
+      res = markExamPaperPrintedInSheet(contents);
     } else if (action === 'authenticateUser') {
       res = authenticateUser(contents.password);
     } else {
@@ -1988,8 +1990,8 @@ function ensureHomeworkSheetsGAS() {
     examPaperSheet = ss.insertSheet('ExamQuestionPapers');
   }
   if (examPaperSheet.getLastRow() === 0) {
-    examPaperSheet.getRange(1, 1, 1, 9).setValues([
-      ['PaperID', 'ExamName', 'Class', 'Subject', 'ExamDate', 'FileName', 'FileUrl', 'UploadedBy', 'UpdatedAt']
+    examPaperSheet.getRange(1, 1, 1, 11).setValues([
+      ['PaperID', 'ExamName', 'Class', 'Subject', 'ExamDate', 'FileName', 'FileUrl', 'UploadedBy', 'UpdatedAt', 'PrintedBy', 'PrintedAt']
     ]);
   }
   examPaperSheet.getRange('E:E').setNumberFormat('@');
@@ -2252,7 +2254,9 @@ function getHomeworkBundle() {
         fileName: qr[5] ? qr[5].toString().trim() : '',
         fileUrl: qr[6] ? qr[6].toString().trim() : '',
         uploadedBy: qr[7] ? qr[7].toString().trim() : '',
-        updatedAt: qr[8] ? qr[8].toString().trim() : ''
+        updatedAt: qr[8] ? qr[8].toString().trim() : '',
+        printedBy: qr[9] ? qr[9].toString().trim() : '',
+        printedAt: qr[10] ? qr[10].toString().trim() : ''
       });
     }
 
@@ -3241,15 +3245,16 @@ function uploadExamPaperPdfToDrive(payload) {
     }
     if (!finalId) finalId = 'QP-' + new Date().getTime();
 
-    var rowValues = [finalId, examName, className, subject, examDate, file.getName(), fileUrl, uploadedBy, updatedAt];
+    var rowValues = [finalId, examName, className, subject, examDate, file.getName(), fileUrl, uploadedBy, updatedAt, '', ''];
     if (targetRow > 0) {
-      sheet.getRange(targetRow, 1, 1, 9).setValues([rowValues]);
+      sheet.getRange(targetRow, 1, 1, 11).setValues([rowValues]);
     } else {
       sheet.appendRow(rowValues);
       targetRow = sheet.getLastRow();
     }
     sheet.getRange(targetRow, 5).setNumberFormat('@');
     sheet.getRange(targetRow, 9).setNumberFormat('@');
+    sheet.getRange(targetRow, 11).setNumberFormat('@');
 
     return {
       status: 'success',
@@ -3258,6 +3263,34 @@ function uploadExamPaperPdfToDrive(payload) {
       fileUrl: fileUrl,
       message: 'Question paper PDF uploaded!'
     };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function markExamPaperPrintedInSheet(payload) {
+  try {
+    var p = payload || {};
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.examPaperSheet;
+    var data = sheet.getDataRange().getValues();
+    var paperId = (p.id || '').toString().trim();
+    var printedBy = (p.printedBy || '').toString().trim();
+    var printedAt = (p.printedAt || Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm') + ' IST').toString();
+
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if ((paperId && String(r[0] || '').trim() === paperId) ||
+          (p.examName && p.className && p.subject &&
+           String(r[1] || '').trim().toLowerCase() === String(p.examName).trim().toLowerCase() &&
+           String(r[2] || '').trim().toLowerCase() === String(p.className).trim().toLowerCase() &&
+           String(r[3] || '').trim().toLowerCase() === String(p.subject).trim().toLowerCase())) {
+        sheet.getRange(i + 1, 10, 1, 2).setValues([[printedBy, printedAt]]);
+        sheet.getRange(i + 1, 11).setNumberFormat('@');
+        return { status: 'success', printedBy: printedBy, printedAt: printedAt };
+      }
+    }
+    return { status: 'error', message: 'Question paper record not found.' };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
