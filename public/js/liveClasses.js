@@ -122,6 +122,7 @@ async function loadLiveClasses() {
     if (lcCurrentIndex >= (res.classesTimetable || []).length) {
       lcCurrentIndex = 0;
     }
+    renderLiveClassesTicker();
     renderLiveClassesCarousel();
     renderLiveClassesMyPeriods();
     populateAttendanceControls();
@@ -152,12 +153,28 @@ function nextLiveClassCard() {
   startLiveClassesAutoSlide();
 }
 
+function renderLiveClassesTicker() {
+  if (!lcData) return;
+  const list = lcData.classesTimetable || [];
+  const tickerEl = document.getElementById('lcBottomTicker');
+  if (!tickerEl || list.length === 0) return;
+
+  const itemsMarkup = list.map((c, idx) => {
+    const attBadge = c.attendanceToday ? `${c.attendanceToday.present}/${c.attendanceToday.totalStudents}` : 'Not Marked';
+    return `
+      <div class="lc-ticker-item ${idx === lcCurrentIndex ? 'active' : ''}" data-lc-idx="${idx}" onclick="selectLiveClassIndex(${idx})">
+        <strong>🏫 ${escapeLcHtml(c.className)}</strong> <span style="opacity:0.85;">${escapeLcHtml(attBadge)}</span>
+      </div>
+    `;
+  }).join('');
+  tickerEl.innerHTML = `<div class="lc-ticker-track">${itemsMarkup}${itemsMarkup}</div>`;
+}
+
 function renderLiveClassesCarousel() {
   if (!lcData) return;
   const list = lcData.classesTimetable || [];
   const card = document.getElementById('lcCarouselCard');
   const dotsEl = document.getElementById('lcCarouselDots');
-  const tickerEl = document.getElementById('lcBottomTicker');
   if (!card || list.length === 0) return;
 
   const cls = list[lcCurrentIndex] || list[0];
@@ -238,17 +255,10 @@ function renderLiveClassesCarousel() {
     ).join('');
   }
 
-  if (tickerEl) {
-    const itemsMarkup = list.map((c, idx) => {
-      const attBadge = c.attendanceToday ? `${c.attendanceToday.present}/${c.attendanceToday.totalStudents}` : 'Not Marked';
-      return `
-        <div class="lc-ticker-item ${idx === lcCurrentIndex ? 'active' : ''}" onclick="selectLiveClassIndex(${idx})">
-          <strong>🏫 ${escapeLcHtml(c.className)}</strong> <span style="opacity:0.85;">${escapeLcHtml(attBadge)}</span>
-        </div>
-      `;
-    }).join('');
-    tickerEl.innerHTML = `<div class="lc-ticker-track">${itemsMarkup}${itemsMarkup}</div>`;
-  }
+  document.querySelectorAll('#lcBottomTicker .lc-ticker-item').forEach(el => {
+    const idx = parseInt(el.getAttribute('data-lc-idx'), 10);
+    el.classList.toggle('active', idx === lcCurrentIndex);
+  });
 }
 
 function renderLiveClassesMyPeriods() {
