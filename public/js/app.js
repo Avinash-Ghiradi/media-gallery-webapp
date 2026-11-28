@@ -317,6 +317,10 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   if (googleConfigured === false) {
     showStatus('⚠️ Running in Local Test Mode. To upload real files & folders to Google Drive, place your <code>credentials.json</code> file in the project folder.', 'warning');
   }
+
+  if (typeof checkMySubstitutionNotifications === 'function') {
+    checkMySubstitutionNotifications();
+  }
 }
 
 function showForceChangePasswordModal() {
