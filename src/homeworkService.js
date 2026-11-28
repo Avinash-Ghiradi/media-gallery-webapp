@@ -1260,6 +1260,7 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
   let bellTimingsRows = [];
   let attendanceRows = [];
   let substitutionsRows = [];
+  let classStrengths = {};
   let source = 'fallback';
   if (config.gasWebAppUrl) {
     const gasBundle = await callGasBridge('getHomeworkBundle');
@@ -1267,6 +1268,7 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
       source = 'google-sheet';
       timetableRows = gasBundle.timetable || [];
       bellTimingsRows = gasBundle.bellTimings || [];
+      classStrengths = gasBundle.classStrengths || {};
       attendanceRows = (gasBundle.attendance || []).map(a => ({ ...a, date: normalizeDateStr(a.date) }));
       substitutionsRows = (gasBundle.substitutions || []).map(s => ({ ...s, date: normalizeDateStr(s.date) }));
     }
@@ -1289,6 +1291,8 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
   const dayRows = timetableRows.filter(t => t.day.toLowerCase().includes(activeDay.toLowerCase()));
   const classNames = uniqueList([
     ...DEFAULT_CLASSES,
+    ...Object.keys(classStrengths),
+    ...bellTimingsRows.map(b => b.className),
     ...dayRows.map(r => r.className)
   ]);
 
@@ -1481,6 +1485,7 @@ async function getAttendanceSummary(sessionUser, dateStr) {
   let classStrengths = {};
   let attendanceRows = [];
   let timetableRows = [];
+  let bellTimingsRows = [];
 
   if (config.gasWebAppUrl) {
     const gasBundle = await callGasBridge('getHomeworkBundle');
@@ -1488,12 +1493,14 @@ async function getAttendanceSummary(sessionUser, dateStr) {
       classStrengths = gasBundle.classStrengths || {};
       attendanceRows = (gasBundle.attendance || []).map(a => ({ ...a, date: normalizeDateStr(a.date) }));
       timetableRows = gasBundle.timetable || [];
+      bellTimingsRows = gasBundle.bellTimings || [];
     }
   }
 
   const classNames = uniqueList([
     ...DEFAULT_CLASSES,
     ...Object.keys(classStrengths),
+    ...bellTimingsRows.map(b => b.className),
     ...timetableRows.map(r => r.className)
   ]);
 
