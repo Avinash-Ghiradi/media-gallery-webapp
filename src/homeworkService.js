@@ -158,7 +158,7 @@ function uniqueList(arr) {
   const seen = new Set();
   const out = [];
   for (const item of arr) {
-    const clean = String(item || '').trim();
+    const clean = String(item || '').replace(/\s+/g, ' ').trim();
     if (!clean) continue;
     const key = clean.toLowerCase();
     if (!seen.has(key)) {
@@ -1865,29 +1865,31 @@ async function getExaminationData(sessionUser) {
     }
   }
 
-  const examNames = uniqueList([
+  const sheetExamNames = uniqueList([
     ...examTimetable.map(e => e.examName),
-    ...examPatterns.map(p => p.examName),
-    'Formative Assessment 1',
-    'Formative Assessment 2',
-    'Summative Assessment 1',
-    'Summative Assessment 2'
+    ...examPatterns.map(p => p.examName)
   ]);
+  const examNames = sheetExamNames.length > 0
+    ? sheetExamNames
+    : ['Formative Assessment 1', 'Formative Assessment 2', 'Summative Assessment 1', 'Summative Assessment 2'];
 
-  const classes = uniqueList([
-    ...DEFAULT_CLASSES,
-    ...Object.keys(classStrengths),
+  const sheetClasses = uniqueList([
     ...examTimetable.map(e => e.className),
-    ...timetableRows.map(t => t.className)
+    ...examPatterns.map(p => p.className)
   ]);
+  const classes = sheetClasses.length > 0 ? sheetClasses : uniqueList(DEFAULT_CLASSES);
 
   const subjectsSet = [];
-  examTimetable.forEach(e => (e.slots || []).forEach(s => { if (s.subject) subjectsSet.push(s.subject); }));
-  timetableRows.forEach(r => (r.periods || []).forEach(p => {
-    const sub = typeof p === 'object' ? p.subject : p;
-    if (sub) subjectsSet.push(sub);
+  examTimetable.forEach(e => (e.slots || []).forEach(s => {
+    const sub = String(s.subject || '').replace(/\s+/g, ' ').trim();
+    if (sub && !/^\d+(\.\d+)?$/.test(sub)) subjectsSet.push(sub);
   }));
-  const subjects = uniqueList([...DEFAULT_SUBJECTS, ...subjectsSet]);
+  examPatterns.forEach(p => {
+    const sub = String(p.subject || '').replace(/\s+/g, ' ').trim();
+    if (sub && !/^\d+(\.\d+)?$/.test(sub)) subjectsSet.push(sub);
+  });
+  const sheetSubjects = uniqueList(subjectsSet);
+  const subjects = sheetSubjects.length > 0 ? sheetSubjects : uniqueList(DEFAULT_SUBJECTS);
 
   const teachersList = [];
   if (profile.teacherName) teachersList.push(profile.teacherName);
