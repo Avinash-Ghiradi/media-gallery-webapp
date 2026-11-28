@@ -518,6 +518,24 @@ app.get('/api/live-classes', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.post('/api/live-classes/timings', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.saveBellTimings(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/live-classes/attendance', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.saveAttendance(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 /* ==========================================================================
    MANAGE & DELETE ROUTES (Protected)
    ========================================================================== */
