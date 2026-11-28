@@ -107,6 +107,7 @@ function switchExaminationView(view) {
     existing: 'exViewExisting',
     history: 'exViewHistory',
     timetable: 'exViewTimetable',
+    papers: 'exViewPapers',
     send: 'exViewSend'
   };
   Object.keys(views).forEach(k => {
@@ -116,9 +117,10 @@ function switchExaminationView(view) {
 
   const btns = {
     create: 'exBtnCreate',
-    existing: 'exBtnExisting',
+    existing: 'exViewExisting' ? 'exBtnExisting' : 'exBtnExisting',
     history: 'exBtnHistory',
     timetable: 'exBtnTimetable',
+    papers: 'exBtnPapers',
     send: 'exClassTeacherNavBtn'
   };
   Object.keys(btns).forEach(k => {
@@ -129,6 +131,7 @@ function switchExaminationView(view) {
   if (exActiveView === 'existing') renderExistingExamPatterns();
   if (exActiveView === 'history') renderExamHistory();
   if (exActiveView === 'timetable') renderExamTimetable();
+  if (exActiveView === 'papers') renderExamQuestionPapers();
   if (exActiveView === 'send') loadConsolidatedExamination();
 }
 
@@ -178,6 +181,8 @@ function populateExamDropdowns() {
   fillSelect('exFilterClass', exData.classes, 'All Classes', '');
   fillSelect('exTtFilterExam', exData.examNames, 'All Exams', '');
   fillSelect('exTtFilterClass', exData.classes, 'All Classes', '');
+  fillSelect('exPaperFilterExam', exData.examNames, 'All Exams', (exData.examNames || [])[0] || '');
+  fillSelect('exPaperFilterClass', exData.classes, 'All Classes', '');
 
   const ctBtn = document.getElementById('exClassTeacherNavBtn');
   if (ctBtn) {
@@ -874,4 +879,164 @@ function sendConsolidatedExamToWhatsApp() {
     return;
   }
   window.open(`https://wa.me/?text=${encodeURIComponent(ta.value)}`, '_blank', 'noopener');
+}
+
+/* ==========================================================================
+   QUESTION PAPERS (UPLOAD PDF & PRINT)
+   ========================================================================== */
+
+let exPendingPaperTarget = null;
+
+function renderExamQuestionPapers() {
+  const el = document.getElementById('exPapersContainer');
+  if (!el || !exData) return;
+
+  const fExam = (document.getElementById('exPaperFilterExam') || {}).value || '';
+  const fClass = (document.getElementById('exPaperFilterClass') || {}).value || '';
+  const papers = exData.examQuestionPapers || [];
+  const ttRows = (exData.examTimetable || []).filter(t =>
+    (!fExam || t.examName === fExam) &&
+    (!fClass || t.className === fClass)
+  );
+
+  // Group all timetable slots by Date + ExamName (deduping class+subject across sections)
+  const groupsMap = new Map();
+  const seenRow = new Set();
+  ttRows.forEach(t => {
+    (t.slots || []).forEach(s => {
+      const key = `${s.date || 'TBD'}||${t.examName}`;
+      const uniq = `${key}||${t.className}||${s.subject}`.toLowerCase();
+      if (seenRow.has(uniq)) return;
+      seenRow.add(uniq);
+      if (!groupsMap.has(key)) {
+        groupsMap.set(key, { date: s.date || '', day: s.day || '', examName: t.examName, rows: [] });
+      }
+      groupsMap.get(key).rows.push({
+        examName: t.examName,
+        className: t.className,
+        subject: s.subject,
+        date: s.date || ''
+      });
+    });
+  });
+
+  if (groupsMap.size === 0) {
+    el.innerHTML = '<p style="color:#64748b;">No examination subjects found for the selected filter.</p>';
+    return;
+  }
+
+  let html = '';
+  Array.from(groupsMap.values()).sort((a, b) => a.date.localeCompare(b.date)).forEach(grp => {
+    html += `
+      <div style="border:1px solid #e2e8f0;border-radius:10px;overflow:hidden;margin-bottom:14px;background:#fff;">
+        <div style="background:#5c191f;color:#fff;padding:10px 14px;font-weight:700;font-size:0.9rem;">
+          📅 ${escapeExHtml(grp.date || 'Date TBD')}${grp.day ? ' &mdash; ' + escapeExHtml(grp.day) : ''} - ${escapeExHtml(grp.examName)}
+        </div>
+        <div style="overflow-x:auto;">
+          <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+            <thead>
+              <tr style="background:#f8fafc;color:#64748b;font-size:0.74rem;text-transform:uppercase;">
+                <th style="text-align:left;padding:8px 12px;border-bottom:1px solid #e2e8f0;">Class</th>
+                <th style="text-align:left;padding:8px 12px;border-bottom:1px solid #e2e8f0;">Subject / Exam</th>
+                <th style="text-align:left;padding:8px 12px;border-bottom:1px solid #e2e8f0;">Question Paper</th>
+                <th style="text-align:right;padding:8px 12px;border-bottom:1px solid #e2e8f0;">Print</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${grp.rows.map(r => {
+                const uploaded = papers.find(p =>
+                  p.examName.toLowerCase() === r.examName.toLowerCase() &&
+                  p.className.toLowerCase() === r.className.toLowerCase() &&
+                  p.subject.toLowerCase() === r.subject.toLowerCase()
+                );
+                return `
+                  <tr>
+                    <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;">
+                      <span style="display:inline-block;background:#0f172a;color:#fff;padding:3px 10px;border-radius:999px;font-size:0.75rem;font-weight:700;">${escapeExHtml(r.className)}</span>
+                    </td>
+                    <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;font-weight:700;color:#0f172a;">${escapeExHtml(r.subject)}</td>
+                    <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;">
+                      ${uploaded ? `
+                        <div style="margin-bottom:4px;">
+                          <a href="${escapeExHtml(uploaded.fileUrl)}" target="_blank" rel="noopener" style="color:#1d4ed8;font-weight:600;text-decoration:underline;font-size:0.82rem;">
+                            <i class="fas fa-file-pdf" style="color:#dc2626;"></i> ${escapeExHtml(uploaded.fileName)}
+                          </a>
+                        </div>
+                        <button type="button" class="btn-secondary lc-inline-btn" style="padding:3px 9px;font-size:0.75rem;border-style:dashed;" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
+                          <i class="fas fa-sync-alt"></i> Replace
+                        </button>
+                      ` : `
+                        <button type="button" class="btn-secondary lc-inline-btn" style="padding:4px 10px;font-size:0.78rem;color:#7f1d1d;border-color:#fecaca;background:#fef2f2;" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
+                          <i class="fas fa-upload"></i> Upload PDF
+                        </button>
+                      `}
+                    </td>
+                    <td style="padding:10px 12px;border-bottom:1px solid #f1f5f9;text-align:right;">
+                      ${uploaded ? `
+                        <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 12px;font-size:0.78rem;" onclick="printExamQuestionPaper('${escapeExHtml(uploaded.fileUrl)}')">
+                          <i class="fas fa-print"></i> Print
+                        </button>
+                      ` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`}
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+  });
+
+  el.innerHTML = html;
+}
+
+function triggerExamPaperUpload(examName, className, subject, examDate) {
+  exPendingPaperTarget = { examName, className, subject, examDate };
+  const input = document.getElementById('exPaperFileInput');
+  if (input) {
+    input.value = '';
+    input.click();
+  }
+}
+
+function handleExamPaperFileSelected(event) {
+  const file = event && event.target && event.target.files ? event.target.files[0] : null;
+  if (!file || !exPendingPaperTarget) return;
+  if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
+    showStatus('Please select a PDF file (.pdf).', 'error');
+    return;
+  }
+
+  const reader = new FileReader();
+  reader.onload = async () => {
+    showStatus(`Uploading ${file.name}...`, 'info');
+    try {
+      const res = await apiCall('/api/examination/question-paper', 'POST', {
+        ...exPendingPaperTarget,
+        fileName: file.name,
+        base64Data: reader.result
+      });
+      if (res && res.status === 'success') {
+        showStatus(res.message || 'Question paper PDF uploaded!', 'success');
+        await loadExaminationData();
+        renderExamQuestionPapers();
+      } else {
+        showStatus((res && res.message) || 'Failed to upload question paper.', 'error');
+      }
+    } catch (err) {
+      showStatus('Error uploading question paper PDF.', 'error');
+    } finally {
+      exPendingPaperTarget = null;
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function printExamQuestionPaper(fileUrl) {
+  if (!fileUrl) return;
+  const win = window.open(fileUrl, '_blank', 'noopener');
+  if (win) {
+    try { win.focus(); } catch (e) {}
+  }
 }
