@@ -588,8 +588,8 @@ function populateBellControls() {
     cbBox.innerHTML = classes.map(c => {
       const checked = c === currentSel;
       return `
-        <label style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border:1.5px solid ${checked ? '#1b5e3f' : '#cbd5e1'};border-radius:999px;background:${checked ? '#dcfce7' : '#fff'};color:${checked ? '#14532d' : '#334155'};font-size:0.84rem;font-weight:600;cursor:pointer;">
-          <input type="checkbox" class="lc-bell-class-cb" value="${escapeLcHtml(c)}" ${checked ? 'checked' : ''} onchange="refreshBellCheckboxStyles()" style="appearance:auto;-webkit-appearance:checkbox;width:16px!important;height:16px!important;min-width:16px!important;padding:0!important;margin:0!important;border:none!important;accent-color:#1b5e3f;cursor:pointer;">
+        <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1.5px solid ${checked ? '#1b5e3f' : '#cbd5e1'};border-radius:999px;background:${checked ? '#dcfce7' : '#fff'};color:${checked ? '#14532d' : '#1e293b'};font-size:0.75rem;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;">
+          <input type="checkbox" class="lc-bell-class-cb" value="${escapeLcHtml(c)}" ${checked ? 'checked' : ''} onchange="refreshBellCheckboxStyles()" style="appearance:auto;-webkit-appearance:checkbox;width:13px!important;height:13px!important;min-width:13px!important;padding:0!important;margin:0!important;border:none!important;accent-color:#1b5e3f;cursor:pointer;">
           <span>${escapeLcHtml(c)}</span>
         </label>
       `;
