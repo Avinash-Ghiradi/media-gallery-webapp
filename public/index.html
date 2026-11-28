@@ -967,6 +967,9 @@
               <button type="button" class="lc-pill-btn active" id="lcBtnLive" onclick="switchLiveClassesView('live')">
                 <i class="fas fa-tv"></i> Live View
               </button>
+              <button type="button" class="lc-pill-btn" id="lcBtnAttendance" onclick="switchLiveClassesView('attendance')">
+                <i class="fas fa-user-check"></i> Attendance
+              </button>
               <button type="button" class="lc-pill-btn" id="lcBtnMyPeriods" onclick="switchLiveClassesView('myPeriods')">
                 <i class="fas fa-user-clock"></i> My Periods
               </button>
@@ -1001,10 +1004,93 @@
             </div>
           </div>
 
+          <div id="lcViewAttendance" style="display: none;">
+            <div class="card" style="margin-bottom: 18px;">
+              <div class="card-title"><i class="fas fa-user-check"></i> Mark Class Attendance</div>
+              <div class="form-row">
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="lcAttDate">Date</label>
+                    <input type="date" id="lcAttDate">
+                  </div>
+                </div>
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="lcAttClassSelect">Class</label>
+                    <select id="lcAttClassSelect" onchange="prefillAttendanceForClass()"></select>
+                  </div>
+                </div>
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="lcAttTotal">Total Students</label>
+                    <input type="number" id="lcAttTotal" min="1" placeholder="e.g. 30" oninput="updateAttendanceAbsentPreview()">
+                  </div>
+                </div>
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="lcAttPresent">Present</label>
+                    <input type="number" id="lcAttPresent" min="0" placeholder="e.g. 28" oninput="updateAttendanceAbsentPreview()">
+                  </div>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+                <div id="lcAttAbsentPreview" style="font-size:0.9rem;font-weight:700;color:#b45309;">Absent: 0</div>
+              </div>
+              <div class="form-group">
+                <label for="lcAttNotes">Notes / Absent Student Names (optional)</label>
+                <input type="text" id="lcAttNotes" placeholder="Optional remarks or absent student names">
+              </div>
+              <button type="button" class="btn-primary" id="lcSaveAttBtn" onclick="saveClassAttendance()" style="background:#1b5e3f;">
+                <i class="fas fa-save"></i> Save Attendance
+              </button>
+            </div>
+            <div class="card">
+              <div class="card-title"><i class="fas fa-clipboard-list"></i> Today's Attendance Summary</div>
+              <div id="lcAttendanceSummaryTable"></div>
+            </div>
+          </div>
+
           <div id="lcViewBell" style="display: none;">
             <div class="card">
-              <div class="card-title"><i class="fas fa-bell"></i> Daily Bell Schedule (<span id="lcBellDayLabel">Today</span>)</div>
-              <div id="lcBellScheduleList"></div>
+              <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <span><i class="fas fa-bell"></i> Period Timings (Per Class &amp; Bulk)</span>
+              </div>
+              <div class="form-row">
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="lcBellClassSelect">Load / Edit Class</label>
+                    <select id="lcBellClassSelect" onchange="renderBellEditorSlots()"></select>
+                  </div>
+                </div>
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="lcBellDayType">Day Type</label>
+                    <select id="lcBellDayType" onchange="renderBellEditorSlots()">
+                      <option value="Weekday">Weekday (Mon - Fri)</option>
+                      <option value="Saturday">Saturday</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+              <div id="lcBellEditorRows" style="margin-bottom:12px;"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px;">
+                <button type="button" class="btn-secondary" onclick="addBellEditorSlot()">
+                  <i class="fas fa-plus"></i> Add Period / Break
+                </button>
+              </div>
+              <div id="lcBellBulkBox" style="padding:12px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;margin-bottom:14px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                  <strong style="font-size:0.88rem;color:#334155;">Apply Timings To (Single or Bulk):</strong>
+                  <div style="display:flex;gap:6px;">
+                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:0.75rem;" onclick="toggleAllBellClasses(true)">Select All</button>
+                    <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:0.75rem;" onclick="toggleAllBellClasses(false)">Clear</button>
+                  </div>
+                </div>
+                <div id="lcBellClassCheckboxes" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
+              </div>
+              <button type="button" class="btn-primary" id="lcSaveBellBtn" onclick="saveBellTimingsForm()" style="background:#1b5e3f;">
+                <i class="fas fa-save"></i> Save Period Timings
+              </button>
             </div>
           </div>
         </div>
