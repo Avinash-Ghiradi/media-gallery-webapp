@@ -1,0 +1,562 @@
+/* ==========================================================================
+   EXAMINATION MANAGEMENT (CREATE, EXISTING, HISTORY, TIMETABLE)
+   ========================================================================== */
+
+let exData = null;
+let exActiveView = 'create';
+let exQuestionStructure = [{ type: 'MCQ', count: 5, marksEach: 1 }];
+
+const EX_QUESTION_TYPES = [
+  'MCQ',
+  'Fill in the Blanks',
+  'True / False',
+  'Match the Following',
+  'One Word / Sentence',
+  'Short Answer',
+  'Long Answer',
+  'Diagram / Map',
+  'Essay / Paragraph',
+  'Oral / Practical'
+];
+
+function escapeExHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function initializeExaminationTab() {
+  renderExamQuestionRows();
+  updateExamSummaryCard();
+  if (!exData) {
+    loadExaminationData();
+  }
+}
+
+function switchExaminationView(view) {
+  exActiveView = view || 'create';
+  const views = {
+    create: 'exViewCreate',
+    existing: 'exViewExisting',
+    history: 'exViewHistory',
+    timetable: 'exViewTimetable'
+  };
+  Object.keys(views).forEach(k => {
+    const el = document.getElementById(views[k]);
+    if (el) el.style.display = k === exActiveView ? 'block' : 'none';
+  });
+
+  const btns = {
+    create: 'exBtnCreate',
+    existing: 'exBtnExisting',
+    history: 'exBtnHistory',
+    timetable: 'exBtnTimetable'
+  };
+  Object.keys(btns).forEach(k => {
+    const b = document.getElementById(btns[k]);
+    if (b) b.classList.toggle('active', k === exActiveView);
+  });
+
+  if (exActiveView === 'existing') renderExistingExamPatterns();
+  if (exActiveView === 'history') renderExamHistory();
+  if (exActiveView === 'timetable') renderExamTimetable();
+}
+
+async function loadExaminationData() {
+  try {
+    const res = await apiCall('/api/examination');
+    if (!res || res.status !== 'success') {
+      showStatus((res && res.message) || 'Failed to load examination data.', 'error');
+      return;
+    }
+    exData = res;
+    populateExamDropdowns();
+    renderExistingExamPatterns();
+    renderExamHistory();
+    renderExamTimetable();
+  } catch (err) {
+    showStatus('Error loading examination data.', 'error');
+  }
+}
+
+function populateExamDropdowns() {
+  if (!exData) return;
+
+  const fillSelect = (id, list, placeholder, defaultVal) => {
+    const sel = document.getElementById(id);
+    if (!sel) return;
+    const prev = sel.value;
+    sel.innerHTML = `<option value="">${escapeExHtml(placeholder)}</option>` +
+      (list || []).map(v => `<option value="${escapeExHtml(v)}">${escapeExHtml(v)}</option>`).join('');
+    if (prev && (list || []).includes(prev)) {
+      sel.value = prev;
+    } else if (defaultVal && (list || []).includes(defaultVal)) {
+      sel.value = defaultVal;
+    }
+  };
+
+  fillSelect('exExamName', exData.examNames, 'Select Exam', '');
+  fillSelect('exClassName', exData.classes, 'Select Class', '');
+  fillSelect('exSubject', exData.subjects, 'Select Subject', '');
+  fillSelect('exTeacher', exData.teachers, 'Select Teacher', exData.teacherName || '');
+
+  fillSelect('exFilterExam', exData.examNames, 'All Exams', '');
+  fillSelect('exFilterClass', exData.classes, 'All Classes', '');
+  fillSelect('exTtFilterExam', exData.examNames, 'All Exams', '');
+  fillSelect('exTtFilterClass', exData.classes, 'All Classes', '');
+
+  updateExamSummaryCard();
+}
+
+function onExamSelectionChanged() {
+  if (!exData) {
+    updateExamSummaryCard();
+    return;
+  }
+  const examName = (document.getElementById('exExamName') || {}).value || '';
+  const className = (document.getElementById('exClassName') || {}).value || '';
+
+  if (examName && className) {
+    const match = (exData.examTimetable || []).find(
+      t => t.examName.toLowerCase() === examName.toLowerCase() && t.className.toLowerCase() === className.toLowerCase()
+    );
+    if (match && match.slots && match.slots.length > 0) {
+      const subSel = document.getElementById('exSubject');
+      if (subSel) {
+        const prevSub = subSel.value;
+        const sheetSubjects = match.slots.map(s => s.subject);
+        const merged = Array.from(new Set([...sheetSubjects, ...(exData.subjects || [])]));
+        subSel.innerHTML = '<option value="">Select Subject</option>' +
+          merged.map(s => `<option value="${escapeExHtml(s)}">${escapeExHtml(s)}</option>`).join('');
+        if (prevSub && merged.includes(prevSub)) subSel.value = prevSub;
+      }
+    }
+  }
+  onExamSubjectChanged();
+}
+
+function onExamSubjectChanged() {
+  if (exData) {
+    const examName = (document.getElementById('exExamName') || {}).value || '';
+    const className = (document.getElementById('exClassName') || {}).value || '';
+    const subject = (document.getElementById('exSubject') || {}).value || '';
+    if (examName && className && subject) {
+      const match = (exData.examTimetable || []).find(
+        t => t.examName.toLowerCase() === examName.toLowerCase() && t.className.toLowerCase() === className.toLowerCase()
+      );
+      const slot = match && (match.slots || []).find(s => s.subject.toLowerCase() === subject.toLowerCase());
+      if (slot) {
+        const dateEl = document.getElementById('exExamDate');
+        if (dateEl && slot.date) dateEl.value = slot.date;
+      }
+    }
+  }
+  updateExamSummaryCard();
+}
+
+function renderExamQuestionRows() {
+  const container = document.getElementById('exQuestionRows');
+  if (!container) return;
+
+  container.innerHTML = exQuestionStructure.map((row, idx) => {
+    const rowTotal = (Number(row.count) || 0) * (Number(row.marksEach) || 0);
+    return `
+      <div style="display:grid;grid-template-columns:1.5fr 0.7fr 0.8fr 0.6fr 28px;gap:6px;align-items:center;margin-bottom:6px;">
+        <select onchange="updateExamQuestionField(${idx}, 'type', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;">
+          ${EX_QUESTION_TYPES.map(qt => `<option value="${escapeExHtml(qt)}" ${row.type === qt ? 'selected' : ''}>${escapeExHtml(qt)}</option>`).join('')}
+        </select>
+        <input type="number" min="0" value="${row.count || ''}" placeholder="Qs" oninput="updateExamQuestionField(${idx}, 'count', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
+        <input type="number" min="0" step="0.5" value="${row.marksEach || ''}" placeholder="Marks" oninput="updateExamQuestionField(${idx}, 'marksEach', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
+        <div style="text-align:center;font-weight:700;font-size:0.82rem;color:#0f172a;">${rowTotal}</div>
+        <button type="button" class="lc-inline-btn" onclick="removeExamQuestionRow(${idx})" style="width:26px!important;height:26px;border-radius:6px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer;padding:0;"><i class="fas fa-times"></i></button>
+      </div>
+    `;
+  }).join('');
+
+  updateExamSummaryCard();
+}
+
+function addExamQuestionRow() {
+  exQuestionStructure.push({ type: 'Short Answer', count: 2, marksEach: 2 });
+  renderExamQuestionRows();
+}
+
+function removeExamQuestionRow(idx) {
+  exQuestionStructure.splice(idx, 1);
+  renderExamQuestionRows();
+}
+
+function updateExamQuestionField(idx, field, val) {
+  if (!exQuestionStructure[idx]) return;
+  if (field === 'type') {
+    exQuestionStructure[idx].type = val;
+  } else {
+    exQuestionStructure[idx][field] = parseFloat(val) || 0;
+    renderExamQuestionRows();
+    return;
+  }
+  updateExamSummaryCard();
+}
+
+function updateExamSummaryCard() {
+  const examName = (document.getElementById('exExamName') || {}).value || '-';
+  const className = (document.getElementById('exClassName') || {}).value || '-';
+  const subject = (document.getElementById('exSubject') || {}).value || '-';
+  const maxMarks = parseFloat((document.getElementById('exMaxMarks') || {}).value) || 0;
+
+  const totalQs = exQuestionStructure.reduce((s, r) => s + (Number(r.count) || 0), 0);
+  const totalMarks = exQuestionStructure.reduce((s, r) => s + ((Number(r.count) || 0) * (Number(r.marksEach) || 0)), 0);
+  const remaining = maxMarks - totalMarks;
+
+  const setText = (id, v) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = v;
+  };
+
+  setText('exStructTotalQs', totalQs);
+  setText('exStructTotalMarks', totalMarks);
+  setText('exSumName', examName || '-');
+  setText('exSumClass', className || '-');
+  setText('exSumSubject', subject || '-');
+  setText('exSumMaxMarks', maxMarks);
+  setText('exSumQuestions', totalQs);
+  setText('exSumTotalMarks', totalMarks);
+
+  const remEl = document.getElementById('exSumRemaining');
+  if (remEl) {
+    remEl.textContent = remaining;
+    remEl.style.color = remaining === 0 && maxMarks > 0 ? '#4ade80' : '#f87171';
+  }
+}
+
+function formatExamSyllabus(mode) {
+  const ta = document.getElementById('exSyllabus');
+  if (!ta) return;
+  const start = ta.selectionStart || 0;
+  const end = ta.selectionEnd || 0;
+  const val = ta.value;
+  const selected = val.substring(start, end) || 'Topic';
+
+  let replacement = selected;
+  if (mode === 'bold') replacement = `*${selected}*`;
+  else if (mode === 'italic') replacement = `_${selected}_`;
+  else if (mode === 'ol') replacement = selected.split('\n').map((l, i) => `${i + 1}. ${l}`).join('\n');
+  else if (mode === 'ul') replacement = selected.split('\n').map(l => `• ${l}`).join('\n');
+
+  ta.value = val.substring(0, start) + replacement + val.substring(end);
+  ta.focus();
+}
+
+function clearExamPatternForm() {
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  setVal('exEditId', '');
+  setVal('exAcademicYear', '2026-27');
+  setVal('exExamName', '');
+  setVal('exClassName', '');
+  setVal('exSection', '');
+  setVal('exSubject', '');
+  setVal('exExamDate', '');
+  setVal('exDuration', '');
+  setVal('exMaxMarks', '');
+  setVal('exInstructions', '');
+  setVal('exSyllabus', '');
+  exQuestionStructure = [{ type: 'MCQ', count: 5, marksEach: 1 }];
+  renderExamQuestionRows();
+}
+
+async function saveExamPatternForm() {
+  const payload = {
+    id: (document.getElementById('exEditId') || {}).value || '',
+    academicYear: (document.getElementById('exAcademicYear') || {}).value || '2026-27',
+    examName: (document.getElementById('exExamName') || {}).value || '',
+    className: (document.getElementById('exClassName') || {}).value || '',
+    section: (document.getElementById('exSection') || {}).value || '',
+    subject: (document.getElementById('exSubject') || {}).value || '',
+    teacher: (document.getElementById('exTeacher') || {}).value || '',
+    examDate: (document.getElementById('exExamDate') || {}).value || '',
+    duration: (document.getElementById('exDuration') || {}).value || '',
+    maxMarks: parseFloat((document.getElementById('exMaxMarks') || {}).value) || 0,
+    instructions: (document.getElementById('exInstructions') || {}).value || '',
+    syllabus: (document.getElementById('exSyllabus') || {}).value || '',
+    questionStructure: exQuestionStructure
+  };
+
+  if (!payload.examName || !payload.className || !payload.subject || payload.maxMarks <= 0) {
+    showStatus('Please fill Exam Name, Class, Subject, and Maximum Marks.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('exSaveBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+  }
+
+  try {
+    const res = await apiCall('/api/examination/pattern', 'POST', payload);
+    if (res && res.status === 'success') {
+      showStatus(res.message || 'Examination pattern saved!', 'success');
+      clearExamPatternForm();
+      await loadExaminationData();
+      switchExaminationView('existing');
+    } else {
+      showStatus((res && res.message) || 'Failed to save examination pattern.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error saving examination pattern.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-check-square"></i> Save / Update';
+    }
+  }
+}
+
+function buildExamPatternWhatsAppText(p, pdfUrl) {
+  const lines = [
+    '*SUCCESS SCHOOL INDI*',
+    '_Education for Excellence_',
+    '▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬',
+    `*📝 ${p.examName}*`,
+    `*🏫 Class:* ${p.className}${p.section ? ' (' + p.section + ')' : ''}`,
+    `*📘 Subject:* ${p.subject}`,
+    p.examDate ? `*📅 Date:* ${p.examDate}` : '',
+    p.duration ? `*⏱️ Duration:* ${p.duration}` : '',
+    `*🎯 Maximum Marks:* ${p.maxMarks}`,
+    '▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬',
+    '*📋 Question Paper Pattern:*'
+  ].filter(Boolean);
+
+  (p.questionStructure || []).forEach((q, idx) => {
+    const tot = (Number(q.count) || 0) * (Number(q.marksEach) || 0);
+    lines.push(`${idx + 1}. ${q.type}: ${q.count} × ${q.marksEach} = *${tot} Marks*`);
+  });
+
+  if (p.syllabus) {
+    lines.push('');
+    lines.push('*📚 Syllabus:*');
+    lines.push(p.syllabus);
+  }
+  if (p.instructions) {
+    lines.push('');
+    lines.push('*ℹ️ Instructions:*');
+    lines.push(p.instructions);
+  }
+  if (pdfUrl) {
+    lines.push('');
+    lines.push(`📎 *Pattern PDF:* ${pdfUrl}`);
+  }
+  return lines.join('\n');
+}
+
+function renderExamPatternCards(list, targetId) {
+  const el = document.getElementById(targetId);
+  if (!el) return;
+  if (!list || list.length === 0) {
+    el.innerHTML = '<p style="color:#64748b;">No examination patterns found.</p>';
+    return;
+  }
+
+  el.innerHTML = list.map(p => `
+    <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px;margin-bottom:10px;background:#fff;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:8px;margin-bottom:6px;">
+        <div>
+          <span class="assigned-class-badge" style="background:#fef2f2;color:#7f1d1d;">${escapeExHtml(p.examName)}</span>
+          <strong style="margin-left:6px;color:#0f172a;">${escapeExHtml(p.className)}${p.section ? ' (' + escapeExHtml(p.section) + ')' : ''} &bull; ${escapeExHtml(p.subject)}</strong>
+        </div>
+        <span style="font-size:0.8rem;font-weight:700;color:#15803d;">Max Marks: ${p.maxMarks}</span>
+      </div>
+      <div style="font-size:0.8rem;color:#475569;margin-bottom:8px;">
+        👤 ${escapeExHtml(p.teacher || '-')} &bull; 📅 ${escapeExHtml(p.examDate || '-')} &bull; ⏱️ ${escapeExHtml(p.duration || '-')} &bull; ❓ ${p.totalQuestions || 0} Qs (${p.totalMarks || 0} Marks)
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;" onclick="editExamPattern('${escapeExHtml(p.id)}')">
+          <i class="fas fa-edit"></i> Edit
+        </button>
+        <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;color:#dc2626;border-color:#fecaca;" onclick="generateAndOpenExamPdf('${escapeExHtml(p.id)}')">
+          <i class="fas fa-file-pdf"></i> PDF
+        </button>
+        <button type="button" class="btn-primary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;background:#16a34a;" onclick="sendExamPatternWhatsApp('${escapeExHtml(p.id)}')">
+          <i class="fab fa-whatsapp"></i> Send WhatsApp
+        </button>
+        <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;color:#dc2626;" onclick="deleteExamPatternEntry('${escapeExHtml(p.id)}')">
+          <i class="fas fa-trash-alt"></i>
+        </button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function renderExistingExamPatterns() {
+  if (!exData) return;
+  const fExam = (document.getElementById('exFilterExam') || {}).value || '';
+  const fClass = (document.getElementById('exFilterClass') || {}).value || '';
+  const filtered = (exData.examPatterns || []).filter(p =>
+    (!fExam || p.examName === fExam) &&
+    (!fClass || p.className === fClass)
+  );
+  renderExamPatternCards(filtered, 'exExistingList');
+}
+
+function renderExamHistory() {
+  if (!exData) return;
+  const q = ((document.getElementById('exHistorySearch') || {}).value || '').trim().toLowerCase();
+  const filtered = (exData.examPatterns || []).filter(p => {
+    if (!q) return true;
+    return `${p.examName} ${p.className} ${p.subject} ${p.teacher} ${p.syllabus}`.toLowerCase().includes(q);
+  });
+  renderExamPatternCards(filtered, 'exHistoryList');
+}
+
+function editExamPattern(id) {
+  if (!exData) return;
+  const p = (exData.examPatterns || []).find(x => x.id === id);
+  if (!p) return;
+
+  const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v || ''; };
+  setVal('exEditId', p.id);
+  setVal('exAcademicYear', p.academicYear || '2026-27');
+  setVal('exExamName', p.examName);
+  setVal('exClassName', p.className);
+  setVal('exSection', p.section);
+  setVal('exSubject', p.subject);
+  setVal('exTeacher', p.teacher);
+  setVal('exExamDate', p.examDate);
+  setVal('exDuration', p.duration);
+  setVal('exMaxMarks', p.maxMarks);
+  setVal('exInstructions', p.instructions);
+  setVal('exSyllabus', p.syllabus);
+
+  exQuestionStructure = Array.isArray(p.questionStructure) && p.questionStructure.length > 0
+    ? p.questionStructure.map(q => ({ ...q }))
+    : [{ type: 'MCQ', count: 5, marksEach: 1 }];
+  renderExamQuestionRows();
+  switchExaminationView('create');
+}
+
+async function deleteExamPatternEntry(id) {
+  if (!id) return;
+  try {
+    const res = await apiCall(`/api/examination/pattern/${encodeURIComponent(id)}`, 'DELETE');
+    if (res && res.status === 'success') {
+      showStatus('Examination pattern deleted.', 'success');
+      await loadExaminationData();
+    } else {
+      showStatus((res && res.message) || 'Failed to delete pattern.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error deleting pattern.', 'error');
+  }
+}
+
+async function generateAndOpenExamPdf(id) {
+  if (!exData) return;
+  const p = (exData.examPatterns || []).find(x => x.id === id);
+  if (!p) return;
+  showStatus('Generating Examination Pattern PDF...', 'info');
+  try {
+    const res = await apiCall('/api/examination/pdf', 'POST', p);
+    if (res && res.status === 'success' && res.pdfUrl) {
+      window.open(res.pdfUrl, '_blank', 'noopener');
+      showStatus('PDF generated!', 'success');
+    } else {
+      showStatus((res && res.message) || 'Failed to generate PDF.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error generating PDF.', 'error');
+  }
+}
+
+async function sendExamPatternWhatsApp(id) {
+  if (!exData) return;
+  const p = (exData.examPatterns || []).find(x => x.id === id);
+  if (!p) return;
+  let pdfUrl = '';
+  try {
+    const res = await apiCall('/api/examination/pdf', 'POST', p);
+    if (res && res.status === 'success' && res.pdfUrl) pdfUrl = res.pdfUrl;
+  } catch (e) {}
+  const msg = buildExamPatternWhatsAppText(p, pdfUrl);
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+}
+
+function renderExamTimetable() {
+  const el = document.getElementById('exTimetableContainer');
+  if (!el || !exData) return;
+  const fExam = (document.getElementById('exTtFilterExam') || {}).value || '';
+  const fClass = (document.getElementById('exTtFilterClass') || {}).value || '';
+  const rows = (exData.examTimetable || []).filter(t =>
+    (!fExam || t.examName === fExam) &&
+    (!fClass || t.className === fClass)
+  );
+
+  if (rows.length === 0) {
+    el.innerHTML = '<p style="color:#64748b;">No examination timetable rows found in Google Sheet Examination tab.</p>';
+    return;
+  }
+
+  el.innerHTML = rows.map(r => `
+    <div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px;background:#fff;">
+      <div style="font-weight:800;color:#7f1d1d;margin-bottom:8px;">
+        🏫 ${escapeExHtml(r.className)} &mdash; ${escapeExHtml(r.examName)}
+      </div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+          <thead>
+            <tr style="background:#f8fafc;color:#334155;">
+              <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f0;">Subject</th>
+              <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f0;">Date</th>
+              <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f0;">Day</th>
+              <th style="text-align:left;padding:6px 8px;border-bottom:1px solid #e2e8f0;">Timings</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${(r.slots || []).map(s => `
+              <tr>
+                <td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;font-weight:700;color:#0f172a;">${escapeExHtml(s.subject)}</td>
+                <td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;">${escapeExHtml(s.date)}</td>
+                <td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;">${escapeExHtml(s.day)}</td>
+                <td style="padding:6px 8px;border-bottom:1px solid #f1f5f9;">${escapeExHtml(s.timings)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  `).join('');
+}
+
+function buildExamTimetableText() {
+  if (!exData) return '';
+  const fExam = (document.getElementById('exTtFilterExam') || {}).value || '';
+  const fClass = (document.getElementById('exTtFilterClass') || {}).value || '';
+  const rows = (exData.examTimetable || []).filter(t =>
+    (!fExam || t.examName === fExam) &&
+    (!fClass || t.className === fClass)
+  );
+  if (rows.length === 0) return '';
+  const lines = ['*SUCCESS SCHOOL INDI*', '_Examination Timetable_', '▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬▬'];
+  rows.forEach(r => {
+    lines.push(`*🏫 ${r.className} — ${r.examName}*`);
+    (r.slots || []).forEach(s => {
+      lines.push(`• *${s.subject}*: ${s.date} (${s.day}) | ${s.timings}`);
+    });
+    lines.push('');
+  });
+  return lines.join('\n');
+}
+
+function copyExamTimetableWhatsApp() {
+  const txt = buildExamTimetableText();
+  if (!txt) return;
+  navigator.clipboard.writeText(txt).then(() => showStatus('Examination timetable copied!', 'success'));
+}
+
+function sendExamTimetableWhatsApp() {
+  const txt = buildExamTimetableText();
+  if (!txt) return;
+  window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+}
