@@ -169,6 +169,10 @@ function populateExamDropdowns() {
   fillSelect('exClassName', exData.classes, 'Select Class', '');
   fillSelect('exSubject', exData.subjects, 'Select Subject', '');
   fillSelect('exTeacher', exData.teachers, 'Select Teacher', exData.teacherName || '');
+  const teacherEl = document.getElementById('exTeacher');
+  if (teacherEl) {
+    teacherEl.disabled = !exData.isAdmin && !!exData.teacherName;
+  }
 
   fillSelect('exFilterExam', exData.examNames, 'All Exams', '');
   fillSelect('exFilterClass', exData.classes, 'All Classes', '');
