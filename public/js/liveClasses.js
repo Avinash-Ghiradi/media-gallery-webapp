@@ -478,6 +478,38 @@ function updateAttendanceAbsentPreview() {
   if (el) el.textContent = absent;
 }
 
+function addStrengthsCustomClass() {
+  const input = document.getElementById('lcStrengthsNewClassInput');
+  const rawName = input ? input.value.trim() : '';
+  if (!rawName) {
+    showStatus('Enter a class name to add.', 'error');
+    return;
+  }
+  const grid = document.getElementById('lcStrengthsGrid');
+  if (!grid) return;
+
+  const existing = Array.from(document.querySelectorAll('.lc-strength-input'))
+    .find(el => (el.getAttribute('data-cls') || '').toLowerCase() === rawName.toLowerCase());
+  if (existing) {
+    existing.focus();
+    if (input) input.value = '';
+    showStatus(`"${rawName}" is already in the list.`, 'info');
+    return;
+  }
+
+  const card = document.createElement('div');
+  card.style.cssText = 'background:#fff;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;';
+  card.innerHTML = `
+    <label style="display:block;font-size:0.78rem;font-weight:700;color:#475569;margin-bottom:4px;">${escapeLcHtml(rawName)}</label>
+    <input type="number" min="0" class="lc-strength-input" data-cls="${escapeLcHtml(rawName)}" value="0" placeholder="Total" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;">
+  `;
+  grid.appendChild(card);
+  if (input) input.value = '';
+  const numInput = card.querySelector('input');
+  if (numInput) numInput.focus();
+  showStatus(`Added "${rawName}". Enter total strength and click Save Class Strengths.`, 'success');
+}
+
 async function saveAllClassStrengths() {
   const inputs = Array.from(document.querySelectorAll('.lc-strength-input'));
   const strengths = inputs.map(inp => ({
