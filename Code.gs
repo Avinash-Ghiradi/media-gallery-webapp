@@ -137,6 +137,8 @@ function doPost(e) {
       res = generateExamPatternPdfInDrive(contents);
     } else if (action === 'generateConsolidatedExamPdf') {
       res = generateConsolidatedExamPdfInDrive(contents);
+    } else if (action === 'uploadExamPaperPdf') {
+      res = uploadExamPaperPdfToDrive(contents);
     } else if (action === 'authenticateUser') {
       res = authenticateUser(contents.password);
     } else {
@@ -1981,7 +1983,19 @@ function ensureHomeworkSheetsGAS() {
   examPatSheet.getRange('H:H').setNumberFormat('@');
   examPatSheet.getRange('Q:Q').setNumberFormat('@');
 
-  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet };
+  var examPaperSheet = ss.getSheetByName('ExamQuestionPapers');
+  if (!examPaperSheet) {
+    examPaperSheet = ss.insertSheet('ExamQuestionPapers');
+  }
+  if (examPaperSheet.getLastRow() === 0) {
+    examPaperSheet.getRange(1, 1, 1, 9).setValues([
+      ['PaperID', 'ExamName', 'Class', 'Subject', 'ExamDate', 'FileName', 'FileUrl', 'UploadedBy', 'UpdatedAt']
+    ]);
+  }
+  examPaperSheet.getRange('E:E').setNumberFormat('@');
+  examPaperSheet.getRange('I:I').setNumberFormat('@');
+
+  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet };
 }
 
 function getHomeworkBundle() {
@@ -2223,6 +2237,25 @@ function getHomeworkBundle() {
       });
     }
 
+    // Read ExamQuestionPapers sheet
+    var epqData = sheetsObj.examPaperSheet.getDataRange().getValues();
+    var examQuestionPapers = [];
+    for (var epq = 1; epq < epqData.length; epq++) {
+      var qr = epqData[epq];
+      if (!qr[0] && !qr[2]) continue;
+      examQuestionPapers.push({
+        id: qr[0] ? qr[0].toString().trim() : ('QP-' + epq),
+        examName: qr[1] ? qr[1].toString().trim() : '',
+        className: qr[2] ? qr[2].toString().trim() : '',
+        subject: qr[3] ? qr[3].toString().trim() : '',
+        examDate: formatHwDateValue(qr[4]),
+        fileName: qr[5] ? qr[5].toString().trim() : '',
+        fileUrl: qr[6] ? qr[6].toString().trim() : '',
+        uploadedBy: qr[7] ? qr[7].toString().trim() : '',
+        updatedAt: qr[8] ? qr[8].toString().trim() : ''
+      });
+    }
+
     return {
       status: 'success',
       source: 'google-sheet',
@@ -2236,7 +2269,8 @@ function getHomeworkBundle() {
       classStrengths: classStrengths,
       substitutions: substitutions,
       examTimetable: examTimetable,
-      examPatterns: examPatterns
+      examPatterns: examPatterns,
+      examQuestionPapers: examQuestionPapers
     };
   } catch (err) {
     return { status: 'error', message: err.message };
@@ -3153,6 +3187,77 @@ function generateConsolidatedExamPdfInDrive(payload) {
     var file = pdfFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
     return { status: 'success', pdfUrl: 'https://drive.google.com/file/d/' + file.getId() + '/view?usp=drivesdk', fileName: fileName };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function uploadExamPaperPdfToDrive(payload) {
+  try {
+    var p = payload || {};
+    var fileName = (p.fileName || ('QuestionPaper_' + new Date().getTime() + '.pdf')).toString();
+    var contentType = (p.contentType || 'application/pdf').toString();
+    var base64Data = (p.base64Data || '').toString();
+    if (base64Data.indexOf(',') !== -1) {
+      base64Data = base64Data.split(',')[1];
+    }
+    if (!base64Data) {
+      return { status: 'error', message: 'Empty PDF data.' };
+    }
+
+    var bytes = Utilities.base64Decode(base64Data);
+    var blob = Utilities.newBlob(bytes, contentType, fileName);
+
+    var myDriveRoot = DriveApp.getRootFolder();
+    var subFolders = myDriveRoot.getFoldersByName('Examination Question Papers');
+    var targetFolder = subFolders.hasNext() ? subFolders.next() : myDriveRoot.createFolder('Examination Question Papers');
+    try { targetFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (eShare) {}
+
+    var file = targetFolder.createFile(blob);
+    file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    var fileUrl = 'https://drive.google.com/file/d/' + file.getId() + '/view?usp=drivesdk';
+
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.examPaperSheet;
+    var data = sheet.getDataRange().getValues();
+    var examName = (p.examName || '').toString().trim();
+    var className = (p.className || '').toString().trim();
+    var subject = (p.subject || '').toString().trim();
+    var examDate = formatHwDateValue(p.examDate || '');
+    var uploadedBy = (p.uploadedBy || '').toString().trim();
+    var updatedAt = (p.updatedAt || Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss') + ' IST').toString();
+
+    var targetRow = -1;
+    var finalId = '';
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (String(r[1] || '').trim().toLowerCase() === examName.toLowerCase() &&
+          String(r[2] || '').trim().toLowerCase() === className.toLowerCase() &&
+          String(r[3] || '').trim().toLowerCase() === subject.toLowerCase()) {
+        targetRow = i + 1;
+        finalId = r[0] ? r[0].toString().trim() : ('QP-' + new Date().getTime());
+        break;
+      }
+    }
+    if (!finalId) finalId = 'QP-' + new Date().getTime();
+
+    var rowValues = [finalId, examName, className, subject, examDate, file.getName(), fileUrl, uploadedBy, updatedAt];
+    if (targetRow > 0) {
+      sheet.getRange(targetRow, 1, 1, 9).setValues([rowValues]);
+    } else {
+      sheet.appendRow(rowValues);
+      targetRow = sheet.getLastRow();
+    }
+    sheet.getRange(targetRow, 5).setNumberFormat('@');
+    sheet.getRange(targetRow, 9).setNumberFormat('@');
+
+    return {
+      status: 'success',
+      id: finalId,
+      fileName: file.getName(),
+      fileUrl: fileUrl,
+      message: 'Question paper PDF uploaded!'
+    };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
