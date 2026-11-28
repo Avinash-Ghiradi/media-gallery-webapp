@@ -73,7 +73,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -1848,6 +1848,133 @@ async function deleteSubstitution(sessionUser, subId) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to delete substitution.' };
 }
 
+async function getExaminationData(sessionUser) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  let examTimetable = [];
+  let examPatterns = [];
+  let timetableRows = [];
+  let classStrengths = {};
+
+  if (config.gasWebAppUrl) {
+    const gasBundle = await callGasBridge('getHomeworkBundle');
+    if (gasBundle && gasBundle.status === 'success') {
+      examTimetable = gasBundle.examTimetable || [];
+      examPatterns = gasBundle.examPatterns || [];
+      timetableRows = gasBundle.timetable || [];
+      classStrengths = gasBundle.classStrengths || {};
+    }
+  }
+
+  const examNames = uniqueList([
+    ...examTimetable.map(e => e.examName),
+    ...examPatterns.map(p => p.examName),
+    'Formative Assessment 1',
+    'Formative Assessment 2',
+    'Summative Assessment 1',
+    'Summative Assessment 2'
+  ]);
+
+  const classes = uniqueList([
+    ...DEFAULT_CLASSES,
+    ...Object.keys(classStrengths),
+    ...examTimetable.map(e => e.className),
+    ...timetableRows.map(t => t.className)
+  ]);
+
+  const subjectsSet = [];
+  examTimetable.forEach(e => (e.slots || []).forEach(s => { if (s.subject) subjectsSet.push(s.subject); }));
+  timetableRows.forEach(r => (r.periods || []).forEach(p => {
+    const sub = typeof p === 'object' ? p.subject : p;
+    if (sub) subjectsSet.push(sub);
+  }));
+  const subjects = uniqueList([...DEFAULT_SUBJECTS, ...subjectsSet]);
+
+  const teachersList = [];
+  if (profile.teacherName) teachersList.push(profile.teacherName);
+  timetableRows.forEach(r => (r.periods || []).forEach(p => {
+    const t = typeof p === 'object' ? String(p.teacher || '').trim() : '';
+    if (t.length > 2) teachersList.push(t);
+  }));
+  const teachers = uniqueList(teachersList).sort((a, b) => a.localeCompare(b));
+
+  return {
+    status: 'success',
+    teacherName: profile.teacherName,
+    isAdmin: !!profile.isAdmin,
+    assignedClasses: profile.assignedClasses || [],
+    examNames,
+    classes,
+    subjects,
+    teachers,
+    examTimetable,
+    examPatterns
+  };
+}
+
+async function saveExamPattern(sessionUser, payload) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const examName = (payload.examName || '').trim();
+  const className = (payload.className || '').trim();
+  const subject = (payload.subject || '').trim();
+  const maxMarks = Number(payload.maxMarks || 0);
+
+  if (!examName || !className || !subject || maxMarks <= 0) {
+    return { status: 'error', message: 'Exam Name, Class, Subject, and Maximum Marks (> 0) are required.' };
+  }
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'GAS WebApp URL is required to save examination patterns.' };
+  }
+
+  const questionStructure = Array.isArray(payload.questionStructure) ? payload.questionStructure : [];
+  const totalQuestions = questionStructure.reduce((sum, q) => sum + (Number(q.count) || 0), 0);
+  const totalMarks = questionStructure.reduce((sum, q) => sum + ((Number(q.count) || 0) * (Number(q.marksEach) || 0)), 0);
+
+  const gasRes = await callGasBridge('saveExamPattern', {
+    id: (payload.id || '').trim(),
+    academicYear: (payload.academicYear || '2026-27').trim(),
+    examName,
+    className,
+    section: (payload.section || '').trim(),
+    subject,
+    teacher: (payload.teacher || profile.teacherName || '').trim(),
+    examDate: normalizeDateStr(payload.examDate || todayIso()),
+    duration: (payload.duration || '').trim(),
+    maxMarks,
+    instructions: (payload.instructions || '').trim(),
+    questionStructure,
+    syllabus: payload.syllabus || '',
+    totalQuestions,
+    totalMarks,
+    updatedBy: profile.teacherName,
+    updatedAt: nowIstString()
+  });
+
+  if (gasRes && gasRes.status === 'success') {
+    return gasRes;
+  }
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save examination pattern.' };
+}
+
+async function deleteExamPattern(sessionUser, examId) {
+  if (!examId) return { status: 'error', message: 'Exam ID is required.' };
+  if (!config.gasWebAppUrl) return { status: 'error', message: 'GAS WebApp URL is required.' };
+  const gasRes = await callGasBridge('deleteExamPattern', { id: examId });
+  if (gasRes && gasRes.status === 'success') return gasRes;
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to delete examination pattern.' };
+}
+
+async function generateExamPatternPdf(sessionUser, payload) {
+  if (!config.gasWebAppUrl) return { status: 'error', message: 'GAS WebApp URL is required.' };
+  const examDate = normalizeDateStr(payload.examDate || todayIso());
+  const gasRes = await callGasBridge('generateExamPatternPdf', {
+    ...payload,
+    examDate,
+    friendlyDate: formatDateFriendly(examDate)
+  });
+  if (gasRes && gasRes.status === 'success') return gasRes;
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to generate examination PDF.' };
+}
+
 module.exports = {
   ensureHomeworkSheets,
   resolveTeacherProfile,
@@ -1867,5 +1994,9 @@ module.exports = {
   saveClassStrengths,
   getSubstitutionBoard,
   saveSubstitutions,
-  deleteSubstitution
+  deleteSubstitution,
+  getExaminationData,
+  saveExamPattern,
+  deleteExamPattern,
+  generateExamPatternPdf
 };
