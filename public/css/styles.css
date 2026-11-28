@@ -464,13 +464,38 @@ body {
 }
 
 .lc-bottom-ticker {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding: 10px 12px;
+  overflow: hidden;
+  padding: 10px 0;
   background: #0f172a;
   color: #e2e8f0;
   border-radius: 12px;
+  position: relative;
+}
+
+.lc-ticker-track {
+  display: flex;
+  gap: 10px;
+  width: max-content;
+  padding: 0 12px;
+  animation: lcTickerMarquee 32s linear infinite;
+}
+
+.lc-bottom-ticker:hover .lc-ticker-track {
+  animation-play-state: paused;
+}
+
+.lc-carousel-card-inner {
+  animation: lcCardSlideIn 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes lcCardSlideIn {
+  0% { opacity: 0; transform: translateX(26px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes lcTickerMarquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
 }
 
 .lc-ticker-item {
