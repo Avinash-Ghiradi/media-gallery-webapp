@@ -122,6 +122,31 @@ function normalizeName(val) {
     .replace(/[^a-z0-9]/g, '');
 }
 
+function teachersMatch(nameA, nameB) {
+  const normA = normalizeName(nameA);
+  const normB = normalizeName(nameB);
+  // Ignore empty or short 1-2 character placeholder codes (e.g. "K", "N", "P", "L", "UU")
+  if (!normA || !normB || normA.length < 3 || normB.length < 3) return false;
+  if (normA === normB) return true;
+
+  const extractWords = (val) => String(val || '')
+    .toLowerCase()
+    .replace(/\b(mr|mrs|ms|miss|dr|prof)\.?\s*/g, ' ')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(w => w.length >= 2);
+
+  const wordsA = extractWords(nameA);
+  const wordsB = extractWords(nameB);
+  if (wordsA.length === 0 || wordsB.length === 0) return false;
+
+  const shorter = wordsA.length <= wordsB.length ? wordsA : wordsB;
+  const longer = wordsA.length <= wordsB.length ? wordsB : wordsA;
+  if (shorter.length === 1 && shorter[0].length < 4) return false;
+  return shorter.every(w => longer.includes(w));
+}
+
 function splitCsv(val) {
   return String(val || '')
     .split(',')
@@ -1344,15 +1369,10 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
   });
 
   // Extract logged-in teacher's periods for the active day
-  const teacherNorm = normalizeName(profile.teacherName);
   const myPeriods = [];
   classesTimetable.forEach(clsObj => {
     clsObj.periods.forEach(p => {
-      if (p.teacher && teacherNorm && (
-        normalizeName(p.teacher) === teacherNorm ||
-        normalizeName(p.teacher).includes(teacherNorm) ||
-        teacherNorm.includes(normalizeName(p.teacher))
-      )) {
+      if (p.teacher && profile.teacherName && teachersMatch(p.teacher, profile.teacherName)) {
         const bell = (clsObj.bellSchedule || defaultSchedule).find(s => s.type === 'period' && s.period === p.period);
         myPeriods.push({
           className: clsObj.className,
@@ -1368,13 +1388,9 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
   myPeriods.sort((a, b) => a.period - b.period);
 
   const mySubstitutions = [];
-  if (teacherNorm) {
+  if (profile.teacherName) {
     substitutionsRows
-      .filter(s => s.date >= todayDate && s.substituteTeacher && (
-        normalizeName(s.substituteTeacher) === teacherNorm ||
-        normalizeName(s.substituteTeacher).includes(teacherNorm) ||
-        teacherNorm.includes(normalizeName(s.substituteTeacher))
-      ))
+      .filter(s => s.date >= todayDate && s.substituteTeacher && teachersMatch(s.substituteTeacher, profile.teacherName))
       .forEach(s => {
         const clsObj = classesTimetable.find(c => c.className.toLowerCase() === String(s.className || '').toLowerCase());
         const sched = (clsObj && clsObj.bellSchedule) || defaultSchedule;
