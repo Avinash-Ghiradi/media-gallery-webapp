@@ -79,22 +79,32 @@ function switchLiveClassesView(view) {
   const attEl = document.getElementById('lcViewAttendance');
   const myEl = document.getElementById('lcViewMyPeriods');
   const bellEl = document.getElementById('lcViewBell');
+  const subEl = document.getElementById('lcViewSubstitution');
 
   if (liveEl) liveEl.style.display = lcActiveView === 'live' ? 'block' : 'none';
   if (attEl) attEl.style.display = lcActiveView === 'attendance' ? 'block' : 'none';
   if (myEl) myEl.style.display = lcActiveView === 'myPeriods' ? 'block' : 'none';
   if (bellEl) bellEl.style.display = lcActiveView === 'bell' ? 'block' : 'none';
+  if (subEl) subEl.style.display = lcActiveView === 'substitution' ? 'block' : 'none';
 
-  ['lcBtnLive', 'lcBtnAttendance', 'lcBtnMyPeriods', 'lcBtnBell'].forEach(id => {
+  ['lcBtnLive', 'lcBtnAttendance', 'lcBtnMyPeriods', 'lcBtnBell', 'lcBtnSubstitution'].forEach(id => {
     const b = document.getElementById(id);
     if (b) b.classList.remove('active');
   });
-  const activeMap = { live: 'lcBtnLive', attendance: 'lcBtnAttendance', myPeriods: 'lcBtnMyPeriods', bell: 'lcBtnBell' };
+  const activeMap = {
+    live: 'lcBtnLive',
+    attendance: 'lcBtnAttendance',
+    myPeriods: 'lcBtnMyPeriods',
+    bell: 'lcBtnBell',
+    substitution: 'lcBtnSubstitution'
+  };
   const activeBtn = document.getElementById(activeMap[lcActiveView]);
   if (activeBtn) activeBtn.classList.add('active');
 
   if (lcActiveView === 'attendance') {
     loadAttendanceSummary();
+  } else if (lcActiveView === 'substitution') {
+    loadSubstitutionBoard();
   }
 }
 
@@ -123,6 +133,10 @@ async function loadLiveClasses() {
     }
 
     lcData = res;
+    const subBtn = document.getElementById('lcBtnSubstitution');
+    if (subBtn) {
+      subBtn.style.display = res.isAdmin ? '' : 'none';
+    }
     if (lcCurrentIndex >= (res.classesTimetable || []).length) {
       lcCurrentIndex = 0;
     }
@@ -260,24 +274,52 @@ function renderLiveClassesMyPeriods() {
   if (!listEl) return;
 
   const periods = lcData.myPeriods || [];
-  if (periods.length === 0) {
-    listEl.innerHTML = `<p style="color:#64748b;">No periods found for ${escapeLcHtml(lcData.teacherName)} on ${escapeLcHtml(lcData.activeDay)}.</p>`;
-    return;
+  const subs = lcData.mySubstitutions || [];
+
+  let html = '';
+  if (subs.length > 0) {
+    html += `
+      <div style="margin-bottom:14px;padding:12px;border:1px solid #f59e0b;background:#fffbeb;border-radius:10px;">
+        <div style="font-weight:700;color:#92400e;margin-bottom:8px;">
+          <i class="fas fa-exchange-alt"></i> Assigned Substitution Periods Today (${subs.length})
+        </div>
+        ${subs.map(s => `
+          <div style="border:1px solid ${s.isLiveNow ? '#16a34a' : '#fcd34d'};background:${s.isLiveNow ? '#f0fdf4' : '#fff'};border-radius:8px;padding:9px 12px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <span class="assigned-class-badge" style="background:#fef3c7;color:#92400e;">Sub • Period ${s.period}</span>
+              <strong style="margin-left:6px;color:#0f172a;">${escapeLcHtml(s.className)}</strong>
+              <span style="margin-left:8px;color:#4338ca;font-weight:600;">${escapeLcHtml(s.subject)}</span>
+              <span style="margin-left:8px;color:#64748b;font-size:0.82rem;">(In place of: ${escapeLcHtml(s.absentTeacher)})</span>
+            </div>
+            <div style="font-size:0.82rem;color:#475569;font-weight:600;">
+              ${s.isLiveNow ? '<span style="color:#15803d;margin-right:8px;">● LIVE NOW</span>' : ''}
+              <i class="fas fa-clock"></i> ${escapeLcHtml(s.time)}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
   }
 
-  listEl.innerHTML = periods.map(p => `
-    <div style="border:1px solid ${p.isLiveNow ? '#16a34a' : '#e2e8f0'};background:${p.isLiveNow ? '#f0fdf4' : '#fff'};border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-      <div>
-        <span class="assigned-class-badge">Period ${p.period}</span>
-        <strong style="margin-left:6px;color:#0f172a;">${escapeLcHtml(p.className)}</strong>
-        <span style="margin-left:8px;color:#4338ca;font-weight:600;">${escapeLcHtml(p.subject)}</span>
+  if (periods.length === 0) {
+    html += `<p style="color:#64748b;">No regular periods found for ${escapeLcHtml(lcData.teacherName)} on ${escapeLcHtml(lcData.activeDay)}.</p>`;
+  } else {
+    html += periods.map(p => `
+      <div style="border:1px solid ${p.isLiveNow ? '#16a34a' : '#e2e8f0'};background:${p.isLiveNow ? '#f0fdf4' : '#fff'};border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div>
+          <span class="assigned-class-badge">Period ${p.period}</span>
+          <strong style="margin-left:6px;color:#0f172a;">${escapeLcHtml(p.className)}</strong>
+          <span style="margin-left:8px;color:#4338ca;font-weight:600;">${escapeLcHtml(p.subject)}</span>
+        </div>
+        <div style="font-size:0.82rem;color:#475569;font-weight:600;">
+          ${p.isLiveNow ? '<span style="color:#15803d;margin-right:8px;">● LIVE NOW</span>' : ''}
+          <i class="fas fa-clock"></i> ${escapeLcHtml(p.time)}
+        </div>
       </div>
-      <div style="font-size:0.82rem;color:#475569;font-weight:600;">
-        ${p.isLiveNow ? '<span style="color:#15803d;margin-right:8px;">● LIVE NOW</span>' : ''}
-        <i class="fas fa-clock"></i> ${escapeLcHtml(p.time)}
-      </div>
-    </div>
-  `).join('');
+    `).join('');
+  }
+
+  listEl.innerHTML = html;
 }
 
 /* ==========================================================================
@@ -292,10 +334,23 @@ function setAttendanceDateToday() {
   loadAttendanceSummary();
 }
 
+let lcStrengthsAuthCode = '';
+
 function toggleClassStrengthsPanel() {
   const panel = document.getElementById('lcStrengthsPanel');
   if (!panel) return;
-  panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+  if (panel.style.display === 'none') {
+    const code = window.prompt('Enter Principal Code to unlock Class Strengths:');
+    if (code === null) return;
+    if (code.trim() !== 'Principal@123') {
+      showStatus('Invalid Principal code. Class Strengths remain locked.', 'error');
+      return;
+    }
+    lcStrengthsAuthCode = code.trim();
+    panel.style.display = 'block';
+  } else {
+    panel.style.display = 'none';
+  }
 }
 
 function populateAttendanceControls() {
@@ -436,7 +491,7 @@ async function saveAllClassStrengths() {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
   }
   try {
-    const res = await apiCall('/api/live-classes/strengths', 'POST', { strengths });
+    const res = await apiCall('/api/live-classes/strengths', 'POST', { strengths, authCode: lcStrengthsAuthCode });
     if (res && res.status === 'success') {
       showStatus('Class strengths saved!', 'success');
       toggleClassStrengthsPanel();
@@ -655,4 +710,242 @@ async function saveBellTimingsForm() {
       btn.innerHTML = '<i class="fas fa-save"></i> Save Period Timings';
     }
   }
+}
+
+/* ==========================================================================
+   TEACHER SUBSTITUTION (PRINCIPAL / ADMIN ONLY)
+   ========================================================================== */
+
+let lcSubBoardData = null;
+
+function setSubstitutionDateToday() {
+  const el = document.getElementById('lcSubDate');
+  if (el) el.value = getTodayIstIso();
+  loadSubstitutionBoard();
+}
+
+async function loadSubstitutionBoard() {
+  const dateEl = document.getElementById('lcSubDate');
+  const date = (dateEl && dateEl.value) ? dateEl.value : getTodayIstIso();
+  if (dateEl && !dateEl.value) dateEl.value = date;
+
+  const savedEl = document.getElementById('lcSubSavedList');
+  if (savedEl) {
+    savedEl.innerHTML = '<div class="loading-recent"><div class="spinner"></div><p>Loading substitution board...</p></div>';
+  }
+
+  try {
+    const res = await apiCall(`/api/live-classes/substitutions?date=${encodeURIComponent(date)}`);
+    if (!res || res.status !== 'success') {
+      if (savedEl) savedEl.innerHTML = `<p style="color:#ef4444;">${escapeLcHtml((res && res.message) || 'Failed to load substitution board.')}</p>`;
+      return;
+    }
+
+    lcSubBoardData = res;
+    const badge = document.getElementById('lcSubDayBadge');
+    if (badge) badge.textContent = `${res.dayName} • ${res.friendlyDate}`;
+
+    const teacherSelect = document.getElementById('lcSubAbsentTeacher');
+    if (teacherSelect) {
+      const prev = teacherSelect.value;
+      teacherSelect.innerHTML = '<option value="">-- Select Absent Teacher --</option>' +
+        (res.teachers || []).map(t => `<option value="${escapeLcHtml(t)}">${escapeLcHtml(t)}</option>`).join('');
+      if (prev && (res.teachers || []).includes(prev)) {
+        teacherSelect.value = prev;
+      }
+    }
+
+    renderSubstitutionAbsentPeriods();
+    renderSavedSubstitutionsList(res.savedSubstitutions || []);
+    updateSubstitutionWhatsappBox(res.whatsappText || '', '');
+  } catch (err) {
+    if (savedEl) savedEl.innerHTML = '<p style="color:#ef4444;">Error loading substitution board.</p>';
+  }
+}
+
+function renderSubstitutionAbsentPeriods() {
+  const container = document.getElementById('lcSubPeriodsContainer');
+  const saveBtn = document.getElementById('lcSaveSubBtn');
+  const absentTeacher = (document.getElementById('lcSubAbsentTeacher') || {}).value || '';
+
+  if (!container) return;
+  if (!absentTeacher || !lcSubBoardData) {
+    container.innerHTML = '<p style="color:#64748b;">Select an absent teacher above to see their periods and available free teachers.</p>';
+    if (saveBtn) saveBtn.style.display = 'none';
+    return;
+  }
+
+  const periods = (lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[absentTeacher]) || [];
+  if (periods.length === 0) {
+    container.innerHTML = `<p style="color:#64748b;">No periods scheduled for <strong>${escapeLcHtml(absentTeacher)}</strong> on ${escapeLcHtml(lcSubBoardData.dayName)}.</p>`;
+    if (saveBtn) saveBtn.style.display = 'none';
+    return;
+  }
+
+  const savedSubs = lcSubBoardData.savedSubstitutions || [];
+  container.innerHTML = periods.map(p => {
+    const freeList = (lcSubBoardData.freeTeachersByPeriod && lcSubBoardData.freeTeachersByPeriod[p.period]) || [];
+    const existing = savedSubs.find(s =>
+      Number(s.period) === Number(p.period) &&
+      String(s.className || '').toLowerCase() === String(p.className || '').toLowerCase() &&
+      String(s.absentTeacher || '').toLowerCase() === absentTeacher.toLowerCase()
+    );
+    const optionsList = [...freeList];
+    if (existing && existing.substituteTeacher && !optionsList.includes(existing.substituteTeacher)) {
+      optionsList.unshift(existing.substituteTeacher);
+    }
+
+    return `
+      <div style="border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+        <div>
+          <span class="assigned-class-badge">Period ${p.period}</span>
+          <strong style="margin-left:6px;color:#0f172a;">${escapeLcHtml(p.className)}</strong>
+          <span style="margin-left:8px;color:#4338ca;font-weight:600;">${escapeLcHtml(p.subject || 'General')}</span>
+          <div style="font-size:0.78rem;color:#64748b;margin-top:2px;"><i class="fas fa-clock"></i> ${escapeLcHtml(p.time)} • ${freeList.length} free teacher(s)</div>
+        </div>
+        <div style="min-width:220px;flex:0 1 280px;">
+          <select class="lc-sub-select" data-period="${p.period}" data-class="${escapeLcHtml(p.className)}" data-subject="${escapeLcHtml(p.subject || '')}" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
+            <option value="">-- Select Free Substitute --</option>
+            ${optionsList.map(t => `<option value="${escapeLcHtml(t)}" ${existing && existing.substituteTeacher === t ? 'selected' : ''}>${escapeLcHtml(t)}</option>`).join('')}
+          </select>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  if (saveBtn) saveBtn.style.display = 'inline-flex';
+}
+
+async function saveSubstitutionAssignments() {
+  const date = (document.getElementById('lcSubDate') || {}).value || getTodayIstIso();
+  const absentTeacher = (document.getElementById('lcSubAbsentTeacher') || {}).value || '';
+  if (!absentTeacher) {
+    showStatus('Please select an absent teacher.', 'error');
+    return;
+  }
+
+  const selects = Array.from(document.querySelectorAll('.lc-sub-select'));
+  const entries = selects
+    .filter(sel => sel.value)
+    .map(sel => ({
+      className: sel.getAttribute('data-class'),
+      period: parseInt(sel.getAttribute('data-period'), 10),
+      subject: sel.getAttribute('data-subject') || '',
+      absentTeacher,
+      substituteTeacher: sel.value
+    }));
+
+  if (entries.length === 0) {
+    showStatus('Select at least one substitute teacher.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('lcSaveSubBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving &amp; Generating PDF...';
+  }
+
+  try {
+    const res = await apiCall('/api/live-classes/substitutions', 'POST', { date, entries });
+    if (res && res.status === 'success') {
+      showStatus(res.message || 'Substitutions saved & Signature PDF generated!', 'success');
+      updateSubstitutionWhatsappBox(res.whatsappText || '', res.pdfUrl || '');
+      await loadSubstitutionBoard();
+      if (res.whatsappText) {
+        updateSubstitutionWhatsappBox(res.whatsappText, res.pdfUrl || '');
+      }
+      await loadLiveClasses();
+    } else {
+      showStatus((res && res.message) || 'Failed to save substitutions.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error saving substitutions.', 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-save"></i> Save Substitutions &amp; Generate PDF';
+    }
+  }
+}
+
+function renderSavedSubstitutionsList(list) {
+  const el = document.getElementById('lcSubSavedList');
+  if (!el) return;
+  if (!list || list.length === 0) {
+    el.innerHTML = '<p style="color:#64748b;">No substitutions assigned for this date yet.</p>';
+    return;
+  }
+
+  el.innerHTML = list.map((s, idx) => `
+    <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;background:#fff;">
+      <div>
+        <span class="assigned-class-badge">${idx + 1}. ${escapeLcHtml(s.className)} — Period ${s.period}</span>
+        <span style="margin-left:8px;color:#4338ca;font-weight:600;">${escapeLcHtml(s.subject || 'General')}</span>
+        <div style="font-size:0.84rem;color:#334155;margin-top:4px;">
+          👤 In place of: <strong>${escapeLcHtml(s.absentTeacher)}</strong> &rarr; 🔄 Substitute: <strong style="color:#15803d;">${escapeLcHtml(s.substituteTeacher)}</strong>
+        </div>
+      </div>
+      <button type="button" class="btn-secondary" style="border-color:#fecaca;color:#dc2626;padding:5px 10px;font-size:0.8rem;" onclick="deleteSubstitutionEntry('${escapeLcHtml(s.subId)}')">
+        <i class="fas fa-trash-alt"></i> Remove
+      </button>
+    </div>
+  `).join('');
+}
+
+async function deleteSubstitutionEntry(subId) {
+  if (!subId) return;
+  try {
+    const res = await apiCall(`/api/live-classes/substitutions/${encodeURIComponent(subId)}`, 'DELETE');
+    if (res && res.status === 'success') {
+      showStatus('Substitution removed.', 'success');
+      await loadSubstitutionBoard();
+      await loadLiveClasses();
+    } else {
+      showStatus((res && res.message) || 'Failed to remove substitution.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error removing substitution.', 'error');
+  }
+}
+
+function updateSubstitutionWhatsappBox(text, pdfUrl) {
+  const box = document.getElementById('lcSubWhatsappBox');
+  const ta = document.getElementById('lcSubWhatsappText');
+  const link = document.getElementById('lcSubPdfLink');
+  if (!box || !ta) return;
+
+  if (!text) {
+    box.style.display = 'none';
+    return;
+  }
+  box.style.display = 'block';
+  ta.value = text;
+  if (link) {
+    if (pdfUrl) {
+      link.href = pdfUrl;
+      link.style.display = 'inline-flex';
+    } else {
+      link.style.display = 'none';
+    }
+  }
+}
+
+function copySubstitutionMessage() {
+  const ta = document.getElementById('lcSubWhatsappText');
+  if (!ta || !ta.value) return;
+  navigator.clipboard.writeText(ta.value).then(() => {
+    showStatus('Substitution list copied to clipboard!', 'success');
+  }).catch(() => {
+    ta.select();
+    document.execCommand('copy');
+    showStatus('Substitution list copied!', 'success');
+  });
+}
+
+function sendSubstitutionToWhatsApp() {
+  const ta = document.getElementById('lcSubWhatsappText');
+  if (!ta || !ta.value) return;
+  const url = `https://wa.me/?text=${encodeURIComponent(ta.value)}`;
+  window.open(url, '_blank', 'noopener');
 }
