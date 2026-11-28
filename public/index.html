@@ -242,6 +242,10 @@
         <i class="fas fa-calendar-alt"></i>
         <span>Timetable</span>
       </button>
+      <button type="button" class="tab-button ex-tab-button" id="exBtnPapers" data-ex-tab="papers" onclick="switchExaminationView('papers')">
+        <i class="fas fa-file-pdf"></i>
+        <span>Question Papers</span>
+      </button>
       <button type="button" class="tab-button ex-tab-button" id="exClassTeacherNavBtn" data-ex-tab="send" onclick="switchExaminationView('send')" style="display: none;">
         <i class="fab fa-whatsapp"></i>
         <span>Class Teacher Send</span>
@@ -1527,7 +1531,28 @@
             </div>
           </div>
 
-          <!-- View 5: Class Teacher Consolidated Send -->
+          <!-- View 5: Question Papers (PDF Upload & Print) -->
+          <div id="exViewPapers" style="display: none;">
+            <div class="card">
+              <div class="card-title"><i class="fas fa-file-pdf" style="color:#dc2626;"></i> Question Papers (Upload PDF &amp; Print)</div>
+              <div class="form-row" style="margin-bottom:12px;">
+                <div class="form-col">
+                  <select id="exPaperFilterExam" onchange="renderExamQuestionPapers()">
+                    <option value="">All Exams</option>
+                  </select>
+                </div>
+                <div class="form-col">
+                  <select id="exPaperFilterClass" onchange="renderExamQuestionPapers()">
+                    <option value="">All Classes</option>
+                  </select>
+                </div>
+              </div>
+              <input type="file" id="exPaperFileInput" accept=".pdf,application/pdf" style="display:none;" onchange="handleExamPaperFileSelected(event)">
+              <div id="exPapersContainer"><p style="color:#64748b;">Loading question papers...</p></div>
+            </div>
+          </div>
+
+          <!-- View 6: Class Teacher Consolidated Send -->
           <div id="exViewSend" style="display: none;">
             <div class="card">
               <div class="card-title"><i class="fab fa-whatsapp" style="color:#16a34a;"></i> Consolidated Class Examination (Class Teacher Only)</div>
