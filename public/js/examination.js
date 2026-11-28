@@ -11,13 +11,14 @@ const QUESTION_TYPES = [
   'Complete the Pattern', 'Complete the Table', 'Convert Kg to Gram',
   'Convert Km to Metre', 'Convert Litre to Millilitre',
   'Convert Rupees to Paisa and Paisa to Rupees', 'Count the Money',
-  'Division', 'Draw 2D and 3D Shapes', 'Draw Diagram', 'Essay',
-  'Expand the Number', 'Fill in the Blanks',
+  'Division', 'Draw 2D and 3D Shapes', 'Draw Diagram', 'Diagram / Map', 'Essay',
+  'Essay / Paragraph', 'Expand the Number', 'Fill in the Blanks',
   'Fill in the Boxes with Correct Symbol (<, =, >)',
   'Find the Place Value and Face Value', 'Find the Unit Place and Tens Place',
   'Forward Counting', 'Give Examples of the Given Objects', 'Label Diagram',
   'Long Answer', 'Map Work', 'Match the Following', 'MCQ', 'Multiplication',
-  'One Word Answer', 'Oral Questions', 'Picture Identification', 'Practical',
+  'One Word Answer', 'One Word / Sentence', 'Oral Questions', 'Oral / Practical',
+  'Picture Identification', 'Practical',
   'Read the Clock and Say the Time', 'Reasoning', 'Short Answer',
   'Solve the Word Problem', 'Subtraction', 'True / False', 'Very Short Answer',
   'Write in Short Form', 'Write the Number Name', 'Write the Tables',
@@ -30,8 +31,9 @@ function getQuestionTypesForSubject(subject) {
 
   const common = [
     'MCQ', 'Fill in the Blanks', 'True / False', 'Match the Following',
-    'One Word Answer', 'Very Short Answer', 'Short Answer', 'Long Answer',
-    'Oral Questions', 'Picture Identification', 'Activity Based', 'Case Study',
+    'One Word Answer', 'One Word / Sentence', 'Very Short Answer',
+    'Short Answer', 'Long Answer', 'Oral Questions', 'Oral / Practical',
+    'Picture Identification', 'Activity Based', 'Case Study',
     'Reasoning', 'Other'
   ];
 
@@ -52,21 +54,21 @@ function getQuestionTypesForSubject(subject) {
 
   if (s.includes('science') || s.includes('evs')) {
     return [
-      'Draw Diagram', 'Label Diagram', 'Give Examples of the Given Objects',
+      'Draw Diagram', 'Label Diagram', 'Diagram / Map', 'Give Examples of the Given Objects',
       'Practical', ...common
     ];
   }
 
   if (s.includes('social')) {
     return [
-      'Map Work', 'Draw Diagram', 'Label Diagram', 'Essay',
-      'Give Examples of the Given Objects', ...common
+      'Map Work', 'Draw Diagram', 'Label Diagram', 'Diagram / Map', 'Essay',
+      'Essay / Paragraph', 'Give Examples of the Given Objects', ...common
     ];
   }
 
   if (s.includes('english') || s.includes('kannada') || s.includes('hindi')) {
     return [
-      'Essay', 'Writing Descriptive', 'Give Examples of the Given Objects',
+      'Essay', 'Essay / Paragraph', 'Writing Descriptive', 'Give Examples of the Given Objects',
       ...common
     ];
   }
@@ -199,6 +201,109 @@ function onExamTeacherChanged() {
   onExamSelectionChanged();
 }
 
+const EX_DURATION_TO_MARKS = {
+  '15 Minutes': '10',
+  '30 Minutes': '15',
+  '45 Minutes': '20',
+  '1 Hour': '25',
+  '1 Hour 30 Minutes': '30',
+  '2 Hours': '40',
+  '2 Hours 30 Minutes': '50',
+  '3 Hours': '60'
+};
+
+const EX_MARKS_TO_DURATION = {
+  '10': '15 Minutes',
+  '15': '30 Minutes',
+  '20': '45 Minutes',
+  '25': '1 Hour',
+  '30': '1 Hour 30 Minutes',
+  '40': '2 Hours',
+  '50': '2 Hours 30 Minutes',
+  '60': '3 Hours'
+};
+
+function isPrePrimaryClass(cls) {
+  const c = String(cls || '').toLowerCase();
+  return c.includes('nursery') || c.includes('lkg') || c.includes('ukg');
+}
+
+function onExamDurationChanged() {
+  const dur = (document.getElementById('exDuration') || {}).value || '';
+  const marksEl = document.getElementById('exMaxMarks');
+  if (dur && EX_DURATION_TO_MARKS[dur] && marksEl) {
+    marksEl.value = EX_DURATION_TO_MARKS[dur];
+  }
+  updateExamMarksSplitHint();
+  updateExamSummaryCard();
+}
+
+function onExamMaxMarksChanged() {
+  const marks = (document.getElementById('exMaxMarks') || {}).value || '';
+  const durEl = document.getElementById('exDuration');
+  if (marks && EX_MARKS_TO_DURATION[marks] && durEl) {
+    durEl.value = EX_MARKS_TO_DURATION[marks];
+  }
+  updateExamMarksSplitHint();
+  updateExamSummaryCard();
+}
+
+function updateExamMarksSplitHint() {
+  const hint = document.getElementById('exMarksSplitHint');
+  if (!hint) return;
+  const examName = ((document.getElementById('exExamName') || {}).value || '').toLowerCase();
+  const className = (document.getElementById('exClassName') || {}).value || '';
+  const marks = (document.getElementById('exMaxMarks') || {}).value || '';
+  const isFA = examName.includes('formative') || /\bfa\b/.test(examName);
+
+  if (isFA && marks === '25') {
+    const pre = isPrePrimaryClass(className);
+    hint.textContent = pre
+      ? 'Pre-Primary FA Split: 15 Written + 10 Oral = 25 Marks'
+      : 'Primary FA Split: 20 Written + 5 Oral = 25 Marks';
+    hint.style.display = 'block';
+  } else {
+    hint.style.display = 'none';
+  }
+}
+
+function applyFaExamDefaultsIfNeeded() {
+  const examName = ((document.getElementById('exExamName') || {}).value || '').toLowerCase();
+  const className = (document.getElementById('exClassName') || {}).value || '';
+  const editId = (document.getElementById('exEditId') || {}).value || '';
+  const isFA = examName.includes('formative') || /\bfa\b/.test(examName);
+  if (!isFA || editId) {
+    updateExamMarksSplitHint();
+    return;
+  }
+
+  const durEl = document.getElementById('exDuration');
+  const marksEl = document.getElementById('exMaxMarks');
+  if (durEl) durEl.value = '1 Hour';
+  if (marksEl) marksEl.value = '25';
+  updateExamMarksSplitHint();
+
+  const isPristine = exQuestionStructure.length === 1 &&
+    exQuestionStructure[0].type === 'MCQ' &&
+    Number(exQuestionStructure[0].count) === 5 &&
+    Number(exQuestionStructure[0].marksEach) === 1;
+  if (isPristine || exQuestionStructure.every(r => r.autoFa)) {
+    const pre = isPrePrimaryClass(className);
+    if (pre) {
+      exQuestionStructure = [
+        { type: 'MCQ', count: 15, marksEach: 1, autoFa: true },
+        { type: 'Oral Questions', count: 10, marksEach: 1, autoFa: true }
+      ];
+    } else {
+      exQuestionStructure = [
+        { type: 'MCQ', count: 20, marksEach: 1, autoFa: true },
+        { type: 'Oral Questions', count: 5, marksEach: 1, autoFa: true }
+      ];
+    }
+    renderExamQuestionRows();
+  }
+}
+
 function onExamSelectionChanged() {
   if (!exData) {
     updateExamSummaryCard();
@@ -237,6 +342,7 @@ function onExamSelectionChanged() {
       subSel.value = subjectList[0];
     }
   }
+  applyFaExamDefaultsIfNeeded();
   onExamSubjectChanged();
 }
 
