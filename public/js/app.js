@@ -362,6 +362,28 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   }
 }
 
+function setAppLogoBackground(bgGradient) {
+  if (!bgGradient) return;
+  try { localStorage.setItem('mysuccess_logo_bg', bgGradient); } catch (e) {}
+  applySavedAppLogoBackground();
+  if (typeof showStatus === 'function') showStatus('Logo background updated!', 'success');
+}
+
+function applySavedAppLogoBackground() {
+  let bg = '';
+  try { bg = localStorage.getItem('mysuccess_logo_bg') || ''; } catch (e) {}
+  if (!bg) return;
+  ['school-logo', 'login-school-logo', 'appLogoAdminPreview'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.background = bg;
+  });
+  document.querySelectorAll('.splash-logo-circle').forEach(el => {
+    el.style.background = bg;
+  });
+}
+
+document.addEventListener('DOMContentLoaded', applySavedAppLogoBackground);
+
 function showForceChangePasswordModal() {
   const modal = document.getElementById('forceChangePasswordModal');
   const errEl = document.getElementById('forceChangePasswordError');
