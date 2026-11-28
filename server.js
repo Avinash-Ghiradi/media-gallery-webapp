@@ -509,6 +509,15 @@ app.post('/api/homework/mark-sent', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/live-classes', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.getLiveTimetableData(req.session.user, req.query.day || '');
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 /* ==========================================================================
    MANAGE & DELETE ROUTES (Protected)
    ========================================================================== */
