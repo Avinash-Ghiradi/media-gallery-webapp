@@ -1166,7 +1166,13 @@
                     <button type="button" class="btn-secondary" style="padding:3px 8px;font-size:0.74rem;" onclick="toggleAllBellClasses(false)">Clear</button>
                   </div>
                 </div>
-                <div id="lcBellClassCheckboxes" style="display:flex;flex-wrap:wrap;gap:5px;"></div>
+                <div id="lcBellClassCheckboxes" style="display:flex;flex-wrap:wrap;gap:6px 10px;"></div>
+                <div style="display:flex;gap:6px;margin-top:10px;align-items:center;flex-wrap:wrap;">
+                  <input type="text" id="lcBellNewClassInput" placeholder="New class name (e.g. 7th Standard)" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
+                  <button type="button" class="btn-secondary" style="padding:6px 12px;font-size:0.78rem;white-space:nowrap;" onclick="addBellCustomClass()">
+                    <i class="fas fa-plus"></i> Add Class
+                  </button>
+                </div>
               </div>
               <button type="button" class="btn-primary" id="lcSaveBellBtn" onclick="saveBellTimingsForm()" style="background:#1b5e3f;">
                 <i class="fas fa-save"></i> Save Period Timings
