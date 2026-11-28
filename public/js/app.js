@@ -107,33 +107,51 @@ function switchAppSection(section) {
   const galBtn = document.getElementById('sectionBtnGallery');
   const hwBtn = document.getElementById('sectionBtnHomework');
   const lcBtn = document.getElementById('sectionBtnLiveClasses');
+  const exBtn = document.getElementById('sectionBtnExamination');
   const subNav = document.getElementById('gallerySubNav');
   const hwSubNav = document.getElementById('homeworkSubNav');
   const lcSubNav = document.getElementById('liveClassesSubNav');
+  const exSubNav = document.getElementById('examinationSubNav');
 
   if (section === 'homework') {
     if (galBtn) galBtn.classList.remove('active');
     if (lcBtn) lcBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = '';
     if (lcSubNav) lcSubNav.style.display = 'none';
+    if (exSubNav) exSubNav.style.display = 'none';
     switchTab('homework');
   } else if (section === 'liveClasses') {
     if (galBtn) galBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.remove('active');
     if (lcBtn) lcBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = 'none';
     if (lcSubNav) lcSubNav.style.display = '';
+    if (exSubNav) exSubNav.style.display = 'none';
     switchTab('liveClasses');
+  } else if (section === 'examination') {
+    if (galBtn) galBtn.classList.remove('active');
+    if (hwBtn) hwBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.add('active');
+    if (subNav) subNav.style.display = 'none';
+    if (hwSubNav) hwSubNav.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = 'none';
+    if (exSubNav) exSubNav.style.display = '';
+    switchTab('examination');
   } else {
     if (hwBtn) hwBtn.classList.remove('active');
     if (lcBtn) lcBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.remove('active');
     if (galBtn) galBtn.classList.add('active');
     if (subNav) subNav.style.display = '';
     if (hwSubNav) hwSubNav.style.display = 'none';
     if (lcSubNav) lcSubNav.style.display = 'none';
+    if (exSubNav) exSubNav.style.display = 'none';
     switchTab(lastGalleryTab || 'upload');
   }
 }
@@ -142,32 +160,49 @@ function switchTab(tabName) {
   const galBtn = document.getElementById('sectionBtnGallery');
   const hwBtn = document.getElementById('sectionBtnHomework');
   const lcBtn = document.getElementById('sectionBtnLiveClasses');
+  const exBtn = document.getElementById('sectionBtnExamination');
   const subNav = document.getElementById('gallerySubNav');
   const hwSubNav = document.getElementById('homeworkSubNav');
   const lcSubNav = document.getElementById('liveClassesSubNav');
+  const exSubNav = document.getElementById('examinationSubNav');
 
   if (tabName === 'homework') {
     if (galBtn) galBtn.classList.remove('active');
     if (lcBtn) lcBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = '';
     if (lcSubNav) lcSubNav.style.display = 'none';
+    if (exSubNav) exSubNav.style.display = 'none';
   } else if (tabName === 'liveClasses') {
     if (galBtn) galBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.remove('active');
     if (lcBtn) lcBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = 'none';
     if (lcSubNav) lcSubNav.style.display = '';
+    if (exSubNav) exSubNav.style.display = 'none';
+  } else if (tabName === 'examination') {
+    if (galBtn) galBtn.classList.remove('active');
+    if (hwBtn) hwBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.add('active');
+    if (subNav) subNav.style.display = 'none';
+    if (hwSubNav) hwSubNav.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = 'none';
+    if (exSubNav) exSubNav.style.display = '';
   } else {
     lastGalleryTab = tabName;
     if (hwBtn) hwBtn.classList.remove('active');
     if (lcBtn) lcBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.remove('active');
     if (galBtn) galBtn.classList.add('active');
     if (subNav) subNav.style.display = '';
     if (hwSubNav) hwSubNav.style.display = 'none';
     if (lcSubNav) lcSubNav.style.display = 'none';
+    if (exSubNav) exSubNav.style.display = 'none';
   }
 
   document.querySelectorAll('#gallerySubNav .tab-button').forEach(button => {
@@ -207,6 +242,10 @@ function switchTab(tabName) {
   } else if (tabName === 'liveClasses') {
     if (typeof initializeLiveClassesTab === 'function') {
       initializeLiveClassesTab();
+    }
+  } else if (tabName === 'examination') {
+    if (typeof initializeExaminationTab === 'function') {
+      initializeExaminationTab();
     }
   } else if (tabName === 'delete') {
     loadEventsForDeletion();
