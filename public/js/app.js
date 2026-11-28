@@ -380,13 +380,40 @@ function applySavedAppLogoBackground() {
   let bg = '';
   try { bg = localStorage.getItem('mysuccess_logo_bg') || ''; } catch (e) {}
   if (!bg) return;
+  const resolved = (/^https?:\/\/|^\//i.test(bg) && !bg.includes('url('))
+    ? `url('${bg}') center/cover no-repeat`
+    : bg;
   ['school-logo', 'login-school-logo', 'appLogoAdminPreview'].forEach(id => {
     const el = document.getElementById(id);
-    if (el) el.style.background = bg;
+    if (el) el.style.background = resolved;
   });
   document.querySelectorAll('.splash-logo-circle').forEach(el => {
-    el.style.background = bg;
+    el.style.background = resolved;
   });
+}
+
+function handleLogoBgImageUpload() {
+  const input = document.getElementById('logoBgImageInput');
+  const file = input && input.files ? input.files[0] : null;
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const res = await apiCall('/api/branding/logo-bg-image', 'POST', { imageDataUrl: reader.result });
+      if (res && res.status === 'success' && res.logoBg) {
+        try { localStorage.setItem('mysuccess_logo_bg', res.logoBg); } catch (e) {}
+        applySavedAppLogoBackground();
+        if (typeof showStatus === 'function') showStatus(res.message || 'Background image uploaded!', 'success');
+      } else {
+        if (typeof showStatus === 'function') showStatus((res && res.message) || 'Failed to upload background image.', 'error');
+      }
+    } catch (err) {
+      if (typeof showStatus === 'function') showStatus('Error uploading background image.', 'error');
+    } finally {
+      input.value = '';
+    }
+  };
+  reader.readAsDataURL(file);
 }
 
 document.addEventListener('DOMContentLoaded', applySavedAppLogoBackground);
