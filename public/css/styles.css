@@ -220,6 +220,7 @@ body {
   border-bottom: 1px solid var(--border);
 }
 
+.tab-content .content,
 #examinationTab .content {
   max-width: 960px;
   margin: 0 auto;
