@@ -109,6 +109,7 @@ function switchAppSection(section) {
   const lcBtn = document.getElementById('sectionBtnLiveClasses');
   const subNav = document.getElementById('gallerySubNav');
   const hwSubNav = document.getElementById('homeworkSubNav');
+  const lcSubNav = document.getElementById('liveClassesSubNav');
 
   if (section === 'homework') {
     if (galBtn) galBtn.classList.remove('active');
@@ -116,6 +117,7 @@ function switchAppSection(section) {
     if (hwBtn) hwBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = '';
+    if (lcSubNav) lcSubNav.style.display = 'none';
     switchTab('homework');
   } else if (section === 'liveClasses') {
     if (galBtn) galBtn.classList.remove('active');
@@ -123,6 +125,7 @@ function switchAppSection(section) {
     if (lcBtn) lcBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = '';
     switchTab('liveClasses');
   } else {
     if (hwBtn) hwBtn.classList.remove('active');
@@ -130,6 +133,7 @@ function switchAppSection(section) {
     if (galBtn) galBtn.classList.add('active');
     if (subNav) subNav.style.display = '';
     if (hwSubNav) hwSubNav.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = 'none';
     switchTab(lastGalleryTab || 'upload');
   }
 }
@@ -140,6 +144,7 @@ function switchTab(tabName) {
   const lcBtn = document.getElementById('sectionBtnLiveClasses');
   const subNav = document.getElementById('gallerySubNav');
   const hwSubNav = document.getElementById('homeworkSubNav');
+  const lcSubNav = document.getElementById('liveClassesSubNav');
 
   if (tabName === 'homework') {
     if (galBtn) galBtn.classList.remove('active');
@@ -147,12 +152,14 @@ function switchTab(tabName) {
     if (hwBtn) hwBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = '';
+    if (lcSubNav) lcSubNav.style.display = 'none';
   } else if (tabName === 'liveClasses') {
     if (galBtn) galBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.remove('active');
     if (lcBtn) lcBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = '';
   } else {
     lastGalleryTab = tabName;
     if (hwBtn) hwBtn.classList.remove('active');
@@ -160,6 +167,7 @@ function switchTab(tabName) {
     if (galBtn) galBtn.classList.add('active');
     if (subNav) subNav.style.display = '';
     if (hwSubNav) hwSubNav.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = 'none';
   }
 
   document.querySelectorAll('#gallerySubNav .tab-button').forEach(button => {
