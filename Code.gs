@@ -2427,6 +2427,9 @@ function uploadHomeworkFileToDrive(payload) {
     var myDriveRoot = DriveApp.getRootFolder();
     var subFolders = myDriveRoot.getFoldersByName('Daily Homework Attachments');
     var targetFolder = subFolders.hasNext() ? subFolders.next() : myDriveRoot.createFolder('Daily Homework Attachments');
+    try {
+      targetFolder.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+    } catch (eShare) {}
 
     var file = targetFolder.createFile(blob);
     file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
