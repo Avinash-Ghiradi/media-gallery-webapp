@@ -2161,15 +2161,18 @@ function getHomeworkBundle() {
     }
     if (examTtSheet) {
       var exData = examTtSheet.getDataRange().getValues();
+      var exHeaders = exData[0] || [];
       for (var exRowIdx = 1; exRowIdx < exData.length; exRowIdx++) {
         var exr = exData[exRowIdx];
-        var exCls = exr[0] ? exr[0].toString().trim() : '';
-        var exName = exr[1] ? exr[1].toString().trim() : '';
+        var exCls = exr[0] ? exr[0].toString().replace(/\s+/g, ' ').trim() : '';
+        var exName = exr[1] ? exr[1].toString().replace(/\s+/g, ' ').trim() : '';
         if (!exCls && !exName) continue;
         var slots = [];
         for (var c = 2; c < exr.length; c += 4) {
-          var subName = exr[c] ? exr[c].toString().trim() : '';
-          if (!subName) continue;
+          var hdr = exHeaders[c] ? exHeaders[c].toString().trim().toLowerCase() : '';
+          if (hdr && hdr.indexOf('subject') === -1) continue;
+          var subName = exr[c] ? exr[c].toString().replace(/\s+/g, ' ').trim() : '';
+          if (!subName || /^\d+(\.\d+)?$/.test(subName)) continue;
           slots.push({
             subject: subName,
             date: formatHwDateValue(exr[c + 1]),
