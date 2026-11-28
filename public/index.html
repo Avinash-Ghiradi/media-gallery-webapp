@@ -242,6 +242,10 @@
         <i class="fas fa-calendar-alt"></i>
         <span>Timetable</span>
       </button>
+      <button type="button" class="tab-button ex-tab-button" id="exClassTeacherNavBtn" data-ex-tab="send" onclick="switchExaminationView('send')" style="display: none;">
+        <i class="fab fa-whatsapp"></i>
+        <span>Class Teacher Send</span>
+      </button>
     </nav>
 
     <main class="app-main">
@@ -1520,6 +1524,43 @@
                 </div>
               </div>
               <div id="exTimetableContainer"><p style="color:#64748b;">Loading examination timetable...</p></div>
+            </div>
+          </div>
+
+          <!-- View 5: Class Teacher Consolidated Send -->
+          <div id="exViewSend" style="display: none;">
+            <div class="card">
+              <div class="card-title"><i class="fab fa-whatsapp" style="color:#16a34a;"></i> Consolidated Class Examination (Class Teacher Only)</div>
+              <div class="form-row" style="margin-bottom:12px;">
+                <div class="form-col">
+                  <label for="exSendExam">Exam Name</label>
+                  <select id="exSendExam" onchange="loadConsolidatedExamination()">
+                    <option value="">Select Exam</option>
+                  </select>
+                </div>
+                <div class="form-col">
+                  <label for="exSendClass">Class</label>
+                  <select id="exSendClass" onchange="loadConsolidatedExamination()">
+                    <option value="">Select Class</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="exSendStatusBox" style="margin-bottom:12px;"></div>
+
+              <textarea id="exConsolidatedText" rows="12" placeholder="Consolidated class examination WhatsApp message will appear here..." style="width:100%;font-family:monospace;font-size:0.84rem;margin-bottom:10px;"></textarea>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button type="button" class="btn-secondary lc-inline-btn" id="exConsPdfBtn" onclick="generateAndAttachConsolidatedExamPdf()">
+                  <i class="fas fa-file-pdf" style="color:#dc2626;"></i> Generate &amp; Attach PDF
+                </button>
+                <button type="button" class="btn-secondary lc-inline-btn" onclick="copyConsolidatedExamMessage()">
+                  <i class="fas fa-copy"></i> Copy Message
+                </button>
+                <button type="button" class="btn-primary lc-inline-btn" style="background:#16a34a;" onclick="sendConsolidatedExamToWhatsApp()">
+                  <i class="fab fa-whatsapp"></i> Send to Group / Parents
+                </button>
+              </div>
             </div>
           </div>
         </div>
