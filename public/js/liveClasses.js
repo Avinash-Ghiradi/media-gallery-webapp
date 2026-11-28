@@ -588,8 +588,8 @@ function populateBellControls() {
     cbBox.innerHTML = classes.map(c => {
       const checked = c === currentSel;
       return `
-        <label style="display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1.5px solid ${checked ? '#1b5e3f' : '#cbd5e1'};border-radius:999px;background:${checked ? '#dcfce7' : '#fff'};color:${checked ? '#14532d' : '#1e293b'};font-size:0.75rem;font-weight:600;line-height:1.2;white-space:nowrap;cursor:pointer;">
-          <input type="checkbox" class="lc-bell-class-cb" value="${escapeLcHtml(c)}" ${checked ? 'checked' : ''} onchange="refreshBellCheckboxStyles()" style="appearance:auto;-webkit-appearance:checkbox;width:13px!important;height:13px!important;min-width:13px!important;padding:0!important;margin:0!important;border:none!important;accent-color:#1b5e3f;cursor:pointer;">
+        <label style="display:inline-flex;align-items:center;gap:5px;padding:3px 6px;border:none;border-radius:4px;background:${checked ? '#ecfdf5' : 'transparent'};color:${checked ? '#14532d' : '#1e293b'};font-size:0.78rem;font-weight:${checked ? '700' : '600'};line-height:1.25;white-space:nowrap;cursor:pointer;">
+          <input type="checkbox" class="lc-bell-class-cb" value="${escapeLcHtml(c)}" ${checked ? 'checked' : ''} onchange="refreshBellCheckboxStyles()" style="appearance:auto;-webkit-appearance:checkbox;width:14px!important;height:14px!important;min-width:14px!important;padding:0!important;margin:0!important;border:none!important;accent-color:#1b5e3f;cursor:pointer;">
           <span>${escapeLcHtml(c)}</span>
         </label>
       `;
@@ -652,10 +652,43 @@ function refreshBellCheckboxStyles() {
   document.querySelectorAll('.lc-bell-class-cb').forEach(cb => {
     const lbl = cb.closest('label');
     if (!lbl) return;
-    lbl.style.borderColor = cb.checked ? '#1b5e3f' : '#cbd5e1';
-    lbl.style.background = cb.checked ? '#dcfce7' : '#fff';
-    lbl.style.color = cb.checked ? '#14532d' : '#334155';
+    lbl.style.background = cb.checked ? '#ecfdf5' : 'transparent';
+    lbl.style.color = cb.checked ? '#14532d' : '#1e293b';
+    lbl.style.fontWeight = cb.checked ? '700' : '600';
   });
+}
+
+function addBellCustomClass() {
+  const input = document.getElementById('lcBellNewClassInput');
+  const rawName = input ? input.value.trim() : '';
+  if (!rawName) {
+    showStatus('Enter a class name to add.', 'error');
+    return;
+  }
+  if (!lcData) lcData = { classesTimetable: [], bellSchedule: [] };
+  if (!Array.isArray(lcData.classesTimetable)) lcData.classesTimetable = [];
+
+  const exists = lcData.classesTimetable.some(c => c.className.toLowerCase() === rawName.toLowerCase());
+  if (!exists) {
+    lcData.classesTimetable.push({
+      className: rawName,
+      periods: [],
+      bellSchedule: (lcEditingSlots && lcEditingSlots.length > 0) ? [...lcEditingSlots] : (lcData.bellSchedule || [])
+    });
+  }
+
+  const prevChecked = new Set(Array.from(document.querySelectorAll('.lc-bell-class-cb:checked')).map(cb => cb.value));
+  prevChecked.add(rawName);
+  populateBellControls();
+
+  const sel = document.getElementById('lcBellClassSelect');
+  if (sel) sel.value = rawName;
+  document.querySelectorAll('.lc-bell-class-cb').forEach(cb => {
+    cb.checked = prevChecked.has(cb.value);
+  });
+  refreshBellCheckboxStyles();
+  if (input) input.value = '';
+  showStatus(`Added "${rawName}" to class list.`, 'success');
 }
 
 function toggleAllBellClasses(checked) {
