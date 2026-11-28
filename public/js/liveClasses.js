@@ -209,7 +209,7 @@ function renderLiveClassesCarousel() {
   }
 
   const nextHtml = cls.nextPeriod
-    ? `<div style="font-size:0.85rem;color:#475569;margin-bottom:10px;">Up Next: <strong>${escapeLcHtml(cls.nextPeriod.subject)}</strong>${cls.nextPeriod.teacher ? ` (${escapeLcHtml(cls.nextPeriod.teacher)})` : ''}</div>`
+    ? `<div style="display:inline-block;margin:6px 0 4px 0;padding:6px 14px;border-radius:10px;background:#eef2ff;color:#312e81;font-size:0.88rem;font-weight:600;"><i class="fas fa-forward"></i> Next Period: <strong>${escapeLcHtml(cls.nextPeriod.subject)}</strong>${cls.nextPeriod.teacher ? ` (${escapeLcHtml(cls.nextPeriod.teacher)})` : ''}</div>`
     : '';
 
   const att = cls.attendanceToday;
@@ -228,28 +228,13 @@ function renderLiveClassesCarousel() {
          </button>
        </div>`;
 
-  const periodsStrip = (cls.periods || []).length > 0
-    ? cls.periods.map(p => {
-        const isNow = state === 'live' && slot && slot.period === p.period;
-        return `
-          <div style="padding:6px 10px;border-radius:8px;border:1px solid ${isNow ? '#16a34a' : '#e2e8f0'};background:${isNow ? '#dcfce7' : '#f8fafc'};font-size:0.78rem;text-align:left;">
-            <div style="font-weight:700;color:${isNow ? '#15803d' : '#4338ca'};">P${p.period}: ${escapeLcHtml(p.subject)}</div>
-            ${p.teacher ? `<div style="color:#64748b;font-size:0.72rem;">${escapeLcHtml(p.teacher)}</div>` : ''}
-          </div>
-        `;
-      }).join('')
-    : '<div style="font-size:0.84rem;color:#64748b;">No timetable rows found for this day in TimeTable sheet.</div>';
-
   card.innerHTML = `
     <div class="lc-carousel-card-inner">
       <div style="font-size:1.45rem;font-weight:800;color:#0f172a;">🏫 ${escapeLcHtml(cls.className)}</div>
       ${statusBadge}
       ${liveSubjectHtml}
-      ${attHtml}
       ${nextHtml}
-      <div style="margin-top:14px;padding-top:12px;border-top:1px solid #e2e8f0;display:flex;flex-wrap:wrap;gap:6px;justify-content:center;">
-        ${periodsStrip}
-      </div>
+      ${attHtml}
     </div>
   `;
 
