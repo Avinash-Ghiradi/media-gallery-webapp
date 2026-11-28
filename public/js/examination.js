@@ -106,7 +106,8 @@ function switchExaminationView(view) {
     create: 'exViewCreate',
     existing: 'exViewExisting',
     history: 'exViewHistory',
-    timetable: 'exViewTimetable'
+    timetable: 'exViewTimetable',
+    send: 'exViewSend'
   };
   Object.keys(views).forEach(k => {
     const el = document.getElementById(views[k]);
@@ -117,7 +118,8 @@ function switchExaminationView(view) {
     create: 'exBtnCreate',
     existing: 'exBtnExisting',
     history: 'exBtnHistory',
-    timetable: 'exBtnTimetable'
+    timetable: 'exBtnTimetable',
+    send: 'exClassTeacherNavBtn'
   };
   Object.keys(btns).forEach(k => {
     const b = document.getElementById(btns[k]);
@@ -127,6 +129,7 @@ function switchExaminationView(view) {
   if (exActiveView === 'existing') renderExistingExamPatterns();
   if (exActiveView === 'history') renderExamHistory();
   if (exActiveView === 'timetable') renderExamTimetable();
+  if (exActiveView === 'send') loadConsolidatedExamination();
 }
 
 async function loadExaminationData() {
@@ -171,6 +174,20 @@ function populateExamDropdowns() {
   fillSelect('exFilterClass', exData.classes, 'All Classes', '');
   fillSelect('exTtFilterExam', exData.examNames, 'All Exams', '');
   fillSelect('exTtFilterClass', exData.classes, 'All Classes', '');
+
+  const ctBtn = document.getElementById('exClassTeacherNavBtn');
+  if (ctBtn) {
+    ctBtn.style.display = (exData.isClassTeacher || exData.isAdmin) ? '' : 'none';
+  }
+  fillSelect('exSendExam', exData.examNames, 'Select Exam', (exData.examNames || [])[0] || '');
+  const sendClassList = exData.isAdmin
+    ? (exData.classes || [])
+    : ((exData.classTeacherOf && exData.classTeacherOf.length > 0) ? exData.classTeacherOf : (exData.classes || []));
+  fillSelect('exSendClass', sendClassList, 'Select Class', sendClassList[0] || '');
+  const sendClsEl = document.getElementById('exSendClass');
+  if (sendClsEl) {
+    sendClsEl.disabled = !exData.isAdmin && sendClassList.length === 1;
+  }
 
   onExamTeacherChanged();
 }
@@ -771,4 +788,86 @@ function sendExamTimetableWhatsApp() {
   const txt = buildExamTimetableText();
   if (!txt) return;
   window.open(`https://wa.me/?text=${encodeURIComponent(txt)}`, '_blank', 'noopener');
+}
+
+let exConsolidatedData = null;
+
+async function loadConsolidatedExamination() {
+  const examName = (document.getElementById('exSendExam') || {}).value || '';
+  const className = (document.getElementById('exSendClass') || {}).value || '';
+  const statusBox = document.getElementById('exSendStatusBox');
+  const ta = document.getElementById('exConsolidatedText');
+  if (!className) {
+    if (statusBox) statusBox.innerHTML = '<p style="color:#64748b;">Select a class.</p>';
+    return;
+  }
+
+  if (statusBox) statusBox.innerHTML = '<div class="loading-recent"><div class="spinner"></div><p>Loading class examination patterns...</p></div>';
+
+  try {
+    const res = await apiCall(`/api/examination/consolidated?examName=${encodeURIComponent(examName)}&className=${encodeURIComponent(className)}`);
+    if (!res || res.status !== 'success') {
+      if (statusBox) statusBox.innerHTML = `<p style="color:#ef4444;">${escapeExHtml((res && res.message) || 'Failed to load consolidated examination.')}</p>`;
+      return;
+    }
+
+    exConsolidatedData = res;
+    const subCount = (res.submitted || []).length;
+    const pend = res.pendingSubjects || [];
+    if (statusBox) {
+      statusBox.innerHTML = `
+        <div style="padding:10px;border-radius:8px;border:1px solid ${pend.length === 0 && subCount > 0 ? '#86efac' : '#fde68a'};background:${pend.length === 0 && subCount > 0 ? '#f0fdf4' : '#fffbeb'};font-size:0.84rem;">
+          <div><strong>Submitted Subjects (${subCount}):</strong> ${subCount > 0 ? res.submitted.map(s => `<span class="assigned-class-badge" style="margin:2px;">${escapeExHtml(s.subject)}</span>`).join('') : '<span style="color:#64748b;">None yet</span>'}</div>
+          ${pend.length > 0 ? `<div style="margin-top:6px;color:#b45309;"><strong>Pending Subjects (${pend.length}):</strong> ${pend.map(s => escapeExHtml(s)).join(', ')}</div>` : ''}
+        </div>
+      `;
+    }
+    if (ta) ta.value = res.whatsappText || '';
+  } catch (err) {
+    if (statusBox) statusBox.innerHTML = '<p style="color:#ef4444;">Error loading consolidated examination.</p>';
+  }
+}
+
+async function generateAndAttachConsolidatedExamPdf() {
+  if (!exConsolidatedData || !exConsolidatedData.submitted || exConsolidatedData.submitted.length === 0) {
+    showStatus('No submitted subject patterns found for this class.', 'error');
+    return;
+  }
+  const btn = document.getElementById('exConsPdfBtn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating PDF...'; }
+  try {
+    const res = await apiCall('/api/examination/consolidated-pdf', 'POST', {
+      examName: exConsolidatedData.examName,
+      className: exConsolidatedData.className,
+      items: exConsolidatedData.submitted
+    });
+    if (res && res.status === 'success' && res.pdfUrl) {
+      const ta = document.getElementById('exConsolidatedText');
+      if (ta && !ta.value.includes(res.pdfUrl)) {
+        ta.value = `${ta.value.trim()}\n\n📎 *Class Exam Blueprint PDF:* ${res.pdfUrl}`;
+      }
+      showStatus('Consolidated Exam PDF generated & attached!', 'success');
+    } else {
+      showStatus((res && res.message) || 'Failed to generate PDF.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error generating consolidated PDF.', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-file-pdf" style="color:#dc2626;"></i> Generate &amp; Attach PDF'; }
+  }
+}
+
+function copyConsolidatedExamMessage() {
+  const ta = document.getElementById('exConsolidatedText');
+  if (!ta || !ta.value) return;
+  navigator.clipboard.writeText(ta.value).then(() => showStatus('Consolidated examination message copied!', 'success'));
+}
+
+function sendConsolidatedExamToWhatsApp() {
+  const ta = document.getElementById('exConsolidatedText');
+  if (!ta || !ta.value) {
+    showStatus('No consolidated examination message to send.', 'error');
+    return;
+  }
+  window.open(`https://wa.me/?text=${encodeURIComponent(ta.value)}`, '_blank', 'noopener');
 }
