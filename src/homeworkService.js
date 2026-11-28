@@ -53,25 +53,61 @@ function getSheetsClient() {
   }
 }
 
+let gasBundleCache = null;
+let gasBundleCacheAt = 0;
+let gasBundleInFlight = null;
+const GAS_BUNDLE_TTL_MS = 15000;
+
+function invalidateGasBundleCache() {
+  gasBundleCache = null;
+  gasBundleCacheAt = 0;
+}
+
 async function callGasBridge(action, payload = {}) {
   if (!config.gasWebAppUrl) return null;
-  try {
-    const url = new URL(config.gasWebAppUrl);
-    url.searchParams.set('action', action);
-    const res = await fetch(url.toString(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, ...payload }),
-      redirect: 'follow'
-    });
-    if (res.ok) {
-      const text = await res.text();
-      return JSON.parse(text);
+
+  if (action === 'getHomeworkBundle') {
+    if (gasBundleCache && (Date.now() - gasBundleCacheAt) < GAS_BUNDLE_TTL_MS) {
+      return gasBundleCache;
     }
-  } catch (err) {
-    console.warn(`Homework GAS bridge failed for ${action}:`, err.message);
+    if (gasBundleInFlight) {
+      return gasBundleInFlight;
+    }
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance'].includes(action)) {
+    invalidateGasBundleCache();
   }
-  return null;
+
+  const execFetch = async () => {
+    try {
+      const url = new URL(config.gasWebAppUrl);
+      url.searchParams.set('action', action);
+      const res = await fetch(url.toString(), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, ...payload }),
+        redirect: 'follow'
+      });
+      if (res.ok) {
+        const text = await res.text();
+        const parsed = JSON.parse(text);
+        if (action === 'getHomeworkBundle' && parsed && parsed.status === 'success') {
+          gasBundleCache = parsed;
+          gasBundleCacheAt = Date.now();
+        }
+        return parsed;
+      }
+    } catch (err) {
+      console.warn(`Homework GAS bridge failed for ${action}:`, err.message);
+    }
+    return null;
+  };
+
+  if (action === 'getHomeworkBundle') {
+    gasBundleInFlight = execFetch().finally(() => { gasBundleInFlight = null; });
+    return gasBundleInFlight;
+  }
+
+  return execFetch();
 }
 
 function normalizePhone(val) {
