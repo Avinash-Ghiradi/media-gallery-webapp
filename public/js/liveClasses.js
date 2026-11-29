@@ -85,7 +85,7 @@ function startLiveClassesAutoSlide() {
     if (!lcData || !lcData.classesTimetable || lcData.classesTimetable.length <= 1) return;
     lcCurrentIndex = (lcCurrentIndex + 1) % lcData.classesTimetable.length;
     renderLiveClassesCarousel();
-  }, 4500);
+  }, 5000);
 }
 
 function switchLiveClassesView(view) {
