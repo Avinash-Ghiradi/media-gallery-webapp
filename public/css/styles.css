@@ -226,15 +226,11 @@ body {
   margin: 0 auto;
 }
 
-/* Live Classes: carousel fills full available width */
-#liveClassesTab .content {
+/* Live Classes: Live View fills full available width; other sub-tabs stay centered at 960px */
+#liveClassesTab.lc-live-view-active .content {
   max-width: 100%;
   margin: 0;
   padding: 0;
-}
-
-.lc-carousel-card {
-  /* Remove any fixed max-width so card stretches edge-to-edge */
 }
 
 .section-switch-btn {
@@ -363,13 +359,19 @@ body {
 .lc-banner {
   background: linear-gradient(135deg, #1b5e3f, #276e4c);
   color: #ffffff;
-  border-radius: 0;
+  border-radius: 14px;
   padding: 1rem 1.25rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
   gap: 12px;
+  margin-bottom: 18px;
+  box-shadow: 0 6px 20px rgba(27, 94, 63, 0.22);
+}
+
+#liveClassesTab.lc-live-view-active .lc-banner {
+  border-radius: 0;
   margin-bottom: 14px;
   box-shadow: 0 4px 16px rgba(27, 94, 63, 0.22);
 }
