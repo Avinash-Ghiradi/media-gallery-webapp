@@ -49,6 +49,7 @@ app.use(session({
 // Dynamic PWA manifest (so updated app logo icon URLs bust browser cache)
 const CUSTOM_PUBLIC_LOGO = path.join(__dirname, 'public', 'custom-logo.png');
 const CUSTOM_LOGO_BG = path.join(__dirname, 'public', 'custom-logo-bg.png');
+const CUSTOM_LIVE_VIEW_BG = path.join(__dirname, 'public', 'custom-live-card-bg.png');
 app.get('/manifest.json', async (req, res) => {
   await ensurePersistentAppLogoLoaded();
   let version = '1';
@@ -826,15 +827,76 @@ app.get('/api/branding', async (req, res) => {
     const pStat = fs.statSync(CUSTOM_PHOTO_LOGO);
     photoLogoUrl = `/custom-photo-logo.png?v=${Math.floor(pStat.mtimeMs)}`;
   }
+  let liveViewBg = persistedBrandingUrls.liveViewBg || '';
+  if (fs.existsSync(CUSTOM_LIVE_VIEW_BG)) {
+    const lvStat = fs.statSync(CUSTOM_LIVE_VIEW_BG);
+    liveViewBg = `/custom-live-card-bg.png?v=${Math.floor(lvStat.mtimeMs)}`;
+  }
+  const liveViewBgOpacity = persistedBrandingUrls.liveViewBgOpacity !== undefined && persistedBrandingUrls.liveViewBgOpacity !== ''
+    ? Number(persistedBrandingUrls.liveViewBgOpacity)
+    : 20;
   res.json({
     status: 'success',
     appName: 'MySuccess',
     logoUrl,
     photoLogoUrl,
     logoBg: persistedBrandingUrls.logoBg || '',
+    liveViewBg,
+    liveViewBgOpacity,
     savedAppLogoLink: persistedBrandingUrls.appLogoUrl || '',
     savedPhotoLogoLink: persistedBrandingUrls.photoLogoUrl || ''
   });
+});
+
+app.post('/api/branding/live-view-bg', auth.requireAdmin, async (req, res) => {
+  try {
+    const { imageDataUrl, opacity } = req.body || {};
+    if (!imageDataUrl || typeof imageDataUrl !== 'string' || !imageDataUrl.startsWith('data:image/')) {
+      return res.status(400).json({ status: 'error', message: 'Valid background image is required.' });
+    }
+    const base64Part = imageDataUrl.split(',')[1];
+    const buf = Buffer.from(base64Part, 'base64');
+    fs.writeFileSync(CUSTOM_LIVE_VIEW_BG, buf);
+    const localUrl = `/custom-live-card-bg.png?v=${Date.now()}`;
+    const driveUrl = await googleService.saveLiveViewCardBgToDrive(buf);
+    const finalUrl = driveUrl || localUrl;
+    persistedBrandingUrls.liveViewBg = finalUrl;
+    if (opacity !== undefined) {
+      const op = Math.max(0, Math.min(100, Number(opacity) || 0));
+      persistedBrandingUrls.liveViewBgOpacity = String(op);
+      await googleService.saveLiveViewCardBgOpacity(op);
+    }
+    return res.json({
+      status: 'success',
+      liveViewBg: localUrl,
+      liveViewBgOpacity: Number(persistedBrandingUrls.liveViewBgOpacity ?? 20),
+      message: 'Live View card background image uploaded!'
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/branding/live-view-bg-opacity', auth.requireAdmin, async (req, res) => {
+  try {
+    const op = Math.max(0, Math.min(100, Number((req.body && req.body.opacity) ?? 20)));
+    persistedBrandingUrls.liveViewBgOpacity = String(op);
+    await googleService.saveLiveViewCardBgOpacity(op);
+    return res.json({ status: 'success', liveViewBgOpacity: op, message: `Live View background opacity set to ${op}%!` });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.delete('/api/branding/live-view-bg', auth.requireAdmin, async (req, res) => {
+  try {
+    if (fs.existsSync(CUSTOM_LIVE_VIEW_BG)) fs.unlinkSync(CUSTOM_LIVE_VIEW_BG);
+    persistedBrandingUrls.liveViewBg = '';
+    await googleService.saveLiveViewCardBgUrl('');
+    return res.json({ status: 'success', liveViewBg: '', message: 'Live View card background removed.' });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
 });
 
 app.post('/api/branding/logo-bg', auth.requireAdmin, async (req, res) => {
