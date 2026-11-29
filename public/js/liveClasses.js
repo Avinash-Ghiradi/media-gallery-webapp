@@ -10,6 +10,7 @@ let lcAutoSlideTimer = null;
 let lcAutoFullscreenTimer = null;
 let lcHoverPaused = false;
 let lcRandomPhotos = [];
+let lcReadyPhotos = [];
 const lcBrokenPhotoUrls = new Set();
 
 function escapeLcHtml(str) {
@@ -259,11 +260,37 @@ async function loadLiveClasses() {
   }
 }
 
+function preloadLiveViewPhotos(photos) {
+  const toPreload = (photos || []).slice(0, 24);
+  toPreload.forEach(photo => {
+    if (!photo || !photo.imageUrl || lcBrokenPhotoUrls.has(photo.imageUrl)) return;
+    if (lcReadyPhotos.some(p => p.imageUrl === photo.imageUrl)) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.onload = () => {
+      if (!lcReadyPhotos.some(p => p.imageUrl === photo.imageUrl)) {
+        const hadNone = lcReadyPhotos.length < 2;
+        lcReadyPhotos.push(photo);
+        if (hadNone && lcReadyPhotos.length === 2 && lcData) {
+          renderLiveClassesCarousel();
+        }
+      }
+    };
+    img.onerror = () => {
+      lcBrokenPhotoUrls.add(photo.imageUrl);
+      lcRandomPhotos = lcRandomPhotos.filter(p => p.imageUrl !== photo.imageUrl);
+    };
+    img.src = photo.imageUrl;
+  });
+}
+
 async function loadLiveViewRandomPhotos() {
+  if (lcReadyPhotos.length >= 4) return; // already warm in memory
   try {
     const res = await apiCall('/api/photos/random');
     if (res && res.status === 'success' && Array.isArray(res.data)) {
       lcRandomPhotos = res.data.filter(p => p && p.imageUrl && !lcBrokenPhotoUrls.has(p.imageUrl));
+      preloadLiveViewPhotos(lcRandomPhotos);
       if (lcRandomPhotos.length > 0 && lcData) {
         renderLiveClassesCarousel();
       }
@@ -321,7 +348,7 @@ function buildSidePhotoCardHtml(photo, side) {
   return `
     <div class="lc-side-photo-card lc-side-photo-${side}">
       <div class="lc-side-photo-img-wrap">
-        <img src="${escapeLcHtml(photo.imageUrl)}" data-photo-url="${escapeLcHtml(photo.imageUrl)}" alt="${escapeLcHtml(caption)}" onerror="handleSidePhotoError(this, '${side}')">
+        <img src="${escapeLcHtml(photo.imageUrl)}" data-photo-url="${escapeLcHtml(photo.imageUrl)}" alt="${escapeLcHtml(caption)}" decoding="async" fetchpriority="high" onerror="handleSidePhotoError(this, '${side}')">
       </div>
       <div class="lc-side-photo-caption"><i class="fas fa-camera"></i> <span>${escapeLcHtml(caption)}</span></div>
     </div>
@@ -329,7 +356,10 @@ function buildSidePhotoCardHtml(photo, side) {
 }
 
 function pickTwoRandomPhotos() {
-  const pool = (lcRandomPhotos || []).filter(p => p && p.imageUrl && !lcBrokenPhotoUrls.has(p.imageUrl));
+  const readyPool = (lcReadyPhotos || []).filter(p => p && p.imageUrl && !lcBrokenPhotoUrls.has(p.imageUrl));
+  const pool = readyPool.length >= 2
+    ? readyPool
+    : (lcRandomPhotos || []).filter(p => p && p.imageUrl && !lcBrokenPhotoUrls.has(p.imageUrl));
   if (pool.length === 0) return [null, null];
   if (pool.length === 1) return [pool[0], pool[0]];
   const i1 = Math.floor(Math.random() * pool.length);
