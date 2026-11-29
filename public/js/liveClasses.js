@@ -7,6 +7,7 @@ let lcCurrentIndex = 0;
 let lcActiveView = 'live';
 let lcClockTimer = null;
 let lcAutoSlideTimer = null;
+let lcAutoFullscreenTimer = null;
 let lcHoverPaused = false;
 
 function escapeLcHtml(str) {
@@ -59,6 +60,20 @@ async function initializeLiveClassesTab() {
   }
   await loadLiveClasses();
   startLiveClassesAutoSlide();
+  const lcTab = document.getElementById('liveClassesTab');
+  if (lcTab && !lcTab.dataset.autoFsBound) {
+    lcTab.dataset.autoFsBound = '1';
+    ['mousemove', 'touchstart', 'click', 'keydown'].forEach(evt => {
+      lcTab.addEventListener(evt, () => {
+        if (!document.body.classList.contains('lc-fullscreen-mode') && lcActiveView === 'live') {
+          scheduleLiveViewAutoFullscreen();
+        }
+      }, { passive: true });
+    });
+  }
+  if (lcActiveView === 'live') {
+    scheduleLiveViewAutoFullscreen();
+  }
 }
 
 function startLiveClassesAutoSlide() {
@@ -77,8 +92,13 @@ function switchLiveClassesView(view) {
   lcActiveView = view || 'live';
   const lcTab = document.getElementById('liveClassesTab');
   if (lcTab) lcTab.classList.toggle('lc-live-view-active', lcActiveView === 'live');
-  if (lcActiveView !== 'live' && document.body.classList.contains('lc-fullscreen-mode')) {
-    setLiveClassesFullscreen(false);
+  if (lcActiveView !== 'live') {
+    clearLiveViewAutoFullscreen();
+    if (document.body.classList.contains('lc-fullscreen-mode')) {
+      setLiveClassesFullscreen(false);
+    }
+  } else {
+    scheduleLiveViewAutoFullscreen();
   }
   const fsBtn = document.getElementById('lcFullscreenBtn');
   if (fsBtn) fsBtn.style.display = lcActiveView === 'live' ? 'inline-flex' : 'none';
@@ -116,8 +136,32 @@ function switchLiveClassesView(view) {
   }
 }
 
+function clearLiveViewAutoFullscreen() {
+  if (lcAutoFullscreenTimer) {
+    clearTimeout(lcAutoFullscreenTimer);
+    lcAutoFullscreenTimer = null;
+  }
+}
+
+function scheduleLiveViewAutoFullscreen() {
+  clearLiveViewAutoFullscreen();
+  const lcTab = document.getElementById('liveClassesTab');
+  if (!lcTab || !lcTab.classList.contains('active')) return;
+  if (lcActiveView !== 'live' || window._isAttendanceOnly) return;
+  if (document.body.classList.contains('lc-fullscreen-mode')) return;
+  lcAutoFullscreenTimer = setTimeout(() => {
+    const tab = document.getElementById('liveClassesTab');
+    if (tab && tab.classList.contains('active') && lcActiveView === 'live' && !window._isAttendanceOnly && !document.body.classList.contains('lc-fullscreen-mode')) {
+      setLiveClassesFullscreen(true);
+    }
+  }, 10000);
+}
+
 function setLiveClassesFullscreen(enable) {
   const isFull = !!enable;
+  if (isFull) {
+    clearLiveViewAutoFullscreen();
+  }
   document.body.classList.toggle('lc-fullscreen-mode', isFull);
   const btn = document.getElementById('lcFullscreenBtn');
   if (btn) {
@@ -133,6 +177,9 @@ function setLiveClassesFullscreen(enable) {
       document.exitFullscreen().catch(() => {});
     }
   } catch (e) {}
+  if (!isFull && lcActiveView === 'live') {
+    scheduleLiveViewAutoFullscreen();
+  }
 }
 
 function toggleLiveClassesFullscreen() {
