@@ -814,6 +814,7 @@ async function loadConsolidatedHomework() {
   const previewEl = document.getElementById('hwConsolidatedPreview');
   const loadingScreen = document.getElementById('hwPdfLoadingScreen');
   const groupInfoEl = document.getElementById('hwCtGroupInfo');
+  const pendingBoxEl = document.getElementById('hwCtPendingBox');
   const countEl = document.getElementById('hwCtSubjectCount');
   const sendBtn = document.getElementById('hwSendWhatsAppBtn');
   const unlockBtn = document.getElementById('hwResendUnlockBtn');
@@ -843,6 +844,40 @@ async function loadConsolidatedHomework() {
     hwConsolidatedData = res;
     previewEl.value = res.formattedMessage || '';
     updateSendWhatsAppLockUI(!!res.alreadySent, res.sentInfo || null);
+
+    if (pendingBoxEl && res.classStatus) {
+      const cs = res.classStatus;
+      const dotColor = cs.light === 'green' ? '#16a34a' : (cs.light === 'yellow' ? '#f59e0b' : '#ef4444');
+      const pillsHtml = (cs.subjectStatuses || []).map(st => st.submitted
+        ? `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:0.76rem;font-weight:700;">&#10003; ${escapeHwHtml(st.subject)}</span>`
+        : `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:999px;background:#fee2e2;color:#b91c1c;font-size:0.76rem;font-weight:700;">&#10007; ${escapeHwHtml(st.subject)}</span>`
+      ).join('');
+      const pendingHtml = (cs.pendingTeachers && cs.pendingTeachers.length > 0)
+        ? `<div style="margin-top:6px;color:#b91c1c;font-size:0.8rem;font-weight:600;">Pending: ${cs.pendingTeachers.map(t => escapeHwHtml(t)).join(', ')}</div>`
+        : `<div style="margin-top:6px;color:#15803d;font-size:0.8rem;font-weight:600;">All teachers submitted!</div>`;
+
+      pendingBoxEl.innerHTML = `
+        <div style="border:1px solid #e2e8f0;border-radius:12px;padding:12px 14px;background:#fff;box-shadow:0 2px 6px rgba(15,23,42,0.04);">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <div style="display:flex;align-items:center;gap:10px;">
+              <span style="width:12px;height:12px;border-radius:50%;background:${dotColor};box-shadow:0 0 8px ${dotColor};display:inline-block;"></span>
+              <strong style="font-size:0.98rem;color:#0f172a;">${escapeHwHtml(cs.className)}</strong>
+            </div>
+            <div style="display:flex;align-items:center;gap:12px;font-size:0.84rem;color:#64748b;">
+              <span>${escapeHwHtml(cs.classTeacher)}</span>
+              <strong style="color:#0f172a;">${cs.submittedTeachersCount}/${cs.expectedTeachersCount}</strong>
+              <span style="width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:${cs.sentInfo ? '#dcfce7' : '#fee2e2'};color:${cs.sentInfo ? '#16a34a' : '#dc2626'};font-weight:800;">
+                ${cs.sentInfo ? '&#10003;' : '&#10007;'}
+              </span>
+            </div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">${pillsHtml}</div>
+          ${pendingHtml}
+        </div>
+      `;
+    } else if (pendingBoxEl) {
+      pendingBoxEl.innerHTML = '';
+    }
 
     if (countEl) {
       const n = (res.items || []).length;
