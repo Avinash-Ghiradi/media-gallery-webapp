@@ -166,6 +166,10 @@ function scheduleLiveViewAutoFullscreen() {
 
 function setLiveClassesFullscreen(enable) {
   const isFull = !!enable;
+  if (!isFull && window._isPublicLiveView && typeof exitPublicLiveViewToLogin === 'function') {
+    exitPublicLiveViewToLogin();
+    return;
+  }
   if (isFull) {
     clearLiveViewAutoFullscreen();
     lcHoverPaused = false;
@@ -228,7 +232,8 @@ async function loadLiveClasses() {
   }
 
   try {
-    const url = `/api/live-classes${day ? `?day=${encodeURIComponent(day)}` : ''}`;
+    const baseUrl = window._isPublicLiveView ? '/api/public/live-classes' : '/api/live-classes';
+    const url = `${baseUrl}${day ? `?day=${encodeURIComponent(day)}` : ''}`;
     const res = await apiCall(url);
     if (!res || res.status !== 'success') {
       if (card) {
@@ -287,7 +292,8 @@ function preloadLiveViewPhotos(photos) {
 async function loadLiveViewRandomPhotos() {
   if (lcReadyPhotos.length >= 4) return; // already warm in memory
   try {
-    const res = await apiCall('/api/photos/random');
+    const url = window._isPublicLiveView ? '/api/public/photos/random' : '/api/photos/random';
+    const res = await apiCall(url);
     if (res && res.status === 'success' && Array.isArray(res.data)) {
       lcRandomPhotos = res.data.filter(p => p && p.imageUrl && !lcBrokenPhotoUrls.has(p.imageUrl));
       preloadLiveViewPhotos(lcRandomPhotos);
@@ -382,7 +388,8 @@ function applyLiveViewKpiTotals(t) {
 
 async function updateLiveViewAttendanceKpis() {
   try {
-    const res = await apiCall(`/api/live-classes/attendance?date=${encodeURIComponent(getTodayIstIso())}`);
+    const baseUrl = window._isPublicLiveView ? '/api/public/live-classes/attendance' : '/api/live-classes/attendance';
+    const res = await apiCall(`${baseUrl}?date=${encodeURIComponent(getTodayIstIso())}`);
     if (res && res.status === 'success' && res.totals) {
       applyLiveViewKpiTotals(res.totals);
     }
@@ -568,13 +575,16 @@ function renderLiveClassesCarousel() {
       </div>
     `;
   } else {
+    const markBtn = window._isPublicLiveView
+      ? ''
+      : `<button type="button" class="lc-mark-att-cta" onclick="openMarkAttendanceForClass('${escapeLcHtml(cls.className)}')">
+           <i class="fas fa-pen"></i> Mark Attendance
+         </button>`;
     attHtml = `
       <div class="lc-side-card lc-side-att-pending">
         <div class="lc-panel-kicker"><i class="fas fa-hourglass-half"></i> Today's Attendance</div>
         <div class="lc-att-pending-pill">Not Marked Yet</div>
-        <button type="button" class="lc-mark-att-cta" onclick="openMarkAttendanceForClass('${escapeLcHtml(cls.className)}')">
-          <i class="fas fa-pen"></i> Mark Attendance
-        </button>
+        ${markBtn}
       </div>
     `;
   }
