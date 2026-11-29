@@ -586,8 +586,8 @@ body.lc-fullscreen-mode .lc-live-kpi-grid {
 
 .lc-stage-shell.has-photos {
   display: grid;
-  grid-template-columns: minmax(180px, 250px) minmax(0, 740px) minmax(180px, 250px);
-  gap: 18px;
+  grid-template-columns: minmax(190px, 250px) minmax(0, 740px) minmax(190px, 250px);
+  gap: 20px;
   align-items: stretch;
   justify-content: center;
 }
@@ -596,22 +596,30 @@ body.lc-fullscreen-mode .lc-live-kpi-grid {
   position: relative;
   border-radius: 18px;
   overflow: hidden;
-  background: #0f172a;
-  border: 3px solid #ffffff;
-  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12);
-  min-height: 220px;
-  max-height: 280px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.09);
+  height: 100%;
+  min-height: 240px;
+  max-height: 300px;
   display: flex;
-  align-items: center;
-  justify-content: center;
+  flex-direction: column;
   animation: lcCardSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 body.lc-fullscreen-mode .lc-side-photo-card {
-  max-height: 320px;
+  max-height: 340px;
 }
 
-.lc-side-photo-card img {
+.lc-side-photo-img-wrap {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  background: #0f172a;
+  overflow: hidden;
+}
+
+.lc-side-photo-img-wrap img {
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -619,15 +627,13 @@ body.lc-fullscreen-mode .lc-side-photo-card {
 }
 
 .lc-side-photo-caption {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 22px 10px 8px;
-  background: linear-gradient(180deg, rgba(15, 23, 42, 0) 0%, rgba(15, 23, 42, 0.82) 100%);
-  color: #ffffff;
-  font-size: 0.72rem;
-  font-weight: 600;
+  flex-shrink: 0;
+  padding: 8px 12px;
+  background: #ffffff;
+  border-top: 1px solid #f1f5f9;
+  color: #1e293b;
+  font-size: 0.74rem;
+  font-weight: 700;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -636,9 +642,34 @@ body.lc-fullscreen-mode .lc-side-photo-card {
   text-overflow: ellipsis;
 }
 
+.lc-side-photo-caption i {
+  color: #1b5e3f;
+  flex-shrink: 0;
+}
+
 .lc-side-photo-caption span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.lc-side-photo-fallback {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: linear-gradient(135deg, #f0fdf4 0%, #ecfeff 100%);
+  color: #1b5e3f;
+  font-size: 0.84rem;
+  font-weight: 700;
+  padding: 16px;
+  text-align: center;
+}
+
+.lc-side-photo-fallback i {
+  font-size: 1.8rem;
+  opacity: 0.7;
 }
 
 @media (max-width: 1050px) {
