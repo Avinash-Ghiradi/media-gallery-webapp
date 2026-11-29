@@ -817,12 +817,14 @@ app.get('/api/branding', async (req, res) => {
   if (!persistedBrandingUrls.appLogoUrl && !persistedBrandingUrls.photoLogoUrl) {
     persistedBrandingUrls = await googleService.getPersistedBrandingUrls();
   }
-  let logoUrl = persistedBrandingUrls.appLogoUrl || DEFAULT_LOGO_URL;
+  const validAppLogo = /^https?:\/\/|^\//i.test(String(persistedBrandingUrls.appLogoUrl || '')) ? persistedBrandingUrls.appLogoUrl : '';
+  const validPhotoLogo = /^https?:\/\/|^\//i.test(String(persistedBrandingUrls.photoLogoUrl || '')) ? persistedBrandingUrls.photoLogoUrl : '';
+  let logoUrl = validAppLogo || DEFAULT_LOGO_URL;
   if (fs.existsSync(CUSTOM_PUBLIC_LOGO)) {
     const stat = fs.statSync(CUSTOM_PUBLIC_LOGO);
     logoUrl = `/custom-logo.png?v=${Math.floor(stat.mtimeMs)}`;
   }
-  let photoLogoUrl = persistedBrandingUrls.photoLogoUrl || logoUrl;
+  let photoLogoUrl = validPhotoLogo || logoUrl;
   if (fs.existsSync(CUSTOM_PHOTO_LOGO)) {
     const pStat = fs.statSync(CUSTOM_PHOTO_LOGO);
     photoLogoUrl = `/custom-photo-logo.png?v=${Math.floor(pStat.mtimeMs)}`;
@@ -843,8 +845,8 @@ app.get('/api/branding', async (req, res) => {
     logoBg: persistedBrandingUrls.logoBg || '',
     liveViewBg,
     liveViewBgOpacity,
-    savedAppLogoLink: persistedBrandingUrls.appLogoUrl || '',
-    savedPhotoLogoLink: persistedBrandingUrls.photoLogoUrl || ''
+    savedAppLogoLink: validAppLogo,
+    savedPhotoLogoLink: validPhotoLogo
   });
 });
 
