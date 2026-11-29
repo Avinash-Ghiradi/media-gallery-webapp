@@ -434,15 +434,85 @@ body {
   border: 1px solid #e2e8f0;
   border-left: 5px solid #1b5e3f;
   border-radius: 0;
-  padding: 2rem 1.5rem;
+  padding: 2.25rem 1.5rem;
   text-align: center;
   box-shadow: none;
   margin-bottom: 0;
-  min-height: 260px;
+  min-height: 360px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
+}
+
+/* Fullscreen / Immersive Live Class Display Mode */
+body.lc-fullscreen-mode {
+  overflow: hidden;
+  background: #ffffff;
+}
+
+body.lc-fullscreen-mode .app-header,
+body.lc-fullscreen-mode .section-switcher,
+body.lc-fullscreen-mode #liveClassesSubNav,
+body.lc-fullscreen-mode #gallerySubNav,
+body.lc-fullscreen-mode #homeworkSubNav,
+body.lc-fullscreen-mode #examinationSubNav {
+  display: none !important;
+}
+
+body.lc-fullscreen-mode .main-content,
+body.lc-fullscreen-mode #liveClassesTab {
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  height: 100vh;
+}
+
+body.lc-fullscreen-mode #liveClassesTab .content {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  max-width: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body.lc-fullscreen-mode .lc-banner {
+  flex-shrink: 0;
+  margin-bottom: 0;
+  border-radius: 0;
+}
+
+body.lc-fullscreen-mode #lcViewLive {
+  flex: 1;
+  display: flex !important;
+  flex-direction: column;
+  min-height: 0;
+}
+
+body.lc-fullscreen-mode #lcCarouselCard {
+  flex: 1;
+  min-height: 0;
+  border-left-width: 6px;
+  padding: 2.5rem 2rem;
+}
+
+body.lc-fullscreen-mode .lc-carousel-card-inner {
+  transform: scale(1.18);
+}
+
+body.lc-fullscreen-mode .lc-carousel-nav {
+  flex-shrink: 0;
+  padding: 12px 0;
+  margin-bottom: 0;
+  background: #ffffff;
+}
+
+body.lc-fullscreen-mode .lc-bottom-ticker {
+  flex-shrink: 0;
+  border-radius: 0;
+  padding: 12px 0;
 }
 
 .lc-carousel-nav {
