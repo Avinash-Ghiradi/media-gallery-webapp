@@ -494,11 +494,16 @@ body.lc-fullscreen-mode .lc-live-kpi-grid {
 }
 
 /* Fullscreen / Immersive Live Class Display Mode */
+html:has(body.lc-fullscreen-mode),
 body.lc-fullscreen-mode {
-  overflow: hidden;
+  overflow: hidden !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
   background: #ffffff;
 }
 
+body.lc-fullscreen-mode .header,
 body.lc-fullscreen-mode .app-header,
 body.lc-fullscreen-mode .section-switcher,
 body.lc-fullscreen-mode #liveClassesSubNav,
@@ -508,22 +513,36 @@ body.lc-fullscreen-mode #examinationSubNav {
   display: none !important;
 }
 
+body.lc-fullscreen-mode .app-shell {
+  padding: 0 !important;
+  margin: 0 !important;
+  max-width: 100% !important;
+  width: 100% !important;
+  height: 100vh !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
 body.lc-fullscreen-mode .main-content,
 body.lc-fullscreen-mode #liveClassesTab {
   padding: 0 !important;
   margin: 0 !important;
   max-width: 100% !important;
   width: 100% !important;
-  height: 100vh;
+  height: 100vh !important;
+  overflow: hidden !important;
 }
 
 body.lc-fullscreen-mode #liveClassesTab .content {
   display: flex;
   flex-direction: column;
-  height: 100vh;
+  height: 100vh !important;
   max-width: 100%;
   margin: 0;
   padding: 0;
+  overflow: hidden !important;
 }
 
 body.lc-fullscreen-mode .lc-banner {
