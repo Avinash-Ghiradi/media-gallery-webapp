@@ -104,6 +104,12 @@ document.addEventListener('DOMContentLoaded', function() {
 let lastGalleryTab = 'upload';
 
 function switchAppSection(section) {
+  if (section !== 'liveClasses') {
+    if (typeof clearLiveViewAutoFullscreen === 'function') clearLiveViewAutoFullscreen();
+    if (document.body.classList.contains('lc-fullscreen-mode') && typeof setLiveClassesFullscreen === 'function') {
+      setLiveClassesFullscreen(false);
+    }
+  }
   const galBtn = document.getElementById('sectionBtnGallery');
   const hwBtn = document.getElementById('sectionBtnHomework');
   const lcBtn = document.getElementById('sectionBtnLiveClasses');
