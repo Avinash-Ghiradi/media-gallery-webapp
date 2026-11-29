@@ -530,13 +530,21 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
 
 @media (max-width: 640px) {
   .lc-live-kpi-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
     padding: 0 10px 10px;
   }
-  .lc-live-kpi-card { padding: 10px; gap: 9px; }
-  .lc-live-kpi-icon { width: 34px; height: 34px; font-size: 0.95rem; }
-  .lc-live-kpi-val { font-size: 1.2rem; }
+  .lc-live-kpi-card {
+    flex-direction: column;
+    text-align: center;
+    padding: 8px 4px;
+    gap: 3px;
+    border-radius: 10px;
+  }
+  .lc-live-kpi-icon { display: none; }
+  .lc-live-kpi-meta { text-align: center; }
+  .lc-live-kpi-val { font-size: 1.08rem; }
+  .lc-live-kpi-label { font-size: 0.58rem; letter-spacing: 0.02em; }
 }
 
 body.lc-fullscreen-mode .lc-live-kpi-grid {
@@ -3495,4 +3503,124 @@ select:disabled {
 
 .ex-print-btn:hover {
   background: #e2e8f0;
+}
+
+/* Mobile Live View: single-line compact buttons & clean fit */
+@media (max-width: 640px) {
+  .lc-banner {
+    padding: 8px 12px;
+    gap: 6px;
+  }
+  .lc-banner-left {
+    gap: 8px;
+    width: 100%;
+  }
+  .lc-banner-watermark-logo,
+  body.lc-fullscreen-mode .lc-banner-watermark-logo {
+    height: 30px;
+    max-width: 96px;
+    padding: 2px 6px;
+    border-radius: 6px;
+  }
+  .lc-banner-title {
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
+  .lc-banner-sub {
+    font-size: 0.66rem;
+  }
+  .lc-banner-actions {
+    width: 100%;
+    display: flex;
+    flex-wrap: nowrap;
+    gap: 6px;
+    justify-content: flex-end;
+    align-items: center;
+  }
+  .lc-banner-actions .lc-day-select,
+  .lc-banner-actions .lc-pill-btn {
+    width: auto !important;
+    flex: 0 0 auto;
+    padding: 4px 10px !important;
+    font-size: 0.72rem !important;
+    white-space: nowrap;
+    height: 28px;
+    line-height: 1;
+  }
+  body.lc-fullscreen-mode .lc-live-kpi-grid {
+    padding: 8px 10px;
+  }
+  .lc-carousel-card,
+  body.lc-fullscreen-mode #lcCarouselCard {
+    justify-content: flex-start !important;
+    padding: 10px !important;
+    min-height: 0 !important;
+    overflow-y: auto;
+  }
+  .lc-spotlight-inner,
+  body.lc-fullscreen-mode .lc-spotlight-inner {
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
+  .lc-spotlight-top {
+    margin-bottom: 10px;
+    padding-bottom: 8px;
+    gap: 8px;
+  }
+  .lc-class-emblem {
+    width: 34px;
+    height: 34px;
+    font-size: 0.9rem;
+    border-radius: 10px;
+  }
+  .lc-class-name,
+  body.lc-fullscreen-mode .lc-class-name {
+    font-size: 1.12rem;
+  }
+  .lc-status-pill {
+    padding: 4px 10px;
+    font-size: 0.72rem;
+  }
+  .lc-time-chip {
+    padding: 4px 9px;
+    font-size: 0.72rem;
+  }
+  .lc-spotlight-grid {
+    gap: 8px;
+  }
+  .lc-hero-panel {
+    padding: 12px 14px;
+    border-radius: 12px;
+  }
+  .lc-hero-subject,
+  body.lc-fullscreen-mode .lc-hero-subject {
+    font-size: 1.25rem;
+  }
+  .lc-side-card {
+    padding: 10px 12px;
+    border-radius: 12px;
+  }
+  .lc-mark-att-cta {
+    width: auto !important;
+    padding: 4px 12px;
+    font-size: 0.74rem;
+  }
+  .lc-carousel-nav,
+  body.lc-fullscreen-mode .lc-carousel-nav {
+    padding: 6px 0;
+    gap: 8px;
+  }
+  .lc-arrow-btn {
+    width: 30px;
+    height: 30px;
+    font-size: 0.8rem;
+  }
+  .lc-bottom-ticker,
+  body.lc-fullscreen-mode .lc-bottom-ticker {
+    padding: 7px 0;
+  }
+  .lc-ticker-item {
+    padding: 4px 9px;
+    font-size: 0.74rem;
+  }
 }
