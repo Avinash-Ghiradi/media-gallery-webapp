@@ -360,32 +360,32 @@ body {
   background: linear-gradient(135deg, #1b5e3f, #276e4c);
   color: #ffffff;
   border-radius: 14px;
-  padding: 1rem 1.25rem;
+  padding: 0.45rem 1.25rem;
   display: flex;
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: 10px;
   margin-bottom: 18px;
   box-shadow: 0 6px 20px rgba(27, 94, 63, 0.22);
 }
 
 #liveClassesTab.lc-live-view-active .lc-banner {
   border-radius: 0;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   box-shadow: 0 4px 16px rgba(27, 94, 63, 0.22);
 }
 
 .lc-banner-left {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 12px;
 }
 
 .lc-banner-watermark-logo {
-  height: 108px;
+  height: 76px;
   width: auto;
-  max-width: 380px;
+  max-width: 280px;
   object-fit: contain;
   background: transparent;
   padding: 0;
@@ -395,13 +395,14 @@ body {
 }
 
 body.lc-fullscreen-mode .lc-banner-watermark-logo {
-  height: 120px;
-  max-width: 440px;
+  height: 82px;
+  max-width: 310px;
 }
 
 .lc-banner-title {
-  font-size: 1.15rem;
+  font-size: 1.1rem;
   font-weight: 800;
+  line-height: 1.15;
 }
 
 .lc-banner-sub {
@@ -414,19 +415,20 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
 .lc-banner-title-group {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 2px;
 }
 
 .lc-banner-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 5px;
   flex-wrap: nowrap;
 }
 
 .lc-day-select {
   width: auto !important;
-  padding: 0 2px !important;
+  padding: 0 !important;
+  margin: 0 !important;
   border-radius: 0 !important;
   border: none !important;
   background: transparent !important;
@@ -434,7 +436,7 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
   font-size: 0.78rem !important;
   font-weight: 500;
   height: auto;
-  line-height: 1.2;
+  line-height: 1.15;
   cursor: pointer;
 }
 
