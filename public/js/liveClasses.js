@@ -596,6 +596,7 @@ function renderLiveClassesCarousel() {
     <div class="lc-stage-shell ${hasPhotos ? 'has-photos' : ''}">
       ${hasPhotos ? buildSidePhotoCardHtml(leftPhoto, 'left') : ''}
       <div class="lc-carousel-card-inner lc-spotlight-inner">
+        <div class="lc-spotlight-bg-img"></div>
         <div class="lc-spotlight-top">
           <div class="lc-spotlight-class">
             <span class="lc-class-emblem"><i class="fas fa-school"></i></span>
