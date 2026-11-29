@@ -439,6 +439,11 @@ function isAdminDesignation(designation) {
   return d === 'administrator' || d === 'admin' || d === 'principal';
 }
 
+function isAttendanceDesignation(designation) {
+  const d = String(designation || '').trim().toLowerCase();
+  return d === 'attendance' || d === 'attendance staff' || d === 'attendance officer';
+}
+
 function isAdminUser(sessionUser, matchedRow) {
   if (!sessionUser) return false;
   const uname = String(sessionUser.username || '').trim().toLowerCase();
@@ -478,6 +483,10 @@ async function resolveTeacherProfile(sessionUser) {
   }
 
   const admin = isAdminUser(sessionUser, matchedUser);
+  const attendanceOnly = !admin && (
+    isAttendanceDesignation((matchedUser && matchedUser.designation) || '') ||
+    isAttendanceDesignation((sessionUser && sessionUser.details) || '')
+  );
 
   const rowClasses = splitCsv((matchedUser && matchedUser.classes) || (sessionUser && sessionUser.assignedClasses) || '');
   const rowSubjects = splitCsv((matchedUser && matchedUser.subjects) || (sessionUser && sessionUser.assignedSubjects) || '');
@@ -498,6 +507,7 @@ async function resolveTeacherProfile(sessionUser) {
     status: 'success',
     source: meta.source,
     isAdmin: admin,
+    isAttendanceOnly: attendanceOnly,
     teacherName: (matchedUser && matchedUser.fullName) || (sessionUser && (sessionUser.fullName || sessionUser.username)) || 'Teacher',
     teacherPhone: (matchedUser && matchedUser.username) || (sessionUser && sessionUser.username) || '',
     designation: (matchedUser && matchedUser.designation) || (sessionUser && sessionUser.details) || '',
