@@ -347,10 +347,32 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   document.getElementById('mainApp').style.display = 'block';
   document.getElementById('loginOverlay').style.display = 'none';
 
-  // Detect Attendance-only role
+  // Detect Attendance-only & Live-View-only roles
   const detailsLower = String(details || '').trim().toLowerCase();
   const isAttendanceOnly = detailsLower === 'attendance' || detailsLower === 'attendance staff' || detailsLower === 'attendance officer';
+  const isLiveViewOnly = detailsLower === 'live view' || detailsLower === 'liveview' || detailsLower === 'live display' || detailsLower === 'tv display' || detailsLower === 'display';
   window._isAttendanceOnly = isAttendanceOnly;
+  window._isLiveViewOnly = isLiveViewOnly;
+
+  if (isLiveViewOnly) {
+    const galBtn = document.getElementById('sectionBtnGallery');
+    const hwBtn = document.getElementById('sectionBtnHomework');
+    const exBtn = document.getElementById('sectionBtnExamination');
+    const usersNavBtn = document.getElementById('usersNavBtn');
+    const lcSubNav = document.getElementById('liveClassesSubNav');
+    if (galBtn) galBtn.style.display = 'none';
+    if (hwBtn) hwBtn.style.display = 'none';
+    if (exBtn) exBtn.style.display = 'none';
+    if (usersNavBtn) usersNavBtn.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = 'none';
+    switchAppSection('liveClasses');
+    setTimeout(() => {
+      if (typeof switchLiveClassesView === 'function') switchLiveClassesView('live');
+      if (typeof setLiveClassesFullscreen === 'function') setLiveClassesFullscreen(true);
+    }, 150);
+    if (mustChangePassword) showForceChangePasswordModal();
+    return;
+  }
 
   if (isAttendanceOnly) {
     // Hide Gallery, Homework, Examination section buttons; show only Live Classes
