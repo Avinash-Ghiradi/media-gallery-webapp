@@ -374,6 +374,15 @@ app.get('/api/recent', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/photos/random', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await googleService.getRandomPhotos();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 /* ==========================================================================
    WHATSAPP SHARE ROUTES (Protected)
    ========================================================================== */
