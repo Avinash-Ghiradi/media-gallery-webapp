@@ -528,6 +528,33 @@ app.get('/api/live-classes', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/public/live-classes', async (req, res) => {
+  try {
+    const result = await homeworkService.getLiveTimetableData(null, req.query.day || '');
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.get('/api/public/live-classes/attendance', async (req, res) => {
+  try {
+    const result = await homeworkService.getAttendanceSummary(null, req.query.date || '');
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.get('/api/public/photos/random', async (req, res) => {
+  try {
+    const result = await googleService.getRandomPhotos();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.post('/api/live-classes/timings', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.saveBellTimings(req.session.user, req.body || {});
