@@ -10,6 +10,7 @@ let lcAutoSlideTimer = null;
 let lcAutoFullscreenTimer = null;
 let lcHoverPaused = false;
 let lcRandomPhotos = [];
+const lcBrokenPhotoUrls = new Set();
 
 function escapeLcHtml(str) {
   return String(str || '')
@@ -262,7 +263,7 @@ async function loadLiveViewRandomPhotos() {
   try {
     const res = await apiCall('/api/photos/random');
     if (res && res.status === 'success' && Array.isArray(res.data)) {
-      lcRandomPhotos = res.data.filter(p => p && p.imageUrl);
+      lcRandomPhotos = res.data.filter(p => p && p.imageUrl && !lcBrokenPhotoUrls.has(p.imageUrl));
       if (lcRandomPhotos.length > 0 && lcData) {
         renderLiveClassesCarousel();
       }
@@ -272,24 +273,69 @@ async function loadLiveViewRandomPhotos() {
   }
 }
 
+function handleSidePhotoError(imgEl, side) {
+  if (!imgEl) return;
+  const badSrc = imgEl.getAttribute('data-photo-url') || imgEl.src;
+  if (badSrc) {
+    lcBrokenPhotoUrls.add(badSrc);
+    lcRandomPhotos = lcRandomPhotos.filter(p => p.imageUrl !== badSrc);
+  }
+  const retries = parseInt(imgEl.dataset.retries || '0', 10);
+  if (retries < 5 && lcRandomPhotos.length > 0) {
+    imgEl.dataset.retries = String(retries + 1);
+    const nextPhoto = lcRandomPhotos[Math.floor(Math.random() * lcRandomPhotos.length)];
+    if (nextPhoto && nextPhoto.imageUrl) {
+      imgEl.setAttribute('data-photo-url', nextPhoto.imageUrl);
+      imgEl.src = nextPhoto.imageUrl;
+      const capSpan = imgEl.closest('.lc-side-photo-card')?.querySelector('.lc-side-photo-caption span');
+      if (capSpan) {
+        capSpan.textContent = [nextPhoto.eventName, nextPhoto.className].filter(Boolean).join(' • ') || 'School Moment';
+      }
+      return;
+    }
+  }
+  // Fallback: keep card visible with clean branded placeholder so layout stays symmetric
+  const cardEl = imgEl.closest('.lc-side-photo-card');
+  if (cardEl) {
+    cardEl.innerHTML = `
+      <div class="lc-side-photo-fallback">
+        <i class="fas fa-images"></i>
+        <span>Success School Indi</span>
+      </div>
+    `;
+  }
+}
+
 function buildSidePhotoCardHtml(photo, side) {
-  if (!photo || !photo.imageUrl) return '<div class="lc-side-photo-spacer"></div>';
-  const caption = [photo.eventName, photo.className].filter(Boolean).join(' • ');
+  if (!photo || !photo.imageUrl) {
+    return `
+      <div class="lc-side-photo-card lc-side-photo-${side}">
+        <div class="lc-side-photo-fallback">
+          <i class="fas fa-images"></i>
+          <span>Success School Indi</span>
+        </div>
+      </div>
+    `;
+  }
+  const caption = [photo.eventName, photo.className].filter(Boolean).join(' • ') || 'School Moment';
   return `
     <div class="lc-side-photo-card lc-side-photo-${side}">
-      <img src="${escapeLcHtml(photo.imageUrl)}" alt="${escapeLcHtml(caption || 'School Moment')}" loading="lazy" onerror="this.closest('.lc-side-photo-card').style.display='none'">
-      ${caption ? `<div class="lc-side-photo-caption"><i class="fas fa-camera"></i> <span>${escapeLcHtml(caption)}</span></div>` : ''}
+      <div class="lc-side-photo-img-wrap">
+        <img src="${escapeLcHtml(photo.imageUrl)}" data-photo-url="${escapeLcHtml(photo.imageUrl)}" alt="${escapeLcHtml(caption)}" onerror="handleSidePhotoError(this, '${side}')">
+      </div>
+      <div class="lc-side-photo-caption"><i class="fas fa-camera"></i> <span>${escapeLcHtml(caption)}</span></div>
     </div>
   `;
 }
 
 function pickTwoRandomPhotos() {
-  if (!lcRandomPhotos || lcRandomPhotos.length === 0) return [null, null];
-  if (lcRandomPhotos.length === 1) return [lcRandomPhotos[0], lcRandomPhotos[0]];
-  const i1 = Math.floor(Math.random() * lcRandomPhotos.length);
-  let i2 = Math.floor(Math.random() * lcRandomPhotos.length);
-  if (i2 === i1) i2 = (i1 + 1) % lcRandomPhotos.length;
-  return [lcRandomPhotos[i1], lcRandomPhotos[i2]];
+  const pool = (lcRandomPhotos || []).filter(p => p && p.imageUrl && !lcBrokenPhotoUrls.has(p.imageUrl));
+  if (pool.length === 0) return [null, null];
+  if (pool.length === 1) return [pool[0], pool[0]];
+  const i1 = Math.floor(Math.random() * pool.length);
+  let i2 = Math.floor(Math.random() * pool.length);
+  if (i2 === i1) i2 = (i1 + 1) % pool.length;
+  return [pool[i1], pool[i2]];
 }
 
 function applyLiveViewKpiTotals(t) {
