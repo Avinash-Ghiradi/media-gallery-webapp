@@ -1666,6 +1666,55 @@ async function loadAppLogoFromDrive(kind = 'app') {
   }
 }
 
+async function getRandomPhotos() {
+  if (config.gasWebAppUrl) {
+    try {
+      const res = await callGasBridge('getRandomPhotos');
+      if (res && res.status === 'success' && Array.isArray(res.data)) {
+        const filtered = res.data.filter(r => r && r.imageUrl && !IGNORED_SYSTEM_FOLDERS.has(r.eventName));
+        if (filtered.length > 0) {
+          return { status: 'success', data: filtered };
+        }
+      }
+    } catch (e) {
+      console.error('GAS getRandomPhotos error:', e.message);
+    }
+  }
+
+  const sheets = getSheetsClient();
+  if (!sheets) return { status: 'success', data: [] };
+
+  try {
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: config.logSheetId,
+      range: 'Sheet1!A:F'
+    });
+    const rows = res.data.values || [];
+    const photos = [];
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i];
+      const eventName = String(row[0] || '').trim();
+      const className = String(row[1] || '').trim();
+      const fileName = String(row[2] || '').trim();
+      const rawUrl = String(row[3] || '').trim();
+      const contentType = String(row[5] || '').trim().toLowerCase();
+      if (!rawUrl || IGNORED_SYSTEM_FOLDERS.has(eventName)) continue;
+      if (contentType && !contentType.startsWith('image/')) continue;
+      const directUrl = extractDriveDirectImageUrl(rawUrl);
+      const imageUrl = directUrl.includes('lh3.googleusercontent.com/d/') ? `${directUrl}=w800` : directUrl;
+      photos.push({ eventName, className, fileName, imageUrl });
+    }
+    for (let j = photos.length - 1; j > 0; j--) {
+      const k = Math.floor(Math.random() * (j + 1));
+      [photos[j], photos[k]] = [photos[k], photos[j]];
+    }
+    return { status: 'success', data: photos.slice(0, 40) };
+  } catch (err) {
+    console.error('getRandomPhotos error:', err.message);
+    return { status: 'error', message: err.message, data: [] };
+  }
+}
+
 module.exports = {
   isConfigured: () => {
     initGoogleAuth();
@@ -1685,6 +1734,7 @@ module.exports = {
   getFolderLinksForEvent,
   getWithoutWatermarkFolderLinks,
   getRecentUploads,
+  getRandomPhotos,
   getAllEventsForDeletion,
   deleteEventFolder,
   deleteClassFolder,
