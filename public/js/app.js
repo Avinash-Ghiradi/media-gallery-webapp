@@ -840,6 +840,88 @@ function applyPhotoWatermarkLogoUrl(photoLogoUrl) {
   preloadSchoolLogo(photoLogoUrl);
 }
 
+function applyLiveViewCardBackground(bgUrl, opacityPct) {
+  const op = Math.max(0, Math.min(100, Number(opacityPct !== undefined && opacityPct !== '' ? opacityPct : 20)));
+  const root = document.documentElement;
+  if (bgUrl) {
+    root.style.setProperty('--lc-card-bg-image', `url("${bgUrl}")`);
+  } else {
+    root.style.setProperty('--lc-card-bg-image', 'none');
+  }
+  root.style.setProperty('--lc-card-bg-opacity', String(op / 100));
+
+  const slider = document.getElementById('liveViewBgOpacitySlider');
+  const valEl = document.getElementById('liveViewBgOpacityVal');
+  const prevImg = document.getElementById('liveViewBgAdminPreviewImg');
+  const clearBtn = document.getElementById('clearLiveViewBgBtn');
+  if (slider) slider.value = String(op);
+  if (valEl) valEl.textContent = `${op}%`;
+  if (prevImg) {
+    prevImg.style.backgroundImage = bgUrl ? `url("${bgUrl}")` : 'none';
+    prevImg.style.opacity = String(op / 100);
+  }
+  if (clearBtn) clearBtn.style.display = bgUrl ? 'inline-flex' : 'none';
+}
+
+function previewLiveViewBgOpacity(val) {
+  const op = Math.max(0, Math.min(100, Number(val || 0)));
+  document.documentElement.style.setProperty('--lc-card-bg-opacity', String(op / 100));
+  const valEl = document.getElementById('liveViewBgOpacityVal');
+  const prevImg = document.getElementById('liveViewBgAdminPreviewImg');
+  if (valEl) valEl.textContent = `${op}%`;
+  if (prevImg) prevImg.style.opacity = String(op / 100);
+}
+
+async function saveLiveViewBgOpacity(val) {
+  const op = Math.max(0, Math.min(100, Number(val || 0)));
+  previewLiveViewBgOpacity(op);
+  try {
+    const res = await apiCall('/api/branding/live-view-bg-opacity', 'POST', { opacity: op });
+    if (res && res.status === 'success' && typeof showStatus === 'function') {
+      showStatus(res.message || `Live View card opacity saved (${op}%)!`, 'success');
+    }
+  } catch (e) {
+    if (typeof showStatus === 'function') showStatus('Failed to save opacity.', 'error');
+  }
+}
+
+function handleLiveViewBgUpload() {
+  const input = document.getElementById('liveViewBgImageInput');
+  const file = input && input.files ? input.files[0] : null;
+  if (!file) return;
+  const opacity = Number((document.getElementById('liveViewBgOpacitySlider') || {}).value || 20);
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try {
+      const res = await apiCall('/api/branding/live-view-bg', 'POST', { imageDataUrl: reader.result, opacity });
+      if (res && res.status === 'success') {
+        applyLiveViewCardBackground(res.liveViewBg, res.liveViewBgOpacity ?? opacity);
+        if (typeof showStatus === 'function') showStatus(res.message || 'Live View background uploaded!', 'success');
+      } else {
+        if (typeof showStatus === 'function') showStatus((res && res.message) || 'Failed to upload background.', 'error');
+      }
+    } catch (err) {
+      if (typeof showStatus === 'function') showStatus('Error uploading Live View background.', 'error');
+    } finally {
+      input.value = '';
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+async function clearLiveViewBgImage() {
+  try {
+    const res = await apiCall('/api/branding/live-view-bg', 'DELETE');
+    if (res && res.status === 'success') {
+      const op = Number((document.getElementById('liveViewBgOpacitySlider') || {}).value || 20);
+      applyLiveViewCardBackground('', op);
+      if (typeof showStatus === 'function') showStatus(res.message || 'Live View background removed.', 'success');
+    }
+  } catch (e) {
+    if (typeof showStatus === 'function') showStatus('Failed to remove background.', 'error');
+  }
+}
+
 async function loadAppBranding() {
   try {
     const res = await apiCall('/api/branding');
@@ -852,6 +934,9 @@ async function loadAppBranding() {
     if (res && res.logoBg) {
       try { localStorage.setItem('mysuccess_logo_bg', res.logoBg); } catch (e) {}
       applySavedAppLogoBackground();
+    }
+    if (res) {
+      applyLiveViewCardBackground(res.liveViewBg || '', res.liveViewBgOpacity !== undefined ? res.liveViewBgOpacity : 20);
     }
     const appLinkEl = document.getElementById('appLogoLinkInput');
     const photoLinkEl = document.getElementById('photoLogoLinkInput');
