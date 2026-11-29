@@ -941,7 +941,8 @@ function renderTrafficDot(light) {
   const colors = {
     red: { bg: '#ef4444', shadow: 'rgba(239,68,68,0.45)', label: 'Pending' },
     yellow: { bg: '#f59e0b', shadow: 'rgba(245,158,11,0.45)', label: 'Partial' },
-    green: { bg: '#22c55e', shadow: 'rgba(34,197,94,0.45)', label: 'Done' }
+    green: { bg: '#22c55e', shadow: 'rgba(34,197,94,0.45)', label: 'Done' },
+    holiday: { bg: '#8b5cf6', shadow: 'rgba(139,92,246,0.45)', label: 'Holiday' }
   };
   const c = colors[light] || colors.red;
   return `<span title="${c.label}" style="display:inline-block;width:13px;height:13px;border-radius:50%;background:${c.bg};box-shadow:0 0 8px ${c.shadow};flex-shrink:0;"></span>`;
@@ -976,29 +977,47 @@ async function loadHomeworkTracker() {
     }
 
     const classRows = classLights.map(c => {
+      const isHoliday = c.light === 'holiday';
       const waText = c.sentInfo
         ? `<span title="Sent by ${escapeHwHtml(c.sentInfo.classTeacher)} at ${escapeHwHtml(c.sentInfo.sentAt)}" style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#dcfce7;color:#15803d;font-size:0.9rem;font-weight:700;"><i class="fas fa-check"></i></span>`
         : `<span title="Not Sent" style="display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:#fee2e2;color:#dc2626;font-size:0.9rem;font-weight:700;"><i class="fas fa-times"></i></span>`;
-      const pendingTip = (c.pendingTeachers || []).length > 0
+      const pendingTip = !isHoliday && (c.pendingTeachers || []).length > 0
         ? `<div style="font-size:0.74rem;color:#dc2626;margin-top:2px;">Pending: ${c.pendingTeachers.map(escapeHwHtml).join(', ')}</div>`
         : '';
-      const subjPills = (c.subjectStatuses || []).map(st =>
-        st.submitted
-          ? `<span style="display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:0.72rem;font-weight:600;">&#10003; ${escapeHwHtml(st.subject)}</span>`
-          : `<span style="display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:999px;background:#fee2e2;color:#dc2626;font-size:0.72rem;font-weight:600;">&#10007; ${escapeHwHtml(st.subject)}</span>`
-      ).join('');
+      let subjectArea = '';
+      if (isHoliday) {
+        subjectArea = `<div style="margin-top:3px;font-size:0.76rem;color:#8b5cf6;font-weight:600;">🏫 School Holiday</div>`;
+      } else if ((c.subjectStatuses || []).length === 0) {
+        subjectArea = `<div style="margin-top:3px;font-size:0.76rem;color:#94a3b8;font-style:italic;">No subjects scheduled today</div>`;
+      } else {
+        const subjPills = (c.subjectStatuses || []).map(st =>
+          st.submitted
+            ? `<span style="display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:999px;background:#dcfce7;color:#15803d;font-size:0.72rem;font-weight:600;">&#10003; ${escapeHwHtml(st.subject)}</span>`
+            : `<span style="display:inline-block;margin:2px 3px 0 0;padding:1px 6px;border-radius:999px;background:#fee2e2;color:#dc2626;font-size:0.72rem;font-weight:600;">&#10007; ${escapeHwHtml(st.subject)}</span>`
+        ).join('');
+        subjectArea = `<div style="margin-top:3px;">${subjPills}</div>`;
+      }
       return `
         <tr style="border-bottom:1px solid #e2e8f0;">
           <td style="padding:10px 8px;text-align:center;vertical-align:top;">${renderTrafficDot(c.light)}</td>
-          <td style="padding:10px 8px;vertical-align:top;"><strong>${escapeHwHtml(c.className)}</strong><div style="margin-top:3px;">${subjPills}</div>${pendingTip}</td>
+          <td style="padding:10px 8px;vertical-align:top;"><strong>${escapeHwHtml(c.className)}</strong>${subjectArea}${pendingTip}</td>
           <td style="padding:10px 8px;font-size:0.84rem;color:#475569;vertical-align:top;">${escapeHwHtml(c.classTeacher)}</td>
-          <td style="padding:10px 8px;text-align:center;font-weight:600;font-size:0.84rem;vertical-align:top;">${c.submittedTeachersCount}/${c.expectedTeachersCount}</td>
-          <td style="padding:10px 8px;text-align:center;vertical-align:top;">${waText}</td>
+          <td style="padding:10px 8px;text-align:center;font-weight:600;font-size:0.84rem;vertical-align:top;">${isHoliday ? '—' : `${c.submittedTeachersCount}/${c.expectedTeachersCount}`}</td>
+          <td style="padding:10px 8px;text-align:center;vertical-align:top;">${isHoliday ? '—' : waText}</td>
         </tr>
       `;
     }).join('');
 
+    const isHolidayDay = classLights.length > 0 && classLights.every(c => c.light === 'holiday');
+    const holidayBanner = isHolidayDay
+      ? `<div style="text-align:center;padding:16px;background:linear-gradient(135deg,#ede9fe,#f5f3ff);border-radius:12px;margin-bottom:14px;border:1px solid #c4b5fd;">
+           <div style="font-size:1.5rem;">🏫</div>
+           <div style="font-weight:700;color:#7c3aed;font-size:1.05rem;margin-top:4px;">School Holiday — Sunday</div>
+           <div style="font-size:0.82rem;color:#6d28d9;margin-top:2px;">No homework submission required today</div>
+         </div>` : '';
+
     classesBox.innerHTML = `
+      ${holidayBanner}
       <div style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:0.88rem;">
           <thead>
