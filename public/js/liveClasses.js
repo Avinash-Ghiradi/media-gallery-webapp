@@ -308,6 +308,28 @@ function renderLiveClassesTicker() {
   tickerEl.innerHTML = `<div class="lc-ticker-track">${itemsMarkup}${itemsMarkup}</div>`;
 }
 
+function parseIstTimeMinutes(hhmm) {
+  const m = String(hhmm || '').match(/^(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+}
+
+function getCurrentIstMinutes() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(new Date());
+    const h = parseInt((parts.find(p => p.type === 'hour') || {}).value || '0', 10);
+    const min = parseInt((parts.find(p => p.type === 'minute') || {}).value || '0', 10);
+    return h * 60 + min;
+  } catch (e) {
+    return 0;
+  }
+}
+
 function renderLiveClassesCarousel() {
   if (!lcData) return;
   const list = lcData.classesTimetable || [];
@@ -319,56 +341,150 @@ function renderLiveClassesCarousel() {
   const state = cls.dayState || lcData.dayState;
   const slot = cls.currentSlot || lcData.currentSlot;
 
-  let statusBadge = '';
-  let liveSubjectHtml = '';
+  let badgeClass = 'lc-badge-neutral';
+  let badgeIcon = 'fa-clock';
+  let badgeText = 'No Period Scheduled';
+  let timeRangeText = slot && slot.start && slot.end ? `${slot.start} – ${slot.end}` : '';
 
   if (state === 'holiday') {
-    statusBadge = '<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#fef3c7;color:#b45309;font-weight:700;font-size:0.88rem;margin:10px 0;">Holiday (Sunday)</div>';
+    badgeClass = 'lc-badge-amber';
+    badgeIcon = 'fa-umbrella-beach';
+    badgeText = 'Holiday (Sunday)';
   } else if (state === 'ended') {
-    statusBadge = '<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;font-size:0.88rem;margin:10px 0;"><i class="fas fa-check-square"></i> Day Ended</div>';
+    badgeClass = 'lc-badge-green';
+    badgeIcon = 'fa-check-circle';
+    badgeText = 'School Day Ended';
   } else if (state === 'before') {
-    statusBadge = '<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#eef2ff;color:#4338ca;font-weight:700;font-size:0.88rem;margin:10px 0;"><i class="fas fa-clock"></i> School Starts Soon</div>';
+    badgeClass = 'lc-badge-indigo';
+    badgeIcon = 'fa-sun';
+    badgeText = 'School Starts Soon';
   } else if (state === 'break' && slot) {
-    statusBadge = `<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#fef3c7;color:#b45309;font-weight:700;font-size:0.88rem;margin:10px 0;"><i class="fas fa-coffee"></i> ${escapeLcHtml(slot.label)} (${escapeLcHtml(slot.start)} - ${escapeLcHtml(slot.end)})</div>`;
+    badgeClass = 'lc-badge-amber';
+    badgeIcon = 'fa-coffee';
+    badgeText = slot.label || 'Break Time';
   } else if (cls.currentPeriod) {
-    statusBadge = `<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;font-size:0.88rem;margin:10px 0;"><i class="fas fa-circle" style="font-size:0.65rem;vertical-align:middle;"></i> ${escapeLcHtml(slot ? slot.label : 'Live')} (${escapeLcHtml(slot ? `${slot.start} - ${slot.end}` : '')})</div>`;
-    liveSubjectHtml = `
-      <div style="margin:8px 0 12px 0;">
-        <div style="font-size:1.35rem;font-weight:800;color:#1e1b4b;">${escapeLcHtml(cls.currentPeriod.subject)}</div>
-        ${cls.currentPeriod.teacher ? `<div style="font-size:0.95rem;color:#475569;margin-top:2px;"><i class="fas fa-chalkboard-teacher"></i> ${escapeLcHtml(cls.currentPeriod.teacher)}</div>` : ''}
+    badgeClass = 'lc-badge-live';
+    badgeIcon = 'fa-broadcast-tower';
+    badgeText = (slot && slot.label) ? `${slot.label} • LIVE` : 'LIVE NOW';
+  }
+
+  // Live period progress bar
+  let progressHtml = '';
+  if (slot && slot.start && slot.end && (state === 'break' || cls.currentPeriod)) {
+    const startMin = parseIstTimeMinutes(slot.start);
+    const endMin = parseIstTimeMinutes(slot.end);
+    const nowMin = getCurrentIstMinutes();
+    if (startMin !== null && endMin !== null && endMin > startMin && nowMin >= startMin && nowMin <= endMin) {
+      const pct = Math.min(100, Math.max(0, Math.round(((nowMin - startMin) / (endMin - startMin)) * 100)));
+      const rem = Math.max(0, endMin - nowMin);
+      progressHtml = `
+        <div class="lc-slot-progress-wrap">
+          <div class="lc-slot-progress-head">
+            <span>Period Progress</span>
+            <span>${rem} min remaining (${pct}%)</span>
+          </div>
+          <div class="lc-slot-progress-bar">
+            <div class="lc-slot-progress-fill" style="width:${pct}%;"></div>
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  let heroLeftHtml = '';
+  if (cls.currentPeriod) {
+    heroLeftHtml = `
+      <div class="lc-hero-panel lc-hero-current">
+        <div class="lc-panel-kicker"><i class="fas fa-book-open"></i> Current Session</div>
+        <div class="lc-hero-subject">${escapeLcHtml(cls.currentPeriod.subject)}</div>
+        ${cls.currentPeriod.teacher ? `<div class="lc-hero-teacher"><span class="lc-teacher-chip"><i class="fas fa-chalkboard-teacher"></i> ${escapeLcHtml(cls.currentPeriod.teacher)}</span></div>` : ''}
+        ${progressHtml}
       </div>
     `;
   } else {
-    statusBadge = '<div style="display:inline-block;padding:6px 14px;border-radius:999px;background:#f1f5f9;color:#475569;font-weight:700;font-size:0.88rem;margin:10px 0;">No Period Scheduled</div>';
+    const emptyMsg = state === 'holiday'
+      ? 'Enjoy your Sunday! Classes resume on Monday.'
+      : (state === 'break'
+        ? 'Students are on break. Next period will begin shortly.'
+        : (state === 'ended'
+          ? 'All scheduled periods for today have completed.'
+          : (state === 'before'
+            ? 'Morning assembly & first period starting soon.'
+            : 'No active class period at this moment.')));
+    heroLeftHtml = `
+      <div class="lc-hero-panel lc-hero-idle">
+        <div class="lc-panel-kicker"><i class="fas ${badgeIcon}"></i> Session Status</div>
+        <div class="lc-hero-subject" style="font-size:1.35rem;">${escapeLcHtml(badgeText)}</div>
+        <div class="lc-hero-subcopy">${escapeLcHtml(emptyMsg)}</div>
+        ${progressHtml}
+      </div>
+    `;
   }
 
   const nextHtml = cls.nextPeriod
-    ? `<div style="display:inline-block;margin:6px 0 4px 0;padding:6px 14px;border-radius:10px;background:#eef2ff;color:#312e81;font-size:0.88rem;font-weight:600;"><i class="fas fa-forward"></i> Next Period: <strong>${escapeLcHtml(cls.nextPeriod.subject)}</strong>${cls.nextPeriod.teacher ? ` (${escapeLcHtml(cls.nextPeriod.teacher)})` : ''}</div>`
-    : '';
-
-  const att = cls.attendanceToday;
-  const attHtml = att
-    ? `<div style="margin:8px 0 12px 0;">
-         <span style="display:inline-block;padding:5px 12px;border-radius:999px;background:#dcfce7;color:#15803d;font-weight:700;font-size:0.84rem;">
-           <i class="fas fa-user-check"></i> Attendance: ${att.present}/${att.totalStudents} Present (${att.absent} Absent)
-         </span>
+    ? `<div class="lc-side-card lc-side-next">
+         <div class="lc-panel-kicker"><i class="fas fa-forward"></i> Up Next</div>
+         <div class="lc-side-title">${escapeLcHtml(cls.nextPeriod.subject)}</div>
+         ${cls.nextPeriod.teacher ? `<div class="lc-side-sub"><i class="fas fa-user-tie"></i> ${escapeLcHtml(cls.nextPeriod.teacher)}</div>` : ''}
        </div>`
-    : `<div style="margin:8px 0 12px 0;">
-         <div style="display:inline-block;padding:5px 12px;border-radius:999px;background:#fef3c7;color:#92400e;font-weight:600;font-size:0.84rem;margin-bottom:8px;">
-           <i class="fas fa-hourglass-half"></i> Attendance not marked yet
-         </div><br>
-         <button type="button" class="btn-secondary" style="padding:5px 12px;font-size:0.82rem;border-radius:999px;" onclick="openMarkAttendanceForClass('${escapeLcHtml(cls.className)}')">
-           <i class="fas fa-pen"></i> Mark Attendance
-         </button>
+    : `<div class="lc-side-card lc-side-next lc-side-muted">
+         <div class="lc-panel-kicker"><i class="fas fa-flag-checkered"></i> Up Next</div>
+         <div class="lc-side-sub">No upcoming period</div>
        </div>`;
 
+  const att = cls.attendanceToday;
+  let attHtml = '';
+  if (att) {
+    const pct = att.totalStudents > 0 ? Math.round((att.present / att.totalStudents) * 100) : 0;
+    attHtml = `
+      <div class="lc-side-card lc-side-att-done">
+        <div class="lc-panel-kicker"><i class="fas fa-user-check"></i> Today's Attendance</div>
+        <div class="lc-att-score-row">
+          <span class="lc-att-big">${att.present}<span class="lc-att-slash">/${att.totalStudents}</span></span>
+          <span class="lc-att-pct">${pct}% Present</span>
+        </div>
+        <div class="lc-att-bar"><div class="lc-att-bar-fill" style="width:${pct}%;"></div></div>
+        <div class="lc-side-sub" style="margin-top:6px;">${att.absent} Absent</div>
+      </div>
+    `;
+  } else {
+    attHtml = `
+      <div class="lc-side-card lc-side-att-pending">
+        <div class="lc-panel-kicker"><i class="fas fa-hourglass-half"></i> Today's Attendance</div>
+        <div class="lc-att-pending-pill">Not Marked Yet</div>
+        <button type="button" class="lc-mark-att-cta" onclick="openMarkAttendanceForClass('${escapeLcHtml(cls.className)}')">
+          <i class="fas fa-pen"></i> Mark Attendance
+        </button>
+      </div>
+    `;
+  }
+
   card.innerHTML = `
-    <div class="lc-carousel-card-inner">
-      <div style="font-size:1.45rem;font-weight:800;color:#0f172a;">🏫 ${escapeLcHtml(cls.className)}</div>
-      ${statusBadge}
-      ${liveSubjectHtml}
-      ${nextHtml}
-      ${attHtml}
+    <div class="lc-carousel-card-inner lc-spotlight-inner">
+      <div class="lc-spotlight-top">
+        <div class="lc-spotlight-class">
+          <span class="lc-class-emblem"><i class="fas fa-school"></i></span>
+          <div>
+            <div class="lc-class-eyebrow">Class ${lcCurrentIndex + 1} of ${list.length}</div>
+            <div class="lc-class-name">${escapeLcHtml(cls.className)}</div>
+          </div>
+        </div>
+        <div class="lc-spotlight-status">
+          <span class="lc-status-pill ${badgeClass}">
+            ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
+            ${escapeLcHtml(badgeText)}
+          </span>
+          ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
+        </div>
+      </div>
+
+      <div class="lc-spotlight-grid">
+        ${heroLeftHtml}
+        <div class="lc-spotlight-side">
+          ${nextHtml}
+          ${attHtml}
+        </div>
+      </div>
     </div>
   `;
 
