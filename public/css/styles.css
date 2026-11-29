@@ -786,10 +786,18 @@ body.lc-fullscreen-mode .lc-side-photo-card {
 }
 
 @media (max-width: 720px) {
+  .lc-stage-shell,
   .lc-stage-shell.has-photos,
+  body.lc-fullscreen-mode .lc-stage-shell,
   body.lc-fullscreen-mode .lc-stage-shell.has-photos {
-    grid-template-columns: 1fr !important;
-    gap: 0 !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+  .lc-spotlight-inner,
+  body.lc-fullscreen-mode .lc-spotlight-inner {
+    width: 100% !important;
+    max-width: 100% !important;
   }
   .lc-side-photo-card,
   body.lc-fullscreen-mode .lc-side-photo-card {
@@ -3767,6 +3775,8 @@ select:disabled {
   }
   .lc-spotlight-inner,
   body.lc-fullscreen-mode .lc-spotlight-inner {
+    width: 100% !important;
+    max-width: 100% !important;
     padding: 12px 14px;
     border-radius: 14px;
   }
