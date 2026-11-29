@@ -380,23 +380,28 @@ body {
   display: flex;
   align-items: center;
   gap: 12px;
+  height: 64px;
 }
 
 .lc-banner-watermark-logo {
-  height: 76px;
+  height: 72px;
   width: auto;
-  max-width: 280px;
+  max-width: 290px;
   object-fit: contain;
   background: transparent;
   padding: 0;
   border-radius: 0;
   box-shadow: none;
   flex-shrink: 0;
+  transform: scale(1.24);
+  transform-origin: left center;
 }
 
 body.lc-fullscreen-mode .lc-banner-watermark-logo {
-  height: 82px;
+  height: 76px;
   max-width: 310px;
+  transform: scale(1.26);
+  transform-origin: left center;
 }
 
 .lc-banner-title {
@@ -424,9 +429,10 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
 .lc-banner-actions {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   flex-wrap: nowrap;
   justify-content: flex-end;
+  padding-right: 2px;
 }
 
 .lc-day-select {
@@ -441,6 +447,7 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
   font-weight: 500;
   height: auto;
   line-height: 1.15;
+  vertical-align: middle;
   cursor: pointer;
 }
 
@@ -3646,15 +3653,18 @@ select:disabled {
   .lc-banner-left {
     gap: 8px;
     width: 100%;
+    height: auto;
   }
   .lc-banner-watermark-logo,
   body.lc-fullscreen-mode .lc-banner-watermark-logo {
-    height: 60px;
-    max-width: 192px;
+    height: 54px;
+    max-width: 185px;
     padding: 0;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
+    transform: scale(1.12);
+    transform-origin: left center;
   }
   .lc-banner-title {
     font-size: 0.66rem;
