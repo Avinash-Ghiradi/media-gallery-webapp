@@ -1224,7 +1224,7 @@ function getRandomPhotos() {
       if (contentType && contentType.indexOf('image/') !== 0) continue;
       if (/\.(mp4|mov|avi|mkv|webm|3gp|pdf|doc|docx)$/i.test(fileName)) continue;
       var idMatch = rawUrl.match(/\/d\/([-\w]{20,})/) || rawUrl.match(/[?&]id=([-\w]{20,})/);
-      var imageUrl = idMatch ? ('https://lh3.googleusercontent.com/d/' + idMatch[1] + '=w800') : rawUrl;
+      var imageUrl = idMatch ? ('https://lh3.googleusercontent.com/d/' + idMatch[1] + '=w400') : rawUrl;
       photos.push({
         eventName: eventName,
         className: className,
