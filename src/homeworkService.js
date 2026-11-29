@@ -861,8 +861,8 @@ async function getConsolidatedHomework(sessionUser, date, className, pdfUrl = ''
   // Find tomorrow's timetable for this class
   const tomorrowDayName = getNextSchoolDayName(targetDate);
   const ttMatch = timetableRows.find(t =>
-    t.className.toLowerCase() === selectedClass.toLowerCase() &&
-    t.day.toLowerCase().includes(tomorrowDayName.toLowerCase())
+    normalizeExamClass(String(t.className || '')).toLowerCase() === normalizeExamClass(selectedClass).toLowerCase() &&
+    String(t.day || '').toLowerCase().split(/[,\s]+/).map(d => d.trim()).some(d => d === tomorrowDayName.toLowerCase())
   );
   const tomorrowPeriods = ttMatch
     ? (ttMatch.periods || []).map(p => {
@@ -978,12 +978,19 @@ async function getConsolidatedHomework(sessionUser, date, className, pdfUrl = ''
     splitCsv(u.classTeacher).some(c => c.toLowerCase() === selectedClass.toLowerCase())
   );
 
-  // Check today's TimeTable for this class to show only today's scheduled subjects & teachers
+  // Strictly inspect today's TimeTable for this class (no Users fallback so unrelated subjects like Computer never appear)
   const todayDayName = getDayNameFromDate(targetDate);
-  const todayTtRow = timetableRows.find(t =>
-    t.className.toLowerCase() === selectedClass.toLowerCase() &&
-    String(t.day || '').toLowerCase().includes(todayDayName.toLowerCase())
-  );
+  const isSunday = todayDayName.toLowerCase() === 'sunday';
+  // Normalize both sides: strip trailing section suffix (e.g. "3rd Standard A" → "3rd Standard")
+  const normSelectedCls = normalizeExamClass(selectedClass).toLowerCase();
+  const todayTtRow = !isSunday ? timetableRows.find(t => {
+    const normTtCls = normalizeExamClass(String(t.className || '')).toLowerCase();
+    const dayMatch = String(t.day || '').toLowerCase().split(/[,\s]+/).map(d => d.trim()).some(d => d === todayDayName.toLowerCase());
+    console.log(`[TT-match] ttCls="${normTtCls}" sel="${normSelectedCls}" day="${t.day}" dayMatch=${dayMatch}`);
+    return normTtCls === normSelectedCls && dayMatch;
+  }) : null;
+  console.log(`[TT] todayDayName=${todayDayName} normSelected=${normSelectedCls} isSunday=${isSunday} found=${!!todayTtRow} totalTtRows=${timetableRows.length}`);
+
   const IGNORED_TT_SUBJECTS = new Set(['md', 'play', 'march past', 'activity', 'activity / compitation/exam', 'pt', 'moral education', 'drawing']);
   const ttSubjectsRaw = [];
   const ttTeachersRaw = [];
@@ -998,50 +1005,25 @@ async function getConsolidatedHomework(sessionUser, date, className, pdfUrl = ''
     });
   }
 
-  let expectedSubjects = [];
-  let pendingTeachers = [];
-  let submittedTeachersCount = 0;
-  let expectedTeachersCount = 0;
-
-  if (ttSubjectsRaw.length > 0) {
-    expectedSubjects = uniqueList([...ttSubjectsRaw, ...classItems.map(hw => hw.subject)]);
-    const expectedTeacherNames = uniqueList(ttTeachersRaw);
-    const submittedTeacherNames = expectedTeacherNames.filter(tName =>
-      classItems.some(hw => hw.teacherName && teachersMatch(hw.teacherName, tName))
-    );
-    pendingTeachers = expectedTeacherNames.filter(tName => !submittedTeacherNames.includes(tName));
-    submittedTeachersCount = submittedTeacherNames.length;
-    expectedTeachersCount = expectedTeacherNames.length;
-  } else {
-    const teachersWithAssignments = (meta.usersList || []).filter(u => splitCsv(u.classes).length > 0 && splitCsv(u.subjects).length > 0);
-    const expectedTeachers = teachersWithAssignments.filter(u =>
-      splitCsv(u.classes).some(c => c.toLowerCase() === selectedClass.toLowerCase())
-    );
-    const submittedTeachers = expectedTeachers.filter(u => {
-      const tName = u.fullName || u.username;
-      return classItems.some(hw =>
-        (hw.teacherName && normalizeName(hw.teacherName) === normalizeName(tName)) ||
-        (hw.teacherPhone && u.username && normalizePhone(hw.teacherPhone) === normalizePhone(u.username))
-      );
-    });
-    pendingTeachers = expectedTeachers
-      .filter(u => !submittedTeachers.includes(u))
-      .map(u => u.fullName || u.username);
-    expectedSubjects = uniqueList([
-      ...expectedTeachers.flatMap(u => splitCsv(u.subjects)),
-      ...classItems.map(hw => hw.subject)
-    ]);
-    submittedTeachersCount = submittedTeachers.length;
-    expectedTeachersCount = expectedTeachers.length;
-  }
+  const expectedSubjects = isSunday
+    ? []
+    : uniqueList([...ttSubjectsRaw, ...classItems.map(hw => hw.subject)]);
+  const expectedTeacherNames = isSunday ? [] : uniqueList(ttTeachersRaw);
+  const submittedTeacherNames = expectedTeacherNames.filter(tName =>
+    classItems.some(hw => hw.teacherName && teachersMatch(hw.teacherName, tName))
+  );
+  const pendingTeachers = expectedTeacherNames.filter(tName => !submittedTeacherNames.includes(tName));
+  const submittedTeachersCount = submittedTeacherNames.length;
+  const expectedTeachersCount = expectedTeacherNames.length;
 
   const subjectStatuses = expectedSubjects.map(subj => ({
     subject: subj,
     submitted: classItems.some(hw => hw.subject.toLowerCase() === subj.toLowerCase())
   }));
   let light = 'red';
-  if (classItems.length === 0) light = 'red';
-  else if (pendingTeachers.length === 0 && sentInfo) light = 'green';
+  if (isSunday) light = 'holiday';
+  else if (classItems.length === 0 && expectedSubjects.length > 0) light = 'red';
+  else if (pendingTeachers.length === 0 && (sentInfo || expectedSubjects.length === 0)) light = 'green';
   else light = 'yellow';
 
   return {
@@ -1063,6 +1045,8 @@ async function getConsolidatedHomework(sessionUser, date, className, pdfUrl = ''
     sentInfo,
     classStatus: {
       className: selectedClass,
+      dayName: todayDayName,
+      isHoliday: isSunday,
       classTeacher: ctUser ? (ctUser.fullName || ctUser.username) : 'Not Assigned',
       submittedTeachersCount,
       expectedTeachersCount,
@@ -1206,17 +1190,23 @@ async function getDailyTrafficLights(sessionUser, date) {
 
   let hwItems = [];
   let sentLogs = [];
+  let timetableRowsTL = [];
   if (config.gasWebAppUrl) {
     const gasBundle = await callGasBridge('getHomeworkBundle');
     if (gasBundle && gasBundle.status === 'success') {
       hwItems = (gasBundle.homework || []).map(x => ({ ...x, date: normalizeDateStr(x.date) }));
       sentLogs = (gasBundle.sentLogs || []).map(s => ({ ...s, date: normalizeDateStr(s.date) }));
+      timetableRowsTL = gasBundle.timetable || [];
     }
   } else {
     const res = await readAllHomework();
     hwItems = res.items || [];
     sentLogs = (readFallbackData().sentLogs || []).map(s => ({ ...s, date: normalizeDateStr(s.date) }));
   }
+
+  const todayDayNameTL = getDayNameFromDate(targetDate);
+  const isSundayTL = todayDayNameTL.toLowerCase() === 'sunday';
+  const IGNORED_TT_SUBJECTS_TL = new Set(['md', 'play', 'march past', 'activity', 'activity / compitation/exam', 'pt', 'moral education', 'drawing']);
 
   const dayHw = hwItems.filter(x => x.date === targetDate);
   const daySent = sentLogs.filter(s => s.date === targetDate);
@@ -1263,6 +1253,24 @@ async function getDailyTrafficLights(sessionUser, date) {
     const classHw = dayHw.filter(hw => hw.className.toLowerCase() === cls.toLowerCase());
     const sentInfo = daySent.find(s => s.className.toLowerCase() === cls.toLowerCase()) || null;
 
+    // Use timetable to determine today's expected subjects for this class
+    let ttExpectedSubjects = [];
+    if (!isSundayTL && timetableRowsTL.length > 0) {
+      const ttRow = timetableRowsTL.find(t => {
+        const normTtCls = normalizeExamClass(String(t.className || '')).toLowerCase();
+        const normCls = normalizeExamClass(cls).toLowerCase();
+        const dayMatch = String(t.day || '').toLowerCase().split(/[,\s]+/).map(d => d.trim()).some(d => d === todayDayNameTL.toLowerCase());
+        return normTtCls === normCls && dayMatch;
+      });
+      if (ttRow && Array.isArray(ttRow.periods)) {
+        ttRow.periods.forEach(p => {
+          const subj = (typeof p === 'object' ? String(p.subject || '') : String(p || '')).replace(/\s+/g, ' ').trim();
+          if (!subj || IGNORED_TT_SUBJECTS_TL.has(subj.toLowerCase())) return;
+          ttExpectedSubjects.push(subj);
+        });
+      }
+    }
+
     const submittedTeachers = expectedTeachers.filter(u => {
       const tName = u.fullName || u.username;
       return classHw.some(hw =>
@@ -1275,8 +1283,13 @@ async function getDailyTrafficLights(sessionUser, date) {
       .filter(u => !submittedTeachers.includes(u))
       .map(u => u.fullName || u.username);
 
+    // If timetable is available, use those subjects; otherwise fall back to Users metadata subjects
+    const baseExpectedSubjects = ttExpectedSubjects.length > 0
+      ? ttExpectedSubjects
+      : uniqueList(expectedTeachers.flatMap(u => splitCsv(u.subjects)));
+
     const expectedSubjects = uniqueList([
-      ...expectedTeachers.flatMap(u => splitCsv(u.subjects)),
+      ...baseExpectedSubjects,
       ...classHw.map(hw => hw.subject)
     ]);
     const subjectStatuses = expectedSubjects.map(subj => ({
@@ -1285,7 +1298,9 @@ async function getDailyTrafficLights(sessionUser, date) {
     }));
 
     let light = 'red';
-    if (classHw.length === 0) {
+    if (isSundayTL) {
+      light = 'holiday';
+    } else if (classHw.length === 0) {
       light = 'red';
     } else if (pendingTeachers.length === 0 && sentInfo) {
       light = 'green';
