@@ -55,7 +55,11 @@ async function initializeLiveClassesTab() {
   const card = document.getElementById('lcCarouselCard');
   if (card && !card.dataset.hoverBound) {
     card.dataset.hoverBound = '1';
-    card.addEventListener('mouseenter', () => { lcHoverPaused = true; });
+    card.addEventListener('mouseenter', () => {
+      if (!document.body.classList.contains('lc-fullscreen-mode')) {
+        lcHoverPaused = true;
+      }
+    });
     card.addEventListener('mouseleave', () => { lcHoverPaused = false; });
   }
   await loadLiveClasses();
@@ -161,8 +165,12 @@ function setLiveClassesFullscreen(enable) {
   const isFull = !!enable;
   if (isFull) {
     clearLiveViewAutoFullscreen();
+    lcHoverPaused = false;
   }
   document.body.classList.toggle('lc-fullscreen-mode', isFull);
+  if (isFull) {
+    startLiveClassesAutoSlide();
+  }
   const btn = document.getElementById('lcFullscreenBtn');
   if (btn) {
     btn.classList.toggle('active', isFull);
