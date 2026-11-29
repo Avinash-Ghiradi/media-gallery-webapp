@@ -985,7 +985,7 @@ async function getConsolidatedHomework(sessionUser, date, className, pdfUrl = ''
   const normSelectedCls = normalizeExamClass(selectedClass).toLowerCase();
   const todayTtRow = !isSunday ? timetableRows.find(t => {
     const normTtCls = normalizeExamClass(String(t.className || '')).toLowerCase();
-    const dayMatch = String(t.day || '').toLowerCase().split(/[,\s]+/).map(d => d.trim()).some(d => d === todayDayName.toLowerCase());
+    const dayMatch = String(t.day || '').toLowerCase().split(/[,\/]+/).map(d => d.trim()).some(d => d === todayDayName.toLowerCase());
     console.log(`[TT-match] ttCls="${normTtCls}" sel="${normSelectedCls}" day="${t.day}" dayMatch=${dayMatch}`);
     return normTtCls === normSelectedCls && dayMatch;
   }) : null;
@@ -1254,23 +1254,32 @@ async function getDailyTrafficLights(sessionUser, date) {
     const sentInfo = daySent.find(s => s.className.toLowerCase() === cls.toLowerCase()) || null;
 
     // Use timetable to determine today's expected subjects for this class
+    // ttRowFound=true means we searched and found a row; ttRowFound=false means no row for this class+day
+    // hasTimetableData=true means GAS returned timetable rows at all
+    const hasTimetableData = !isSundayTL && timetableRowsTL.length > 0;
     let ttExpectedSubjects = [];
-    if (!isSundayTL && timetableRowsTL.length > 0) {
+    let ttRowFound = false;
+    if (hasTimetableData) {
+      const normCls = normalizeExamClass(cls).toLowerCase();
       const ttRow = timetableRowsTL.find(t => {
         const normTtCls = normalizeExamClass(String(t.className || '')).toLowerCase();
-        const normCls = normalizeExamClass(cls).toLowerCase();
-        const dayMatch = String(t.day || '').toLowerCase().split(/[,\s]+/).map(d => d.trim()).some(d => d === todayDayNameTL.toLowerCase());
+        // Split on comma or slash for multi-day entries like "Monday, Thursday"
+        const dayMatch = String(t.day || '').toLowerCase().split(/[,\/]+/).map(d => d.trim()).some(d => d === todayDayNameTL.toLowerCase());
         return normTtCls === normCls && dayMatch;
       });
-      if (ttRow && Array.isArray(ttRow.periods)) {
-        ttRow.periods.forEach(p => {
+      if (ttRow) {
+        ttRowFound = true;
+        (ttRow.periods || []).forEach(p => {
           const subj = (typeof p === 'object' ? String(p.subject || '') : String(p || '')).replace(/\s+/g, ' ').trim();
           if (!subj || IGNORED_TT_SUBJECTS_TL.has(subj.toLowerCase())) return;
+          if (/^\d+(\.\d+)?$/.test(subj)) return; // skip numeric values
           ttExpectedSubjects.push(subj);
         });
       }
+      // If ttRowFound=false → this class has no timetable entry for today → no subjects expected
     }
 
+    // Filter pendingTeachers only to those who teach subjects scheduled today (per timetable)
     const submittedTeachers = expectedTeachers.filter(u => {
       const tName = u.fullName || u.username;
       return classHw.some(hw =>
@@ -1279,14 +1288,32 @@ async function getDailyTrafficLights(sessionUser, date) {
       );
     });
 
+    // Pending = teachers whose subjects appear in today's timetable but haven't submitted
     const pendingTeachers = expectedTeachers
-      .filter(u => !submittedTeachers.includes(u))
+      .filter(u => {
+        if (!submittedTeachers.includes(u)) {
+          // If timetable data available and row found, only mark pending if at least one of their subjects is in today's timetable
+          if (hasTimetableData && ttRowFound && ttExpectedSubjects.length > 0) {
+            return splitCsv(u.subjects).some(s => ttExpectedSubjects.some(ts => ts.toLowerCase() === s.toLowerCase()));
+          }
+          // If timetable data available but no row found (class not scheduled today), no pending teachers
+          if (hasTimetableData && !ttRowFound) return false;
+          return true;
+        }
+        return false;
+      })
       .map(u => u.fullName || u.username);
 
-    // If timetable is available, use those subjects; otherwise fall back to Users metadata subjects
-    const baseExpectedSubjects = ttExpectedSubjects.length > 0
-      ? ttExpectedSubjects
-      : uniqueList(expectedTeachers.flatMap(u => splitCsv(u.subjects)));
+    // Subjects to show:
+    // - If timetable data present and row found: use timetable subjects + any submitted homework subjects
+    // - If timetable data present but no row for today: class not scheduled → show submitted hw subjects only
+    // - If no timetable data at all: fall back to Users metadata subjects + submitted
+    let baseExpectedSubjects;
+    if (hasTimetableData) {
+      baseExpectedSubjects = ttExpectedSubjects; // could be [] if no row (class not scheduled today)
+    } else {
+      baseExpectedSubjects = uniqueList(expectedTeachers.flatMap(u => splitCsv(u.subjects)));
+    }
 
     const expectedSubjects = uniqueList([
       ...baseExpectedSubjects,
