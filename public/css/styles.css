@@ -680,7 +680,14 @@ body.lc-fullscreen-mode .lc-side-photo-card {
   opacity: 0.7;
 }
 
-@media (max-width: 1050px) {
+@media (max-width: 1100px) {
+  .lc-stage-shell.has-photos {
+    grid-template-columns: minmax(135px, 195px) minmax(0, 1fr) minmax(135px, 195px);
+    gap: 12px;
+  }
+}
+
+@media (max-width: 720px) {
   .lc-stage-shell.has-photos {
     grid-template-columns: 1fr;
   }
@@ -1067,8 +1074,79 @@ body.lc-fullscreen-mode #lcCarouselCard {
   flex: 1;
   min-height: 0;
   border-left: none;
-  padding: 1.5rem 2rem;
+  padding: 1rem 1.5rem;
+  justify-content: flex-start;
   overflow-y: auto;
+}
+
+body.lc-fullscreen-mode #lcCarouselCard .lc-stage-shell {
+  margin: auto 0;
+}
+
+@media (max-height: 640px) {
+  body.lc-fullscreen-mode .lc-banner {
+    padding: 7px 14px;
+  }
+  body.lc-fullscreen-mode .lc-banner-watermark-logo {
+    height: 36px;
+    max-width: 140px;
+  }
+  body.lc-fullscreen-mode .lc-live-kpi-grid {
+    padding: 7px 14px;
+    gap: 8px;
+  }
+  body.lc-fullscreen-mode .lc-live-kpi-card {
+    padding: 7px 10px;
+    gap: 9px;
+  }
+  body.lc-fullscreen-mode .lc-live-kpi-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 0.9rem;
+  }
+  body.lc-fullscreen-mode .lc-live-kpi-val {
+    font-size: 1.2rem;
+  }
+  body.lc-fullscreen-mode #lcCarouselCard {
+    padding: 8px 14px;
+  }
+  body.lc-fullscreen-mode .lc-spotlight-inner {
+    padding: 12px 16px;
+  }
+  body.lc-fullscreen-mode .lc-spotlight-top {
+    margin-bottom: 8px;
+    padding-bottom: 7px;
+  }
+  body.lc-fullscreen-mode .lc-class-emblem {
+    width: 34px;
+    height: 34px;
+    font-size: 0.95rem;
+  }
+  body.lc-fullscreen-mode .lc-class-name {
+    font-size: 1.25rem;
+  }
+  body.lc-fullscreen-mode .lc-hero-panel {
+    padding: 11px 14px;
+  }
+  body.lc-fullscreen-mode .lc-hero-subject {
+    font-size: 1.35rem;
+  }
+  body.lc-fullscreen-mode .lc-side-card {
+    padding: 8px 12px;
+  }
+  body.lc-fullscreen-mode .lc-spotlight-side {
+    gap: 8px;
+  }
+  body.lc-fullscreen-mode .lc-side-photo-card {
+    min-height: 170px;
+    max-height: 225px;
+  }
+  body.lc-fullscreen-mode .lc-carousel-nav {
+    padding: 5px 0;
+  }
+  body.lc-fullscreen-mode .lc-bottom-ticker {
+    padding: 6px 0;
+  }
 }
 
 body.lc-fullscreen-mode .lc-spotlight-inner {
