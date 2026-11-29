@@ -192,11 +192,35 @@ async function loadLiveClasses() {
     renderLiveClassesMyPeriods();
     populateAttendanceControls();
     populateBellControls();
+    updateLiveViewAttendanceKpis();
   } catch (err) {
     console.error('loadLiveClasses error:', err);
     if (card) {
       card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">Error loading live classes: ${escapeLcHtml(err.message || '')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
     }
+  }
+}
+
+function applyLiveViewKpiTotals(t) {
+  if (!t) return;
+  const kTotal = document.getElementById('lcLiveKpiTotal');
+  const kPres = document.getElementById('lcLiveKpiPresent');
+  const kAbs = document.getElementById('lcLiveKpiAbsent');
+  const kNot = document.getElementById('lcLiveKpiNotMarked');
+  if (kTotal) kTotal.textContent = t.totalStudents || 0;
+  if (kPres) kPres.textContent = t.present || 0;
+  if (kAbs) kAbs.textContent = t.absent || 0;
+  if (kNot) kNot.textContent = t.notMarked || 0;
+}
+
+async function updateLiveViewAttendanceKpis() {
+  try {
+    const res = await apiCall(`/api/live-classes/attendance?date=${encodeURIComponent(getTodayIstIso())}`);
+    if (res && res.status === 'success' && res.totals) {
+      applyLiveViewKpiTotals(res.totals);
+    }
+  } catch (err) {
+    console.warn('updateLiveViewAttendanceKpis error:', err);
   }
 }
 
@@ -436,6 +460,9 @@ async function loadAttendanceSummary() {
     if (kPres) kPres.textContent = t.present || 0;
     if (kAbs) kAbs.textContent = t.absent || 0;
     if (kNot) kNot.textContent = t.notMarked || 0;
+    if (date === getTodayIstIso()) {
+      applyLiveViewKpiTotals(t);
+    }
 
     // Populate one-time class strengths grid
     const stGrid = document.getElementById('lcStrengthsGrid');
