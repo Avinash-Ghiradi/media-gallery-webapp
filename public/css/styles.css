@@ -3711,17 +3711,18 @@ select:disabled {
     gap: 8px;
     width: 100%;
     height: auto;
+    justify-content: center;
   }
   .lc-banner-watermark-logo,
   body.lc-fullscreen-mode .lc-banner-watermark-logo {
     height: 54px;
-    max-width: 185px;
+    max-width: 210px;
     padding: 0;
     border-radius: 0;
     background: transparent;
     box-shadow: none;
     transform: scale(1.12);
-    transform-origin: left center;
+    transform-origin: center center;
   }
   .lc-banner-title {
     font-size: 0.66rem;
@@ -3734,11 +3735,11 @@ select:disabled {
     font-size: 0.66rem;
   }
   .lc-banner-actions {
-    width: auto;
+    width: 100%;
     display: flex;
     flex-wrap: nowrap;
-    gap: 4px;
-    justify-content: flex-end;
+    gap: 5px;
+    justify-content: center;
     align-items: center;
   }
   .lc-banner-actions .lc-day-select,
@@ -3756,7 +3757,7 @@ select:disabled {
   }
   .lc-banner-clock-wrap {
     width: 100%;
-    align-items: flex-end;
+    align-items: center;
   }
   .lc-banner-clock {
     font-size: 0.92rem;
