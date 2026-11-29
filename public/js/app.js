@@ -771,6 +771,11 @@ function applyPhotoWatermarkLogoUrl(photoLogoUrl) {
   if (!photoLogoUrl) return;
   const photoAdminLogo = document.getElementById('photoLogoAdminImg');
   if (photoAdminLogo) photoAdminLogo.src = photoLogoUrl;
+  const lcBannerLogo = document.getElementById('lcBannerWatermarkLogo');
+  if (lcBannerLogo) {
+    lcBannerLogo.src = photoLogoUrl;
+    lcBannerLogo.style.display = 'block';
+  }
   preloadSchoolLogo(photoLogoUrl);
 }
 
