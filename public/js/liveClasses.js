@@ -9,6 +9,7 @@ let lcClockTimer = null;
 let lcAutoSlideTimer = null;
 let lcAutoFullscreenTimer = null;
 let lcHoverPaused = false;
+let lcRandomPhotos = [];
 
 function escapeLcHtml(str) {
   return String(str || '')
@@ -248,12 +249,47 @@ async function loadLiveClasses() {
     populateAttendanceControls();
     populateBellControls();
     updateLiveViewAttendanceKpis();
+    loadLiveViewRandomPhotos();
   } catch (err) {
     console.error('loadLiveClasses error:', err);
     if (card) {
       card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">Error loading live classes: ${escapeLcHtml(err.message || '')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
     }
   }
+}
+
+async function loadLiveViewRandomPhotos() {
+  try {
+    const res = await apiCall('/api/photos/random');
+    if (res && res.status === 'success' && Array.isArray(res.data)) {
+      lcRandomPhotos = res.data.filter(p => p && p.imageUrl);
+      if (lcRandomPhotos.length > 0 && lcData) {
+        renderLiveClassesCarousel();
+      }
+    }
+  } catch (err) {
+    console.warn('loadLiveViewRandomPhotos error:', err);
+  }
+}
+
+function buildSidePhotoCardHtml(photo, side) {
+  if (!photo || !photo.imageUrl) return '<div class="lc-side-photo-spacer"></div>';
+  const caption = [photo.eventName, photo.className].filter(Boolean).join(' • ');
+  return `
+    <div class="lc-side-photo-card lc-side-photo-${side}">
+      <img src="${escapeLcHtml(photo.imageUrl)}" alt="${escapeLcHtml(caption || 'School Moment')}" loading="lazy" onerror="this.closest('.lc-side-photo-card').style.display='none'">
+      ${caption ? `<div class="lc-side-photo-caption"><i class="fas fa-camera"></i> <span>${escapeLcHtml(caption)}</span></div>` : ''}
+    </div>
+  `;
+}
+
+function pickTwoRandomPhotos() {
+  if (!lcRandomPhotos || lcRandomPhotos.length === 0) return [null, null];
+  if (lcRandomPhotos.length === 1) return [lcRandomPhotos[0], lcRandomPhotos[0]];
+  const i1 = Math.floor(Math.random() * lcRandomPhotos.length);
+  let i2 = Math.floor(Math.random() * lcRandomPhotos.length);
+  if (i2 === i1) i2 = (i1 + 1) % lcRandomPhotos.length;
+  return [lcRandomPhotos[i1], lcRandomPhotos[i2]];
 }
 
 function applyLiveViewKpiTotals(t) {
@@ -467,32 +503,38 @@ function renderLiveClassesCarousel() {
     `;
   }
 
+  const [leftPhoto, rightPhoto] = pickTwoRandomPhotos();
+  const hasPhotos = !!(leftPhoto || rightPhoto);
+
   card.innerHTML = `
-    <div class="lc-carousel-card-inner lc-spotlight-inner">
-      <div class="lc-spotlight-top">
-        <div class="lc-spotlight-class">
-          <span class="lc-class-emblem"><i class="fas fa-school"></i></span>
-          <div>
-            <div class="lc-class-eyebrow">Class ${lcCurrentIndex + 1} of ${list.length}</div>
-            <div class="lc-class-name">${escapeLcHtml(cls.className)}</div>
+    <div class="lc-stage-shell ${hasPhotos ? 'has-photos' : ''}">
+      ${hasPhotos ? buildSidePhotoCardHtml(leftPhoto, 'left') : ''}
+      <div class="lc-carousel-card-inner lc-spotlight-inner">
+        <div class="lc-spotlight-top">
+          <div class="lc-spotlight-class">
+            <span class="lc-class-emblem"><i class="fas fa-school"></i></span>
+            <div>
+              <div class="lc-class-name">${escapeLcHtml(cls.className)}</div>
+            </div>
+          </div>
+          <div class="lc-spotlight-status">
+            <span class="lc-status-pill ${badgeClass}">
+              ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
+              ${escapeLcHtml(badgeText)}
+            </span>
+            ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
           </div>
         </div>
-        <div class="lc-spotlight-status">
-          <span class="lc-status-pill ${badgeClass}">
-            ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
-            ${escapeLcHtml(badgeText)}
-          </span>
-          ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
-        </div>
-      </div>
 
-      <div class="lc-spotlight-grid">
-        ${heroLeftHtml}
-        <div class="lc-spotlight-side">
-          ${nextHtml}
-          ${attHtml}
+        <div class="lc-spotlight-grid">
+          ${heroLeftHtml}
+          <div class="lc-spotlight-side">
+            ${nextHtml}
+            ${attHtml}
+          </div>
         </div>
       </div>
+      ${hasPhotos ? buildSidePhotoCardHtml(rightPhoto, 'right') : ''}
     </div>
   `;
 
