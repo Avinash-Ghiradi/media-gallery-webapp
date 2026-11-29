@@ -340,6 +340,44 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   }
   document.getElementById('mainApp').style.display = 'block';
   document.getElementById('loginOverlay').style.display = 'none';
+
+  // Detect Attendance-only role
+  const detailsLower = String(details || '').trim().toLowerCase();
+  const isAttendanceOnly = detailsLower === 'attendance' || detailsLower === 'attendance staff' || detailsLower === 'attendance officer';
+  window._isAttendanceOnly = isAttendanceOnly;
+
+  if (isAttendanceOnly) {
+    // Hide Gallery, Homework, Examination section buttons; show only Live Classes
+    const galBtn = document.getElementById('sectionBtnGallery');
+    const hwBtn = document.getElementById('sectionBtnHomework');
+    const exBtn = document.getElementById('sectionBtnExamination');
+    const usersNavBtn = document.getElementById('usersNavBtn');
+    if (galBtn) galBtn.style.display = 'none';
+    if (hwBtn) hwBtn.style.display = 'none';
+    if (exBtn) exBtn.style.display = 'none';
+    if (usersNavBtn) usersNavBtn.style.display = 'none';
+    // Also hide sub-nav tabs except Attendance in Live Classes
+    setTimeout(() => {
+      const lcBtnLive = document.getElementById('lcBtnLive');
+      const lcBtnMyPeriods = document.getElementById('lcBtnMyPeriods');
+      const lcBtnBell = document.getElementById('lcBtnBell');
+      const lcBtnSubstitution = document.getElementById('lcBtnSubstitution');
+      if (lcBtnLive) lcBtnLive.style.display = 'none';
+      if (lcBtnMyPeriods) lcBtnMyPeriods.style.display = 'none';
+      if (lcBtnBell) lcBtnBell.style.display = 'none';
+      if (lcBtnSubstitution) lcBtnSubstitution.style.display = 'none';
+    }, 100);
+    // Auto-navigate to Live Classes → Attendance
+    switchAppSection('liveClasses');
+    setTimeout(() => {
+      if (typeof switchLiveClassesView === 'function') switchLiveClassesView('attendance');
+    }, 200);
+    // Skip Gallery and homework init
+    if (mustChangePassword) showForceChangePasswordModal();
+    if (typeof checkMySubstitutionNotifications === 'function') checkMySubstitutionNotifications();
+    return;
+  }
+
   const usersNavBtn = document.getElementById('usersNavBtn');
   if (usersNavBtn) {
     usersNavBtn.style.display = currentUserAssignedClass ? 'none' : 'inline-flex';
