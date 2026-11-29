@@ -28,6 +28,8 @@ function doGet(e) {
         res = getWithoutWatermarkFolderLinks(e.parameter.eventName);
       } else if (action === 'getRecentUploads') {
         res = getRecentUploads();
+      } else if (action === 'getRandomPhotos') {
+        res = getRandomPhotos();
       } else if (action === 'getAllEventsForDeletion') {
         res = getAllEventsForDeletion();
       } else if (action === 'getEventsForWhatsApp') {
@@ -77,6 +79,8 @@ function doPost(e) {
       res = getWithoutWatermarkFolderLinks(contents.eventName);
     } else if (action === 'getRecentUploads') {
       res = getRecentUploads();
+    } else if (action === 'getRandomPhotos') {
+      res = getRandomPhotos();
     } else if (action === 'getAllEventsForDeletion') {
       res = getAllEventsForDeletion();
     } else if (action === 'deleteEventFolder') {
@@ -1195,6 +1199,48 @@ function getRecentUploads() {
     return { status: 'success', data: recentData };
   } catch (error) {
     console.error('Error getting recent uploads:', error);
+    return { status: 'error', message: error.toString() };
+  }
+}
+
+function getRandomPhotos() {
+  try {
+    var spreadsheet = SpreadsheetApp.openById(LOG_SHEET_ID);
+    var sheet = spreadsheet.getSheetByName('Sheet1') || spreadsheet.getSheets()[0];
+    if (!sheet || sheet.getLastRow() <= 1) {
+      return { status: 'success', data: [] };
+    }
+    var data = sheet.getDataRange().getValues();
+    var photos = [];
+    for (var i = 1; i < data.length; i++) {
+      var row = data[i];
+      var eventName = row[0] ? row[0].toString().trim() : '';
+      var className = row[1] ? row[1].toString().trim() : '';
+      var fileName = row[2] ? row[2].toString().trim() : '';
+      var rawUrl = row[3] ? row[3].toString().trim() : '';
+      var contentType = row[5] ? row[5].toString().trim().toLowerCase() : '';
+      if (!rawUrl) continue;
+      if (eventName === 'Without Watermark' || eventName === '__AppBranding__') continue;
+      if (contentType && contentType.indexOf('image/') !== 0) continue;
+      var idMatch = rawUrl.match(/\/d\/([-\w]{20,})/) || rawUrl.match(/[?&]id=([-\w]{20,})/);
+      var imageUrl = idMatch ? ('https://lh3.googleusercontent.com/d/' + idMatch[1] + '=w800') : rawUrl;
+      photos.push({
+        eventName: eventName,
+        className: className,
+        fileName: fileName,
+        imageUrl: imageUrl
+      });
+    }
+    // Fisher-Yates shuffle and cap at 40
+    for (var j = photos.length - 1; j > 0; j--) {
+      var k = Math.floor(Math.random() * (j + 1));
+      var tmp = photos[j];
+      photos[j] = photos[k];
+      photos[k] = tmp;
+    }
+    return { status: 'success', data: photos.slice(0, 40) };
+  } catch (error) {
+    console.error('Error getting random photos:', error);
     return { status: 'error', message: error.toString() };
   }
 }
