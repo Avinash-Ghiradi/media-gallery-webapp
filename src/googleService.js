@@ -1666,14 +1666,36 @@ async function loadAppLogoFromDrive(kind = 'app') {
   }
 }
 
+let randomPhotosCache = null;
+let randomPhotosCacheAt = 0;
+const RANDOM_PHOTOS_TTL_MS = 5 * 60 * 1000;
+
+function shuffleAndOptimizePhotos(list) {
+  const arr = list.map(p => ({
+    ...p,
+    imageUrl: String(p.imageUrl || '').replace(/=w\d+$/i, '=w400')
+  }));
+  for (let j = arr.length - 1; j > 0; j--) {
+    const k = Math.floor(Math.random() * (j + 1));
+    [arr[j], arr[k]] = [arr[k], arr[j]];
+  }
+  return arr.slice(0, 40);
+}
+
 async function getRandomPhotos() {
+  if (randomPhotosCache && (Date.now() - randomPhotosCacheAt) < RANDOM_PHOTOS_TTL_MS && randomPhotosCache.length > 0) {
+    return { status: 'success', data: shuffleAndOptimizePhotos(randomPhotosCache) };
+  }
+
   if (config.gasWebAppUrl) {
     try {
       const res = await callGasBridge('getRandomPhotos');
       if (res && res.status === 'success' && Array.isArray(res.data)) {
         const filtered = res.data.filter(r => r && r.imageUrl && !IGNORED_SYSTEM_FOLDERS.has(r.eventName));
         if (filtered.length > 0) {
-          return { status: 'success', data: filtered };
+          randomPhotosCache = filtered;
+          randomPhotosCacheAt = Date.now();
+          return { status: 'success', data: shuffleAndOptimizePhotos(filtered) };
         }
       }
     } catch (e) {
@@ -1702,14 +1724,14 @@ async function getRandomPhotos() {
       if (contentType && !contentType.startsWith('image/')) continue;
       if (/\.(mp4|mov|avi|mkv|webm|3gp|pdf|doc|docx)$/i.test(fileName)) continue;
       const directUrl = extractDriveDirectImageUrl(rawUrl);
-      const imageUrl = directUrl.includes('lh3.googleusercontent.com/d/') ? `${directUrl}=w800` : directUrl;
+      const imageUrl = directUrl.includes('lh3.googleusercontent.com/d/') ? `${directUrl}=w400` : directUrl;
       photos.push({ eventName, className, fileName, imageUrl });
     }
-    for (let j = photos.length - 1; j > 0; j--) {
-      const k = Math.floor(Math.random() * (j + 1));
-      [photos[j], photos[k]] = [photos[k], photos[j]];
+    if (photos.length > 0) {
+      randomPhotosCache = photos;
+      randomPhotosCacheAt = Date.now();
     }
-    return { status: 'success', data: photos.slice(0, 40) };
+    return { status: 'success', data: shuffleAndOptimizePhotos(photos) };
   } catch (err) {
     console.error('getRandomPhotos error:', err.message);
     return { status: 'error', message: err.message, data: [] };
