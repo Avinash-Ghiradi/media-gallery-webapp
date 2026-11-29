@@ -1521,8 +1521,8 @@ async function getPersistedBrandingUrls() {
     try {
       const bRes = await callGasBridge('getBrandingFromSheet');
       if (bRes && bRes.status === 'success') {
-        appLogoUrl = bRes.appLogoUrl || '';
-        photoLogoUrl = bRes.photoLogoUrl || '';
+        appLogoUrl = /^https?:\/\/|^\//i.test(String(bRes.appLogoUrl || '')) ? bRes.appLogoUrl : '';
+        photoLogoUrl = /^https?:\/\/|^\//i.test(String(bRes.photoLogoUrl || '')) ? bRes.photoLogoUrl : '';
         logoBg = bRes.logoBg || '';
         liveViewBg = bRes.liveViewBg || '';
         liveViewBgOpacity = bRes.liveViewBgOpacity !== undefined && bRes.liveViewBgOpacity !== '' ? String(bRes.liveViewBgOpacity) : '20';
