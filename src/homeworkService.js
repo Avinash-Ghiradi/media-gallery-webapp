@@ -973,6 +973,37 @@ async function getConsolidatedHomework(sessionUser, date, className, pdfUrl = ''
     ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(formattedMessage)}`
     : `https://wa.me/?text=${encodeURIComponent(formattedMessage)}`;
 
+  const meta = await loadMetadata();
+  const teachersWithAssignments = (meta.usersList || []).filter(u => splitCsv(u.classes).length > 0 && splitCsv(u.subjects).length > 0);
+  const ctUser = (meta.usersList || []).find(u =>
+    splitCsv(u.classTeacher).some(c => c.toLowerCase() === selectedClass.toLowerCase())
+  );
+  const expectedTeachers = teachersWithAssignments.filter(u =>
+    splitCsv(u.classes).some(c => c.toLowerCase() === selectedClass.toLowerCase())
+  );
+  const submittedTeachers = expectedTeachers.filter(u => {
+    const tName = u.fullName || u.username;
+    return classItems.some(hw =>
+      (hw.teacherName && normalizeName(hw.teacherName) === normalizeName(tName)) ||
+      (hw.teacherPhone && u.username && normalizePhone(hw.teacherPhone) === normalizePhone(u.username))
+    );
+  });
+  const pendingTeachers = expectedTeachers
+    .filter(u => !submittedTeachers.includes(u))
+    .map(u => u.fullName || u.username);
+  const expectedSubjects = uniqueList([
+    ...expectedTeachers.flatMap(u => splitCsv(u.subjects)),
+    ...classItems.map(hw => hw.subject)
+  ]);
+  const subjectStatuses = expectedSubjects.map(subj => ({
+    subject: subj,
+    submitted: classItems.some(hw => hw.subject.toLowerCase() === subj.toLowerCase())
+  }));
+  let light = 'red';
+  if (classItems.length === 0) light = 'red';
+  else if (pendingTeachers.length === 0 && sentInfo) light = 'green';
+  else light = 'yellow';
+
   return {
     status: 'success',
     source,
@@ -989,7 +1020,17 @@ async function getConsolidatedHomework(sessionUser, date, className, pdfUrl = ''
     groupInviteUrl: isInviteLink ? rawTarget : '',
     whatsappLink,
     alreadySent: !!sentInfo,
-    sentInfo
+    sentInfo,
+    classStatus: {
+      className: selectedClass,
+      classTeacher: ctUser ? (ctUser.fullName || ctUser.username) : 'Not Assigned',
+      submittedTeachersCount: submittedTeachers.length,
+      expectedTeachersCount: expectedTeachers.length,
+      pendingTeachers,
+      subjectStatuses,
+      sentInfo,
+      light
+    }
   };
 }
 
