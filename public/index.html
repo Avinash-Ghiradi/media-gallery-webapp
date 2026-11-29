@@ -628,6 +628,30 @@
                 <input type="file" id="logoBgImageInput" accept="image/*" onchange="handleLogoBgImageUpload()" style="display: none;">
               </div>
             </div>
+
+            <div style="margin-top:16px;padding-top:14px;border-top:1px solid #e2e8f0;">
+              <div style="font-size:0.84rem;font-weight:700;color:#1e293b;margin-bottom:8px;">
+                <i class="fas fa-tv"></i> Live View Card Background Image &amp; Visibility (Opacity %)
+              </div>
+              <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                <div id="liveViewBgAdminPreview" style="width:92px;height:54px;border-radius:10px;border:1px dashed #cbd5e1;background:#f8fafc;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;font-size:0.7rem;color:#94a3b8;flex-shrink:0;">
+                  <div id="liveViewBgAdminPreviewImg" style="position:absolute;inset:0;background-size:cover;background-position:center;opacity:0.2;"></div>
+                  <span style="position:relative;z-index:1;font-weight:700;color:#334155;">Preview</span>
+                </div>
+                <button type="button" class="btn-secondary lc-inline-btn" onclick="document.getElementById('liveViewBgImageInput').click()" style="padding:6px 12px;font-size:0.78rem;">
+                  <i class="fas fa-image"></i> Upload Card Background
+                </button>
+                <input type="file" id="liveViewBgImageInput" accept="image/*" onchange="handleLiveViewBgUpload()" style="display: none;">
+                <button type="button" class="btn-secondary lc-inline-btn" id="clearLiveViewBgBtn" onclick="clearLiveViewBgImage()" style="padding:6px 10px;font-size:0.76rem;color:#dc2626;display:none;">
+                  <i class="fas fa-trash"></i> Remove
+                </button>
+                <div style="display:flex;align-items:center;gap:8px;min-width:210px;">
+                  <label for="liveViewBgOpacitySlider" style="font-size:0.78rem;font-weight:600;color:#475569;margin:0;white-space:nowrap;">Opacity:</label>
+                  <input type="range" id="liveViewBgOpacitySlider" min="0" max="100" step="1" value="20" oninput="previewLiveViewBgOpacity(this.value)" onchange="saveLiveViewBgOpacity(this.value)" style="flex:1;cursor:pointer;">
+                  <span id="liveViewBgOpacityVal" style="font-size:0.8rem;font-weight:700;color:#1b5e3f;min-width:36px;text-align:right;">20%</span>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="card" id="userEditorCard">
