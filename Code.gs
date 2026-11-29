@@ -180,14 +180,25 @@ function getBrandingFromSheet() {
     var appLogoUrl = '';
     var photoLogoUrl = '';
     var logoBg = '';
+    var liveViewBg = '';
+    var liveViewBgOpacity = '20';
     for (var i = 1; i < data.length; i++) {
       var k = data[i][0] ? data[i][0].toString().trim() : '';
       var u = data[i][1] ? data[i][1].toString().trim() : '';
       if (k === 'app_logo' && u) appLogoUrl = u;
       if (k === 'photo_logo' && u) photoLogoUrl = u;
       if (k === 'logo_bg' && u) logoBg = u;
+      if (k === 'live_view_bg' && u !== '') liveViewBg = u;
+      if (k === 'live_view_bg_opacity' && u !== '') liveViewBgOpacity = u;
     }
-    return { status: 'success', appLogoUrl: appLogoUrl, photoLogoUrl: photoLogoUrl, logoBg: logoBg };
+    return {
+      status: 'success',
+      appLogoUrl: appLogoUrl,
+      photoLogoUrl: photoLogoUrl,
+      logoBg: logoBg,
+      liveViewBg: liveViewBg,
+      liveViewBgOpacity: liveViewBgOpacity
+    };
   } catch (e) {
     return { status: 'error', message: e.message };
   }
@@ -195,7 +206,11 @@ function getBrandingFromSheet() {
 
 function saveBrandingToSheet(kind, url) {
   try {
-    var key = kind === 'photo' ? 'photo_logo' : (kind === 'logo_bg' ? 'logo_bg' : 'app_logo');
+    var key = 'app_logo';
+    if (kind === 'photo') key = 'photo_logo';
+    else if (kind === 'logo_bg') key = 'logo_bg';
+    else if (kind === 'live_view_bg') key = 'live_view_bg';
+    else if (kind === 'live_view_bg_opacity') key = 'live_view_bg_opacity';
     var cleanUrl = url ? url.toString().trim() : '';
     var sheet = ensureBrandingSheetExists();
     var data = sheet.getDataRange().getValues();
