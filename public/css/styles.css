@@ -383,9 +383,9 @@ body {
 }
 
 .lc-banner-watermark-logo {
-  height: 54px;
+  height: 108px;
   width: auto;
-  max-width: 190px;
+  max-width: 380px;
   object-fit: contain;
   background: transparent;
   padding: 0;
@@ -395,8 +395,8 @@ body {
 }
 
 body.lc-fullscreen-mode .lc-banner-watermark-logo {
-  height: 60px;
-  max-width: 220px;
+  height: 120px;
+  max-width: 440px;
 }
 
 .lc-banner-title {
@@ -1134,8 +1134,8 @@ body.lc-fullscreen-mode #lcCarouselCard .lc-stage-shell {
     padding: 7px 14px;
   }
   body.lc-fullscreen-mode .lc-banner-watermark-logo {
-    height: 36px;
-    max-width: 140px;
+    height: 72px;
+    max-width: 280px;
   }
   body.lc-fullscreen-mode .lc-live-kpi-grid {
     padding: 7px 14px;
@@ -3641,8 +3641,8 @@ select:disabled {
   }
   .lc-banner-watermark-logo,
   body.lc-fullscreen-mode .lc-banner-watermark-logo {
-    height: 30px;
-    max-width: 96px;
+    height: 60px;
+    max-width: 192px;
     padding: 0;
     border-radius: 0;
     background: transparent;
