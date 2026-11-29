@@ -75,6 +75,12 @@ function startLiveClassesAutoSlide() {
 
 function switchLiveClassesView(view) {
   lcActiveView = view || 'live';
+  if (lcActiveView !== 'live' && document.body.classList.contains('lc-fullscreen-mode')) {
+    setLiveClassesFullscreen(false);
+  }
+  const fsBtn = document.getElementById('lcFullscreenBtn');
+  if (fsBtn) fsBtn.style.display = lcActiveView === 'live' ? 'inline-flex' : 'none';
+
   const liveEl = document.getElementById('lcViewLive');
   const attEl = document.getElementById('lcViewAttendance');
   const myEl = document.getElementById('lcViewMyPeriods');
@@ -107,6 +113,45 @@ function switchLiveClassesView(view) {
     loadSubstitutionBoard();
   }
 }
+
+function setLiveClassesFullscreen(enable) {
+  const isFull = !!enable;
+  document.body.classList.toggle('lc-fullscreen-mode', isFull);
+  const btn = document.getElementById('lcFullscreenBtn');
+  if (btn) {
+    btn.classList.toggle('active', isFull);
+    btn.innerHTML = isFull
+      ? '<i class="fas fa-compress"></i> <span>Exit Full Screen</span>'
+      : '<i class="fas fa-expand"></i> <span>Full Screen</span>';
+  }
+  try {
+    if (isFull && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen().catch(() => {});
+    } else if (!isFull && document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  } catch (e) {}
+}
+
+function toggleLiveClassesFullscreen() {
+  const currentlyFull = document.body.classList.contains('lc-fullscreen-mode');
+  if (!currentlyFull && lcActiveView !== 'live') {
+    switchLiveClassesView('live');
+  }
+  setLiveClassesFullscreen(!currentlyFull);
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && document.body.classList.contains('lc-fullscreen-mode')) {
+    setLiveClassesFullscreen(false);
+  }
+});
+
+document.addEventListener('fullscreenchange', () => {
+  if (!document.fullscreenElement && document.body.classList.contains('lc-fullscreen-mode')) {
+    setLiveClassesFullscreen(false);
+  }
+});
 
 function openMarkAttendanceForClass(className) {
   switchLiveClassesView('attendance');
