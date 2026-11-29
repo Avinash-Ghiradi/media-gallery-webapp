@@ -634,13 +634,13 @@ body.lc-fullscreen-mode .lc-live-kpi-grid {
 
 .lc-spotlight-inner {
   width: 100%;
-  max-width: 960px;
+  max-width: 780px;
   margin: 0 auto;
   background: #ffffff;
   border: 1px solid rgba(226, 232, 240, 0.95);
   border-top: 4px solid #1b5e3f;
   border-radius: 20px;
-  padding: 22px 26px;
+  padding: 18px 22px;
   box-shadow: 0 14px 36px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(27, 94, 63, 0.05);
   display: flex;
   flex-direction: column;
@@ -649,7 +649,7 @@ body.lc-fullscreen-mode .lc-live-kpi-grid {
 
 .lc-stage-shell {
   width: 100%;
-  max-width: 96%;
+  max-width: 1180px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -658,8 +658,8 @@ body.lc-fullscreen-mode .lc-live-kpi-grid {
 
 .lc-stage-shell.has-photos {
   display: grid;
-  grid-template-columns: minmax(220px, 1fr) minmax(0, 2.1fr) minmax(220px, 1fr);
-  gap: 22px;
+  grid-template-columns: minmax(195px, 255px) minmax(0, 1fr) minmax(195px, 255px);
+  gap: 20px;
   align-items: stretch;
   justify-content: center;
 }
@@ -676,21 +676,25 @@ body.lc-fullscreen-mode .lc-live-kpi-grid {
   border: 1px solid #e2e8f0;
   box-shadow: 0 12px 28px rgba(15, 23, 42, 0.09);
   height: 100%;
-  min-height: 310px;
-  max-height: 390px;
+  min-height: 240px;
+  max-height: 300px;
   display: flex;
   flex-direction: column;
   animation: lcCardSlideIn 0.45s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+body.lc-fullscreen-mode .lc-stage-shell {
+  max-width: 1240px;
+}
+
 body.lc-fullscreen-mode .lc-stage-shell.has-photos {
-  grid-template-columns: minmax(250px, 1.05fr) minmax(0, 2.2fr) minmax(250px, 1.05fr);
-  gap: 26px;
+  grid-template-columns: minmax(210px, 275px) minmax(0, 1fr) minmax(210px, 275px);
+  gap: 22px;
 }
 
 body.lc-fullscreen-mode .lc-side-photo-card {
-  min-height: 360px;
-  max-height: calc(100vh - 250px);
+  min-height: 255px;
+  max-height: 325px;
 }
 
 .lc-side-photo-img-wrap {
@@ -1225,24 +1229,24 @@ body.lc-fullscreen-mode #lcCarouselCard .lc-stage-shell {
 
 body.lc-fullscreen-mode .lc-spotlight-inner {
   max-width: 100%;
-  padding: 28px 34px;
-  min-height: 360px;
+  padding: 20px 26px;
+  min-height: 0;
 }
 
 body.lc-fullscreen-mode .lc-class-name {
-  font-size: 2.05rem;
+  font-size: 1.65rem;
 }
 
 body.lc-fullscreen-mode .lc-hero-subject {
-  font-size: 2.2rem;
+  font-size: 1.8rem;
 }
 
 body.lc-fullscreen-mode .lc-hero-subcopy {
-  font-size: 1.02rem;
+  font-size: 0.94rem;
 }
 
 body.lc-fullscreen-mode .lc-side-title {
-  font-size: 1.2rem;
+  font-size: 1.08rem;
 }
 
 body.lc-fullscreen-mode .lc-carousel-nav {
