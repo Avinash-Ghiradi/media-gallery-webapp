@@ -400,9 +400,18 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
 }
 
 .lc-banner-title {
-  font-size: 1.1rem;
-  font-weight: 800;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.92);
   line-height: 1.15;
+  white-space: nowrap;
+}
+
+.lc-banner-sep {
+  opacity: 0.55;
+  color: #ffffff;
+  font-size: 0.72rem;
+  line-height: 1;
 }
 
 .lc-banner-sub {
@@ -412,17 +421,12 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
   margin-top: 2px;
 }
 
-.lc-banner-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .lc-banner-actions {
   display: flex;
   align-items: center;
   gap: 5px;
   flex-wrap: nowrap;
+  justify-content: flex-end;
 }
 
 .lc-day-select {
@@ -432,8 +436,8 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
   border-radius: 0 !important;
   border: none !important;
   background: transparent !important;
-  color: rgba(255, 255, 255, 0.9) !important;
-  font-size: 0.78rem !important;
+  color: rgba(255, 255, 255, 0.92) !important;
+  font-size: 0.72rem !important;
   font-weight: 500;
   height: auto;
   line-height: 1.15;
@@ -455,15 +459,15 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
   border-radius: 0;
   border: none;
   background: transparent;
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 0.72rem;
   font-weight: 500;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
   height: auto;
-  line-height: 1.2;
+  line-height: 1.15;
   white-space: nowrap;
 }
 
@@ -477,8 +481,10 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
 
 .lc-banner-clock-wrap {
   display: flex;
-  align-items: center;
-  justify-content: flex-end;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 4px;
 }
 
 .lc-banner-clock {
@@ -3651,8 +3657,11 @@ select:disabled {
     box-shadow: none;
   }
   .lc-banner-title {
-    font-size: 0.9rem;
+    font-size: 0.66rem;
     white-space: nowrap;
+  }
+  .lc-banner-sep {
+    font-size: 0.66rem;
   }
   .lc-banner-sub {
     font-size: 0.66rem;
@@ -3661,8 +3670,8 @@ select:disabled {
     width: auto;
     display: flex;
     flex-wrap: nowrap;
-    gap: 6px;
-    justify-content: flex-start;
+    gap: 4px;
+    justify-content: flex-end;
     align-items: center;
   }
   .lc-banner-actions .lc-day-select,
@@ -3670,17 +3679,17 @@ select:disabled {
     width: auto !important;
     flex: 0 0 auto;
     padding: 0 !important;
-    font-size: 0.72rem !important;
+    font-size: 0.66rem !important;
     white-space: nowrap;
     height: auto;
-    line-height: 1.2;
+    line-height: 1.15;
     border: none !important;
     background: transparent !important;
     border-radius: 0 !important;
   }
   .lc-banner-clock-wrap {
     width: 100%;
-    justify-content: flex-end;
+    align-items: flex-end;
   }
   .lc-banner-clock {
     font-size: 0.92rem;
