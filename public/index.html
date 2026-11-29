@@ -1048,9 +1048,12 @@
       <div id="liveClassesTab" class="tab-content lc-live-view-active">
         <div class="content">
           <div class="lc-banner">
-            <div>
-              <div class="lc-banner-title"><i class="fas fa-broadcast-tower"></i> Live Class Periods</div>
-              <div class="lc-banner-sub" id="lcBannerDayTime">Loading IST clock...</div>
+            <div class="lc-banner-left">
+              <img id="lcBannerWatermarkLogo" class="lc-banner-watermark-logo" src="https://lh3.googleusercontent.com/d/1stbNALlpjg5CCGlXXX84l29UoolnvrbN" alt="School Watermark Logo" onerror="this.style.display='none'">
+              <div>
+                <div class="lc-banner-title"><i class="fas fa-broadcast-tower"></i> Live Class Periods</div>
+                <div class="lc-banner-sub" id="lcBannerDayTime">Loading IST clock...</div>
+              </div>
             </div>
             <div class="lc-banner-actions">
               <select id="lcDaySelect" onchange="loadLiveClasses()" class="lc-day-select">
