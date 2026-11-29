@@ -1192,72 +1192,6 @@ body.lc-fullscreen-mode #lcCarouselCard .lc-stage-shell {
   margin: auto 0;
 }
 
-@media (max-height: 640px) {
-  body.lc-fullscreen-mode .lc-banner {
-    padding: 7px 14px;
-  }
-  body.lc-fullscreen-mode .lc-banner-watermark-logo {
-    height: 72px;
-    max-width: 280px;
-  }
-  body.lc-fullscreen-mode .lc-live-kpi-grid {
-    padding: 7px 14px;
-    gap: 8px;
-  }
-  body.lc-fullscreen-mode .lc-live-kpi-card {
-    padding: 7px 10px;
-    gap: 9px;
-  }
-  body.lc-fullscreen-mode .lc-live-kpi-icon {
-    width: 32px;
-    height: 32px;
-    font-size: 0.9rem;
-  }
-  body.lc-fullscreen-mode .lc-live-kpi-val {
-    font-size: 1.2rem;
-  }
-  body.lc-fullscreen-mode #lcCarouselCard {
-    padding: 8px 14px;
-  }
-  body.lc-fullscreen-mode .lc-spotlight-inner {
-    padding: 12px 16px;
-  }
-  body.lc-fullscreen-mode .lc-spotlight-top {
-    margin-bottom: 8px;
-    padding-bottom: 7px;
-  }
-  body.lc-fullscreen-mode .lc-class-emblem {
-    width: 34px;
-    height: 34px;
-    font-size: 0.95rem;
-  }
-  body.lc-fullscreen-mode .lc-class-name {
-    font-size: 1.25rem;
-  }
-  body.lc-fullscreen-mode .lc-hero-panel {
-    padding: 11px 14px;
-  }
-  body.lc-fullscreen-mode .lc-hero-subject {
-    font-size: 1.35rem;
-  }
-  body.lc-fullscreen-mode .lc-side-card {
-    padding: 8px 12px;
-  }
-  body.lc-fullscreen-mode .lc-spotlight-side {
-    gap: 8px;
-  }
-  body.lc-fullscreen-mode .lc-side-photo-card {
-    min-height: 170px;
-    max-height: 225px;
-  }
-  body.lc-fullscreen-mode .lc-carousel-nav {
-    padding: 5px 0;
-  }
-  body.lc-fullscreen-mode .lc-bottom-ticker {
-    padding: 6px 0;
-  }
-}
-
 body.lc-fullscreen-mode .lc-spotlight-inner {
   max-width: 100%;
   padding: 20px 26px;
@@ -1278,6 +1212,129 @@ body.lc-fullscreen-mode .lc-hero-subcopy {
 
 body.lc-fullscreen-mode .lc-side-title {
   font-size: 1.08rem;
+}
+
+/* Fire TV (960x540 CSS) & short screens: fit entire Live View cleanly without clipping */
+@media (max-height: 640px) {
+  body.lc-fullscreen-mode .lc-banner {
+    padding: 5px 14px;
+  }
+  body.lc-fullscreen-mode .lc-banner-left {
+    height: 48px;
+  }
+  body.lc-fullscreen-mode .lc-banner-watermark-logo {
+    height: 52px;
+    max-width: 240px;
+    transform: scale(1.16);
+  }
+  body.lc-fullscreen-mode .lc-banner-clock {
+    font-size: 1.05rem;
+    padding: 5px 12px;
+  }
+  body.lc-fullscreen-mode .lc-live-kpi-grid {
+    padding: 6px 14px;
+    gap: 8px;
+  }
+  body.lc-fullscreen-mode .lc-live-kpi-card {
+    padding: 6px 10px;
+    gap: 8px;
+  }
+  body.lc-fullscreen-mode .lc-live-kpi-icon {
+    width: 30px;
+    height: 30px;
+    font-size: 0.85rem;
+  }
+  body.lc-fullscreen-mode .lc-live-kpi-val {
+    font-size: 1.15rem;
+  }
+  body.lc-fullscreen-mode #lcCarouselCard {
+    padding: 6px 14px;
+  }
+  body.lc-fullscreen-mode .lc-spotlight-inner {
+    padding: 10px 14px;
+    border-radius: 16px;
+  }
+  body.lc-fullscreen-mode .lc-spotlight-top {
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  body.lc-fullscreen-mode .lc-class-emblem {
+    width: 32px;
+    height: 32px;
+    font-size: 0.9rem;
+    border-radius: 9px;
+  }
+  body.lc-fullscreen-mode .lc-class-name {
+    font-size: 1.18rem;
+    white-space: nowrap;
+  }
+  body.lc-fullscreen-mode .lc-status-pill {
+    padding: 4px 10px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+  }
+  body.lc-fullscreen-mode .lc-spotlight-grid {
+    gap: 8px;
+  }
+  body.lc-fullscreen-mode .lc-hero-panel {
+    padding: 10px 12px;
+    border-radius: 12px;
+  }
+  body.lc-fullscreen-mode .lc-hero-subject {
+    font-size: 1.2rem;
+  }
+  body.lc-fullscreen-mode .lc-hero-subcopy {
+    font-size: 0.78rem;
+    margin-top: 3px;
+  }
+  body.lc-fullscreen-mode .lc-side-card {
+    padding: 7px 10px;
+    border-radius: 11px;
+  }
+  body.lc-fullscreen-mode .lc-side-title {
+    font-size: 0.92rem;
+  }
+  body.lc-fullscreen-mode .lc-side-sub {
+    font-size: 0.74rem;
+  }
+  body.lc-fullscreen-mode .lc-spotlight-side {
+    gap: 6px;
+  }
+  body.lc-fullscreen-mode .lc-att-pending-pill {
+    font-size: 0.7rem;
+    padding: 2px 8px;
+    margin: 1px 0 4px;
+  }
+  body.lc-fullscreen-mode .lc-mark-att-cta {
+    padding: 3px 10px;
+    font-size: 0.72rem;
+  }
+  body.lc-fullscreen-mode .lc-side-photo-card {
+    min-height: 155px;
+    max-height: 215px;
+    border-radius: 14px;
+  }
+  body.lc-fullscreen-mode .lc-side-photo-caption {
+    padding: 5px 9px;
+    font-size: 0.68rem;
+  }
+  body.lc-fullscreen-mode .lc-carousel-nav {
+    padding: 4px 0;
+  }
+  body.lc-fullscreen-mode .lc-arrow-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 0.76rem;
+  }
+  body.lc-fullscreen-mode .lc-bottom-ticker {
+    padding: 5px 0;
+  }
+  body.lc-fullscreen-mode .lc-ticker-item {
+    padding: 4px 10px;
+    font-size: 0.74rem;
+  }
 }
 
 body.lc-fullscreen-mode .lc-carousel-nav {
