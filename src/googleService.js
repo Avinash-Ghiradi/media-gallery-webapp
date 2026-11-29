@@ -1515,6 +1515,8 @@ async function getPersistedBrandingUrls() {
   let appLogoUrl = '';
   let photoLogoUrl = '';
   let logoBg = '';
+  let liveViewBg = '';
+  let liveViewBgOpacity = '20';
   if (config.gasWebAppUrl) {
     try {
       const bRes = await callGasBridge('getBrandingFromSheet');
@@ -1522,7 +1524,9 @@ async function getPersistedBrandingUrls() {
         appLogoUrl = bRes.appLogoUrl || '';
         photoLogoUrl = bRes.photoLogoUrl || '';
         logoBg = bRes.logoBg || '';
-        if (appLogoUrl && photoLogoUrl) return { appLogoUrl, photoLogoUrl, logoBg };
+        liveViewBg = bRes.liveViewBg || '';
+        liveViewBgOpacity = bRes.liveViewBgOpacity !== undefined && bRes.liveViewBgOpacity !== '' ? String(bRes.liveViewBgOpacity) : '20';
+        if (appLogoUrl && photoLogoUrl) return { appLogoUrl, photoLogoUrl, logoBg, liveViewBg, liveViewBgOpacity };
       }
     } catch (e) {}
   }
@@ -1546,13 +1550,50 @@ async function getPersistedBrandingUrls() {
     } catch (e) {}
   }
 
-  return { appLogoUrl, photoLogoUrl, logoBg };
+  return { appLogoUrl, photoLogoUrl, logoBg, liveViewBg, liveViewBgOpacity };
 }
 
 async function savePersistedLogoBg(logoBg) {
   if (!config.gasWebAppUrl) return { status: 'error', message: 'GAS WebApp URL is required.' };
   const res = await callGasBridge('saveBrandingToSheet', { kind: 'logo_bg', url: String(logoBg || '') });
   return res || { status: 'error', message: 'Failed to save logo background.' };
+}
+
+async function saveLiveViewCardBgToDrive(buffer) {
+  if (!buffer || !config.gasWebAppUrl) return null;
+  try {
+    const gasRes = await callGasBridge('uploadFilesToDrive', {
+      filesData: [{
+        filename: 'live_view_card_bg.png',
+        contentType: 'image/png',
+        size: buffer.length,
+        data: buffer.toString('base64')
+      }],
+      originalFilesData: [],
+      eventName: '_AppBranding',
+      className: 'Logos',
+      addWatermark: false
+    });
+    const rawUrl = gasRes && Array.isArray(gasRes.urls) && gasRes.urls[0] && gasRes.urls[0].url;
+    const directUrl = extractDriveDirectImageUrl(rawUrl);
+    if (directUrl) {
+      await callGasBridge('saveBrandingToSheet', { kind: 'live_view_bg', url: directUrl });
+      return directUrl;
+    }
+  } catch (e) {
+    console.warn('Could not persist live_view_bg via GAS:', e.message);
+  }
+  return null;
+}
+
+async function saveLiveViewCardBgUrl(url) {
+  if (!config.gasWebAppUrl) return null;
+  return await callGasBridge('saveBrandingToSheet', { kind: 'live_view_bg', url: String(url || '') });
+}
+
+async function saveLiveViewCardBgOpacity(opacity) {
+  if (!config.gasWebAppUrl) return null;
+  return await callGasBridge('saveBrandingToSheet', { kind: 'live_view_bg_opacity', url: String(opacity) });
 }
 
 async function saveAppLogoToDrive(buffer, kind = 'app') {
@@ -1769,5 +1810,8 @@ module.exports = {
   saveBrandingUrlToSheet,
   getPersistedBrandingUrls,
   savePersistedLogoBg,
+  saveLiveViewCardBgToDrive,
+  saveLiveViewCardBgUrl,
+  saveLiveViewCardBgOpacity,
   extractDriveDirectImageUrl
 };
