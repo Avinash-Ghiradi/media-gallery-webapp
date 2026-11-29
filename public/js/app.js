@@ -940,8 +940,8 @@ async function loadAppBranding() {
     }
     const appLinkEl = document.getElementById('appLogoLinkInput');
     const photoLinkEl = document.getElementById('photoLogoLinkInput');
-    if (appLinkEl && res && res.savedAppLogoLink) appLinkEl.value = res.savedAppLogoLink;
-    if (photoLinkEl && res && res.savedPhotoLogoLink) photoLinkEl.value = res.savedPhotoLogoLink;
+    if (appLinkEl && res && /^https?:\/\/|^\//i.test(String(res.savedAppLogoLink || ''))) appLinkEl.value = res.savedAppLogoLink;
+    if (photoLinkEl && res && /^https?:\/\/|^\//i.test(String(res.savedPhotoLogoLink || ''))) photoLinkEl.value = res.savedPhotoLogoLink;
   } catch (e) {
     console.warn('Could not load custom branding:', e.message);
   }
