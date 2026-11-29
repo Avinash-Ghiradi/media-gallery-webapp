@@ -786,11 +786,14 @@ body.lc-fullscreen-mode .lc-side-photo-card {
 }
 
 @media (max-width: 720px) {
-  .lc-stage-shell.has-photos {
-    grid-template-columns: 1fr;
+  .lc-stage-shell.has-photos,
+  body.lc-fullscreen-mode .lc-stage-shell.has-photos {
+    grid-template-columns: 1fr !important;
+    gap: 0 !important;
   }
-  .lc-side-photo-card {
-    display: none;
+  .lc-side-photo-card,
+  body.lc-fullscreen-mode .lc-side-photo-card {
+    display: none !important;
   }
 }
 
