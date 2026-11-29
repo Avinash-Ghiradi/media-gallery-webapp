@@ -1700,6 +1700,7 @@ async function getRandomPhotos() {
       const contentType = String(row[5] || '').trim().toLowerCase();
       if (!rawUrl || IGNORED_SYSTEM_FOLDERS.has(eventName)) continue;
       if (contentType && !contentType.startsWith('image/')) continue;
+      if (/\.(mp4|mov|avi|mkv|webm|3gp|pdf|doc|docx)$/i.test(fileName)) continue;
       const directUrl = extractDriveDirectImageUrl(rawUrl);
       const imageUrl = directUrl.includes('lh3.googleusercontent.com/d/') ? `${directUrl}=w800` : directUrl;
       photos.push({ eventName, className, fileName, imageUrl });
