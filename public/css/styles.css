@@ -387,15 +387,15 @@ body {
   width: auto;
   max-width: 190px;
   object-fit: contain;
-  border-radius: 8px;
-  background: rgba(255, 255, 255, 0.96);
-  padding: 4px 10px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
   flex-shrink: 0;
 }
 
 body.lc-fullscreen-mode .lc-banner-watermark-logo {
-  height: 62px;
+  height: 60px;
   max-width: 220px;
 }
 
@@ -420,21 +420,27 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
 .lc-banner-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: nowrap;
 }
 
 .lc-day-select {
   width: auto !important;
-  padding: 3px 9px !important;
-  border-radius: 999px !important;
-  border: 1px solid rgba(255, 255, 255, 0.35) !important;
-  background: rgba(255, 255, 255, 0.16) !important;
+  padding: 0 2px !important;
+  border-radius: 0 !important;
+  border: none !important;
+  background: transparent !important;
+  color: rgba(255, 255, 255, 0.9) !important;
+  font-size: 0.78rem !important;
+  font-weight: 500;
+  height: auto;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.lc-day-select:hover {
   color: #ffffff !important;
-  font-size: 0.74rem !important;
-  font-weight: 600;
-  height: 26px;
-  line-height: 1;
+  text-decoration: underline;
 }
 
 .lc-day-select option {
@@ -443,26 +449,28 @@ body.lc-fullscreen-mode .lc-banner-watermark-logo {
 }
 
 .lc-pill-btn {
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.35);
-  background: rgba(255, 255, 255, 0.14);
-  color: #ffffff;
-  font-size: 0.74rem;
-  font-weight: 600;
+  padding: 0;
+  border-radius: 0;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.78rem;
+  font-weight: 500;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 26px;
-  line-height: 1;
+  height: auto;
+  line-height: 1.2;
   white-space: nowrap;
 }
 
+.lc-pill-btn:hover,
 .lc-pill-btn.active {
-  background: #ffffff;
-  color: #1b5e3f;
-  border-color: #ffffff;
+  background: transparent;
+  color: #ffffff;
+  border-color: transparent;
+  text-decoration: underline;
 }
 
 .lc-banner-clock-wrap {
@@ -3635,8 +3643,10 @@ select:disabled {
   body.lc-fullscreen-mode .lc-banner-watermark-logo {
     height: 30px;
     max-width: 96px;
-    padding: 2px 6px;
-    border-radius: 6px;
+    padding: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
   }
   .lc-banner-title {
     font-size: 0.9rem;
@@ -3649,7 +3659,7 @@ select:disabled {
     width: auto;
     display: flex;
     flex-wrap: nowrap;
-    gap: 5px;
+    gap: 6px;
     justify-content: flex-start;
     align-items: center;
   }
@@ -3657,11 +3667,14 @@ select:disabled {
   .lc-banner-actions .lc-pill-btn {
     width: auto !important;
     flex: 0 0 auto;
-    padding: 3px 8px !important;
-    font-size: 0.68rem !important;
+    padding: 0 !important;
+    font-size: 0.72rem !important;
     white-space: nowrap;
-    height: 24px;
-    line-height: 1;
+    height: auto;
+    line-height: 1.2;
+    border: none !important;
+    background: transparent !important;
+    border-radius: 0 !important;
   }
   .lc-banner-clock-wrap {
     width: 100%;
