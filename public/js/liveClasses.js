@@ -75,6 +75,8 @@ function startLiveClassesAutoSlide() {
 
 function switchLiveClassesView(view) {
   lcActiveView = view || 'live';
+  const lcTab = document.getElementById('liveClassesTab');
+  if (lcTab) lcTab.classList.toggle('lc-live-view-active', lcActiveView === 'live');
   if (lcActiveView !== 'live' && document.body.classList.contains('lc-fullscreen-mode')) {
     setLiveClassesFullscreen(false);
   }
