@@ -283,6 +283,39 @@ async function checkAuthentication() {
   }
 }
 
+function openPublicLiveView() {
+  window._isPublicLiveView = true;
+  window._isLiveViewOnly = true;
+  const loginEl = document.getElementById('loginOverlay');
+  const mainEl = document.getElementById('mainApp');
+  if (loginEl) loginEl.style.display = 'none';
+  if (mainEl) mainEl.style.display = 'block';
+
+  ['sectionBtnGallery', 'sectionBtnHomework', 'sectionBtnExamination', 'usersNavBtn', 'liveClassesSubNav'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = 'none';
+  });
+
+  switchAppSection('liveClasses');
+  setTimeout(() => {
+    if (typeof switchLiveClassesView === 'function') switchLiveClassesView('live');
+    if (typeof setLiveClassesFullscreen === 'function') setLiveClassesFullscreen(true);
+  }, 100);
+}
+
+function exitPublicLiveViewToLogin() {
+  window._isPublicLiveView = false;
+  window._isLiveViewOnly = false;
+  if (typeof clearLiveViewAutoFullscreen === 'function') clearLiveViewAutoFullscreen();
+  document.body.classList.remove('lc-fullscreen-mode');
+  try {
+    if (document.fullscreenElement && document.exitFullscreen) {
+      document.exitFullscreen().catch(() => {});
+    }
+  } catch (e) {}
+  showLogin();
+}
+
 function showLogin() {
   currentUserAssignedClass = '';
   document.getElementById('mainApp').style.display = 'none';
