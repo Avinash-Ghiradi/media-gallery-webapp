@@ -974,27 +974,67 @@ async function getConsolidatedHomework(sessionUser, date, className, pdfUrl = ''
     : `https://wa.me/?text=${encodeURIComponent(formattedMessage)}`;
 
   const meta = await loadMetadata();
-  const teachersWithAssignments = (meta.usersList || []).filter(u => splitCsv(u.classes).length > 0 && splitCsv(u.subjects).length > 0);
   const ctUser = (meta.usersList || []).find(u =>
     splitCsv(u.classTeacher).some(c => c.toLowerCase() === selectedClass.toLowerCase())
   );
-  const expectedTeachers = teachersWithAssignments.filter(u =>
-    splitCsv(u.classes).some(c => c.toLowerCase() === selectedClass.toLowerCase())
+
+  // Check today's TimeTable for this class to show only today's scheduled subjects & teachers
+  const todayDayName = getDayNameFromDate(targetDate);
+  const todayTtRow = timetableRows.find(t =>
+    t.className.toLowerCase() === selectedClass.toLowerCase() &&
+    String(t.day || '').toLowerCase().includes(todayDayName.toLowerCase())
   );
-  const submittedTeachers = expectedTeachers.filter(u => {
-    const tName = u.fullName || u.username;
-    return classItems.some(hw =>
-      (hw.teacherName && normalizeName(hw.teacherName) === normalizeName(tName)) ||
-      (hw.teacherPhone && u.username && normalizePhone(hw.teacherPhone) === normalizePhone(u.username))
+  const IGNORED_TT_SUBJECTS = new Set(['md', 'play', 'march past', 'activity', 'activity / compitation/exam', 'pt', 'moral education', 'drawing']);
+  const ttSubjectsRaw = [];
+  const ttTeachersRaw = [];
+  if (todayTtRow && Array.isArray(todayTtRow.periods)) {
+    todayTtRow.periods.forEach(p => {
+      const subj = (typeof p === 'object' ? String(p.subject || '') : String(p || '')).replace(/\s+/g, ' ').trim();
+      const teacher = (typeof p === 'object' ? String(p.teacher || '') : '').replace(/\s+/g, ' ').trim();
+      if (!subj || IGNORED_TT_SUBJECTS.has(subj.toLowerCase())) return;
+      if (teacher && teacher.length <= 2) return;
+      ttSubjectsRaw.push(subj);
+      if (teacher && teacher.length > 2) ttTeachersRaw.push(teacher);
+    });
+  }
+
+  let expectedSubjects = [];
+  let pendingTeachers = [];
+  let submittedTeachersCount = 0;
+  let expectedTeachersCount = 0;
+
+  if (ttSubjectsRaw.length > 0) {
+    expectedSubjects = uniqueList([...ttSubjectsRaw, ...classItems.map(hw => hw.subject)]);
+    const expectedTeacherNames = uniqueList(ttTeachersRaw);
+    const submittedTeacherNames = expectedTeacherNames.filter(tName =>
+      classItems.some(hw => hw.teacherName && teachersMatch(hw.teacherName, tName))
     );
-  });
-  const pendingTeachers = expectedTeachers
-    .filter(u => !submittedTeachers.includes(u))
-    .map(u => u.fullName || u.username);
-  const expectedSubjects = uniqueList([
-    ...expectedTeachers.flatMap(u => splitCsv(u.subjects)),
-    ...classItems.map(hw => hw.subject)
-  ]);
+    pendingTeachers = expectedTeacherNames.filter(tName => !submittedTeacherNames.includes(tName));
+    submittedTeachersCount = submittedTeacherNames.length;
+    expectedTeachersCount = expectedTeacherNames.length;
+  } else {
+    const teachersWithAssignments = (meta.usersList || []).filter(u => splitCsv(u.classes).length > 0 && splitCsv(u.subjects).length > 0);
+    const expectedTeachers = teachersWithAssignments.filter(u =>
+      splitCsv(u.classes).some(c => c.toLowerCase() === selectedClass.toLowerCase())
+    );
+    const submittedTeachers = expectedTeachers.filter(u => {
+      const tName = u.fullName || u.username;
+      return classItems.some(hw =>
+        (hw.teacherName && normalizeName(hw.teacherName) === normalizeName(tName)) ||
+        (hw.teacherPhone && u.username && normalizePhone(hw.teacherPhone) === normalizePhone(u.username))
+      );
+    });
+    pendingTeachers = expectedTeachers
+      .filter(u => !submittedTeachers.includes(u))
+      .map(u => u.fullName || u.username);
+    expectedSubjects = uniqueList([
+      ...expectedTeachers.flatMap(u => splitCsv(u.subjects)),
+      ...classItems.map(hw => hw.subject)
+    ]);
+    submittedTeachersCount = submittedTeachers.length;
+    expectedTeachersCount = expectedTeachers.length;
+  }
+
   const subjectStatuses = expectedSubjects.map(subj => ({
     subject: subj,
     submitted: classItems.some(hw => hw.subject.toLowerCase() === subj.toLowerCase())
@@ -1024,8 +1064,8 @@ async function getConsolidatedHomework(sessionUser, date, className, pdfUrl = ''
     classStatus: {
       className: selectedClass,
       classTeacher: ctUser ? (ctUser.fullName || ctUser.username) : 'Not Assigned',
-      submittedTeachersCount: submittedTeachers.length,
-      expectedTeachersCount: expectedTeachers.length,
+      submittedTeachersCount,
+      expectedTeachersCount,
       pendingTeachers,
       subjectStatuses,
       sentInfo,
