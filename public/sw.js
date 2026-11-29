@@ -1,4 +1,4 @@
-const CACHE_NAME = 'media-gallery-v112';
+const CACHE_NAME = 'media-gallery-v113';
 const STATIC_ASSETS = [
   '/',
   '/index.html',
