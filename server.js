@@ -731,7 +731,7 @@ app.delete('/api/manage/class/:eventName/:className', auth.requireAuth, async (r
    ADMIN USER MANAGEMENT ROUTES (Admin Only)
    ========================================================================== */
 
-app.get('/api/users', auth.requireAdmin, async (req, res) => {
+app.get('/api/users', auth.requireSuperAdmin, async (req, res) => {
   try {
     const result = await googleService.getUsersListForAdmin();
     res.json(result);
@@ -740,7 +740,7 @@ app.get('/api/users', auth.requireAdmin, async (req, res) => {
   }
 });
 
-app.post('/api/users', auth.requireAdmin, async (req, res) => {
+app.post('/api/users', auth.requireSuperAdmin, async (req, res) => {
   try {
     const { username, password, assignedClass, details, photoUrl, originalUsername, fullName } = req.body;
     if (!username || !password) {
@@ -753,7 +753,7 @@ app.post('/api/users', auth.requireAdmin, async (req, res) => {
   }
 });
 
-app.delete('/api/users/:username', auth.requireAdmin, async (req, res) => {
+app.delete('/api/users/:username', auth.requireSuperAdmin, async (req, res) => {
   try {
     const { username } = req.params;
     const result = await googleService.deleteUser(username);
@@ -763,7 +763,7 @@ app.delete('/api/users/:username', auth.requireAdmin, async (req, res) => {
   }
 });
 
-app.post('/api/users/apply-default-password', auth.requireAdmin, async (req, res) => {
+app.post('/api/users/apply-default-password', auth.requireSuperAdmin, async (req, res) => {
   try {
     const result = await googleService.applyDefaultPasswordToNamedUsers();
     res.json(result);
@@ -850,7 +850,7 @@ app.get('/api/branding', async (req, res) => {
   });
 });
 
-app.post('/api/branding/live-view-bg', auth.requireAdmin, async (req, res) => {
+app.post('/api/branding/live-view-bg', auth.requireSuperAdmin, async (req, res) => {
   try {
     const { imageDataUrl, opacity } = req.body || {};
     if (!imageDataUrl || typeof imageDataUrl !== 'string' || !imageDataUrl.startsWith('data:image/')) {
@@ -879,7 +879,7 @@ app.post('/api/branding/live-view-bg', auth.requireAdmin, async (req, res) => {
   }
 });
 
-app.post('/api/branding/live-view-bg-opacity', auth.requireAdmin, async (req, res) => {
+app.post('/api/branding/live-view-bg-opacity', auth.requireSuperAdmin, async (req, res) => {
   try {
     const op = Math.max(0, Math.min(100, Number((req.body && req.body.opacity) ?? 20)));
     persistedBrandingUrls.liveViewBgOpacity = String(op);
@@ -890,7 +890,7 @@ app.post('/api/branding/live-view-bg-opacity', auth.requireAdmin, async (req, re
   }
 });
 
-app.delete('/api/branding/live-view-bg', auth.requireAdmin, async (req, res) => {
+app.delete('/api/branding/live-view-bg', auth.requireSuperAdmin, async (req, res) => {
   try {
     if (fs.existsSync(CUSTOM_LIVE_VIEW_BG)) fs.unlinkSync(CUSTOM_LIVE_VIEW_BG);
     persistedBrandingUrls.liveViewBg = '';
@@ -901,7 +901,7 @@ app.delete('/api/branding/live-view-bg', auth.requireAdmin, async (req, res) => 
   }
 });
 
-app.post('/api/branding/logo-bg', auth.requireAdmin, async (req, res) => {
+app.post('/api/branding/logo-bg', auth.requireSuperAdmin, async (req, res) => {
   try {
     const logoBg = String((req.body && req.body.logoBg) || '').trim();
     if (!logoBg) {
@@ -921,7 +921,7 @@ app.post('/api/branding/logo-bg', auth.requireAdmin, async (req, res) => {
   }
 });
 
-app.post('/api/branding/logo-bg-image', auth.requireAdmin, async (req, res) => {
+app.post('/api/branding/logo-bg-image', auth.requireSuperAdmin, async (req, res) => {
   try {
     const { imageDataUrl } = req.body || {};
     if (!imageDataUrl || typeof imageDataUrl !== 'string' || !imageDataUrl.startsWith('data:image/')) {
@@ -992,7 +992,7 @@ async function regeneratePwaIconsFromBuffer(buf) {
   }
 }
 
-app.post('/api/branding/logo', auth.requireAdmin, async (req, res) => {
+app.post('/api/branding/logo', auth.requireSuperAdmin, async (req, res) => {
   try {
     const { logoDataUrl, logoLink } = req.body;
     if (logoLink && typeof logoLink === 'string' && logoLink.trim().startsWith('http')) {
@@ -1043,7 +1043,7 @@ app.post('/api/branding/logo', auth.requireAdmin, async (req, res) => {
   }
 });
 
-app.post('/api/branding/photo-logo', auth.requireAdmin, async (req, res) => {
+app.post('/api/branding/photo-logo', auth.requireSuperAdmin, async (req, res) => {
   try {
     const { logoDataUrl, logoLink } = req.body;
     if (logoLink && typeof logoLink === 'string' && logoLink.trim().startsWith('http')) {
