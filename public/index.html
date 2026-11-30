@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=136">
+  <link rel="stylesheet" href="/css/styles.css?v=137">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1759,10 +1759,13 @@
             <div id="qpgSectionsContainer"></div>
 
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-              <button type="button" id="qpgSaveBtn" class="btn-primary" style="flex:1;min-width:180px;background:#15803d;" onclick="saveGeneratedQuestionPaper()">
+              <button type="button" id="qpgSaveBtn" class="btn-primary" style="flex:1;min-width:160px;background:#15803d;" onclick="saveGeneratedQuestionPaper()">
                 <i class="fas fa-save"></i> Save All Questions
               </button>
-              <button type="button" class="btn-primary" style="flex:1;min-width:180px;background:#1e293b;" onclick="printGeneratedQuestionPaper()">
+              <button type="button" id="qpgDocxBtn" class="btn-primary" style="flex:1;min-width:160px;background:#1d4ed8;" onclick="downloadGeneratedQuestionPaperDocx()">
+                <i class="fas fa-file-word"></i> Download .docx
+              </button>
+              <button type="button" class="btn-primary" style="flex:1;min-width:160px;background:#1e293b;" onclick="printGeneratedQuestionPaper()">
                 <i class="fas fa-print"></i> Print / Save PDF
               </button>
             </div>
