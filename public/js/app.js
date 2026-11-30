@@ -92,6 +92,7 @@ document.addEventListener('DOMContentLoaded', function() {
 
   preloadSchoolLogo();
   loadAppBranding();
+  enhanceAllDateInputsDMY();
 
   document.getElementById('password').addEventListener('keypress', function(event) {
     if (event.key === 'Enter') {
@@ -99,6 +100,67 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   });
 });
+
+// Universal DD/MM/YYYY display wrapper for every <input type="date"> across all devices/locales
+function formatIsoToDmyDisplay(iso) {
+  const m = String(iso || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+}
+
+function enhanceAllDateInputsDMY() {
+  const nativeDesc = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  document.querySelectorAll('input[type="date"]').forEach((inp) => {
+    if (inp.dataset.dmyWrapped === '1') return;
+    inp.dataset.dmyWrapped = '1';
+
+    const wrap = document.createElement('div');
+    wrap.className = 'dmy-date-wrap';
+    if (inp.style.flex) wrap.style.flex = inp.style.flex;
+    if (inp.style.minWidth) wrap.style.minWidth = inp.style.minWidth;
+    if (inp.style.width === 'auto') wrap.style.width = 'auto';
+    if (inp.id === 'lcAttDate') {
+      wrap.classList.add('dmy-compact');
+      wrap.style.minWidth = '115px';
+    } else if (inp.id === 'hwTrackerDate') {
+      wrap.classList.add('dmy-compact');
+      wrap.style.minWidth = '135px';
+    }
+
+    const disp = document.createElement('span');
+    disp.className = 'dmy-date-display';
+
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    wrap.appendChild(disp);
+
+    const syncDisplay = () => {
+      const val = nativeDesc && nativeDesc.get ? nativeDesc.get.call(inp) : inp.value;
+      const formatted = formatIsoToDmyDisplay(val);
+      disp.textContent = formatted || 'DD/MM/YYYY';
+      disp.classList.toggle('is-empty', !formatted);
+    };
+
+    if (nativeDesc && nativeDesc.get && nativeDesc.set) {
+      Object.defineProperty(inp, 'value', {
+        configurable: true,
+        get() { return nativeDesc.get.call(this); },
+        set(v) {
+          nativeDesc.set.call(this, v);
+          syncDisplay();
+        }
+      });
+    }
+
+    inp.addEventListener('input', syncDisplay);
+    inp.addEventListener('change', syncDisplay);
+    inp.addEventListener('click', () => {
+      if (typeof inp.showPicker === 'function') {
+        try { inp.showPicker(); } catch (e) {}
+      }
+    });
+    syncDisplay();
+  });
+}
 
 // Tab switching
 let lastGalleryTab = 'upload';
