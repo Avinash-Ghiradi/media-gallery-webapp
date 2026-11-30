@@ -354,6 +354,22 @@ function applyFaExamDefaultsIfNeeded() {
   }
 }
 
+function normalizeExClassKey(cls) {
+  return String(cls || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/\bstd\b/gi, 'Standard')
+    .replace(/\s+[A-Z]$/i, '')
+    .trim()
+    .toLowerCase();
+}
+
+function normalizeExSubjectKey(sub) {
+  const s = String(sub || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  if (s === 'maths' || s === 'math') return 'mathematics';
+  return s;
+}
+
 function onExamSelectionChanged() {
   if (!exData) {
     updateExamSummaryCard();
@@ -363,19 +379,23 @@ function onExamSelectionChanged() {
   const className = (document.getElementById('exClassName') || {}).value || '';
   const teacher = (document.getElementById('exTeacher') || {}).value || '';
   const assign = teacher && exData.teacherAssignments ? exData.teacherAssignments[teacher] : null;
+  const clsKey = normalizeExClassKey(className);
+  const ttSubjects = (className && exData.classSubjectsMap && exData.classSubjectsMap[clsKey]) ? exData.classSubjectsMap[clsKey] : [];
 
   let subjectList = [];
-  if (assign && className && assign.subjectsByClass && assign.subjectsByClass[className] && assign.subjectsByClass[className].length > 0) {
+  if (!exData.isAdmin && assign && className && assign.subjectsByClass && assign.subjectsByClass[className] && assign.subjectsByClass[className].length > 0) {
     subjectList = assign.subjectsByClass[className];
-  } else if (assign && assign.subjects && assign.subjects.length > 0) {
-    subjectList = assign.subjects;
+  } else if (ttSubjects.length > 0) {
+    subjectList = ttSubjects;
   } else if (examName && className) {
     const match = (exData.examTimetable || []).find(
-      t => t.examName.toLowerCase() === examName.toLowerCase() && t.className.toLowerCase() === className.toLowerCase()
+      t => t.examName.toLowerCase() === examName.toLowerCase() && normalizeExClassKey(t.className) === clsKey
     );
     if (match && match.slots && match.slots.length > 0) {
       subjectList = Array.from(new Set(match.slots.map(s => s.subject).filter(Boolean)));
     }
+  } else if (assign && assign.subjects && assign.subjects.length > 0) {
+    subjectList = assign.subjects;
   }
   if (subjectList.length === 0) {
     subjectList = exData.subjects || [];
@@ -401,14 +421,33 @@ function onExamSubjectChanged() {
     const examName = (document.getElementById('exExamName') || {}).value || '';
     const className = (document.getElementById('exClassName') || {}).value || '';
     const subject = (document.getElementById('exSubject') || {}).value || '';
+    const clsKey = normalizeExClassKey(className);
+    const subjKey = normalizeExSubjectKey(subject);
+
+    // Auto-fill Exam Date from Examination Timetable
     if (examName && className && subject) {
       const match = (exData.examTimetable || []).find(
-        t => t.examName.toLowerCase() === examName.toLowerCase() && t.className.toLowerCase() === className.toLowerCase()
+        t => t.examName.toLowerCase() === examName.toLowerCase() && normalizeExClassKey(t.className) === clsKey
       );
-      const slot = match && (match.slots || []).find(s => s.subject.toLowerCase() === subject.toLowerCase());
-      if (slot) {
+      const slot = match && (match.slots || []).find(s => normalizeExSubjectKey(s.subject) === subjKey);
+      if (slot && slot.date) {
         const dateEl = document.getElementById('exExamDate');
-        if (dateEl && slot.date) dateEl.value = slot.date;
+        if (dateEl) dateEl.value = slot.date;
+      }
+    }
+
+    // Auto-fill Teacher from TimeTable for this Class + Subject
+    if (className && subject && exData.classSubjectTeachers) {
+      const ttTeacher = exData.classSubjectTeachers[`${clsKey}|${subjKey}`];
+      const teacherEl = document.getElementById('exTeacher');
+      if (ttTeacher && teacherEl && !teacherEl.disabled) {
+        const opts = Array.from(teacherEl.options || []);
+        const normTt = ttTeacher.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const foundOpt = opts.find(o => o.value && o.value.toLowerCase().replace(/[^a-z0-9]/g, '') === normTt)
+          || opts.find(o => o.value && normTt && (o.value.toLowerCase().includes(ttTeacher.toLowerCase()) || ttTeacher.toLowerCase().includes(o.value.toLowerCase())));
+        if (foundOpt) {
+          teacherEl.value = foundOpt.value;
+        }
       }
     }
   }
