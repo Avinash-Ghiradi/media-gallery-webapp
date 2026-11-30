@@ -9,6 +9,7 @@ const config = require('./src/config');
 const auth = require('./src/auth');
 const googleService = require('./src/googleService');
 const homeworkService = require('./src/homeworkService');
+const pushService = require('./src/pushService');
 const videoWatermark = require('./src/videoWatermark');
 
 const MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024; // 500MB per file
@@ -1134,6 +1135,47 @@ if (fs.existsSync(CUSTOM_PUBLIC_LOGO)) {
   ensurePersistentAppLogoLoaded();
 }
 
+// ==========================================
+// WEB PUSH NOTIFICATION & DEVICE MAPPING API
+// ==========================================
+app.get('/api/push/vapid-public-key', auth.requireAuth, async (req, res) => {
+  try {
+    const publicKey = await pushService.getPublicVapidKey();
+    res.json({ status: 'success', publicKey });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/push/subscribe', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await pushService.subscribeDevice(req.session.user, req.body || {});
+    if (result.status === 'error') return res.status(400).json(result);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/push/unsubscribe', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await pushService.unsubscribeDevice(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/push/test', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await pushService.sendTestNotification(req.session.user);
+    if (result.status === 'error') return res.status(400).json(result);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 // Fallback index.html for SPA routing
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
@@ -1146,6 +1188,7 @@ const server = app.listen(config.port, () => {
   console.log(` URL: http://localhost:${config.port}`);
   console.log(` Mode: ${googleService.isConfigured() ? 'Google Cloud Service Account' : 'Mock Service (Local Testing)'}`);
   console.log(`=================================================`);
+  pushService.startPushScheduler();
 });
 
 // Allow up to 30 minutes for large (up to 500MB) uploads over mobile networks
