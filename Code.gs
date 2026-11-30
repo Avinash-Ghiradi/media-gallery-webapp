@@ -149,6 +149,10 @@ function doPost(e) {
       res = updateExamPaperPrintTypeInSheet(contents);
     } else if (action === 'saveCustomQuestionType') {
       res = saveCustomQuestionTypeInSheet(contents);
+    } else if (action === 'saveGeneratedQuestionPaper') {
+      res = saveGeneratedQuestionPaperInDrive(contents);
+    } else if (action === 'getGeneratedQuestionPaper') {
+      res = getGeneratedQuestionPaperFromDrive(contents);
     } else if (action === 'getVapidKeys') {
       res = getVapidKeysGAS();
     } else if (action === 'saveVapidKeys') {
@@ -2094,7 +2098,17 @@ function ensureHomeworkSheetsGAS() {
     ]);
   }
 
-  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet, pushSheet: pushSheet, customQSheet: customQSheet };
+  var savedQpSheet = ss.getSheetByName('SavedQuestionPapers');
+  if (!savedQpSheet) {
+    savedQpSheet = ss.insertSheet('SavedQuestionPapers');
+  }
+  if (savedQpSheet.getLastRow() === 0) {
+    savedQpSheet.getRange(1, 1, 1, 8).setValues([
+      ['PaperID', 'ExamName', 'Class', 'Subject', 'Title', 'FileId', 'UpdatedBy', 'UpdatedAt']
+    ]);
+  }
+
+  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet, pushSheet: pushSheet, customQSheet: customQSheet, savedQpSheet: savedQpSheet };
 }
 
 function getHomeworkBundle() {
@@ -2405,6 +2419,23 @@ function getHomeworkBundle() {
       });
     }
 
+    var savedQpData = sheetsObj.savedQpSheet.getDataRange().getValues();
+    var savedQuestionPapers = [];
+    for (var sq = 1; sq < savedQpData.length; sq++) {
+      var sqr = savedQpData[sq];
+      if (!sqr[1] || !sqr[5]) continue;
+      savedQuestionPapers.push({
+        paperId: sqr[0] ? sqr[0].toString().trim() : '',
+        examName: sqr[1] ? sqr[1].toString().trim() : '',
+        className: sqr[2] ? sqr[2].toString().trim() : '',
+        subject: sqr[3] ? sqr[3].toString().trim() : '',
+        title: sqr[4] ? sqr[4].toString().trim() : '',
+        fileId: sqr[5] ? sqr[5].toString().trim() : '',
+        updatedBy: sqr[6] ? sqr[6].toString().trim() : '',
+        updatedAt: sqr[7] ? sqr[7].toString().trim() : ''
+      });
+    }
+
     return {
       status: 'success',
       source: 'google-sheet',
@@ -2421,7 +2452,8 @@ function getHomeworkBundle() {
       examPatterns: examPatterns,
       examQuestionPapers: examQuestionPapers,
       pushSubscriptions: pushSubscriptions,
-      customQuestionTypes: customQuestionTypes
+      customQuestionTypes: customQuestionTypes,
+      savedQuestionPapers: savedQuestionPapers
     };
   } catch (err) {
     return { status: 'error', message: err.message };
@@ -3581,6 +3613,106 @@ function saveCustomQuestionTypeInSheet(p) {
 
     sheet.appendRow([subject, questionType, createdBy, updatedAt]);
     return { status: 'success', subject: subject, questionType: questionType };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function getSavedQpDriveFolder() {
+  var folderName = 'MySuccess_Generated_QuestionPapers';
+  var folders = DriveApp.getFoldersByName(folderName);
+  if (folders.hasNext()) return folders.next();
+  return DriveApp.createFolder(folderName);
+}
+
+function saveGeneratedQuestionPaperInDrive(p) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.savedQpSheet;
+    var examName = (p.examName || '').toString().trim();
+    var className = (p.className || '').toString().trim();
+    var subject = (p.subject || '').toString().trim();
+    var title = (p.title || (examName + ' - ' + className + ' ' + subject)).toString().trim();
+    var updatedBy = (p.updatedBy || '').toString().trim();
+    var updatedAt = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm') + ' IST';
+    var paperData = p.paperData || {};
+
+    if (!examName || !className || !subject) {
+      return { status: 'error', message: 'Exam Name, Class, and Subject are required.' };
+    }
+
+    var data = sheet.getDataRange().getValues();
+    var matchRow = -1;
+    var existingFileId = '';
+    var paperId = '';
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (String(r[1] || '').trim().toLowerCase() === examName.toLowerCase() &&
+          String(r[2] || '').trim().toLowerCase() === className.toLowerCase() &&
+          String(r[3] || '').trim().toLowerCase() === subject.toLowerCase()) {
+        matchRow = i + 1;
+        paperId = String(r[0] || '').trim();
+        existingFileId = String(r[5] || '').trim();
+        break;
+      }
+    }
+
+    var jsonStr = JSON.stringify(paperData);
+    var fileId = existingFileId;
+    if (fileId) {
+      try {
+        var existingFile = DriveApp.getFileById(fileId);
+        existingFile.setContent(jsonStr);
+      } catch (e) {
+        fileId = '';
+      }
+    }
+    if (!fileId) {
+      var folder = getSavedQpDriveFolder();
+      var safeName = (examName + '_' + className + '_' + subject).replace(/[^a-zA-Z0-9_-]/g, '_') + '.json';
+      var file = folder.createFile(safeName, jsonStr, MimeType.PLAIN_TEXT);
+      fileId = file.getId();
+    }
+
+    if (!paperId) paperId = 'QPG-' + new Date().getTime();
+    if (matchRow > 0) {
+      sheet.getRange(matchRow, 1, 1, 8).setValues([[paperId, examName, className, subject, title, fileId, updatedBy, updatedAt]]);
+    } else {
+      sheet.appendRow([paperId, examName, className, subject, title, fileId, updatedBy, updatedAt]);
+    }
+
+    return { status: 'success', paperId: paperId, fileId: fileId, updatedAt: updatedAt };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function getGeneratedQuestionPaperFromDrive(p) {
+  try {
+    var fileId = (p.fileId || '').toString().trim();
+    var examName = (p.examName || '').toString().trim().toLowerCase();
+    var className = (p.className || '').toString().trim().toLowerCase();
+    var subject = (p.subject || '').toString().trim().toLowerCase();
+
+    if (!fileId && examName && className && subject) {
+      var sheetsObj = ensureHomeworkSheetsGAS();
+      var data = sheetsObj.savedQpSheet.getDataRange().getValues();
+      for (var i = 1; i < data.length; i++) {
+        var r = data[i];
+        if (String(r[1] || '').trim().toLowerCase() === examName &&
+            String(r[2] || '').trim().toLowerCase() === className &&
+            String(r[3] || '').trim().toLowerCase() === subject) {
+          fileId = String(r[5] || '').trim();
+          break;
+        }
+      }
+    }
+    if (!fileId) {
+      return { status: 'not_found', message: 'No saved question paper found.' };
+    }
+    var file = DriveApp.getFileById(fileId);
+    var parsed = JSON.parse(file.getBlob().getDataAsString());
+    return { status: 'success', fileId: fileId, paperData: parsed };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
