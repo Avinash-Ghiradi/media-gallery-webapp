@@ -2451,6 +2451,23 @@ async function markExamPaperPrinted(sessionUser, payload) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to mark question paper as printed.' };
 }
 
+async function updateExamPaperPrintType(sessionUser, payload) {
+  await resolveTeacherProfile(sessionUser);
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'GAS WebApp URL is required.' };
+  }
+  const printType = String((payload && payload.printType) || 'Single Side').trim();
+  const gasRes = await callGasBridge('updateExamPaperPrintType', {
+    id: (payload.id || '').trim(),
+    examName: (payload.examName || '').trim(),
+    className: normalizeExamClass(payload.className || ''),
+    subject: (payload.subject || '').trim(),
+    printType
+  });
+  if (gasRes && gasRes.status === 'success') return gasRes;
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to update print type.' };
+}
+
 module.exports = {
   ensureHomeworkSheets,
   resolveTeacherProfile,
@@ -2478,5 +2495,6 @@ module.exports = {
   getConsolidatedExamination,
   generateConsolidatedExamPdf,
   uploadExamQuestionPaper,
-  markExamPaperPrinted
+  markExamPaperPrinted,
+  updateExamPaperPrintType
 };
