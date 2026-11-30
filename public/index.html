@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=134">
+  <link rel="stylesheet" href="/css/styles.css?v=135">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -249,6 +249,10 @@
       <button type="button" class="tab-button ex-tab-button" id="exBtnPapers" data-ex-tab="papers" onclick="switchExaminationView('papers')">
         <i class="fas fa-file-pdf"></i>
         <span>Question Papers</span>
+      </button>
+      <button type="button" class="tab-button ex-tab-button" id="exBtnGenerator" data-ex-tab="generator" onclick="switchExaminationView('generator')">
+        <i class="fas fa-magic"></i>
+        <span>Generator</span>
       </button>
       <button type="button" class="tab-button ex-tab-button" id="exClassTeacherNavBtn" data-ex-tab="send" onclick="switchExaminationView('send')" style="display: none;">
         <i class="fab fa-whatsapp"></i>
@@ -1669,7 +1673,90 @@
             </div>
           </div>
 
-          <!-- View 6: Class Teacher Consolidated Send -->
+          <!-- View 6: Question Paper Generator -->
+          <div id="exViewGenerator" style="display: none;">
+            <div class="card" style="margin-bottom: 14px;">
+              <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                <span><i class="fas fa-magic" style="color:#6d28d9;"></i> Question Paper Generator</span>
+                <span id="qpgTotalMarksBadge" style="background:#ede9fe;color:#5b21b6;padding:4px 10px;border-radius:999px;font-size:0.78rem;font-weight:800;">Total Marks: 0</span>
+              </div>
+
+              <div class="form-row">
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="qpgExamName">Exam *</label>
+                    <select id="qpgExamName" onchange="onQpgContextChanged(false)"></select>
+                  </div>
+                </div>
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="qpgClassName">Class *</label>
+                    <select id="qpgClassName" onchange="populateQpgSubjects(); onQpgContextChanged(false);"></select>
+                  </div>
+                </div>
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="qpgSubject">Subject *</label>
+                    <select id="qpgSubject" onchange="onQpgContextChanged(false)"></select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-row">
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="qpgExamDate">Date</label>
+                    <input type="date" id="qpgExamDate">
+                  </div>
+                </div>
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="qpgDuration">Duration</label>
+                    <input type="text" id="qpgDuration" value="1 Hour" placeholder="e.g. 1 Hour">
+                  </div>
+                </div>
+                <div class="form-col">
+                  <div class="form-group">
+                    <label for="qpgMaxMarks">Max Marks</label>
+                    <input type="number" id="qpgMaxMarks" value="25" min="1">
+                  </div>
+                </div>
+              </div>
+
+              <div class="form-group">
+                <label for="qpgInstructions">Instructions</label>
+                <input type="text" id="qpgInstructions" value="Answer all questions. Neatness carries marks.">
+              </div>
+
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+                <select id="qpgAddSectionType" style="flex:1;min-width:180px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;"></select>
+                <button type="button" class="btn-secondary lc-inline-btn" onclick="qpgAddSection()" style="background:#f5f3ff;border-color:#ddd6fe;color:#5b21b6;font-weight:700;">
+                  <i class="fas fa-plus-circle"></i> Add Section
+                </button>
+                <button type="button" class="btn-secondary lc-inline-btn" onclick="qpgImportFromBlueprint()" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700;">
+                  <i class="fas fa-download"></i> Import Blueprint
+                </button>
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom: 14px;">
+              <div class="card-title" style="font-size:0.88rem;"><i class="fas fa-folder-open" style="color:#0284c7;"></i> Saved Question Papers (Click to Open)</div>
+              <div id="qpgSavedList" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+            </div>
+
+            <div id="qpgSectionsContainer"></div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
+              <button type="button" id="qpgSaveBtn" class="btn-primary" style="flex:1;min-width:180px;background:#15803d;" onclick="saveGeneratedQuestionPaper()">
+                <i class="fas fa-save"></i> Save All Questions
+              </button>
+              <button type="button" class="btn-primary" style="flex:1;min-width:180px;background:#1e293b;" onclick="printGeneratedQuestionPaper()">
+                <i class="fas fa-print"></i> Print / Save PDF
+              </button>
+            </div>
+          </div>
+
+          <!-- View 7: Class Teacher Consolidated Send -->
           <div id="exViewSend" style="display: none;">
             <div class="card">
               <div class="card-title"><i class="fab fa-whatsapp" style="color:#16a34a;"></i> Consolidated Class Examination (Class Teacher Only)</div>
@@ -1895,9 +1982,45 @@
     </div>
   </div>
 
+  <!-- Question Paper Image Camera & Focus Crop Modal -->
+  <div id="qpgCropModal" class="confirmation-modal" style="display: none;">
+    <div class="modal-content" style="max-width: 520px; width: 95%;">
+      <div class="modal-header">
+        <i class="fas fa-camera"></i>
+        <h3>Add &amp; Focus Question Image (2×2 cm)</h3>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <label class="btn-primary lc-inline-btn" style="flex:1;justify-content:center;cursor:pointer;margin:0;">
+            <i class="fas fa-camera"></i> Mobile Camera
+            <input type="file" id="qpgCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleQpgImageFileSelected(event)">
+          </label>
+          <label class="btn-secondary lc-inline-btn" style="flex:1;justify-content:center;cursor:pointer;margin:0;">
+            <i class="fas fa-image"></i> Choose Photo
+            <input type="file" id="qpgGalleryInput" accept="image/*" style="display:none;" onchange="handleQpgImageFileSelected(event)">
+          </label>
+        </div>
+
+        <div id="qpgCropCanvasWrap" style="display:none;text-align:center;margin-bottom:10px;">
+          <div style="font-size:0.74rem;color:#475569;margin-bottom:6px;font-weight:600;">
+            Drag on the photo to focus/crop the exact diagram, then click <strong>Use Cropped Image</strong>
+          </div>
+          <canvas id="qpgCropCanvas" style="border:1px solid #cbd5e1;border-radius:8px;max-width:100%;touch-action:none;cursor:crosshair;" onmouseenter="initQpgCropCanvasEvents()" ontouchstart="initQpgCropCanvasEvents()"></canvas>
+        </div>
+
+        <div class="modal-actions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;">
+          <button type="button" class="btn-secondary" onclick="closeQpgImageModal()">Cancel</button>
+          <button type="button" id="qpgUseFullBtn" class="btn-secondary" disabled onclick="applyQpgCroppedImage(true)">Use Full Image</button>
+          <button type="button" id="qpgUseCroppedBtn" class="btn-primary" disabled onclick="applyQpgCroppedImage(false)">Use Cropped Image</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="/js/app.js"></script>
   <script src="/js/homework.js"></script>
   <script src="/js/liveClasses.js"></script>
   <script src="/js/examination.js"></script>
+  <script src="/js/questionGenerator.js"></script>
 </body>
 </html>
