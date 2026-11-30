@@ -147,6 +147,14 @@ function doPost(e) {
       res = markExamPaperPrintedInSheet(contents);
     } else if (action === 'updateExamPaperPrintType') {
       res = updateExamPaperPrintTypeInSheet(contents);
+    } else if (action === 'getVapidKeys') {
+      res = getVapidKeysGAS();
+    } else if (action === 'saveVapidKeys') {
+      res = saveVapidKeysGAS(contents);
+    } else if (action === 'savePushSubscription') {
+      res = savePushSubscriptionInSheet(contents);
+    } else if (action === 'removePushSubscription') {
+      res = removePushSubscriptionInSheet(contents);
     } else if (action === 'authenticateUser') {
       res = authenticateUser(contents.password);
     } else {
@@ -2063,7 +2071,18 @@ function ensureHomeworkSheetsGAS() {
   examPaperSheet.getRange('E:E').setNumberFormat('@');
   examPaperSheet.getRange('I:I').setNumberFormat('@');
 
-  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet };
+  var pushSheet = ss.getSheetByName('PushSubscriptions');
+  if (!pushSheet) {
+    pushSheet = ss.insertSheet('PushSubscriptions');
+  }
+  if (pushSheet.getLastRow() === 0) {
+    pushSheet.getRange(1, 1, 1, 9).setValues([
+      ['DeviceKey', 'Username', 'TeacherName', 'Role', 'ClassTeacher', 'Endpoint', 'SubscriptionJSON', 'UserAgent', 'UpdatedAt']
+    ]);
+  }
+  pushSheet.getRange('B:B').setNumberFormat('@');
+
+  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet, pushSheet: pushSheet };
 }
 
 function getHomeworkBundle() {
@@ -2343,6 +2362,24 @@ function getHomeworkBundle() {
       });
     }
 
+    var pushData = sheetsObj.pushSheet.getDataRange().getValues();
+    var pushSubscriptions = [];
+    for (var ps = 1; ps < pushData.length; ps++) {
+      var pr = pushData[ps];
+      if (!pr[5] || !pr[6]) continue;
+      pushSubscriptions.push({
+        deviceKey: pr[0] ? pr[0].toString().trim() : '',
+        username: pr[1] ? pr[1].toString().trim() : '',
+        teacherName: pr[2] ? pr[2].toString().trim() : '',
+        role: pr[3] ? pr[3].toString().trim() : '',
+        classTeacher: pr[4] ? pr[4].toString().trim() : '',
+        endpoint: pr[5] ? pr[5].toString().trim() : '',
+        subscriptionJson: pr[6] ? pr[6].toString().trim() : '',
+        userAgent: pr[7] ? pr[7].toString().trim() : '',
+        updatedAt: pr[8] ? pr[8].toString().trim() : ''
+      });
+    }
+
     return {
       status: 'success',
       source: 'google-sheet',
@@ -2357,7 +2394,8 @@ function getHomeworkBundle() {
       substitutions: substitutions,
       examTimetable: examTimetable,
       examPatterns: examPatterns,
-      examQuestionPapers: examQuestionPapers
+      examQuestionPapers: examQuestionPapers,
+      pushSubscriptions: pushSubscriptions
     };
   } catch (err) {
     return { status: 'error', message: err.message };
@@ -3405,6 +3443,89 @@ function updateExamPaperPrintTypeInSheet(p) {
       }
     }
     return { status: 'error', message: 'Question paper record not found.' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function getVapidKeysGAS() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var publicKey = props.getProperty('VAPID_PUBLIC_KEY') || '';
+    var privateKey = props.getProperty('VAPID_PRIVATE_KEY') || '';
+    return { status: 'success', publicKey: publicKey, privateKey: privateKey };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function saveVapidKeysGAS(p) {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    if (p.publicKey && p.privateKey) {
+      props.setProperty('VAPID_PUBLIC_KEY', String(p.publicKey));
+      props.setProperty('VAPID_PRIVATE_KEY', String(p.privateKey));
+    }
+    return { status: 'success' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function savePushSubscriptionInSheet(p) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.pushSheet;
+    var data = sheet.getDataRange().getValues();
+    var deviceKey = (p.deviceKey || '').toString().trim();
+    var username = (p.username || '').toString().trim();
+    var teacherName = (p.teacherName || '').toString().trim();
+    var role = (p.role || '').toString().trim();
+    var classTeacher = (p.classTeacher || '').toString().trim();
+    var endpoint = (p.endpoint || '').toString().trim();
+    var subJson = (p.subscriptionJson || '').toString();
+    var userAgent = (p.userAgent || '').toString().slice(0, 200);
+    var updatedAt = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm') + ' IST';
+
+    if (!endpoint || !subJson) {
+      return { status: 'error', message: 'Missing push subscription endpoint.' };
+    }
+
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      var rowDev = String(r[0] || '').trim();
+      var rowEndpoint = String(r[5] || '').trim();
+      if ((endpoint && rowEndpoint === endpoint) || (deviceKey && rowDev === deviceKey)) {
+        sheet.getRange(i + 1, 1, 1, 9).setValues([[deviceKey || rowDev, username, teacherName, role, classTeacher, endpoint, subJson, userAgent, updatedAt]]);
+        sheet.getRange(i + 1, 2).setNumberFormat('@');
+        return { status: 'success', updated: true };
+      }
+    }
+
+    sheet.appendRow([deviceKey || ('DEV-' + new Date().getTime()), username, teacherName, role, classTeacher, endpoint, subJson, userAgent, updatedAt]);
+    var lastR = sheet.getLastRow();
+    sheet.getRange(lastR, 2).setNumberFormat('@');
+    return { status: 'success', created: true };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function removePushSubscriptionInSheet(p) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.pushSheet;
+    var data = sheet.getDataRange().getValues();
+    var endpoint = (p.endpoint || '').toString().trim();
+    var deviceKey = (p.deviceKey || '').toString().trim();
+    for (var i = data.length - 1; i >= 1; i--) {
+      var rowDev = String(data[i][0] || '').trim();
+      var rowEndpoint = String(data[i][5] || '').trim();
+      if ((endpoint && rowEndpoint === endpoint) || (deviceKey && rowDev === deviceKey)) {
+        sheet.deleteRow(i + 1);
+      }
+    }
+    return { status: 'success' };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
