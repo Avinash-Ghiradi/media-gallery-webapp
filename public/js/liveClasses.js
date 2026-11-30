@@ -7,6 +7,7 @@ let lcCurrentIndex = 0;
 let lcActiveView = 'live';
 let lcClockTimer = null;
 let lcAutoSlideTimer = null;
+let lcAutoRefreshTimer = null;
 let lcAutoFullscreenTimer = null;
 let lcHoverPaused = false;
 let lcRandomPhotos = [];
@@ -67,6 +68,13 @@ async function initializeLiveClassesTab() {
   }
   await loadLiveClasses();
   startLiveClassesAutoSlide();
+  if (lcAutoRefreshTimer) clearInterval(lcAutoRefreshTimer);
+  lcAutoRefreshTimer = setInterval(() => {
+    const tab = document.getElementById('liveClassesTab');
+    if (tab && tab.classList.contains('active') && lcActiveView === 'live') {
+      loadLiveClasses(true);
+    }
+  }, 60000);
   const lcTab = document.getElementById('liveClassesTab');
   if (lcTab && !lcTab.dataset.autoFsBound) {
     lcTab.dataset.autoFsBound = '1';
@@ -224,10 +232,10 @@ function openMarkAttendanceForClass(className) {
   }, 150);
 }
 
-async function loadLiveClasses() {
+async function loadLiveClasses(silent = false) {
   const day = (document.getElementById('lcDaySelect') || {}).value || '';
   const card = document.getElementById('lcCarouselCard');
-  if (card) {
+  if (card && !silent) {
     card.innerHTML = '<div class="loading-recent"><div class="spinner"></div><p>Loading live timetable...</p></div>';
   }
 
@@ -236,13 +244,16 @@ async function loadLiveClasses() {
     const url = `${baseUrl}${day ? `?day=${encodeURIComponent(day)}` : ''}`;
     const res = await apiCall(url);
     if (!res || res.status !== 'success') {
-      if (card) {
+      if (card && !silent) {
         card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">${escapeLcHtml((res && res.message) || 'Failed to load live timetable.')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
       }
       return;
     }
 
     lcData = res;
+    if (res.attendanceTotals) {
+      applyLiveViewKpiTotals(res.attendanceTotals);
+    }
     const subBtn = document.getElementById('lcBtnSubstitution');
     if (subBtn) {
       subBtn.style.display = res.isAdmin ? '' : 'none';
@@ -457,6 +468,53 @@ function getCurrentIstMinutes() {
   }
 }
 
+function evaluateClassScheduleLive(cls) {
+  let state = cls.dayState || (lcData && lcData.dayState);
+  let slot = cls.currentSlot || (lcData && lcData.currentSlot);
+  let currentPeriod = cls.currentPeriod || null;
+  let nextPeriod = cls.nextPeriod || null;
+
+  const daySelect = (document.getElementById('lcDaySelect') || {}).value || '';
+  const sched = cls.bellSchedule || [];
+  const periods = cls.periods || [];
+  if (!daySelect && state !== 'holiday' && sched.length > 0) {
+    const nowMin = getCurrentIstMinutes();
+    const firstStart = parseIstTimeMinutes(sched[0].start);
+    const lastEnd = parseIstTimeMinutes(sched[sched.length - 1].end);
+    if (firstStart !== null && nowMin < firstStart) {
+      state = 'before';
+      slot = null;
+      currentPeriod = null;
+      nextPeriod = periods[0] || null;
+    } else if (lastEnd !== null && nowMin >= lastEnd) {
+      state = 'ended';
+      slot = null;
+      currentPeriod = null;
+      nextPeriod = null;
+    } else {
+      const liveSlot = sched.find(s => {
+        const st = parseIstTimeMinutes(s.start);
+        const en = parseIstTimeMinutes(s.end);
+        return st !== null && en !== null && nowMin >= st && nowMin < en;
+      }) || null;
+      if (liveSlot) {
+        slot = liveSlot;
+        state = liveSlot.type === 'break' ? 'break' : 'live';
+        if (state === 'live' && liveSlot.type === 'period') {
+          currentPeriod = periods.find(p => Number(p.period) === Number(liveSlot.period)) || null;
+          nextPeriod = periods.find(p => Number(p.period) === Number(liveSlot.period) + 1) || null;
+        } else if (state === 'break') {
+          currentPeriod = null;
+          const slotEndMin = parseIstTimeMinutes(liveSlot.end);
+          const nextBell = sched.find(s => s.type === 'period' && parseIstTimeMinutes(s.start) >= slotEndMin);
+          nextPeriod = nextBell ? (periods.find(p => Number(p.period) === Number(nextBell.period)) || null) : null;
+        }
+      }
+    }
+  }
+  return { state, slot, currentPeriod, nextPeriod };
+}
+
 function renderLiveClassesCarousel() {
   if (!lcData) return;
   const list = lcData.classesTimetable || [];
@@ -465,8 +523,11 @@ function renderLiveClassesCarousel() {
   if (!card || list.length === 0) return;
 
   const cls = list[lcCurrentIndex] || list[0];
-  const state = cls.dayState || lcData.dayState;
-  const slot = cls.currentSlot || lcData.currentSlot;
+  const liveEval = evaluateClassScheduleLive(cls);
+  const state = liveEval.state;
+  const slot = liveEval.slot;
+  const liveCurrentPeriod = liveEval.currentPeriod;
+  const liveNextPeriod = liveEval.nextPeriod;
 
   let badgeClass = 'lc-badge-neutral';
   let badgeIcon = 'fa-clock';
@@ -489,7 +550,7 @@ function renderLiveClassesCarousel() {
     badgeClass = 'lc-badge-amber';
     badgeIcon = 'fa-coffee';
     badgeText = slot.label || 'Break Time';
-  } else if (cls.currentPeriod) {
+  } else if (liveCurrentPeriod) {
     badgeClass = 'lc-badge-live';
     badgeIcon = 'fa-broadcast-tower';
     badgeText = (slot && slot.label) ? `${slot.label} • LIVE` : 'LIVE NOW';
@@ -497,7 +558,7 @@ function renderLiveClassesCarousel() {
 
   // Live period progress bar
   let progressHtml = '';
-  if (slot && slot.start && slot.end && (state === 'break' || cls.currentPeriod)) {
+  if (slot && slot.start && slot.end && (state === 'break' || liveCurrentPeriod)) {
     const startMin = parseIstTimeMinutes(slot.start);
     const endMin = parseIstTimeMinutes(slot.end);
     const nowMin = getCurrentIstMinutes();
@@ -519,12 +580,12 @@ function renderLiveClassesCarousel() {
   }
 
   let heroLeftHtml = '';
-  if (cls.currentPeriod) {
+  if (liveCurrentPeriod) {
     heroLeftHtml = `
       <div class="lc-hero-panel lc-hero-current">
         <div class="lc-panel-kicker"><i class="fas fa-book-open"></i> Current Session</div>
-        <div class="lc-hero-subject">${escapeLcHtml(cls.currentPeriod.subject)}</div>
-        ${cls.currentPeriod.teacher ? `<div class="lc-hero-teacher"><span class="lc-teacher-chip"><i class="fas fa-chalkboard-teacher"></i> ${escapeLcHtml(cls.currentPeriod.teacher)}</span></div>` : ''}
+        <div class="lc-hero-subject">${escapeLcHtml(liveCurrentPeriod.subject)}</div>
+        ${liveCurrentPeriod.teacher ? `<div class="lc-hero-teacher"><span class="lc-teacher-chip"><i class="fas fa-chalkboard-teacher"></i> ${escapeLcHtml(liveCurrentPeriod.teacher)}</span></div>` : ''}
         ${progressHtml}
       </div>
     `;
@@ -548,11 +609,11 @@ function renderLiveClassesCarousel() {
     `;
   }
 
-  const nextHtml = cls.nextPeriod
+  const nextHtml = liveNextPeriod
     ? `<div class="lc-side-card lc-side-next">
          <div class="lc-panel-kicker"><i class="fas fa-forward"></i> Up Next</div>
-         <div class="lc-side-title">${escapeLcHtml(cls.nextPeriod.subject)}</div>
-         ${cls.nextPeriod.teacher ? `<div class="lc-side-sub"><i class="fas fa-user-tie"></i> ${escapeLcHtml(cls.nextPeriod.teacher)}</div>` : ''}
+         <div class="lc-side-title">${escapeLcHtml(liveNextPeriod.subject)}</div>
+         ${liveNextPeriod.teacher ? `<div class="lc-side-sub"><i class="fas fa-user-tie"></i> ${escapeLcHtml(liveNextPeriod.teacher)}</div>` : ''}
        </div>`
     : `<div class="lc-side-card lc-side-next lc-side-muted">
          <div class="lc-panel-kicker"><i class="fas fa-flag-checkered"></i> Up Next</div>
