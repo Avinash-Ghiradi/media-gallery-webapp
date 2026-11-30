@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=127">
+  <link rel="stylesheet" href="/css/styles.css?v=128">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1621,7 +1621,7 @@
           <div id="exViewPapers" style="display: none;">
             <div class="card">
               <div class="card-title"><i class="fas fa-file-pdf" style="color:#dc2626;"></i> Question Papers (Upload PDF &amp; Print)</div>
-              <div class="form-row" style="margin-bottom:12px;">
+              <div class="form-row" style="margin-bottom:12px;align-items:center;">
                 <div class="form-col">
                   <select id="exPaperFilterExam" onchange="renderExamQuestionPapers()">
                     <option value="">All Exams</option>
@@ -1631,6 +1631,11 @@
                   <select id="exPaperFilterClass" onchange="renderExamQuestionPapers()">
                     <option value="">All Classes</option>
                   </select>
+                </div>
+                <div style="flex:0 0 auto;">
+                  <button type="button" id="exTogglePrintedBtn" class="ex-toggle-printed-btn" onclick="toggleShowPrintedPapers()">
+                    <i class="fas fa-eye"></i> Show Printed (0)
+                  </button>
                 </div>
               </div>
               <input type="file" id="exPaperFileInput" accept=".pdf,application/pdf" style="display:none;" onchange="handleExamPaperFileSelected(event)">
