@@ -1995,6 +1995,7 @@ function normalizeExamClass(cls) {
   return String(cls || '')
     .replace(/\s+/g, ' ')
     .trim()
+    .replace(/\bstd\b/gi, 'Standard')
     .replace(/\s+[A-Z]$/i, '')
     .trim();
 }
@@ -2109,11 +2110,16 @@ async function getExaminationData(sessionUser) {
       visibleClasses = normalizedCtClasses;
     }
 
+    const normSubjAlias = (s) => {
+      const v = String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+      return (v === 'maths' || v === 'math') ? 'mathematics' : v;
+    };
     const teachesSubjectInClass = (cls, sub) => {
       const normCls = normalizeExamClass(cls);
+      const targetSub = normSubjAlias(sub);
       const clsKey = Object.keys(myAssign.subjectsByClass || {}).find(k => normalizeExamClass(k).toLowerCase() === normCls.toLowerCase());
       if (clsKey) {
-        return (myAssign.subjectsByClass[clsKey] || []).some(s => s.toLowerCase() === String(sub || '').toLowerCase());
+        return (myAssign.subjectsByClass[clsKey] || []).some(s => normSubjAlias(s) === targetSub);
       }
       return false;
     };
