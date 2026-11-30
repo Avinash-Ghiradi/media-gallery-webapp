@@ -4365,3 +4365,34 @@ select:disabled {
 .qpg-saved-chip:hover {
   background: #e0f2fe;
 }
+
+.qpg-workspace-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .qpg-workspace-grid {
+    grid-template-columns: 1.05fr 0.95fr;
+  }
+  .qpg-preview-sticky {
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 28px);
+    overflow-y: auto;
+  }
+}
+
+.qpg-live-preview-wrap {
+  background: #e2e8f0;
+  padding: 8px;
+  border-radius: 8px;
+  overflow-x: auto;
+}
+
+.qpg-live-preview-wrap .page-frame {
+  min-height: auto;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
+}
