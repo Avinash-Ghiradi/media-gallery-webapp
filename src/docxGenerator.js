@@ -75,59 +75,35 @@ function makeImageParagraph(imgObj, indentLeft = 240) {
 }
 
 const thinBorder = { style: BorderStyle.SINGLE, size: 6, color: '0F172A' };
+const doublePageBorder = { style: BorderStyle.DOUBLE, size: 12, space: 12, color: '0F172A' };
 const dottedBorder = { style: BorderStyle.DOTTED, size: 4, color: '94A3B8' };
 const noBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
+
+function getPngDimensions(buf) {
+  if (buf && buf.length >= 24 && buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47) {
+    return { w: buf.readUInt32BE(16), h: buf.readUInt32BE(20) };
+  }
+  return { w: 420, h: 90 };
+}
 
 async function buildQuestionPaperDocxBuffer(paper = {}) {
   const children = [];
   const logoBuf = getPhotoLogoBuffer();
 
-  // 1. School Header Table
-  const headerCells = [];
+  // 1. Centered Free-Size Photo Logo Header (no extra school name text)
   if (logoBuf) {
-    headerCells.push(
-      new TableCell({
-        width: { size: 14, type: WidthType.PERCENTAGE },
-        verticalAlign: VerticalAlign.CENTER,
-        borders: { top: thinBorder, bottom: thinBorder, left: thinBorder, right: noBorder },
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [new ImageRun({ data: logoBuf, transformation: { width: 62, height: 62 }, type: 'png' })]
-          })
-        ]
+    const dims = getPngDimensions(logoBuf);
+    const scale = Math.min(480 / (dims.w || 480), 95 / (dims.h || 95), 1);
+    const logoW = Math.max(60, Math.round((dims.w || 420) * scale));
+    const logoH = Math.max(40, Math.round((dims.h || 90) * scale));
+    children.push(
+      new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 20, after: 80 },
+        children: [new ImageRun({ data: logoBuf, transformation: { width: logoW, height: logoH }, type: 'png' })]
       })
     );
   }
-  headerCells.push(
-    new TableCell({
-      width: { size: logoBuf ? 86 : 100, type: WidthType.PERCENTAGE },
-      verticalAlign: VerticalAlign.CENTER,
-      borders: { top: thinBorder, bottom: thinBorder, left: logoBuf ? noBorder : thinBorder, right: thinBorder },
-      children: [
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: 'Success Eduventures', italics: true, bold: true, size: 18, color: '334155' })]
-        }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          children: [new TextRun({ text: 'SUCCESS SCHOOL, INDI', bold: true, size: 34, color: '0F172A' })]
-        }),
-        new Paragraph({
-          alignment: AlignmentType.CENTER,
-          spacing: { after: 40 },
-          children: [new TextRun({ text: 'Pin Code - 586 209, Dist||Vijayapur, Karnataka', bold: true, size: 19, color: '1E293B' })]
-        })
-      ]
-    })
-  );
-
-  children.push(
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      rows: [new TableRow({ children: headerCells })]
-    })
-  );
 
   // 2. Exam & Student Details Table
   const wMarks = paper.writtenMarks ? Number(paper.writtenMarks) : '';
@@ -272,17 +248,18 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
             children: [
               new TableCell({
                 width: { size: 78, type: WidthType.PERCENTAGE },
-                shading: { fill: 'F1F5F9' },
+                shading: { fill: 'E2E8F0' },
                 borders: { top: thinBorder, bottom: thinBorder, left: thinBorder, right: noBorder },
                 children: [
                   new Paragraph({
-                    spacing: { before: 40, after: 40 },
+                    spacing: { before: 50, after: 50 },
                     children: [
-                      new TextRun({ text: `${roman[sIdx] || (sIdx + 1)}.  `, bold: true, size: 22 }),
+                      new TextRun({ text: `${roman[sIdx] || (sIdx + 1)}.  `, bold: true, size: 23, color: '0F172A' }),
                       new TextRun({
                         text: String(sec.heading || sec.questionType || ''),
                         bold: true,
-                        size: 22,
+                        size: 23,
+                        color: '0F172A',
                         underline: { type: UnderlineType.SINGLE }
                       })
                     ]
@@ -291,13 +268,13 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
               }),
               new TableCell({
                 width: { size: 22, type: WidthType.PERCENTAGE },
-                shading: { fill: 'F1F5F9' },
+                shading: { fill: 'E2E8F0' },
                 borders: { top: thinBorder, bottom: thinBorder, left: noBorder, right: thinBorder },
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.RIGHT,
-                    spacing: { before: 40, after: 40 },
-                    children: [new TextRun({ text: formula, bold: true, size: 21 })]
+                    spacing: { before: 50, after: 50 },
+                    children: [new TextRun({ text: formula, bold: true, size: 22, color: '0F172A' })]
                   })
                 ]
               })
@@ -330,7 +307,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           spacing: { before: 80, after: 40 },
           children: [
             new TextRun({ text: `${qIdx + 1}. `, bold: true, size: 21 }),
-            new TextRun({ text: `${q.text || ''}${suffix}`, size: 21 })
+            new TextRun({ text: `${q.text || ''}${suffix}`, bold: true, size: 21 })
           ]
         })
       );
@@ -438,7 +415,13 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         properties: {
           page: {
             size: { width: 11906, height: 16838 },
-            margin: { top: 640, right: 640, bottom: 640, left: 640 }
+            margin: { top: 640, right: 640, bottom: 640, left: 640 },
+            borders: {
+              pageBorderTop: doublePageBorder,
+              pageBorderBottom: doublePageBorder,
+              pageBorderLeft: doublePageBorder,
+              pageBorderRight: doublePageBorder
+            }
           }
         },
         children
