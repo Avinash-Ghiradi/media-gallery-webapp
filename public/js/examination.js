@@ -1046,12 +1046,12 @@ function renderExamQuestionPapers() {
                         </div>
                         ${locked
                           ? '<span style="font-size:0.74rem;color:#64748b;font-weight:600;"><i class="fas fa-lock"></i> Locked</span>'
-                          : `<button type="button" class="ex-replace-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
+                          : `<button type="button" class="ex-replace-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}', this)">
                               <i class="fas fa-sync-alt"></i> Replace
                             </button>`}
                       ` : (locked
                         ? '<span style="font-size:0.74rem;color:#64748b;font-weight:600;"><i class="fas fa-lock"></i> Exam Passed (Locked)</span>'
-                        : `<button type="button" class="ex-upload-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}')">
+                        : `<button type="button" class="ex-upload-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}', this)">
                             <i class="fas fa-upload"></i> Upload PDF
                           </button>`)}
                     </td>
@@ -1078,8 +1078,38 @@ function renderExamQuestionPapers() {
   el.innerHTML = html;
 }
 
-function triggerExamPaperUpload(examName, className, subject, examDate) {
+let exPendingPaperBtn = null;
+
+function showExPaperUploadToast(title, subtitle) {
+  let toast = document.getElementById('exPaperUploadToast');
+  if (!toast) {
+    toast = document.createElement('div');
+    toast.id = 'exPaperUploadToast';
+    toast.className = 'ex-upload-toast';
+    document.body.appendChild(toast);
+  }
+  toast.innerHTML = `
+    <div class="ex-upload-toast-row">
+      <div class="ex-upload-toast-icon"><i class="fas fa-file-pdf"></i></div>
+      <div class="ex-upload-toast-body">
+        <div class="ex-upload-toast-title">${escapeExHtml(title)}</div>
+        <div class="ex-upload-toast-sub">${escapeExHtml(subtitle)}</div>
+      </div>
+      <i class="fas fa-spinner fa-spin" style="color:#b91c1c;font-size:1.05rem;"></i>
+    </div>
+    <div class="ex-upload-toast-track"><div class="ex-upload-toast-bar"></div></div>
+  `;
+  toast.style.display = 'block';
+}
+
+function hideExPaperUploadToast() {
+  const toast = document.getElementById('exPaperUploadToast');
+  if (toast) toast.style.display = 'none';
+}
+
+function triggerExamPaperUpload(examName, className, subject, examDate, btnEl) {
   exPendingPaperTarget = { examName, className, subject, examDate };
+  exPendingPaperBtn = btnEl || null;
   const input = document.getElementById('exPaperFileInput');
   if (input) {
     input.value = '';
@@ -1094,6 +1124,18 @@ function handleExamPaperFileSelected(event) {
     showStatus('Please select a PDF file (.pdf).', 'error');
     return;
   }
+
+  const targetBtn = exPendingPaperBtn;
+  const origBtnHtml = targetBtn ? targetBtn.innerHTML : '';
+  if (targetBtn) {
+    targetBtn.disabled = true;
+    targetBtn.classList.add('is-uploading');
+    targetBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading...';
+  }
+  showExPaperUploadToast(
+    `Uploading ${exPendingPaperTarget.className} • ${exPendingPaperTarget.subject}`,
+    file.name
+  );
 
   const reader = new FileReader();
   reader.onload = async () => {
@@ -1110,12 +1152,33 @@ function handleExamPaperFileSelected(event) {
         renderExamQuestionPapers();
       } else {
         showStatus((res && res.message) || 'Failed to upload question paper.', 'error');
+        if (targetBtn && document.body.contains(targetBtn)) {
+          targetBtn.disabled = false;
+          targetBtn.classList.remove('is-uploading');
+          targetBtn.innerHTML = origBtnHtml;
+        }
       }
     } catch (err) {
       showStatus('Error uploading question paper PDF.', 'error');
+      if (targetBtn && document.body.contains(targetBtn)) {
+        targetBtn.disabled = false;
+        targetBtn.classList.remove('is-uploading');
+        targetBtn.innerHTML = origBtnHtml;
+      }
     } finally {
+      hideExPaperUploadToast();
       exPendingPaperTarget = null;
+      exPendingPaperBtn = null;
     }
+  };
+  reader.onerror = () => {
+    hideExPaperUploadToast();
+    if (targetBtn && document.body.contains(targetBtn)) {
+      targetBtn.disabled = false;
+      targetBtn.classList.remove('is-uploading');
+      targetBtn.innerHTML = origBtnHtml;
+    }
+    showStatus('Could not read selected PDF file.', 'error');
   };
   reader.readAsDataURL(file);
 }
