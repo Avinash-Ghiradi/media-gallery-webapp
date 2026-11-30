@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=133">
+  <link rel="stylesheet" href="/css/styles.css?v=134">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1505,9 +1505,31 @@
                 <div></div>
               </div>
               <div id="exQuestionRows" style="border: 1px solid #e2e8f0; border-top: none; border-radius: 0 0 8px 8px; padding: 8px; background: #fff;"></div>
-              <button type="button" class="btn-secondary" style="margin-top: 10px; width: 100%; border-color: #ddd6fe; background: #f5f3ff; color: #5b21b6; font-weight: 700;" onclick="addExamQuestionRow()">
-                <i class="fas fa-plus-circle"></i> Add Question Type
-              </button>
+              <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
+                <button type="button" class="btn-secondary" style="flex:1;min-width:160px;border-color:#ddd6fe;background:#f5f3ff;color:#5b21b6;font-weight:700;" onclick="addExamQuestionRow()">
+                  <i class="fas fa-plus-circle"></i> Add Question Type
+                </button>
+                <button type="button" class="btn-secondary" style="flex:1;min-width:160px;border-color:#bae6fd;background:#f0f9ff;color:#0369a1;font-weight:700;" onclick="openCustomQuestionBox(null)">
+                  <i class="fas fa-magic"></i> Add Custom Question
+                </button>
+              </div>
+              <div id="exCustomQuestionBox" style="display:none;margin-top:10px;padding:10px;border:1px solid #bae6fd;border-radius:8px;background:#f0f9ff;">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:8px;flex-wrap:wrap;">
+                  <span style="font-size:0.78rem;font-weight:700;color:#0c4a6e;">
+                    <i class="fas fa-plus-square"></i> New Custom Question for <span id="exCustomQSubjectBadge">All Subjects</span>
+                  </span>
+                  <span style="font-size:0.72rem;color:#0369a1;">Saved for future exams of this subject</span>
+                </div>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <input type="text" id="exCustomQInput" placeholder="e.g. Match the Rhyming Words" style="flex:1;min-width:180px;padding:7px 10px;border:1px solid #7dd3fc;border-radius:6px;font-size:0.82rem;background:#fff;" onkeydown="if(event.key==='Enter'){event.preventDefault();saveCustomQuestionType();}">
+                  <button type="button" id="exCustomQSaveBtn" class="btn-secondary lc-inline-btn" onclick="saveCustomQuestionType()" style="padding:7px 14px;background:#0284c7;color:#fff;border-color:#0284c7;font-weight:700;font-size:0.78rem;">
+                    Save &amp; Use
+                  </button>
+                  <button type="button" class="btn-secondary lc-inline-btn" onclick="closeCustomQuestionBox()" style="padding:7px 10px;font-size:0.78rem;">
+                    Cancel
+                  </button>
+                </div>
+              </div>
               <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:0.84rem;font-weight:700;color:#334155;">
                 <span>Total Questions: <span id="exStructTotalQs">0</span></span>
                 <span>Total Marks: <span id="exStructTotalMarks">0</span></span>
