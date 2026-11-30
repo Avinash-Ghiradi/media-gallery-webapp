@@ -1124,10 +1124,9 @@ function renderExamQuestionPapers() {
                     </td>
                     <td>
                       ${uploaded ? `
-                        <select class="ex-print-type-select ${uploaded.printType === 'Both Sides' ? 'is-both' : 'is-single'}" onchange="updateExamPaperPrintType('${escapeExHtml(uploaded.id)}','${escapeExHtml(uploaded.examName)}','${escapeExHtml(uploaded.className)}','${escapeExHtml(uploaded.subject)}', this)">
-                          <option value="Single Side" ${(uploaded.printType || 'Single Side') === 'Single Side' ? 'selected' : ''}>Single Side</option>
-                          <option value="Both Sides" ${uploaded.printType === 'Both Sides' ? 'selected' : ''}>Both Sides</option>
-                        </select>
+                        <button type="button" class="ex-print-type-btn ${uploaded.printType === 'Both Sides' ? 'is-both' : 'is-single'}" data-print-type="${uploaded.printType === 'Both Sides' ? 'Both Sides' : 'Single Side'}" onclick="flipExamPaperPrintType('${escapeExHtml(uploaded.id)}','${escapeExHtml(uploaded.examName)}','${escapeExHtml(uploaded.className)}','${escapeExHtml(uploaded.subject)}', this)" title="Click to flip Single Side / Both Sides">
+                          <i class="fas ${uploaded.printType === 'Both Sides' ? 'fa-copy' : 'fa-file'}"></i> ${uploaded.printType === 'Both Sides' ? 'Both Sides' : 'Single Side'}
+                        </button>
                       ` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`}
                     </td>
                     <td style="text-align:right;">
@@ -1258,13 +1257,20 @@ function handleExamPaperFileSelected(event) {
   reader.readAsDataURL(file);
 }
 
-async function updateExamPaperPrintType(id, examName, className, subject, selectOrVal) {
-  const selectEl = (selectOrVal && typeof selectOrVal === 'object') ? selectOrVal : null;
-  const printType = selectEl ? selectEl.value : String(selectOrVal || 'Single Side');
-  if (selectEl) {
-    selectEl.classList.toggle('is-both', printType === 'Both Sides');
-    selectEl.classList.toggle('is-single', printType !== 'Both Sides');
-  }
+function applyPrintTypeBtnState(btnEl, printType) {
+  if (!btnEl) return;
+  const isBoth = printType === 'Both Sides';
+  btnEl.dataset.printType = isBoth ? 'Both Sides' : 'Single Side';
+  btnEl.classList.toggle('is-both', isBoth);
+  btnEl.classList.toggle('is-single', !isBoth);
+  btnEl.innerHTML = `<i class="fas ${isBoth ? 'fa-copy' : 'fa-file'}"></i> ${isBoth ? 'Both Sides' : 'Single Side'}`;
+}
+
+async function flipExamPaperPrintType(id, examName, className, subject, btnEl) {
+  const prevType = (btnEl && btnEl.dataset.printType === 'Both Sides') ? 'Both Sides' : 'Single Side';
+  const printType = prevType === 'Both Sides' ? 'Single Side' : 'Both Sides';
+  applyPrintTypeBtnState(btnEl, printType);
+  if (btnEl) btnEl.disabled = true;
   try {
     const res = await apiCall('/api/examination/question-paper/print-type', 'POST', { id, examName, className, subject, printType });
     if (res && res.status === 'success') {
@@ -1275,12 +1281,16 @@ async function updateExamPaperPrintType(id, examName, className, subject, select
         );
         if (match) match.printType = printType;
       }
-      showStatus(`Print type set to ${printType} for ${className} ${subject}.`, 'success');
+      showStatus(`Print type flipped to ${printType} for ${className} ${subject}.`, 'success');
     } else {
+      applyPrintTypeBtnState(btnEl, prevType);
       showStatus((res && res.message) || 'Could not save print type.', 'error');
     }
   } catch (err) {
+    applyPrintTypeBtnState(btnEl, prevType);
     showStatus('Error saving print type.', 'error');
+  } finally {
+    if (btnEl) btnEl.disabled = false;
   }
 }
 
