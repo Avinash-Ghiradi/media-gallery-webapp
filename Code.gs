@@ -2242,10 +2242,26 @@ function getHomeworkBundle() {
       }
     }
     if (examTtSheet) {
-      var exData = examTtSheet.getDataRange().getValues();
+      var exRange = examTtSheet.getDataRange();
+      var exData = exRange.getValues();
+      var exDisp = exRange.getDisplayValues();
       var exHeaders = exData[0] || [];
+      var parseExamDispDate = function(rawVal, dispVal) {
+        var ds = String(dispVal || '').trim().replace(/^'/, '');
+        var dmy = ds.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+        if (dmy) {
+          var dd = ('0' + dmy[1]).slice(-2);
+          var mm = ('0' + dmy[2]).slice(-2);
+          var yyyy = dmy[3];
+          if (Number(mm) >= 1 && Number(mm) <= 12 && Number(dd) >= 1 && Number(dd) <= 31) {
+            return yyyy + '-' + mm + '-' + dd;
+          }
+        }
+        return formatHwDateValue(rawVal);
+      };
       for (var exRowIdx = 1; exRowIdx < exData.length; exRowIdx++) {
         var exr = exData[exRowIdx];
+        var exd = exDisp[exRowIdx] || [];
         var exCls = exr[0] ? exr[0].toString().replace(/\s+/g, ' ').trim() : '';
         var exName = exr[1] ? exr[1].toString().replace(/\s+/g, ' ').trim() : '';
         if (!exCls && !exName) continue;
@@ -2257,7 +2273,7 @@ function getHomeworkBundle() {
           if (!subName || /^\d+(\.\d+)?$/.test(subName)) continue;
           slots.push({
             subject: subName,
-            date: formatHwDateValue(exr[c + 1]),
+            date: parseExamDispDate(exr[c + 1], exd[c + 1]),
             day: exr[c + 2] ? exr[c + 2].toString().trim() : '',
             timings: exr[c + 3] ? exr[c + 3].toString().trim() : ''
           });
