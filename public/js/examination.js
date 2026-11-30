@@ -1041,6 +1041,7 @@ function renderExamQuestionPapers() {
                 <th>Class</th>
                 <th>Subject / Exam</th>
                 <th>Question Paper</th>
+                <th>Print Type</th>
                 <th style="text-align:right;">Print</th>
               </tr>
             </thead>
@@ -1073,6 +1074,14 @@ function renderExamQuestionPapers() {
                         : `<button type="button" class="ex-upload-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}', this)">
                             <i class="fas fa-upload"></i> Upload PDF
                           </button>`)}
+                    </td>
+                    <td>
+                      ${uploaded ? `
+                        <select class="ex-print-type-select" onchange="updateExamPaperPrintType('${escapeExHtml(uploaded.id)}','${escapeExHtml(uploaded.examName)}','${escapeExHtml(uploaded.className)}','${escapeExHtml(uploaded.subject)}', this.value)">
+                          <option value="Single Side" ${(uploaded.printType || 'Single Side') === 'Single Side' ? 'selected' : ''}>Single Side</option>
+                          <option value="Both Sides" ${uploaded.printType === 'Both Sides' ? 'selected' : ''}>Both Sides</option>
+                        </select>
+                      ` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`}
                     </td>
                     <td style="text-align:right;">
                       ${uploaded ? `
@@ -1200,6 +1209,26 @@ function handleExamPaperFileSelected(event) {
     showStatus('Could not read selected PDF file.', 'error');
   };
   reader.readAsDataURL(file);
+}
+
+async function updateExamPaperPrintType(id, examName, className, subject, printType) {
+  try {
+    const res = await apiCall('/api/examination/question-paper/print-type', 'POST', { id, examName, className, subject, printType });
+    if (res && res.status === 'success') {
+      if (exData && Array.isArray(exData.examQuestionPapers)) {
+        const match = exData.examQuestionPapers.find(p =>
+          (id && p.id === id) ||
+          (p.examName === examName && p.className === className && p.subject === subject)
+        );
+        if (match) match.printType = printType;
+      }
+      showStatus(`Print type set to ${printType} for ${className} ${subject}.`, 'success');
+    } else {
+      showStatus((res && res.message) || 'Could not save print type.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error saving print type.', 'error');
+  }
 }
 
 async function printExamQuestionPaper(id, examName, className, subject, fileUrl) {
