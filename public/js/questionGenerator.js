@@ -956,16 +956,16 @@ function printGeneratedQuestionPaper() {
       let bodyHtml = '';
       if (sec.mode === 'standard' && ansStyle === 'right-box') {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-          <div><strong>${qIdx + 1}.</strong> ${qpgEscape(q.text || '')}</div>
+          <div style="font-weight:700;">${qIdx + 1}. ${qpgEscape(q.text || '')}</div>
           <div style="width:36px;height:20px;border:1px solid #000;flex-shrink:0;"></div>
         </div>`;
       } else if (sec.mode === 'standard' && ansStyle === 'inline-blank') {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-          <div><strong>${qIdx + 1}.</strong> ${qpgEscape(q.text || '')}</div>
+          <div style="font-weight:700;">${qIdx + 1}. ${qpgEscape(q.text || '')}</div>
           <div style="flex:1;max-width:48%;height:20px;border:1px solid #64748b;background:#cbd5e1;"></div>
         </div>`;
       } else {
-        bodyHtml += `<div><strong>${qIdx + 1}.</strong> ${qpgEscape(q.text || '')}</div>`;
+        bodyHtml += `<div style="font-weight:700;">${qIdx + 1}. ${qpgEscape(q.text || '')}</div>`;
       }
 
       bodyHtml += imgHtml(q.image);
@@ -1030,13 +1030,9 @@ function printGeneratedQuestionPaper() {
     <style>
       @page { size: A4; margin: 9mm; }
       body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; font-size: 12.5px; line-height: 1.45; margin: 0; }
-      .page-frame { border: 2px solid #0f172a; outline: 1px solid #cbd5e1; outline-offset: -4px; padding: 0; min-height: 274mm; display: flex; flex-direction: column; background: #fff; }
-      .school-hdr { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-bottom: 1.8px solid #0f172a; background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%); }
-      .school-hdr img { width: 64px; height: 64px; object-fit: contain; border-radius: 8px; }
-      .school-title { flex: 1; text-align: center; }
-      .school-sub { font-size: 10.5px; font-weight: 700; font-style: italic; color: #334155; letter-spacing: 0.4px; }
-      .school-name { font-size: 22px; font-weight: 900; letter-spacing: 0.8px; color: #0f172a; }
-      .school-addr { font-size: 11px; font-weight: 700; color: #1e293b; }
+      .page-frame { border: 2px solid #0f172a; outline: 1.2px solid #0f172a; outline-offset: -5px; padding: 3px; min-height: 274mm; display: flex; flex-direction: column; background: #fff; }
+      .school-hdr { display: flex; align-items: center; justify-content: center; padding: 8px 14px; border-bottom: 1.8px solid #0f172a; background: #ffffff; }
+      .school-hdr img { max-width: 100%; max-height: 95px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
       .exam-grid { width: 100%; border-collapse: collapse; font-size: 11.5px; border-bottom: 1.5px solid #0f172a; }
       .exam-grid td { padding: 3px 8px; border: 1px dotted #94a3b8; vertical-align: middle; }
       .exam-banner { background: #f1f5f9; font-weight: 800; font-size: 12.5px; text-align: center; letter-spacing: 0.3px; }
@@ -1044,7 +1040,7 @@ function printGeneratedQuestionPaper() {
       .m-box { display: inline-block; width: 24px; height: 14px; border: 1px solid #0f172a; vertical-align: middle; margin: 0 2px; background: #fff; }
       .body-area { padding: 10px 12px; flex: 1; }
       .sec-block { margin-bottom: 12px; }
-      .sec-hdr { display: flex; justify-content: space-between; font-weight: 800; font-size: 12.5px; padding: 4px 8px; background: #f1f5f9; border-left: 4px solid #0f172a; border-bottom: 1px solid #cbd5e1; margin-bottom: 6px; }
+      .sec-hdr { display: flex; justify-content: space-between; font-weight: 900; font-size: 13px; padding: 5px 10px; background: #e2e8f0; border-top: 1.4px solid #0f172a; border-bottom: 1.4px solid #0f172a; border-left: 5px solid #0f172a; margin-bottom: 6px; }
       .sec-passage { padding: 6px 10px; margin: 4px 0 8px; background: #fafafa; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px; white-space: pre-wrap; }
       .q-row { padding: 5px 8px 7px; border-bottom: 1px dotted #cbd5e1; page-break-inside: avoid; }
       .match-tbl { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 12px; }
@@ -1055,11 +1051,6 @@ function printGeneratedQuestionPaper() {
     <div class="page-frame">
       <div class="school-hdr">
         <img src="${photoLogoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
-        <div class="school-title">
-          <div class="school-sub">Success Eduventures</div>
-          <div class="school-name">SUCCESS SCHOOL, INDI</div>
-          <div class="school-addr">Pin Code - 586 209, Dist||Vijayapur, Karnataka</div>
-        </div>
       </div>
 
       <table class="exam-grid">
