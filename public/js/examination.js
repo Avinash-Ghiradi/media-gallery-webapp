@@ -474,51 +474,9 @@ function onExamSubjectChanged() {
   updateExamSummaryCard();
 }
 
-const EX_MARK_PRESETS = [
-  { value: 0.25, label: '1/4' },
-  { value: 0.5, label: '1/2' },
-  { value: 0.75, label: '3/4' },
-  { value: 1, label: '1' },
-  { value: 1.25, label: '1 1/4' },
-  { value: 1.5, label: '1 1/2' },
-  { value: 1.75, label: '1 3/4' },
-  { value: 2, label: '2' },
-  { value: 2.5, label: '2 1/2' },
-  { value: 3, label: '3' },
-  { value: 3.5, label: '3 1/2' },
-  { value: 4, label: '4' },
-  { value: 5, label: '5' },
-  { value: 6, label: '6' },
-  { value: 8, label: '8' },
-  { value: 10, label: '10' }
-];
-
 function formatExMarks(val) {
   const num = Number(val) || 0;
   return Number((Math.round(num * 100) / 100).toFixed(2));
-}
-
-function parseExMarksInput(raw) {
-  const s = String(raw || '').trim();
-  if (!s) return 0;
-  const mixed = s.match(/^(\d+)\s+(\d+)\s*\/\s*(\d+)$/);
-  if (mixed) {
-    const den = parseFloat(mixed[3]);
-    return den ? formatExMarks(parseFloat(mixed[1]) + (parseFloat(mixed[2]) / den)) : 0;
-  }
-  const frac = s.match(/^(\d+(?:\.\d+)?)\s*\/\s*(\d+(?:\.\d+)?)$/);
-  if (frac) {
-    const den = parseFloat(frac[2]);
-    return den ? formatExMarks(parseFloat(frac[1]) / den) : 0;
-  }
-  const num = parseFloat(s);
-  return isNaN(num) ? 0 : formatExMarks(Math.max(0, num));
-}
-
-function formatExMarksLabel(val) {
-  const num = formatExMarks(val);
-  const preset = EX_MARK_PRESETS.find(p => Math.abs(p.value - num) < 0.001);
-  return preset ? preset.label : String(num);
 }
 
 function renderExamQuestionRows() {
@@ -527,29 +485,34 @@ function renderExamQuestionRows() {
   const selectedSubject = (document.getElementById('exSubject') || {}).value || '';
   const baseTypes = getQuestionTypesForSubject(selectedSubject);
 
-  container.innerHTML = exQuestionStructure.map((row, idx) => {
-    const marksNum = formatExMarks(row.marksEach);
-    const rowTotal = formatExMarks((Number(row.count) || 0) * marksNum);
+  const datalistHtml = `
+    <datalist id="exMarksPresets">
+      <option value="0.25"></option>
+      <option value="0.5"></option>
+      <option value="0.75"></option>
+      <option value="1"></option>
+      <option value="1.25"></option>
+      <option value="1.5"></option>
+      <option value="1.75"></option>
+      <option value="2"></option>
+      <option value="2.5"></option>
+      <option value="3"></option>
+      <option value="4"></option>
+      <option value="5"></option>
+      <option value="10"></option>
+    </datalist>
+  `;
+
+  container.innerHTML = datalistHtml + exQuestionStructure.map((row, idx) => {
+    const rowTotal = formatExMarks((Number(row.count) || 0) * (Number(row.marksEach) || 0));
     const rowTypes = (row.type && !baseTypes.includes(row.type)) ? [row.type, ...baseTypes] : baseTypes;
-    const isPreset = EX_MARK_PRESETS.some(p => Math.abs(p.value - marksNum) < 0.001);
-    const useCustom = !!row.customMarks || (!isPreset && marksNum > 0);
     return `
-      <div style="display:grid;grid-template-columns:1.5fr 0.7fr 0.85fr 0.6fr 28px;gap:6px;align-items:center;margin-bottom:6px;">
+      <div style="display:grid;grid-template-columns:1.5fr 0.7fr 0.8fr 0.6fr 28px;gap:6px;align-items:center;margin-bottom:6px;">
         <select onchange="updateExamQuestionField(${idx}, 'type', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;">
           ${rowTypes.map(qt => `<option value="${escapeExHtml(qt)}" ${row.type === qt ? 'selected' : ''}>${escapeExHtml(qt)}</option>`).join('')}
         </select>
-        <input type="text" inputmode="numeric" pattern="[0-9]*" value="${row.count || ''}" placeholder="Qs" onfocus="this.select()" oninput="updateExamQuestionField(${idx}, 'count', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
-        ${useCustom ? `
-          <div style="display:flex;gap:3px;align-items:center;">
-            <input type="text" inputmode="decimal" value="${row.marksRaw !== undefined ? escapeExHtml(row.marksRaw) : (marksNum || '')}" placeholder="e.g. 1/2" onfocus="this.select()" oninput="updateExamQuestionField(${idx}, 'marksEach', this.value)" style="width:100%;min-width:0;padding:6px 4px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
-            <button type="button" onclick="resetMarksPresetMode(${idx})" title="Pick preset" style="width:22px!important;height:26px;padding:0;border:1px solid #cbd5e1;border-radius:5px;background:#f8fafc;color:#475569;cursor:pointer;font-size:0.68rem;">▾</button>
-          </div>
-        ` : `
-          <select onchange="handleExamMarksSelect(${idx}, this.value)" style="padding:6px 4px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;font-weight:600;background:#fff;">
-            ${EX_MARK_PRESETS.map(p => `<option value="${p.value}" ${Math.abs(p.value - marksNum) < 0.001 ? 'selected' : ''}>${p.label}</option>`).join('')}
-            <option value="__custom__">Custom...</option>
-          </select>
-        `}
+        <input type="number" min="0" step="1" inputmode="numeric" value="${row.count || ''}" placeholder="Qs" onfocus="this.select()" oninput="updateExamQuestionField(${idx}, 'count', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
+        <input type="number" min="0" step="0.25" inputmode="decimal" list="exMarksPresets" value="${row.marksEach || ''}" placeholder="Marks" onfocus="this.select()" oninput="updateExamQuestionField(${idx}, 'marksEach', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
         <div id="exRowTotal_${idx}" style="text-align:center;font-weight:700;font-size:0.82rem;color:#0f172a;">${rowTotal}</div>
         <button type="button" class="lc-inline-btn" onclick="removeExamQuestionRow(${idx})" style="width:26px!important;height:26px;border-radius:6px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer;padding:0;"><i class="fas fa-times"></i></button>
       </div>
@@ -557,35 +520,6 @@ function renderExamQuestionRows() {
   }).join('');
 
   updateExamSummaryCard();
-}
-
-function handleExamMarksSelect(idx, val) {
-  if (!exQuestionStructure[idx]) return;
-  if (val === '__custom__') {
-    exQuestionStructure[idx].customMarks = true;
-    exQuestionStructure[idx].marksRaw = String(exQuestionStructure[idx].marksEach || '');
-    renderExamQuestionRows();
-    return;
-  }
-  exQuestionStructure[idx].customMarks = false;
-  delete exQuestionStructure[idx].marksRaw;
-  exQuestionStructure[idx].marksEach = parseExMarksInput(val);
-  const rowTotalEl = document.getElementById(`exRowTotal_${idx}`);
-  if (rowTotalEl) {
-    rowTotalEl.textContent = formatExMarks((Number(exQuestionStructure[idx].count) || 0) * exQuestionStructure[idx].marksEach);
-  }
-  updateExamSummaryCard();
-}
-
-function resetMarksPresetMode(idx) {
-  if (!exQuestionStructure[idx]) return;
-  exQuestionStructure[idx].customMarks = false;
-  delete exQuestionStructure[idx].marksRaw;
-  const num = formatExMarks(exQuestionStructure[idx].marksEach);
-  if (!EX_MARK_PRESETS.some(p => Math.abs(p.value - num) < 0.001)) {
-    exQuestionStructure[idx].marksEach = 1;
-  }
-  renderExamQuestionRows();
 }
 
 function addExamQuestionRow() {
@@ -602,14 +536,6 @@ function updateExamQuestionField(idx, field, val) {
   if (!exQuestionStructure[idx]) return;
   if (field === 'type') {
     exQuestionStructure[idx].type = val;
-  } else if (field === 'marksEach') {
-    exQuestionStructure[idx].marksRaw = val;
-    exQuestionStructure[idx].marksEach = parseExMarksInput(val);
-    const row = exQuestionStructure[idx];
-    const rowTotalEl = document.getElementById(`exRowTotal_${idx}`);
-    if (rowTotalEl) {
-      rowTotalEl.textContent = formatExMarks((Number(row.count) || 0) * (Number(row.marksEach) || 0));
-    }
   } else {
     exQuestionStructure[idx][field] = parseFloat(val) || 0;
     const row = exQuestionStructure[idx];
@@ -763,7 +689,7 @@ function buildExamPatternWhatsAppText(p, pdfUrl) {
 
   (p.questionStructure || []).forEach((q, idx) => {
     const tot = formatExMarks((Number(q.count) || 0) * (Number(q.marksEach) || 0));
-    lines.push(`${idx + 1}. ${q.type}: ${q.count} × ${formatExMarksLabel(q.marksEach)} = *${tot} Marks*`);
+    lines.push(`${idx + 1}. ${q.type}: ${q.count} × ${formatExMarks(q.marksEach)} = *${tot} Marks*`);
   });
 
   if (p.syllabus) {
