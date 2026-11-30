@@ -145,6 +145,8 @@ function doPost(e) {
       res = uploadExamPaperPdfToDrive(contents);
     } else if (action === 'markExamPaperPrinted') {
       res = markExamPaperPrintedInSheet(contents);
+    } else if (action === 'updateExamPaperPrintType') {
+      res = updateExamPaperPrintTypeInSheet(contents);
     } else if (action === 'authenticateUser') {
       res = authenticateUser(contents.password);
     } else {
@@ -2054,8 +2056,8 @@ function ensureHomeworkSheetsGAS() {
     examPaperSheet = ss.insertSheet('ExamQuestionPapers');
   }
   if (examPaperSheet.getLastRow() === 0) {
-    examPaperSheet.getRange(1, 1, 1, 11).setValues([
-      ['PaperID', 'ExamName', 'Class', 'Subject', 'ExamDate', 'FileName', 'FileUrl', 'UploadedBy', 'UpdatedAt', 'PrintedBy', 'PrintedAt']
+    examPaperSheet.getRange(1, 1, 1, 12).setValues([
+      ['PaperID', 'ExamName', 'Class', 'Subject', 'ExamDate', 'FileName', 'FileUrl', 'UploadedBy', 'UpdatedAt', 'PrintedBy', 'PrintedAt', 'PrintType']
     ]);
   }
   examPaperSheet.getRange('E:E').setNumberFormat('@');
@@ -2336,7 +2338,8 @@ function getHomeworkBundle() {
         uploadedBy: qr[7] ? qr[7].toString().trim() : '',
         updatedAt: qr[8] ? qr[8].toString().trim() : '',
         printedBy: qr[9] ? qr[9].toString().trim() : '',
-        printedAt: qr[10] ? qr[10].toString().trim() : ''
+        printedAt: qr[10] ? qr[10].toString().trim() : '',
+        printType: qr[11] ? qr[11].toString().trim() : 'Single Side'
       });
     }
 
@@ -3313,6 +3316,7 @@ function uploadExamPaperPdfToDrive(payload) {
 
     var targetRow = -1;
     var finalId = '';
+    var existingPrintType = 'Single Side';
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
       if (String(r[1] || '').trim().toLowerCase() === examName.toLowerCase() &&
@@ -3320,14 +3324,16 @@ function uploadExamPaperPdfToDrive(payload) {
           String(r[3] || '').trim().toLowerCase() === subject.toLowerCase()) {
         targetRow = i + 1;
         finalId = r[0] ? r[0].toString().trim() : ('QP-' + new Date().getTime());
+        if (r[11]) existingPrintType = r[11].toString().trim();
         break;
       }
     }
     if (!finalId) finalId = 'QP-' + new Date().getTime();
+    var printType = (p.printType || existingPrintType || 'Single Side').toString().trim();
 
-    var rowValues = [finalId, examName, className, subject, examDate, file.getName(), fileUrl, uploadedBy, updatedAt, '', ''];
+    var rowValues = [finalId, examName, className, subject, examDate, file.getName(), fileUrl, uploadedBy, updatedAt, '', '', printType];
     if (targetRow > 0) {
-      sheet.getRange(targetRow, 1, 1, 11).setValues([rowValues]);
+      sheet.getRange(targetRow, 1, 1, 12).setValues([rowValues]);
     } else {
       sheet.appendRow(rowValues);
       targetRow = sheet.getLastRow();
@@ -3368,6 +3374,34 @@ function markExamPaperPrintedInSheet(payload) {
         sheet.getRange(i + 1, 10, 1, 2).setValues([[printedBy, printedAt]]);
         sheet.getRange(i + 1, 11).setNumberFormat('@');
         return { status: 'success', printedBy: printedBy, printedAt: printedAt };
+      }
+    }
+    return { status: 'error', message: 'Question paper record not found.' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function updateExamPaperPrintTypeInSheet(p) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.examPaperSheet;
+    if (sheet.getLastColumn() < 12) {
+      sheet.getRange(1, 12).setValue('PrintType');
+    }
+    var data = sheet.getDataRange().getValues();
+    var paperId = (p.id || '').toString().trim();
+    var printType = (p.printType || 'Single Side').toString().trim() || 'Single Side';
+
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if ((paperId && String(r[0] || '').trim() === paperId) ||
+          (p.examName && p.className && p.subject &&
+           String(r[1] || '').trim().toLowerCase() === String(p.examName).trim().toLowerCase() &&
+           String(r[2] || '').trim().toLowerCase() === String(p.className).trim().toLowerCase() &&
+           String(r[3] || '').trim().toLowerCase() === String(p.subject).trim().toLowerCase())) {
+        sheet.getRange(i + 1, 12).setValue(printType);
+        return { status: 'success', printType: printType };
       }
     }
     return { status: 'error', message: 'Question paper record not found.' };
