@@ -3710,15 +3710,17 @@ select:disabled {
 .ex-replace-btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 4px 10px;
-  font-size: 0.75rem;
+  gap: 3px;
+  padding: 2px 7px !important;
+  font-size: 0.68rem !important;
   font-weight: 600;
   border: 1px dashed #94a3b8;
-  border-radius: 999px;
+  border-radius: 6px;
   background: #ffffff;
-  color: #334155;
+  color: #475569;
   cursor: pointer;
+  width: auto !important;
+  line-height: 1.2;
 }
 
 .ex-replace-btn:hover {
