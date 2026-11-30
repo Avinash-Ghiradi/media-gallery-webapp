@@ -1028,24 +1028,24 @@ function printGeneratedQuestionPaper() {
 
   const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(qpgPaper.className)} - ${qpgEscape(qpgPaper.subject)}</title>
     <style>
-      @page { size: A4; margin: 9mm; }
-      body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; font-size: 12.5px; line-height: 1.45; margin: 0; }
-      .page-frame { border: 2px solid #0f172a; outline: 1.2px solid #0f172a; outline-offset: -5px; padding: 3px; min-height: 274mm; display: flex; flex-direction: column; background: #fff; }
-      .school-hdr { display: flex; align-items: center; justify-content: center; padding: 8px 14px; border-bottom: 1.8px solid #0f172a; background: #ffffff; }
+      @page { size: A4; margin: 5mm; }
+      body { font-family: 'Cambria', Georgia, 'Times New Roman', serif; color: #0f172a; font-size: 12pt; line-height: 1.38; margin: 0; }
+      .page-frame { border: 2px solid #0f172a; outline: 1.2px solid #0f172a; outline-offset: -5px; padding: 3px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
+      .school-hdr { display: flex; align-items: center; justify-content: center; padding: 6px 12px; border-bottom: 1.8px solid #0f172a; background: #ffffff; }
       .school-hdr img { max-width: 100%; max-height: 95px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
-      .exam-grid { width: 100%; border-collapse: collapse; font-size: 11.5px; border-bottom: 1.5px solid #0f172a; }
+      .exam-grid { width: 100%; border-collapse: collapse; font-size: 12pt; border-bottom: 1.5px solid #0f172a; }
       .exam-grid td { padding: 3px 8px; border: 1px dotted #94a3b8; vertical-align: middle; }
-      .exam-banner { background: #f1f5f9; font-weight: 800; font-size: 12.5px; text-align: center; letter-spacing: 0.3px; }
-      .sign-strip { display: flex; justify-content: space-between; padding: 4px 12px; font-weight: 700; font-size: 11px; border-bottom: 1.8px solid #0f172a; background: #f8fafc; }
+      .exam-banner { background: #f1f5f9; font-weight: 800; font-size: 12pt; text-align: center; letter-spacing: 0.3px; }
+      .sign-strip { display: flex; justify-content: space-between; padding: 4px 12px; font-weight: 700; font-size: 11pt; border-bottom: 1.8px solid #0f172a; background: #f8fafc; }
       .m-box { display: inline-block; width: 24px; height: 14px; border: 1px solid #0f172a; vertical-align: middle; margin: 0 2px; background: #fff; }
-      .body-area { padding: 10px 12px; flex: 1; }
-      .sec-block { margin-bottom: 12px; }
-      .sec-hdr { display: flex; justify-content: space-between; font-weight: 900; font-size: 13px; padding: 5px 10px; background: #e2e8f0; border-top: 1.4px solid #0f172a; border-bottom: 1.4px solid #0f172a; border-left: 5px solid #0f172a; margin-bottom: 6px; }
-      .sec-passage { padding: 6px 10px; margin: 4px 0 8px; background: #fafafa; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px; white-space: pre-wrap; }
-      .q-row { padding: 5px 8px 7px; border-bottom: 1px dotted #cbd5e1; page-break-inside: avoid; }
-      .match-tbl { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 12px; }
+      .body-area { padding: 8px 10px; flex: 1; }
+      .sec-block { margin-bottom: 10px; }
+      .sec-hdr { display: flex; justify-content: space-between; font-weight: 900; font-size: 12pt; padding: 4px 8px; background: #e2e8f0; border-top: 1.4px solid #0f172a; border-bottom: 1.4px solid #0f172a; border-left: 5px solid #0f172a; margin-bottom: 6px; }
+      .sec-passage { padding: 6px 10px; margin: 4px 0 8px; background: #fafafa; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12pt; white-space: pre-wrap; }
+      .q-row { padding: 4px 8px 6px; border-bottom: 1px dotted #cbd5e1; page-break-inside: avoid; font-size: 12pt; }
+      .match-tbl { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 12pt; }
       .match-tbl td { border: 1px dotted #94a3b8; padding: 4px 8px; vertical-align: top; }
-      .page-ftr { display: flex; justify-content: space-between; padding: 5px 12px; border-top: 1.5px solid #0f172a; font-size: 11px; font-weight: 700; background: #f8fafc; }
+      .page-ftr { display: flex; justify-content: space-between; padding: 4px 12px; border-top: 1.5px solid #0f172a; font-size: 11pt; font-weight: 700; background: #f8fafc; }
     </style>
   </head><body>
     <div class="page-frame">
