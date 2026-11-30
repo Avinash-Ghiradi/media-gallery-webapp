@@ -63,6 +63,12 @@ function readSignedSessionCookie(req) {
   }
 }
 
+function isSuperAdminUser(user) {
+  if (!user) return false;
+  const d = String(user.details || '').trim().toLowerCase();
+  return d === 'super admin' || d === 'superadmin' || d === 'super administrator';
+}
+
 /**
  * Check session status (restores from signed cookie if server MemoryStore restarted)
  */
@@ -80,7 +86,7 @@ function checkAuthStatus(req) {
     const now = Date.now();
     if (now - user.timestamp > config.sessionTimeoutMs) {
       if (req.session) req.session.destroy();
-      return { isAuthenticated: false, username: '', assignedClass: '', timestamp: null };
+      return { isAuthenticated: false, username: '', assignedClass: '', isSuperAdmin: false, timestamp: null };
     }
     // Update timestamp to extend session
     user.timestamp = now;
@@ -93,11 +99,12 @@ function checkAuthStatus(req) {
       assignedSubjects: user.assignedSubjects || '',
       photoUrl: user.photoUrl || '',
       details: user.details || '',
+      isSuperAdmin: isSuperAdminUser(user),
       mustChangePassword: !!user.mustChangePassword,
       timestamp: now
     };
   }
-  return { isAuthenticated: false, username: '', fullName: '', assignedClass: '', assignedClasses: '', assignedSubjects: '', photoUrl: '', details: '', mustChangePassword: false, timestamp: null };
+  return { isAuthenticated: false, username: '', fullName: '', assignedClass: '', assignedClasses: '', assignedSubjects: '', photoUrl: '', details: '', isSuperAdmin: false, mustChangePassword: false, timestamp: null };
 }
 
 /**
@@ -257,12 +264,35 @@ function requireAdmin(req, res, next) {
   next();
 }
 
+function requireSuperAdmin(req, res, next) {
+  const auth = checkAuthStatus(req);
+  if (!auth.isAuthenticated) {
+    clearSignedSessionCookie(res);
+    return res.status(401).json({
+      status: 'error',
+      message: 'Authentication required. Please login again.'
+    });
+  }
+  if (auth.assignedClass || !isSuperAdminUser(auth)) {
+    return res.status(403).json({
+      status: 'error',
+      message: 'Super Admin access required.'
+    });
+  }
+  if (req.session && req.session.user) {
+    setSignedSessionCookie(res, req.session.user);
+  }
+  next();
+}
+
 module.exports = {
   checkAuthStatus,
   authenticateUser,
   logoutUser,
   requireAuth,
   requireAdmin,
+  requireSuperAdmin,
+  isSuperAdminUser,
   setSignedSessionCookie,
   clearSignedSessionCookie
 };
