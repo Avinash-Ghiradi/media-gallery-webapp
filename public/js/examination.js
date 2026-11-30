@@ -1185,10 +1185,35 @@ function handleExamPaperFileSelected(event) {
 
 async function printExamQuestionPaper(id, examName, className, subject, fileUrl) {
   if (!fileUrl) return;
-  const win = window.open(fileUrl, '_blank', 'noopener');
-  if (win) {
-    try { win.focus(); } catch (e) {}
+  const proxyUrl = `/api/examination/question-paper/pdf?url=${encodeURIComponent(fileUrl)}`;
+  if (typeof showStatus === 'function') {
+    showStatus(`Preparing ${className} ${subject} PDF for print...`, 'info');
   }
+
+  let iframe = document.getElementById('exPrintIframe');
+  if (!iframe) {
+    iframe = document.createElement('iframe');
+    iframe.id = 'exPrintIframe';
+    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+    document.body.appendChild(iframe);
+  }
+
+  iframe.onload = () => {
+    try {
+      setTimeout(() => {
+        try {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        } catch (e1) {
+          window.open(proxyUrl, '_blank', 'noopener');
+        }
+      }, 250);
+    } catch (e) {
+      window.open(proxyUrl, '_blank', 'noopener');
+    }
+  };
+  iframe.src = proxyUrl;
+
   try {
     const res = await apiCall('/api/examination/question-paper/printed', 'POST', { id, examName, className, subject });
     if (res && res.status === 'success' && exData && Array.isArray(exData.examQuestionPapers)) {
