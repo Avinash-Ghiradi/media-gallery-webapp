@@ -3711,22 +3711,22 @@ select:disabled {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  padding: 2px 7px !important;
-  font-size: 0.68rem !important;
-  font-weight: 600;
-  border: 1px dashed #94a3b8;
-  border-radius: 6px;
-  background: #ffffff;
-  color: #475569;
+  padding: 1px 6px !important;
+  font-size: 0.64rem !important;
+  font-weight: 700;
+  border: 1px solid #fdba74;
+  border-radius: 5px;
+  background: #fff7ed;
+  color: #c2410c;
   cursor: pointer;
   width: auto !important;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .ex-replace-btn:hover {
-  border-color: #2563eb;
-  color: #1d4ed8;
-  background: #eff6ff;
+  border-color: #fb923c;
+  color: #9a3412;
+  background: #ffedd5;
 }
 
 .ex-upload-btn {
@@ -3767,14 +3767,27 @@ select:disabled {
 
 .ex-print-type-select {
   width: auto !important;
-  padding: 4px 8px !important;
-  font-size: 0.74rem !important;
-  font-weight: 600;
+  padding: 2px 6px !important;
+  font-size: 0.66rem !important;
+  font-weight: 700;
   border: 1px solid #cbd5e1;
-  border-radius: 8px;
+  border-radius: 6px;
   background: #f8fafc;
   color: #0f172a;
   cursor: pointer;
+  line-height: 1.2;
+}
+
+.ex-print-type-select.is-single {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #93c5fd;
+}
+
+.ex-print-type-select.is-both {
+  background: #f5f3ff;
+  color: #6d28d9;
+  border-color: #c4b5fd;
 }
 
 /* Mobile Live View: single-line compact buttons & clean fit */
