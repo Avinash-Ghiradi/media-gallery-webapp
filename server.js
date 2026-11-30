@@ -676,6 +676,28 @@ app.post('/api/examination/consolidated-pdf', auth.requireAuth, async (req, res)
   }
 });
 
+app.get('/api/examination/question-paper/pdf', auth.requireAuth, async (req, res) => {
+  try {
+    const rawUrl = String(req.query.url || '').trim();
+    if (!rawUrl) return res.status(400).send('PDF URL is required.');
+    const idMatch = rawUrl.match(/\/d\/([-\w]{20,})/) || rawUrl.match(/[?&]id=([-\w]{20,})/);
+    const fetchUrl = idMatch
+      ? `https://drive.google.com/uc?export=download&id=${idMatch[1]}`
+      : rawUrl;
+    const driveResp = await fetch(fetchUrl, { redirect: 'follow' });
+    if (!driveResp.ok) {
+      return res.status(502).send('Could not fetch PDF from Google Drive.');
+    }
+    const buf = Buffer.from(await driveResp.arrayBuffer());
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'inline; filename="QuestionPaper.pdf"');
+    res.setHeader('Cache-Control', 'private, max-age=60');
+    res.send(buf);
+  } catch (err) {
+    res.status(500).send('Failed to load PDF: ' + err.message);
+  }
+});
+
 app.post('/api/examination/question-paper', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.uploadExamQuestionPaper(req.session.user, req.body || {});
