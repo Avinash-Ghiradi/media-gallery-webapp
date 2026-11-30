@@ -147,6 +147,8 @@ function doPost(e) {
       res = markExamPaperPrintedInSheet(contents);
     } else if (action === 'updateExamPaperPrintType') {
       res = updateExamPaperPrintTypeInSheet(contents);
+    } else if (action === 'saveCustomQuestionType') {
+      res = saveCustomQuestionTypeInSheet(contents);
     } else if (action === 'getVapidKeys') {
       res = getVapidKeysGAS();
     } else if (action === 'saveVapidKeys') {
@@ -2082,7 +2084,17 @@ function ensureHomeworkSheetsGAS() {
   }
   pushSheet.getRange('B:B').setNumberFormat('@');
 
-  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet, pushSheet: pushSheet };
+  var customQSheet = ss.getSheetByName('CustomQuestionTypes');
+  if (!customQSheet) {
+    customQSheet = ss.insertSheet('CustomQuestionTypes');
+  }
+  if (customQSheet.getLastRow() === 0) {
+    customQSheet.getRange(1, 1, 1, 4).setValues([
+      ['Subject', 'QuestionType', 'CreatedBy', 'UpdatedAt']
+    ]);
+  }
+
+  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet, pushSheet: pushSheet, customQSheet: customQSheet };
 }
 
 function getHomeworkBundle() {
@@ -2380,6 +2392,19 @@ function getHomeworkBundle() {
       });
     }
 
+    var customQData = sheetsObj.customQSheet.getDataRange().getValues();
+    var customQuestionTypes = [];
+    for (var cq = 1; cq < customQData.length; cq++) {
+      var cqr = customQData[cq];
+      if (!cqr[1]) continue;
+      customQuestionTypes.push({
+        subject: cqr[0] ? cqr[0].toString().trim() : 'All',
+        questionType: cqr[1] ? cqr[1].toString().trim() : '',
+        createdBy: cqr[2] ? cqr[2].toString().trim() : '',
+        updatedAt: cqr[3] ? cqr[3].toString().trim() : ''
+      });
+    }
+
     return {
       status: 'success',
       source: 'google-sheet',
@@ -2395,7 +2420,8 @@ function getHomeworkBundle() {
       examTimetable: examTimetable,
       examPatterns: examPatterns,
       examQuestionPapers: examQuestionPapers,
-      pushSubscriptions: pushSubscriptions
+      pushSubscriptions: pushSubscriptions,
+      customQuestionTypes: customQuestionTypes
     };
   } catch (err) {
     return { status: 'error', message: err.message };
@@ -3526,6 +3552,35 @@ function removePushSubscriptionInSheet(p) {
       }
     }
     return { status: 'success' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function saveCustomQuestionTypeInSheet(p) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.customQSheet;
+    var subject = (p.subject || 'All').toString().trim() || 'All';
+    var questionType = (p.questionType || '').toString().trim();
+    var createdBy = (p.createdBy || '').toString().trim();
+    var updatedAt = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm') + ' IST';
+
+    if (!questionType) {
+      return { status: 'error', message: 'Question type name is required.' };
+    }
+
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      var rSub = String(data[i][0] || '').trim().toLowerCase();
+      var rQ = String(data[i][1] || '').trim().toLowerCase();
+      if (rSub === subject.toLowerCase() && rQ === questionType.toLowerCase()) {
+        return { status: 'success', subject: subject, questionType: questionType, duplicate: true };
+      }
+    }
+
+    sheet.appendRow([subject, questionType, createdBy, updatedAt]);
+    return { status: 'success', subject: subject, questionType: questionType };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
