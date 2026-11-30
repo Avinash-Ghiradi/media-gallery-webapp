@@ -2143,6 +2143,37 @@ async function getExaminationData(sessionUser) {
     visibleTeachers = profile.teacherName ? [profile.teacherName] : teachers;
   }
 
+  // Build class -> subjects & class+subject -> teacher maps directly from TimeTable
+  const classSubjectsMap = {};
+  const classSubjectTeachers = {};
+  const IGNORED_EX_TT = new Set(['md', 'play', 'march past', 'activity', 'activity / compitation/exam', 'pt', 'moral education', 'drawing']);
+  const normExSubj = (sub) => {
+    const s = String(sub || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (s === 'maths' || s === 'math') return 'mathematics';
+    return s;
+  };
+  (timetableRows || []).forEach(tt => {
+    const cls = normalizeExamClass(tt.className);
+    if (!cls) return;
+    const clsKey = cls.toLowerCase();
+    if (!classSubjectsMap[clsKey]) classSubjectsMap[clsKey] = [];
+    (tt.periods || []).forEach(p => {
+      if (typeof p !== 'object') return;
+      const subj = String(p.subject || '').replace(/\s+/g, ' ').trim();
+      const tName = String(p.teacher || '').replace(/\s+/g, ' ').trim();
+      if (!subj || /^\d+(\.\d+)?$/.test(subj) || IGNORED_EX_TT.has(subj.toLowerCase())) return;
+      if (!classSubjectsMap[clsKey].some(x => x.toLowerCase() === subj.toLowerCase())) {
+        classSubjectsMap[clsKey].push(subj);
+      }
+      if (tName && tName.length > 2) {
+        const pairKey = `${clsKey}|${normExSubj(subj)}`;
+        if (!classSubjectTeachers[pairKey]) {
+          classSubjectTeachers[pairKey] = tName;
+        }
+      }
+    });
+  });
+
   return {
     status: 'success',
     teacherName: profile.teacherName,
@@ -2155,6 +2186,8 @@ async function getExaminationData(sessionUser) {
     subjects,
     teachers: visibleTeachers,
     teacherAssignments,
+    classSubjectsMap,
+    classSubjectTeachers,
     examTimetable: visibleExamTimetable,
     examPatterns: visibleExamPatterns,
     examQuestionPapers: visibleExamQuestionPapers
