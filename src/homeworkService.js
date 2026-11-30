@@ -73,7 +73,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'saveCustomQuestionType', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -2029,6 +2029,7 @@ async function getExaminationData(sessionUser) {
   let examTimetable = [];
   let examPatterns = [];
   let examQuestionPapers = [];
+  let customQuestionTypes = [];
   let timetableRows = [];
   let classStrengths = {};
 
@@ -2038,6 +2039,7 @@ async function getExaminationData(sessionUser) {
       examTimetable = (gasBundle.examTimetable || []).map(e => ({ ...e, className: normalizeExamClass(e.className) }));
       examPatterns = (gasBundle.examPatterns || []).map(p => ({ ...p, className: normalizeExamClass(p.className) }));
       examQuestionPapers = (gasBundle.examQuestionPapers || []).map(q => ({ ...q, className: normalizeExamClass(q.className) }));
+      customQuestionTypes = Array.isArray(gasBundle.customQuestionTypes) ? gasBundle.customQuestionTypes : [];
       timetableRows = gasBundle.timetable || [];
       classStrengths = gasBundle.classStrengths || {};
     }
@@ -2220,7 +2222,8 @@ async function getExaminationData(sessionUser) {
     classSubjectTeachers,
     examTimetable: visibleExamTimetable,
     examPatterns: visibleExamPatterns,
-    examQuestionPapers: visibleExamQuestionPapers
+    examQuestionPapers: visibleExamQuestionPapers,
+    customQuestionTypes
   };
 }
 
@@ -2468,6 +2471,25 @@ async function updateExamPaperPrintType(sessionUser, payload) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to update print type.' };
 }
 
+async function saveCustomQuestionType(sessionUser, payload = {}) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const subject = String(payload.subject || 'All').trim() || 'All';
+  const questionType = String(payload.questionType || '').replace(/\s+/g, ' ').trim();
+  if (!questionType) {
+    return { status: 'error', message: 'Question type name is required.' };
+  }
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'GAS WebApp URL is required.' };
+  }
+  const gasRes = await callGasBridge('saveCustomQuestionType', {
+    subject,
+    questionType,
+    createdBy: profile.teacherName || profile.username || ''
+  });
+  if (gasRes && gasRes.status === 'success') return gasRes;
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save custom question type.' };
+}
+
 module.exports = {
   ensureHomeworkSheets,
   resolveTeacherProfile,
@@ -2497,6 +2519,7 @@ module.exports = {
   uploadExamQuestionPaper,
   markExamPaperPrinted,
   updateExamPaperPrintType,
+  saveCustomQuestionType,
   callGasBridge,
   teachersMatch,
   timeToMinutes,
