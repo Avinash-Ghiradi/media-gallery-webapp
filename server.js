@@ -735,6 +735,24 @@ app.post('/api/examination/custom-question-type', auth.requireAuth, async (req, 
   }
 });
 
+app.post('/api/examination/generator/save', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.saveGeneratedQuestionPaper(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.get('/api/examination/generator/load', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.getGeneratedQuestionPaper(req.session.user, req.query || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 /* ==========================================================================
    MANAGE & DELETE ROUTES (Protected)
    ========================================================================== */
