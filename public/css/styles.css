@@ -3905,3 +3905,59 @@ select:disabled {
     font-size: 0.74rem;
   }
 }
+
+/* Universal DD/MM/YYYY Date Input Display Overlay (consistent across all OS/browsers) */
+.dmy-date-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 100%;
+}
+
+.dmy-date-wrap > input[type="date"] {
+  width: 100% !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+  caret-color: transparent !important;
+  position: relative;
+  z-index: 1;
+}
+
+.dmy-date-wrap > input[type="date"]::-webkit-datetime-edit,
+.dmy-date-wrap > input[type="date"]::-webkit-date-and-time-value {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.dmy-date-wrap > input[type="date"]::-webkit-calendar-picker-indicator {
+  opacity: 0.85;
+  cursor: pointer;
+  position: relative;
+  z-index: 3;
+}
+
+.dmy-date-display {
+  position: absolute;
+  left: 12px;
+  right: 30px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  z-index: 2;
+  color: #0f172a;
+  font-size: 0.9rem;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dmy-date-display.is-empty {
+  color: #94a3b8;
+}
+
+.dmy-date-wrap.dmy-compact .dmy-date-display {
+  left: 8px;
+  right: 24px;
+  font-size: 0.78rem;
+}
