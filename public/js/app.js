@@ -380,10 +380,12 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   document.getElementById('mainApp').style.display = 'block';
   document.getElementById('loginOverlay').style.display = 'none';
 
-  // Detect Attendance-only & Live-View-only roles
+  // Detect Super Admin, Attendance-only & Live-View-only roles
   const detailsLower = String(details || '').trim().toLowerCase();
-  const isAttendanceOnly = detailsLower === 'attendance' || detailsLower === 'attendance staff' || detailsLower === 'attendance officer';
-  const isLiveViewOnly = detailsLower === 'live view' || detailsLower === 'liveview' || detailsLower === 'live display' || detailsLower === 'tv display' || detailsLower === 'display';
+  const isSuperAdmin = detailsLower === 'super admin' || detailsLower === 'superadmin' || detailsLower === 'super administrator';
+  window._isSuperAdmin = isSuperAdmin;
+  const isAttendanceOnly = !isSuperAdmin && (detailsLower === 'attendance' || detailsLower === 'attendance staff' || detailsLower === 'attendance officer');
+  const isLiveViewOnly = !isSuperAdmin && (detailsLower === 'live view' || detailsLower === 'liveview' || detailsLower === 'live display' || detailsLower === 'tv display' || detailsLower === 'display');
   window._isAttendanceOnly = isAttendanceOnly;
   window._isLiveViewOnly = isLiveViewOnly;
 
@@ -441,7 +443,7 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
 
   const usersNavBtn = document.getElementById('usersNavBtn');
   if (usersNavBtn) {
-    usersNavBtn.style.display = currentUserAssignedClass ? 'none' : 'inline-flex';
+    usersNavBtn.style.display = (!currentUserAssignedClass && isSuperAdmin) ? 'inline-flex' : 'none';
   }
   applyAssignedClassLock();
   loadEvents();
