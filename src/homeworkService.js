@@ -73,7 +73,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -2496,5 +2496,14 @@ module.exports = {
   generateConsolidatedExamPdf,
   uploadExamQuestionPaper,
   markExamPaperPrinted,
-  updateExamPaperPrintType
+  updateExamPaperPrintType,
+  callGasBridge,
+  teachersMatch,
+  timeToMinutes,
+  BELL_SCHEDULE_WEEKDAY,
+  BELL_SCHEDULE_SATURDAY,
+  DEFAULT_CLASSES,
+  normalizeDateStr,
+  splitCsv,
+  todayIso
 };
