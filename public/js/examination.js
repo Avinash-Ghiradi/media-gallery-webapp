@@ -987,6 +987,12 @@ function sendConsolidatedExamToWhatsApp() {
    ========================================================================== */
 
 let exPendingPaperTarget = null;
+let exShowPrintedPapers = false;
+
+function toggleShowPrintedPapers() {
+  exShowPrintedPapers = !exShowPrintedPapers;
+  renderExamQuestionPapers();
+}
 
 function renderExamQuestionPapers() {
   const el = document.getElementById('exPapersContainer');
@@ -1022,12 +1028,58 @@ function renderExamQuestionPapers() {
   });
 
   if (groupsMap.size === 0) {
+    const toggleBtn = document.getElementById('exTogglePrintedBtn');
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('is-active', exShowPrintedPapers);
+      toggleBtn.innerHTML = exShowPrintedPapers
+        ? '<i class="fas fa-eye-slash"></i> Hide Printed (0)'
+        : '<i class="fas fa-eye"></i> Show Printed (0)';
+    }
     el.innerHTML = '<p style="color:#64748b;">No examination subjects found for the selected filter.</p>';
     return;
   }
 
+  let printedCount = 0;
+  const preparedGroups = Array.from(groupsMap.values())
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(grp => {
+      const enrichedRows = grp.rows.map(r => {
+        const uploaded = papers.find(p =>
+          p.examName.toLowerCase() === r.examName.toLowerCase() &&
+          p.className.toLowerCase() === r.className.toLowerCase() &&
+          p.subject.toLowerCase() === r.subject.toLowerCase()
+        );
+        const isPrinted = Boolean(uploaded && uploaded.printedAt);
+        if (isPrinted) printedCount++;
+        return { r, uploaded, isPrinted };
+      });
+      const visibleRows = exShowPrintedPapers
+        ? enrichedRows
+        : enrichedRows.filter(item => !item.isPrinted);
+      return { grp, visibleRows };
+    })
+    .filter(g => g.visibleRows.length > 0);
+
+  const toggleBtn = document.getElementById('exTogglePrintedBtn');
+  if (toggleBtn) {
+    toggleBtn.classList.toggle('is-active', exShowPrintedPapers);
+    toggleBtn.innerHTML = exShowPrintedPapers
+      ? `<i class="fas fa-eye-slash"></i> Hide Printed (${printedCount})`
+      : `<i class="fas fa-eye"></i> Show Printed (${printedCount})`;
+  }
+
+  if (preparedGroups.length === 0) {
+    el.innerHTML = printedCount > 0 && !exShowPrintedPapers
+      ? `<div style="padding:18px;border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc;color:#475569;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+           <span><i class="fas fa-check-circle" style="color:#16a34a;"></i> All ${printedCount} question paper(s) for this filter are printed and hidden.</span>
+           <button type="button" class="ex-toggle-printed-btn" onclick="toggleShowPrintedPapers()"><i class="fas fa-eye"></i> Show Printed (${printedCount})</button>
+         </div>`
+      : '<p style="color:#64748b;">No examination subjects found for the selected filter.</p>';
+    return;
+  }
+
   let html = '';
-  Array.from(groupsMap.values()).sort((a, b) => a.date.localeCompare(b.date)).forEach(grp => {
+  preparedGroups.forEach(({ grp, visibleRows }) => {
     const displayDate = formatExDateDMY(grp.date) || 'Date TBD';
     html += `
       <div class="ex-paper-card">
@@ -1046,12 +1098,7 @@ function renderExamQuestionPapers() {
               </tr>
             </thead>
             <tbody>
-              ${grp.rows.map(r => {
-                const uploaded = papers.find(p =>
-                  p.examName.toLowerCase() === r.examName.toLowerCase() &&
-                  p.className.toLowerCase() === r.className.toLowerCase() &&
-                  p.subject.toLowerCase() === r.subject.toLowerCase()
-                );
+              ${visibleRows.map(({ r, uploaded }) => {
                 const locked = isExamDateLocked(r.date);
                 return `
                   <tr>
