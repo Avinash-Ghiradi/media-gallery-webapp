@@ -9,6 +9,8 @@ let qpgPaper = {
   examDate: '',
   duration: '1 Hour',
   maxMarks: 25,
+  writtenMarks: '',
+  oralMarks: '',
   instructions: 'Answer all questions. Neatness carries marks.',
   sections: []
 };
@@ -222,6 +224,8 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
   return {
     questionType: qType,
     heading: qpgDefaultHeading(qType),
+    passage: '',
+    answerStyle: mode === 'standard' ? 'ans-line' : 'none',
     mode,
     marksEach: mEach,
     questions
@@ -232,10 +236,14 @@ function syncQpgMetaInputs() {
   const dateEl = document.getElementById('qpgExamDate');
   const durEl = document.getElementById('qpgDuration');
   const maxEl = document.getElementById('qpgMaxMarks');
+  const writEl = document.getElementById('qpgWrittenMarks');
+  const oralEl = document.getElementById('qpgOralMarks');
   const instEl = document.getElementById('qpgInstructions');
   if (dateEl) dateEl.value = qpgPaper.examDate || '';
   if (durEl) durEl.value = qpgPaper.duration || '1 Hour';
   if (maxEl) maxEl.value = qpgPaper.maxMarks || 25;
+  if (writEl) writEl.value = qpgPaper.writtenMarks || '';
+  if (oralEl) oralEl.value = qpgPaper.oralMarks || '';
   if (instEl) instEl.value = qpgPaper.instructions || '';
 }
 
@@ -246,6 +254,8 @@ function readQpgMetaInputs() {
   qpgPaper.examDate = (document.getElementById('qpgExamDate') || {}).value || '';
   qpgPaper.duration = (document.getElementById('qpgDuration') || {}).value || '1 Hour';
   qpgPaper.maxMarks = Number((document.getElementById('qpgMaxMarks') || {}).value || 25);
+  qpgPaper.writtenMarks = (document.getElementById('qpgWrittenMarks') || {}).value || '';
+  qpgPaper.oralMarks = (document.getElementById('qpgOralMarks') || {}).value || '';
   qpgPaper.instructions = (document.getElementById('qpgInstructions') || {}).value || '';
 }
 
@@ -488,6 +498,15 @@ function renderQpgSections() {
             <input type="text" value="${qpgEscape(sec.heading)}" placeholder="Section heading..."
               oninput="qpgPaper.sections[${secIdx}].heading = this.value"
               style="flex:1;min-width:180px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;font-size:0.86rem;">
+            ${sec.mode === 'standard' ? `
+              <select onchange="qpgPaper.sections[${secIdx}].answerStyle = this.value" title="Answer line / box style"
+                style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                <option value="ans-line" ${(sec.answerStyle || 'ans-line') === 'ans-line' ? 'selected' : ''}>Ans. : _____</option>
+                <option value="right-box" ${sec.answerStyle === 'right-box' ? 'selected' : ''}>Right Box [ ]</option>
+                <option value="inline-blank" ${sec.answerStyle === 'inline-blank' ? 'selected' : ''}>Inline Blank [____]</option>
+                <option value="none" ${sec.answerStyle === 'none' ? 'selected' : ''}>Question Only</option>
+              </select>
+            ` : ''}
             <span class="qpg-type-tag">${qpgEscape(sec.questionType)}</span>
             <span class="qpg-marks-tag">${secMarks} Marks</span>
           </div>
@@ -495,6 +514,13 @@ function renderQpgSections() {
             <i class="fas fa-trash"></i>
           </button>
         </div>
+        ${sec.mode === 'standard' ? `
+          <div style="margin-bottom:8px;">
+            <textarea rows="2" placeholder="Optional passage / paragraph before questions..."
+              oninput="qpgPaper.sections[${secIdx}].passage = this.value"
+              style="width:100%;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:6px;font-size:0.8rem;background:#f8fafc;">${qpgEscape(sec.passage || '')}</textarea>
+          </div>
+        ` : ''}
 
         <div class="qpg-questions-list">
           ${(sec.questions || []).map((q, qIdx) => {
@@ -891,6 +917,15 @@ function renderQpgSavedList() {
   `).join('');
 }
 
+function qpgFormatMarkFrac(val) {
+  const n = Math.round((Number(val) || 0) * 100) / 100;
+  if (Math.abs(n - 0.5) < 0.01) return '½';
+  if (Math.abs(n - 0.25) < 0.01) return '¼';
+  if (Math.abs(n - 0.75) < 0.01) return '¾';
+  if (Math.abs(n - 1.5) < 0.01) return '1½';
+  return String(n);
+}
+
 function printGeneratedQuestionPaper() {
   readQpgMetaInputs();
   const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
@@ -904,75 +939,174 @@ function printGeneratedQuestionPaper() {
   };
 
   const sectionsHtml = (qpgPaper.sections || []).map((sec, sIdx) => {
-    const secMarks = (sec.questions || []).reduce((s, q) => s + (Number(q.marks) || 0), 0);
-    const qsHtml = (sec.questions || []).map((q, qIdx) => {
-      let bodyHtml = `<div><strong>${qIdx + 1}.</strong> ${qpgEscape(q.text || '')}${q.marks ? ` <span style="float:right;font-size:11px;font-weight:700;">[${q.marks}]</span>` : ''}</div>`;
+    const qs = sec.questions || [];
+    const secMarks = Math.round(qs.reduce((s, q) => s + (Number(q.marks) || 0), 0) * 100) / 100;
+    let markFormula = `${secMarks}`;
+    if (sec.mode === 'match' && qs[0] && Array.isArray(qs[0].pairs) && qs[0].pairs.length > 0) {
+      const pCount = qs[0].pairs.length;
+      const each = Math.round((secMarks / pCount) * 100) / 100;
+      markFormula = `${pCount} × ${qpgFormatMarkFrac(each)} = ${secMarks}`;
+    } else if (qs.length > 0) {
+      const each = Math.round((secMarks / qs.length) * 100) / 100;
+      markFormula = `${qs.length} × ${qpgFormatMarkFrac(each)} = ${secMarks}`;
+    }
+
+    const ansStyle = sec.answerStyle || 'ans-line';
+    const qsHtml = qs.map((q, qIdx) => {
+      let bodyHtml = '';
+      if (sec.mode === 'standard' && ansStyle === 'right-box') {
+        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <div><strong>${qIdx + 1}.</strong> ${qpgEscape(q.text || '')}</div>
+          <div style="width:36px;height:20px;border:1px solid #000;flex-shrink:0;"></div>
+        </div>`;
+      } else if (sec.mode === 'standard' && ansStyle === 'inline-blank') {
+        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
+          <div><strong>${qIdx + 1}.</strong> ${qpgEscape(q.text || '')}</div>
+          <div style="flex:1;max-width:48%;height:20px;border:1px solid #64748b;background:#cbd5e1;"></div>
+        </div>`;
+      } else {
+        bodyHtml += `<div><strong>${qIdx + 1}.</strong> ${qpgEscape(q.text || '')}</div>`;
+      }
+
       bodyHtml += imgHtml(q.image);
 
       if (sec.mode === 'mcq' && Array.isArray(q.options)) {
-        bodyHtml += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 18px;margin:6px 0 8px 18px;">` +
+        bodyHtml += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px 16px;margin:4px 0 6px 20px;">` +
           q.options.map((opt, oIdx) => `<div><strong>${qpgEscape(opt.label || String.fromCharCode(65 + oIdx))})</strong> ${qpgEscape(opt.text || '')}${imgHtml(opt.image)}</div>`).join('') +
           `</div>`;
       }
 
       if (sec.mode === 'match' && Array.isArray(q.pairs)) {
-        bodyHtml += `<table style="width:100%;border-collapse:collapse;margin:6px 0 8px 0;font-size:13px;">` +
-          `<thead><tr><th style="text-align:left;border:1px solid #334155;padding:5px 8px;width:50%;">Column A</th><th style="text-align:left;border:1px solid #334155;padding:5px 8px;width:50%;">Column B</th></tr></thead><tbody>` +
+        bodyHtml += `<table class="match-tbl"><tbody>` +
           q.pairs.map((p, pIdx) => `<tr>
-            <td style="border:1px solid #cbd5e1;padding:5px 8px;vertical-align:top;">${pIdx + 1}. ${qpgEscape(p.leftText || '')}${imgHtml(p.leftImage)}</td>
-            <td style="border:1px solid #cbd5e1;padding:5px 8px;vertical-align:top;">${String.fromCharCode(97 + pIdx)}) ${qpgEscape(p.rightText || '')}${imgHtml(p.rightImage)}</td>
+            <td style="width:6%;text-align:center;">${pIdx + 1}.</td>
+            <td style="width:34%;">${qpgEscape(p.leftText || '')}${imgHtml(p.leftImage)}</td>
+            <td style="width:20%;"></td>
+            <td style="width:40%;">${qpgEscape(p.rightText || '')}${imgHtml(p.rightImage)}</td>
           </tr>`).join('') +
           `</tbody></table>`;
       }
 
       if (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) {
-        bodyHtml += `<div style="margin:4px 0 6px 20px;">` +
+        bodyHtml += `<div style="margin:4px 0 4px 20px;">` +
           q.subQuestions.map((sq, subIdx) => `<div style="margin-bottom:4px;"><strong>${subLetters[subIdx] || (subIdx + 1)})</strong> ${qpgEscape(sq.text || '')}${imgHtml(sq.image)}</div>`).join('') +
           `</div>`;
       }
 
-      return `<div style="margin-bottom:10px;page-break-inside:avoid;">${bodyHtml}</div>`;
+      if (sec.mode === 'standard' && ansStyle === 'ans-line') {
+        bodyHtml += `<div style="margin-top:4px;display:flex;align-items:flex-end;gap:6px;">
+          <span style="color:#1d4ed8;font-weight:700;text-decoration:underline;font-size:12px;">Ans. :</span>
+          <span style="flex:1;border-bottom:1.5px solid #000;height:14px;"></span>
+        </div>`;
+      }
+
+      return `<div class="q-row">${bodyHtml}</div>`;
     }).join('');
 
     return `
-      <div style="margin-bottom:14px;">
-        <div style="display:flex;justify-content:space-between;font-weight:800;font-size:14px;border-bottom:1px solid #94a3b8;padding-bottom:3px;margin-bottom:8px;">
-          <span>${roman[sIdx] || (sIdx + 1)}. ${qpgEscape(sec.heading || sec.questionType)}</span>
-          <span>(${secMarks} Marks)</span>
+      <div class="sec-block">
+        <div class="sec-hdr">
+          <span><strong style="margin-right:8px;">${roman[sIdx] || (sIdx + 1)}.</strong><span style="text-decoration:underline;">${qpgEscape(sec.heading || sec.questionType)}</span></span>
+          <span>${markFormula}</span>
         </div>
+        ${sec.passage ? `<div class="sec-passage">${qpgEscape(sec.passage)}</div>` : ''}
         ${qsHtml}
       </div>
     `;
   }).join('');
 
   const dateText = qpgPaper.examDate && typeof formatExDateDMY === 'function' ? formatExDateDMY(qpgPaper.examDate) : (qpgPaper.examDate || '');
+  const logoSrc = `${window.location.origin}/custom-public-logo.png`;
+  const fallbackLogo = `${window.location.origin}/icon-192.png`;
+
+  const wMarks = qpgPaper.writtenMarks ? Number(qpgPaper.writtenMarks) : '';
+  const oMarks = qpgPaper.oralMarks ? Number(qpgPaper.oralMarks) : '';
+  const marksHtml = (wMarks !== '' && oMarks !== '')
+    ? `Written : <span class="m-box"></span>/${wMarks} + Oral : <span class="m-box"></span>/${oMarks} = Total : <span class="m-box"></span>/${qpgPaper.maxMarks || (wMarks + oMarks)}`
+    : `Marks Obtained : <span class="m-box"></span> / ${qpgPaper.maxMarks || 25}`;
+
   const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(qpgPaper.className)} - ${qpgEscape(qpgPaper.subject)}</title>
     <style>
-      @page { size: A4; margin: 14mm; }
-      body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; font-size: 13px; line-height: 1.45; margin: 0; }
-      .hdr { text-align: center; border-bottom: 2px solid #0f172a; padding-bottom: 8px; margin-bottom: 10px; }
-      .hdr h1 { margin: 0; font-size: 19px; letter-spacing: 0.5px; }
-      .hdr h2 { margin: 3px 0 0; font-size: 14px; font-weight: 700; }
-      .meta { display: flex; justify-content: space-between; font-weight: 700; font-size: 12.5px; margin-bottom: 8px; flex-wrap: wrap; gap: 6px; }
-      .inst { font-style: italic; font-size: 12px; margin-bottom: 12px; color: #334155; }
+      @page { size: A4; margin: 10mm; }
+      body { font-family: 'Segoe UI', Arial, sans-serif; color: #000; font-size: 12.5px; line-height: 1.4; margin: 0; }
+      .page-frame { border: 1.8px solid #000; padding: 0; min-height: 270mm; display: flex; flex-direction: column; }
+      .school-hdr { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1.5px solid #000; }
+      .school-hdr img { width: 56px; height: 56px; object-fit: contain; }
+      .school-title { flex: 1; text-align: center; }
+      .school-sub { font-size: 10px; font-weight: 700; font-style: italic; }
+      .school-name { font-size: 21px; font-weight: 900; letter-spacing: 0.6px; }
+      .school-addr { font-size: 11px; font-weight: 700; }
+      .exam-grid { width: 100%; border-collapse: collapse; font-size: 11.5px; border-bottom: 1.5px solid #000; }
+      .exam-grid td { padding: 2px 6px; border: 1px dotted #94a3b8; vertical-align: middle; }
+      .sign-strip { display: flex; justify-content: space-between; padding: 3px 10px; font-weight: 700; font-size: 11px; border-bottom: 1.8px solid #000; }
+      .m-box { display: inline-block; width: 22px; height: 14px; border: 1px solid #000; vertical-align: middle; margin: 0 2px; }
+      .body-area { padding: 8px 10px; flex: 1; }
+      .sec-block { margin-bottom: 10px; }
+      .sec-hdr { display: flex; justify-content: space-between; font-weight: 800; font-size: 12.5px; padding: 3px 4px; border-bottom: 1px dotted #94a3b8; margin-bottom: 4px; }
+      .sec-passage { padding: 4px 8px; margin-bottom: 6px; border-bottom: 1px dotted #cbd5e1; font-size: 12px; white-space: pre-wrap; }
+      .q-row { padding: 4px 6px 6px; border-bottom: 1px dotted #cbd5e1; page-break-inside: avoid; }
+      .match-tbl { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 12px; }
+      .match-tbl td { border: 1px dotted #94a3b8; padding: 4px 6px; vertical-align: top; }
+      .page-ftr { display: flex; justify-content: space-between; padding: 4px 10px; border-top: 1.5px solid #000; font-size: 11px; font-weight: 700; }
     </style>
   </head><body>
-    <div class="hdr">
-      <h1>SUCCESS SCHOOL, INDI</h1>
-      <h2>${qpgEscape(qpgPaper.examName || 'Examination')}</h2>
+    <div class="page-frame">
+      <div class="school-hdr">
+        <img src="${logoSrc}" onerror="this.onerror=null;this.src='${fallbackLogo}';" alt="Logo">
+        <div class="school-title">
+          <div class="school-sub">Success Eduventures</div>
+          <div class="school-name">SUCCESS SCHOOL, INDI</div>
+          <div class="school-addr">Pin Code - 586 209, Dist||Vijayapur, Karnataka</div>
+        </div>
+      </div>
+
+      <table class="exam-grid">
+        <tr>
+          <td colspan="4" style="font-weight:800;font-size:12px;text-decoration:underline;">${qpgEscape(qpgPaper.examName || 'Examination')}</td>
+        </tr>
+        <tr>
+          <td style="width:12%;font-weight:700;">Subject</td>
+          <td style="width:33%;font-weight:700;">: ${qpgEscape(qpgPaper.subject)}</td>
+          <td style="width:13%;font-weight:700;">Name</td>
+          <td style="width:42%;font-weight:700;">: __________________________________</td>
+        </tr>
+        <tr>
+          <td style="font-weight:700;">Class</td>
+          <td style="font-weight:700;">: ${qpgEscape(qpgPaper.className)}</td>
+          <td style="font-weight:700;">Roll No</td>
+          <td style="font-weight:700;">: _________ &nbsp;&nbsp; Invg. Sign : ____________</td>
+        </tr>
+        <tr>
+          <td style="font-weight:700;">Date</td>
+          <td style="font-weight:700;">: ${qpgEscape(dateText)}</td>
+          <td colspan="2" rowspan="2" style="font-weight:700;">${marksHtml}</td>
+        </tr>
+        <tr>
+          <td style="font-weight:700;">Timing</td>
+          <td style="font-weight:700;">: ${qpgEscape(qpgPaper.duration || '1 Hour')}</td>
+        </tr>
+      </table>
+
+      <div class="sign-strip">
+        <span>C.T. Sign : _______________</span>
+        <span>Parent' Sign : _______________</span>
+        <span>H.M. Sign : _______________</span>
+      </div>
+
+      <div class="body-area">
+        ${qpgPaper.instructions ? `<div style="font-style:italic;font-size:11px;margin-bottom:6px;color:#334155;"><strong>Note:</strong> ${qpgEscape(qpgPaper.instructions)}</div>` : ''}
+        ${sectionsHtml}
+      </div>
+
+      <div class="page-ftr">
+        <span>1 |</span>
+        <span>P.T.O.</span>
+        <span></span>
+      </div>
     </div>
-    <div class="meta">
-      <span>Class: ${qpgEscape(qpgPaper.className)}</span>
-      <span>Subject: ${qpgEscape(qpgPaper.subject)}</span>
-      ${dateText ? `<span>Date: ${qpgEscape(dateText)}</span>` : ''}
-      <span>Time: ${qpgEscape(qpgPaper.duration || '1 Hour')}</span>
-      <span>Max Marks: ${qpgPaper.maxMarks || 25}</span>
-    </div>
-    ${qpgPaper.instructions ? `<div class="inst"><strong>Instructions:</strong> ${qpgEscape(qpgPaper.instructions)}</div>` : ''}
-    ${sectionsHtml}
   </body></html>`;
 
-  const w = window.open('', '_blank', 'width=900,height=700');
+  const w = window.open('', '_blank', 'width=900,height=750');
   if (!w) {
     showStatus('Please allow popups to print/save PDF.', 'warning');
     return;
