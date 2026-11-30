@@ -73,7 +73,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'saveCustomQuestionType', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'saveCustomQuestionType', 'saveGeneratedQuestionPaper', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -2030,6 +2030,7 @@ async function getExaminationData(sessionUser) {
   let examPatterns = [];
   let examQuestionPapers = [];
   let customQuestionTypes = [];
+  let savedQuestionPapers = [];
   let timetableRows = [];
   let classStrengths = {};
 
@@ -2040,6 +2041,7 @@ async function getExaminationData(sessionUser) {
       examPatterns = (gasBundle.examPatterns || []).map(p => ({ ...p, className: normalizeExamClass(p.className) }));
       examQuestionPapers = (gasBundle.examQuestionPapers || []).map(q => ({ ...q, className: normalizeExamClass(q.className) }));
       customQuestionTypes = Array.isArray(gasBundle.customQuestionTypes) ? gasBundle.customQuestionTypes : [];
+      savedQuestionPapers = (gasBundle.savedQuestionPapers || []).map(s => ({ ...s, className: normalizeExamClass(s.className) }));
       timetableRows = gasBundle.timetable || [];
       classStrengths = gasBundle.classStrengths || {};
     }
@@ -2223,7 +2225,8 @@ async function getExaminationData(sessionUser) {
     examTimetable: visibleExamTimetable,
     examPatterns: visibleExamPatterns,
     examQuestionPapers: visibleExamQuestionPapers,
-    customQuestionTypes
+    customQuestionTypes,
+    savedQuestionPapers
   };
 }
 
@@ -2490,6 +2493,43 @@ async function saveCustomQuestionType(sessionUser, payload = {}) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save custom question type.' };
 }
 
+async function saveGeneratedQuestionPaper(sessionUser, payload = {}) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const examName = String(payload.examName || '').trim();
+  const className = normalizeExamClass(payload.className || '');
+  const subject = String(payload.subject || '').trim();
+  if (!examName || !className || !subject) {
+    return { status: 'error', message: 'Exam Name, Class, and Subject are required.' };
+  }
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'GAS WebApp URL is required.' };
+  }
+  const gasRes = await callGasBridge('saveGeneratedQuestionPaper', {
+    examName,
+    className,
+    subject,
+    title: String(payload.title || `${examName} - ${className} ${subject}`).trim(),
+    updatedBy: profile.teacherName || profile.username || '',
+    paperData: payload.paperData || {}
+  });
+  if (gasRes && gasRes.status === 'success') return gasRes;
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save question paper.' };
+}
+
+async function getGeneratedQuestionPaper(sessionUser, query = {}) {
+  await resolveTeacherProfile(sessionUser);
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'GAS WebApp URL is required.' };
+  }
+  const gasRes = await callGasBridge('getGeneratedQuestionPaper', {
+    fileId: String(query.fileId || '').trim(),
+    examName: String(query.examName || '').trim(),
+    className: normalizeExamClass(query.className || ''),
+    subject: String(query.subject || '').trim()
+  });
+  return gasRes || { status: 'not_found' };
+}
+
 module.exports = {
   ensureHomeworkSheets,
   resolveTeacherProfile,
@@ -2520,6 +2560,8 @@ module.exports = {
   markExamPaperPrinted,
   updateExamPaperPrintType,
   saveCustomQuestionType,
+  saveGeneratedQuestionPaper,
+  getGeneratedQuestionPaper,
   callGasBridge,
   teachersMatch,
   timeToMinutes,
