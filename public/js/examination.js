@@ -474,23 +474,46 @@ function onExamSubjectChanged() {
   updateExamSummaryCard();
 }
 
+function formatExMarks(val) {
+  const num = Number(val) || 0;
+  return Number((Math.round(num * 100) / 100).toFixed(2));
+}
+
 function renderExamQuestionRows() {
   const container = document.getElementById('exQuestionRows');
   if (!container) return;
   const selectedSubject = (document.getElementById('exSubject') || {}).value || '';
   const baseTypes = getQuestionTypesForSubject(selectedSubject);
 
-  container.innerHTML = exQuestionStructure.map((row, idx) => {
-    const rowTotal = (Number(row.count) || 0) * (Number(row.marksEach) || 0);
+  const datalistHtml = `
+    <datalist id="exMarksPresets">
+      <option value="0.25"></option>
+      <option value="0.5"></option>
+      <option value="0.75"></option>
+      <option value="1"></option>
+      <option value="1.25"></option>
+      <option value="1.5"></option>
+      <option value="1.75"></option>
+      <option value="2"></option>
+      <option value="2.5"></option>
+      <option value="3"></option>
+      <option value="4"></option>
+      <option value="5"></option>
+      <option value="10"></option>
+    </datalist>
+  `;
+
+  container.innerHTML = datalistHtml + exQuestionStructure.map((row, idx) => {
+    const rowTotal = formatExMarks((Number(row.count) || 0) * (Number(row.marksEach) || 0));
     const rowTypes = (row.type && !baseTypes.includes(row.type)) ? [row.type, ...baseTypes] : baseTypes;
     return `
       <div style="display:grid;grid-template-columns:1.5fr 0.7fr 0.8fr 0.6fr 28px;gap:6px;align-items:center;margin-bottom:6px;">
         <select onchange="updateExamQuestionField(${idx}, 'type', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;">
           ${rowTypes.map(qt => `<option value="${escapeExHtml(qt)}" ${row.type === qt ? 'selected' : ''}>${escapeExHtml(qt)}</option>`).join('')}
         </select>
-        <input type="number" min="0" value="${row.count || ''}" placeholder="Qs" oninput="updateExamQuestionField(${idx}, 'count', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
-        <input type="number" min="0" step="0.5" value="${row.marksEach || ''}" placeholder="Marks" oninput="updateExamQuestionField(${idx}, 'marksEach', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
-        <div style="text-align:center;font-weight:700;font-size:0.82rem;color:#0f172a;">${rowTotal}</div>
+        <input type="number" min="0" step="1" inputmode="numeric" value="${row.count || ''}" placeholder="Qs" oninput="updateExamQuestionField(${idx}, 'count', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
+        <input type="number" min="0" step="0.25" inputmode="decimal" list="exMarksPresets" value="${row.marksEach || ''}" placeholder="Marks" oninput="updateExamQuestionField(${idx}, 'marksEach', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
+        <div id="exRowTotal_${idx}" style="text-align:center;font-weight:700;font-size:0.82rem;color:#0f172a;">${rowTotal}</div>
         <button type="button" class="lc-inline-btn" onclick="removeExamQuestionRow(${idx})" style="width:26px!important;height:26px;border-radius:6px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;cursor:pointer;padding:0;"><i class="fas fa-times"></i></button>
       </div>
     `;
@@ -515,8 +538,11 @@ function updateExamQuestionField(idx, field, val) {
     exQuestionStructure[idx].type = val;
   } else {
     exQuestionStructure[idx][field] = parseFloat(val) || 0;
-    renderExamQuestionRows();
-    return;
+    const row = exQuestionStructure[idx];
+    const rowTotalEl = document.getElementById(`exRowTotal_${idx}`);
+    if (rowTotalEl) {
+      rowTotalEl.textContent = formatExMarks((Number(row.count) || 0) * (Number(row.marksEach) || 0));
+    }
   }
   updateExamSummaryCard();
 }
@@ -525,11 +551,11 @@ function updateExamSummaryCard() {
   const examName = (document.getElementById('exExamName') || {}).value || '-';
   const className = (document.getElementById('exClassName') || {}).value || '-';
   const subject = (document.getElementById('exSubject') || {}).value || '-';
-  const maxMarks = parseFloat((document.getElementById('exMaxMarks') || {}).value) || 0;
+  const maxMarks = formatExMarks(parseFloat((document.getElementById('exMaxMarks') || {}).value) || 0);
 
   const totalQs = exQuestionStructure.reduce((s, r) => s + (Number(r.count) || 0), 0);
-  const totalMarks = exQuestionStructure.reduce((s, r) => s + ((Number(r.count) || 0) * (Number(r.marksEach) || 0)), 0);
-  const remaining = maxMarks - totalMarks;
+  const totalMarks = formatExMarks(exQuestionStructure.reduce((s, r) => s + ((Number(r.count) || 0) * (Number(r.marksEach) || 0)), 0));
+  const remaining = formatExMarks(maxMarks - totalMarks);
 
   const setText = (id, v) => {
     const el = document.getElementById(id);
