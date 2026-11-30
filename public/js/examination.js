@@ -158,6 +158,7 @@ function switchExaminationView(view) {
     history: 'exViewHistory',
     timetable: 'exViewTimetable',
     papers: 'exViewPapers',
+    generator: 'exViewGenerator',
     send: 'exViewSend'
   };
   Object.keys(views).forEach(k => {
@@ -167,10 +168,11 @@ function switchExaminationView(view) {
 
   const btns = {
     create: 'exBtnCreate',
-    existing: 'exViewExisting' ? 'exBtnExisting' : 'exBtnExisting',
+    existing: 'exBtnExisting',
     history: 'exBtnHistory',
     timetable: 'exBtnTimetable',
     papers: 'exBtnPapers',
+    generator: 'exBtnGenerator',
     send: 'exClassTeacherNavBtn'
   };
   Object.keys(btns).forEach(k => {
@@ -182,6 +184,7 @@ function switchExaminationView(view) {
   if (exActiveView === 'history') renderExamHistory();
   if (exActiveView === 'timetable') renderExamTimetable();
   if (exActiveView === 'papers') renderExamQuestionPapers();
+  if (exActiveView === 'generator' && typeof initQuestionPaperGenerator === 'function') initQuestionPaperGenerator();
   if (exActiveView === 'send') loadConsolidatedExamination();
 }
 
