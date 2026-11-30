@@ -75,7 +75,7 @@ function makeImageParagraph(imgObj, indentLeft = 240) {
 }
 
 const thinBorder = { style: BorderStyle.SINGLE, size: 6, color: '0F172A' };
-const doublePageBorder = { style: BorderStyle.DOUBLE, size: 12, space: 12, color: '0F172A' };
+const doublePageBorder = { style: BorderStyle.DOUBLE, size: 12, space: 4, color: '0F172A' };
 const dottedBorder = { style: BorderStyle.DOTTED, size: 4, color: '94A3B8' };
 const noBorder = { style: BorderStyle.NONE, size: 0, color: 'FFFFFF' };
 
@@ -410,12 +410,22 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
   );
 
   const doc = new Document({
+    styles: {
+      default: {
+        document: {
+          run: {
+            font: 'Cambria',
+            size: 24
+          }
+        }
+      }
+    },
     sections: [
       {
         properties: {
           page: {
             size: { width: 11906, height: 16838 },
-            margin: { top: 640, right: 640, bottom: 640, left: 640 },
+            margin: { top: 283, right: 283, bottom: 283, left: 283 },
             borders: {
               pageBorderTop: doublePageBorder,
               pageBorderBottom: doublePageBorder,
