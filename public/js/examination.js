@@ -1077,7 +1077,7 @@ function renderExamQuestionPapers() {
                     </td>
                     <td>
                       ${uploaded ? `
-                        <select class="ex-print-type-select" onchange="updateExamPaperPrintType('${escapeExHtml(uploaded.id)}','${escapeExHtml(uploaded.examName)}','${escapeExHtml(uploaded.className)}','${escapeExHtml(uploaded.subject)}', this.value)">
+                        <select class="ex-print-type-select ${uploaded.printType === 'Both Sides' ? 'is-both' : 'is-single'}" onchange="updateExamPaperPrintType('${escapeExHtml(uploaded.id)}','${escapeExHtml(uploaded.examName)}','${escapeExHtml(uploaded.className)}','${escapeExHtml(uploaded.subject)}', this)">
                           <option value="Single Side" ${(uploaded.printType || 'Single Side') === 'Single Side' ? 'selected' : ''}>Single Side</option>
                           <option value="Both Sides" ${uploaded.printType === 'Both Sides' ? 'selected' : ''}>Both Sides</option>
                         </select>
@@ -1211,7 +1211,13 @@ function handleExamPaperFileSelected(event) {
   reader.readAsDataURL(file);
 }
 
-async function updateExamPaperPrintType(id, examName, className, subject, printType) {
+async function updateExamPaperPrintType(id, examName, className, subject, selectOrVal) {
+  const selectEl = (selectOrVal && typeof selectOrVal === 'object') ? selectOrVal : null;
+  const printType = selectEl ? selectEl.value : String(selectOrVal || 'Single Side');
+  if (selectEl) {
+    selectEl.classList.toggle('is-both', printType === 'Both Sides');
+    selectEl.classList.toggle('is-single', printType !== 'Both Sides');
+  }
   try {
     const res = await apiCall('/api/examination/question-paper/print-type', 'POST', { id, examName, className, subject, printType });
     if (res && res.status === 'success') {
