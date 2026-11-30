@@ -1042,10 +1042,10 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .page-frame { border: 2px solid #0f172a; outline: 1.2px solid #0f172a; outline-offset: -5px; padding: 3px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
     .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 6px 12px; border-bottom: 1.8px solid #0f172a; background: #ffffff; }
     .qpg-paper-sheet .school-hdr img { max-width: 100%; max-height: 95px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
-    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: 12pt; border-bottom: 1.5px solid #0f172a; }
-    .qpg-paper-sheet .exam-grid td { padding: 3px 8px; border: 1px dotted #94a3b8; vertical-align: middle; }
+    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: 11.5pt; border-bottom: 1.5px solid #0f172a; }
+    .qpg-paper-sheet .exam-grid td { padding: 3px 8px; border: 1px dotted #94a3b8; vertical-align: middle; white-space: nowrap; }
     .qpg-paper-sheet .exam-banner { background: #f1f5f9; font-weight: 800; font-size: 12pt; text-align: center; letter-spacing: 0.3px; }
-    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 4px 12px; font-weight: 700; font-size: 11pt; border-bottom: 1.8px solid #0f172a; background: #f8fafc; }
+    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 4px 12px; font-weight: 700; font-size: 11pt; border-bottom: 1.8px solid #0f172a; background: #f8fafc; white-space: nowrap; }
     .qpg-paper-sheet .m-box { display: inline-block; width: 24px; height: 14px; border: 1px solid #0f172a; vertical-align: middle; margin: 0 2px; background: #fff; }
     .qpg-paper-sheet .body-area { padding: 8px 10px; flex: 1; }
     .qpg-paper-sheet .sec-block { margin-bottom: 10px; }
@@ -1072,13 +1072,13 @@ function buildQpgPaperContentHtml() {
             <td style="width:12%;font-weight:700;">Subject</td>
             <td style="width:33%;font-weight:700;">: ${qpgEscape(qpgPaper.subject)}</td>
             <td style="width:13%;font-weight:700;">Name</td>
-            <td style="width:42%;font-weight:700;">: __________________________________</td>
+            <td style="width:42%;font-weight:700;">: ___________________________</td>
           </tr>
           <tr>
             <td style="font-weight:700;">Class</td>
             <td style="font-weight:700;">: ${qpgEscape(qpgPaper.className)}</td>
             <td style="font-weight:700;">Roll No</td>
-            <td style="font-weight:700;">: _________ &nbsp;&nbsp; Invg. Sign : ____________</td>
+            <td style="font-weight:700;">: _______ &nbsp;&nbsp; Invg. Sign : _________</td>
           </tr>
           <tr>
             <td style="font-weight:700;">Date</td>
@@ -1092,9 +1092,9 @@ function buildQpgPaperContentHtml() {
         </table>
 
         <div class="sign-strip">
-          <span>C.T. Sign : _______________</span>
-          <span>Parent' Sign : _______________</span>
-          <span>H.M. Sign : _______________</span>
+          <span>C.T. Sign : _____________</span>
+          <span>Parent' Sign : _____________</span>
+          <span>H.M. Sign : _____________</span>
         </div>
 
         <div class="body-area">
@@ -1118,7 +1118,31 @@ function renderQpgLivePreview() {
   const el = document.getElementById('qpgLivePreview');
   if (!el) return;
   const { css, bodyHtml } = buildQpgPaperContentHtml();
-  el.innerHTML = `<style>${css}</style>${bodyHtml}`;
+  el.innerHTML = `
+    <style>${css}</style>
+    <div id="qpgA4Outer" style="margin:0 auto;overflow:hidden;">
+      <div id="qpgA4Frame" style="width:210mm;min-height:297mm;padding:5mm;background:#ffffff;box-sizing:border-box;box-shadow:0 4px 16px rgba(15,23,42,0.18);transform-origin:top left;">
+        ${bodyHtml}
+      </div>
+    </div>
+  `;
+
+  const outer = document.getElementById('qpgA4Outer');
+  const frame = document.getElementById('qpgA4Frame');
+  if (outer && frame) {
+    const availW = Math.max(220, el.clientWidth - 16);
+    const sheetW = frame.offsetWidth || 794;
+    const sheetH = frame.offsetHeight || 1123;
+    const scale = Math.min(1, availW / sheetW);
+    frame.style.transform = `scale(${scale})`;
+    outer.style.width = `${Math.ceil(sheetW * scale)}px`;
+    outer.style.height = `${Math.ceil(sheetH * scale)}px`;
+  }
+}
+
+if (!window._qpgResizeWired) {
+  window._qpgResizeWired = true;
+  window.addEventListener('resize', scheduleQpgPreviewRefresh);
 }
 
 function printGeneratedQuestionPaper() {
