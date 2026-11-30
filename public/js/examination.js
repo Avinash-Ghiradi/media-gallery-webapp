@@ -192,7 +192,26 @@ function populateExamDropdowns() {
     }
   };
 
-  fillSelect('exExamName', exData.examNames, 'Select Exam', '');
+  const getLatestExamName = (data) => {
+    const names = (data && data.examNames) || [];
+    if (names.length === 0) return '';
+    let bestName = '';
+    let bestDate = '';
+    (data.examTimetable || []).forEach(t => {
+      if (!t || !t.examName) return;
+      (t.slots || []).forEach(s => {
+        if (s && s.date && (!bestDate || s.date > bestDate)) {
+          bestDate = s.date;
+          bestName = t.examName;
+        }
+      });
+    });
+    if (bestName && names.includes(bestName)) return bestName;
+    return names[names.length - 1] || '';
+  };
+  const latestExam = getLatestExamName(exData);
+
+  fillSelect('exExamName', exData.examNames, 'Select Exam', latestExam);
   fillSelect('exClassName', exData.classes, 'Select Class', '');
   fillSelect('exSubject', exData.subjects, 'Select Subject', '');
   fillSelect('exTeacher', exData.teachers, 'Select Teacher', exData.teacherName || '');
@@ -203,16 +222,16 @@ function populateExamDropdowns() {
 
   fillSelect('exFilterExam', exData.examNames, 'All Exams', '');
   fillSelect('exFilterClass', exData.classes, 'All Classes', '');
-  fillSelect('exTtFilterExam', exData.examNames, 'All Exams', '');
+  fillSelect('exTtFilterExam', exData.examNames, 'All Exams', latestExam);
   fillSelect('exTtFilterClass', exData.classes, 'All Classes', '');
-  fillSelect('exPaperFilterExam', exData.examNames, 'All Exams', (exData.examNames || [])[0] || '');
+  fillSelect('exPaperFilterExam', exData.examNames, 'All Exams', latestExam);
   fillSelect('exPaperFilterClass', exData.classes, 'All Classes', '');
 
   const ctBtn = document.getElementById('exClassTeacherNavBtn');
   if (ctBtn) {
     ctBtn.style.display = (exData.isClassTeacher || exData.isAdmin) ? '' : 'none';
   }
-  fillSelect('exSendExam', exData.examNames, 'Select Exam', (exData.examNames || [])[0] || '');
+  fillSelect('exSendExam', exData.examNames, 'Select Exam', latestExam);
   const sendClassList = exData.isAdmin
     ? (exData.classes || [])
     : ((exData.classTeacherOf && exData.classTeacherOf.length > 0) ? exData.classTeacherOf : (exData.classes || []));
