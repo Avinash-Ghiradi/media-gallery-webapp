@@ -3961,3 +3961,86 @@ select:disabled {
   right: 24px;
   font-size: 0.78rem;
 }
+
+/* Question Paper Upload Animation Toast & Button State */
+.ex-upload-btn.is-uploading,
+.ex-replace-btn.is-uploading {
+  opacity: 0.85;
+  cursor: wait;
+  background: #fef2f2 !important;
+  color: #b91c1c !important;
+  border-color: #fca5a5 !important;
+}
+
+.ex-upload-toast {
+  position: fixed;
+  bottom: 24px;
+  right: 20px;
+  z-index: 9999;
+  width: min(340px, calc(100vw - 32px));
+  background: #ffffff;
+  border: 1px solid #fecaca;
+  border-left: 4px solid #b91c1c;
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: 0 16px 36px rgba(15, 23, 42, 0.18);
+  animation: lcCardSlideIn 0.25s ease;
+}
+
+.ex-upload-toast-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.ex-upload-toast-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #fee2e2;
+  color: #b91c1c;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+  animation: hwPdfPulse 1.2s ease-in-out infinite;
+}
+
+.ex-upload-toast-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.ex-upload-toast-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-upload-toast-sub {
+  font-size: 0.74rem;
+  color: #64748b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ex-upload-toast-track {
+  margin-top: 10px;
+  height: 5px;
+  border-radius: 999px;
+  background: #fee2e2;
+  overflow: hidden;
+}
+
+.ex-upload-toast-bar {
+  width: 42%;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #dc2626, #b91c1c);
+  animation: hwPdfSlide 1.1s ease-in-out infinite;
+}
