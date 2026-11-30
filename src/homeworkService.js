@@ -436,7 +436,7 @@ async function loadMetadata() {
 
 function isAdminDesignation(designation) {
   const d = String(designation || '').trim().toLowerCase();
-  return d === 'administrator' || d === 'admin' || d === 'principal';
+  return d === 'administrator' || d === 'admin' || d === 'principal' || d === 'super admin' || d === 'superadmin' || d === 'super administrator';
 }
 
 function isAttendanceDesignation(designation) {
