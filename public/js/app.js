@@ -450,6 +450,9 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   const isLiveViewOnly = !isSuperAdmin && (detailsLower === 'live view' || detailsLower === 'liveview' || detailsLower === 'live display' || detailsLower === 'tv display' || detailsLower === 'display');
   window._isAttendanceOnly = isAttendanceOnly;
   window._isLiveViewOnly = isLiveViewOnly;
+  if (!isLiveViewOnly && typeof initDevicePushMapping === 'function') {
+    initDevicePushMapping();
+  }
 
   if (isLiveViewOnly) {
     const galBtn = document.getElementById('sectionBtnGallery');
@@ -3810,5 +3813,120 @@ async function saveMyProfile() {
     }
   } finally {
     if (btn) btn.disabled = false;
+  }
+}
+
+/* ==========================================================================
+   DEVICE PUSH NOTIFICATION MAPPING (5-MIN PERIOD & 04:30 PM HOMEWORK ALERTS)
+   ========================================================================== */
+
+function getOrCreateDeviceKey() {
+  try {
+    let key = localStorage.getItem('mysuccess_device_id');
+    if (!key) {
+      key = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID()
+        : ('dev-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10));
+      localStorage.setItem('mysuccess_device_id', key);
+    }
+    return key;
+  } catch (e) {
+    return 'dev-browser-' + Math.random().toString(36).slice(2, 10);
+  }
+}
+
+function urlBase64ToUint8Array(base64String) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function updatePushAlertUiState(stateText, color) {
+  const label = document.getElementById('pushAlertToggleText');
+  const icon = document.getElementById('pushAlertIcon');
+  if (label) label.textContent = stateText;
+  if (icon) icon.style.color = color || '';
+}
+
+async function syncDevicePushSubscription() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    updatePushAlertUiState('No Push', '#94a3b8');
+    return false;
+  }
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) {
+    const keyRes = await apiCall('/api/push/vapid-public-key');
+    if (!keyRes || keyRes.status !== 'success' || !keyRes.publicKey) {
+      return false;
+    }
+    sub = await reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: urlBase64ToUint8Array(keyRes.publicKey)
+    });
+  }
+  const res = await apiCall('/api/push/subscribe', 'POST', {
+    deviceKey: getOrCreateDeviceKey(),
+    subscription: sub.toJSON ? sub.toJSON() : sub,
+    userAgent: navigator.userAgent
+  });
+  if (res && res.status === 'success') {
+    updatePushAlertUiState('Alerts On', '#86efac');
+    return true;
+  }
+  return false;
+}
+
+async function initDevicePushMapping() {
+  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    updatePushAlertUiState('No Push', '#94a3b8');
+    return;
+  }
+  if (Notification.permission === 'granted') {
+    try {
+      await syncDevicePushSubscription();
+    } catch (err) {
+      console.warn('Auto push mapping failed:', err);
+    }
+  } else if (Notification.permission === 'denied') {
+    updatePushAlertUiState('Alerts Blocked', '#fca5a5');
+  } else {
+    updatePushAlertUiState('Enable Alerts', '#fde047');
+  }
+}
+
+async function toggleDevicePushAlerts() {
+  if (!('Notification' in window) || !('serviceWorker' in navigator) || !('PushManager' in window)) {
+    showStatus('Push notifications are not supported on this browser.', 'error');
+    return;
+  }
+  if (Notification.permission === 'denied') {
+    showStatus('Notifications are blocked in your browser settings. Please allow notifications for this site.', 'error');
+    return;
+  }
+  if (Notification.permission === 'default') {
+    const perm = await Notification.requestPermission();
+    if (perm !== 'granted') {
+      updatePushAlertUiState(perm === 'denied' ? 'Alerts Blocked' : 'Enable Alerts', perm === 'denied' ? '#fca5a5' : '#fde047');
+      return;
+    }
+  }
+  try {
+    const ok = await syncDevicePushSubscription();
+    if (ok) {
+      const testRes = await apiCall('/api/push/test', 'POST', {});
+      if (testRes && testRes.status === 'success') {
+        showCopyNotification('Device mapped & test notification sent!');
+      } else {
+        showCopyNotification('Device mapped for class & homework alerts!');
+      }
+    }
+  } catch (err) {
+    showStatus('Could not enable alerts: ' + err.message, 'error');
   }
 }
