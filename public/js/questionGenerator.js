@@ -1016,7 +1016,8 @@ function printGeneratedQuestionPaper() {
   }).join('');
 
   const dateText = qpgPaper.examDate && typeof formatExDateDMY === 'function' ? formatExDateDMY(qpgPaper.examDate) : (qpgPaper.examDate || '');
-  const logoSrc = `${window.location.origin}/custom-public-logo.png`;
+  const photoLogoSrc = `${window.location.origin}/custom-photo-logo.png`;
+  const publicLogoSrc = `${window.location.origin}/custom-logo.png`;
   const fallbackLogo = `${window.location.origin}/icon-192.png`;
 
   const wMarks = qpgPaper.writtenMarks ? Number(qpgPaper.writtenMarks) : '';
@@ -1027,32 +1028,33 @@ function printGeneratedQuestionPaper() {
 
   const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(qpgPaper.className)} - ${qpgEscape(qpgPaper.subject)}</title>
     <style>
-      @page { size: A4; margin: 10mm; }
-      body { font-family: 'Segoe UI', Arial, sans-serif; color: #000; font-size: 12.5px; line-height: 1.4; margin: 0; }
-      .page-frame { border: 1.8px solid #000; padding: 0; min-height: 270mm; display: flex; flex-direction: column; }
-      .school-hdr { display: flex; align-items: center; gap: 12px; padding: 6px 12px; border-bottom: 1.5px solid #000; }
-      .school-hdr img { width: 56px; height: 56px; object-fit: contain; }
+      @page { size: A4; margin: 9mm; }
+      body { font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; font-size: 12.5px; line-height: 1.45; margin: 0; }
+      .page-frame { border: 2px solid #0f172a; outline: 1px solid #cbd5e1; outline-offset: -4px; padding: 0; min-height: 274mm; display: flex; flex-direction: column; background: #fff; }
+      .school-hdr { display: flex; align-items: center; gap: 14px; padding: 8px 14px; border-bottom: 1.8px solid #0f172a; background: linear-gradient(180deg, #f8fafc 0%, #ffffff 100%); }
+      .school-hdr img { width: 64px; height: 64px; object-fit: contain; border-radius: 8px; }
       .school-title { flex: 1; text-align: center; }
-      .school-sub { font-size: 10px; font-weight: 700; font-style: italic; }
-      .school-name { font-size: 21px; font-weight: 900; letter-spacing: 0.6px; }
-      .school-addr { font-size: 11px; font-weight: 700; }
-      .exam-grid { width: 100%; border-collapse: collapse; font-size: 11.5px; border-bottom: 1.5px solid #000; }
-      .exam-grid td { padding: 2px 6px; border: 1px dotted #94a3b8; vertical-align: middle; }
-      .sign-strip { display: flex; justify-content: space-between; padding: 3px 10px; font-weight: 700; font-size: 11px; border-bottom: 1.8px solid #000; }
-      .m-box { display: inline-block; width: 22px; height: 14px; border: 1px solid #000; vertical-align: middle; margin: 0 2px; }
-      .body-area { padding: 8px 10px; flex: 1; }
-      .sec-block { margin-bottom: 10px; }
-      .sec-hdr { display: flex; justify-content: space-between; font-weight: 800; font-size: 12.5px; padding: 3px 4px; border-bottom: 1px dotted #94a3b8; margin-bottom: 4px; }
-      .sec-passage { padding: 4px 8px; margin-bottom: 6px; border-bottom: 1px dotted #cbd5e1; font-size: 12px; white-space: pre-wrap; }
-      .q-row { padding: 4px 6px 6px; border-bottom: 1px dotted #cbd5e1; page-break-inside: avoid; }
-      .match-tbl { width: 100%; border-collapse: collapse; margin-top: 4px; font-size: 12px; }
-      .match-tbl td { border: 1px dotted #94a3b8; padding: 4px 6px; vertical-align: top; }
-      .page-ftr { display: flex; justify-content: space-between; padding: 4px 10px; border-top: 1.5px solid #000; font-size: 11px; font-weight: 700; }
+      .school-sub { font-size: 10.5px; font-weight: 700; font-style: italic; color: #334155; letter-spacing: 0.4px; }
+      .school-name { font-size: 22px; font-weight: 900; letter-spacing: 0.8px; color: #0f172a; }
+      .school-addr { font-size: 11px; font-weight: 700; color: #1e293b; }
+      .exam-grid { width: 100%; border-collapse: collapse; font-size: 11.5px; border-bottom: 1.5px solid #0f172a; }
+      .exam-grid td { padding: 3px 8px; border: 1px dotted #94a3b8; vertical-align: middle; }
+      .exam-banner { background: #f1f5f9; font-weight: 800; font-size: 12.5px; text-align: center; letter-spacing: 0.3px; }
+      .sign-strip { display: flex; justify-content: space-between; padding: 4px 12px; font-weight: 700; font-size: 11px; border-bottom: 1.8px solid #0f172a; background: #f8fafc; }
+      .m-box { display: inline-block; width: 24px; height: 14px; border: 1px solid #0f172a; vertical-align: middle; margin: 0 2px; background: #fff; }
+      .body-area { padding: 10px 12px; flex: 1; }
+      .sec-block { margin-bottom: 12px; }
+      .sec-hdr { display: flex; justify-content: space-between; font-weight: 800; font-size: 12.5px; padding: 4px 8px; background: #f1f5f9; border-left: 4px solid #0f172a; border-bottom: 1px solid #cbd5e1; margin-bottom: 6px; }
+      .sec-passage { padding: 6px 10px; margin: 4px 0 8px; background: #fafafa; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12px; white-space: pre-wrap; }
+      .q-row { padding: 5px 8px 7px; border-bottom: 1px dotted #cbd5e1; page-break-inside: avoid; }
+      .match-tbl { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 12px; }
+      .match-tbl td { border: 1px dotted #94a3b8; padding: 4px 8px; vertical-align: top; }
+      .page-ftr { display: flex; justify-content: space-between; padding: 5px 12px; border-top: 1.5px solid #0f172a; font-size: 11px; font-weight: 700; background: #f8fafc; }
     </style>
   </head><body>
     <div class="page-frame">
       <div class="school-hdr">
-        <img src="${logoSrc}" onerror="this.onerror=null;this.src='${fallbackLogo}';" alt="Logo">
+        <img src="${photoLogoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
         <div class="school-title">
           <div class="school-sub">Success Eduventures</div>
           <div class="school-name">SUCCESS SCHOOL, INDI</div>
@@ -1062,7 +1064,7 @@ function printGeneratedQuestionPaper() {
 
       <table class="exam-grid">
         <tr>
-          <td colspan="4" style="font-weight:800;font-size:12px;text-decoration:underline;">${qpgEscape(qpgPaper.examName || 'Examination')}</td>
+          <td colspan="4" class="exam-banner">${qpgEscape(qpgPaper.examName || 'Examination')}</td>
         </tr>
         <tr>
           <td style="width:12%;font-weight:700;">Subject</td>
@@ -1117,4 +1119,43 @@ function printGeneratedQuestionPaper() {
   w.onload = () => {
     setTimeout(() => w.print(), 250);
   };
+}
+
+async function downloadGeneratedQuestionPaperDocx() {
+  readQpgMetaInputs();
+  const btn = document.getElementById('qpgDocxBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Building .docx...';
+  }
+  try {
+    const res = await fetch('/api/examination/generator/docx', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(qpgPaper)
+    });
+    if (!res.ok) {
+      throw new Error('Server returned ' + res.status);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const safeName = `${qpgPaper.className || 'Class'}_${qpgPaper.subject || 'Subject'}_${qpgPaper.examName || 'Exam'}`
+      .replace(/[^a-zA-Z0-9_-]/g, '_');
+    a.href = url;
+    a.download = `${safeName}.docx`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 3000);
+    showStatus('Downloaded Word (.docx) Question Paper!', 'success');
+  } catch (err) {
+    showStatus('Could not download .docx: ' + err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-file-word"></i> Download .docx';
+    }
+  }
 }
