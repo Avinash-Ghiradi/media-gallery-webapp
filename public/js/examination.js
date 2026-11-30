@@ -25,9 +25,42 @@ const QUESTION_TYPES = [
   'Writing Descriptive', 'Other'
 ];
 
+function customQuestionSubjectMatches(savedSub, currentSub) {
+  const a = String(savedSub || '').trim().toLowerCase();
+  const b = String(currentSub || '').trim().toLowerCase();
+  if (!a || a === 'all' || !b) return true;
+  if (a === b) return true;
+  const families = ['math', 'social', 'english', 'kannada', 'hindi', 'computer'];
+  for (const fam of families) {
+    if (a.includes(fam) && b.includes(fam)) return true;
+  }
+  if ((a.includes('science') || a.includes('evs')) && (b.includes('science') || b.includes('evs'))) return true;
+  if ((a.includes('gk') || a.includes('g.k')) && (b.includes('gk') || b.includes('g.k'))) return true;
+  return false;
+}
+
+function mergeCustomQuestionTypes(baseList, subject) {
+  const customRows = (exData && Array.isArray(exData.customQuestionTypes)) ? exData.customQuestionTypes : [];
+  const matching = customRows
+    .filter(c => c.questionType && customQuestionSubjectMatches(c.subject, subject))
+    .map(c => c.questionType.trim());
+  if (matching.length === 0) return baseList;
+
+  const withoutOther = baseList.filter(t => t !== 'Other');
+  const seen = new Set(withoutOther.map(t => t.toLowerCase()));
+  matching.forEach(qt => {
+    if (!seen.has(qt.toLowerCase())) {
+      seen.add(qt.toLowerCase());
+      withoutOther.push(qt);
+    }
+  });
+  withoutOther.push('Other');
+  return withoutOther;
+}
+
 function getQuestionTypesForSubject(subject) {
   const s = String(subject || '').trim().toLowerCase();
-  if (!s) return QUESTION_TYPES;
+  if (!s) return mergeCustomQuestionTypes(QUESTION_TYPES, '');
 
   const common = [
     'MCQ', 'Fill in the Blanks', 'True / False', 'Match the Following',
@@ -37,8 +70,9 @@ function getQuestionTypesForSubject(subject) {
     'Reasoning', 'Other'
   ];
 
+  let list = QUESTION_TYPES;
   if (s.includes('math')) {
-    return [
+    list = [
       'Addition', 'Subtraction', 'Multiplication', 'Division',
       'Backward Counting', 'Forward Counting', 'Complete the Pattern',
       'Complete the Table', 'Convert Kg to Gram', 'Convert Km to Metre',
@@ -50,37 +84,29 @@ function getQuestionTypesForSubject(subject) {
       'Write in Short Form', 'Write the Number Name', 'Write the Tables',
       ...common
     ];
-  }
-
-  if (s.includes('science') || s.includes('evs')) {
-    return [
+  } else if (s.includes('science') || s.includes('evs')) {
+    list = [
       'Draw Diagram', 'Label Diagram', 'Diagram / Map', 'Give Examples of the Given Objects',
       'Practical', ...common
     ];
-  }
-
-  if (s.includes('social')) {
-    return [
+  } else if (s.includes('social')) {
+    list = [
       'Map Work', 'Draw Diagram', 'Label Diagram', 'Diagram / Map', 'Essay',
       'Essay / Paragraph', 'Give Examples of the Given Objects', ...common
     ];
-  }
-
-  if (s.includes('english') || s.includes('kannada') || s.includes('hindi')) {
-    return [
+  } else if (s.includes('english') || s.includes('kannada') || s.includes('hindi')) {
+    list = [
       'Essay', 'Essay / Paragraph', 'Writing Descriptive', 'Give Examples of the Given Objects',
       ...common
     ];
-  }
-
-  if (s.includes('computer') || s.includes('gk') || s.includes('g.k')) {
-    return [
+  } else if (s.includes('computer') || s.includes('gk') || s.includes('g.k')) {
+    list = [
       'Practical', 'Draw Diagram', 'Label Diagram',
       'Give Examples of the Given Objects', ...common
     ];
   }
 
-  return QUESTION_TYPES;
+  return mergeCustomQuestionTypes(list, subject);
 }
 
 function escapeExHtml(str) {
@@ -510,6 +536,7 @@ function renderExamQuestionRows() {
       <div style="display:grid;grid-template-columns:1.5fr 0.7fr 0.8fr 0.6fr 28px;gap:6px;align-items:center;margin-bottom:6px;">
         <select onchange="updateExamQuestionField(${idx}, 'type', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;">
           ${rowTypes.map(qt => `<option value="${escapeExHtml(qt)}" ${row.type === qt ? 'selected' : ''}>${escapeExHtml(qt)}</option>`).join('')}
+          <option value="__add_custom__">+ Add Custom Question...</option>
         </select>
         <input type="number" min="0" step="1" inputmode="numeric" value="${row.count || ''}" placeholder="Qs" onfocus="this.select()" oninput="updateExamQuestionField(${idx}, 'count', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
         <input type="number" min="0" step="0.25" inputmode="decimal" list="exMarksPresets" value="${row.marksEach || ''}" placeholder="Marks" onfocus="this.select()" oninput="updateExamQuestionField(${idx}, 'marksEach', this.value)" style="padding:6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;text-align:center;">
@@ -532,9 +559,88 @@ function removeExamQuestionRow(idx) {
   renderExamQuestionRows();
 }
 
+let exPendingCustomQRowIdx = null;
+
+function openCustomQuestionBox(rowIdx = null) {
+  exPendingCustomQRowIdx = rowIdx;
+  const box = document.getElementById('exCustomQuestionBox');
+  const badge = document.getElementById('exCustomQSubjectBadge');
+  const input = document.getElementById('exCustomQInput');
+  const subject = ((document.getElementById('exSubject') || {}).value || '').trim();
+  if (badge) badge.textContent = subject || 'All Subjects';
+  if (box) box.style.display = 'block';
+  if (input) {
+    input.value = '';
+    setTimeout(() => input.focus(), 40);
+  }
+}
+
+function closeCustomQuestionBox() {
+  const box = document.getElementById('exCustomQuestionBox');
+  if (box) box.style.display = 'none';
+  if (exPendingCustomQRowIdx !== null) {
+    exPendingCustomQRowIdx = null;
+    renderExamQuestionRows();
+  }
+}
+
+async function saveCustomQuestionType() {
+  const input = document.getElementById('exCustomQInput');
+  const saveBtn = document.getElementById('exCustomQSaveBtn');
+  const questionType = ((input && input.value) || '').replace(/\s+/g, ' ').trim();
+  if (!questionType) {
+    showStatus('Please enter a custom question type name.', 'error');
+    if (input) input.focus();
+    return;
+  }
+  const subject = ((document.getElementById('exSubject') || {}).value || '').trim() || 'All';
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.textContent = 'Saving...';
+  }
+  try {
+    const res = await apiCall('/api/examination/custom-question-type', 'POST', { subject, questionType });
+    if (res && res.status === 'success') {
+      if (exData) {
+        if (!Array.isArray(exData.customQuestionTypes)) exData.customQuestionTypes = [];
+        const exists = exData.customQuestionTypes.some(c =>
+          String(c.subject || '').toLowerCase() === subject.toLowerCase() &&
+          String(c.questionType || '').toLowerCase() === questionType.toLowerCase()
+        );
+        if (!exists) {
+          exData.customQuestionTypes.push({ subject, questionType });
+        }
+      }
+      if (exPendingCustomQRowIdx !== null && exQuestionStructure[exPendingCustomQRowIdx]) {
+        exQuestionStructure[exPendingCustomQRowIdx].type = questionType;
+      } else {
+        exQuestionStructure.push({ type: questionType, count: 2, marksEach: 1 });
+      }
+      exPendingCustomQRowIdx = null;
+      const box = document.getElementById('exCustomQuestionBox');
+      if (box) box.style.display = 'none';
+      renderExamQuestionRows();
+      showStatus(`Saved "${questionType}" for ${subject} (available in future exams too)!`, 'success');
+    } else {
+      showStatus((res && res.message) || 'Could not save custom question type.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error saving custom question type.', 'error');
+  } finally {
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.textContent = 'Save & Use';
+    }
+  }
+}
+
 function updateExamQuestionField(idx, field, val) {
   if (!exQuestionStructure[idx]) return;
   if (field === 'type') {
+    if (val === '__add_custom__') {
+      openCustomQuestionBox(idx);
+      return;
+    }
     exQuestionStructure[idx].type = val;
   } else {
     exQuestionStructure[idx][field] = parseFloat(val) || 0;
