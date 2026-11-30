@@ -1560,9 +1560,33 @@ async function getLiveTimetableData(sessionUser, dayOverride = '') {
     });
   }
 
+  let totalStudents = 0;
+  let totalPresent = 0;
+  let totalAbsent = 0;
+  let notMarkedCount = 0;
+  classNames.forEach(cls => {
+    const attToday = attendanceRows.find(
+      a => a.date === todayDate && a.className.toLowerCase() === cls.toLowerCase()
+    );
+    const strength = Number(classStrengths[cls] || (attToday && attToday.totalStudents) || 0);
+    totalStudents += strength;
+    if (attToday) {
+      totalPresent += Number(attToday.present || 0);
+      totalAbsent += Number(attToday.absent || 0);
+    } else {
+      notMarkedCount += 1;
+    }
+  });
+
   return {
     status: 'success',
     source,
+    attendanceTotals: {
+      totalStudents,
+      present: totalPresent,
+      absent: totalAbsent,
+      notMarked: notMarkedCount
+    },
     todayDate,
     activeDay,
     dayType,
