@@ -463,6 +463,7 @@ function startQpgImageResize(ev, target) {
     document.removeEventListener('mouseup', onEnd);
     document.removeEventListener('touchmove', onMove);
     document.removeEventListener('touchend', onEnd);
+    scheduleQpgPreviewRefresh();
   };
 
   document.addEventListener('mousemove', onMove);
@@ -496,10 +497,10 @@ function renderQpgSections() {
           <div style="display:flex;align-items:center;gap:8px;flex:1;flex-wrap:wrap;">
             <span class="qpg-roman-badge">${roman[secIdx] || (secIdx + 1)}.</span>
             <input type="text" value="${qpgEscape(sec.heading)}" placeholder="Section heading..."
-              oninput="qpgPaper.sections[${secIdx}].heading = this.value"
+              oninput="qpgPaper.sections[${secIdx}].heading = this.value; scheduleQpgPreviewRefresh();"
               style="flex:1;min-width:180px;padding:6px 10px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;font-size:0.86rem;">
             ${sec.mode === 'standard' ? `
-              <select onchange="qpgPaper.sections[${secIdx}].answerStyle = this.value" title="Answer line / box style"
+              <select onchange="qpgPaper.sections[${secIdx}].answerStyle = this.value; scheduleQpgPreviewRefresh();" title="Answer line / box style"
                 style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
                 <option value="ans-line" ${(sec.answerStyle || 'ans-line') === 'ans-line' ? 'selected' : ''}>Ans. : _____</option>
                 <option value="right-box" ${sec.answerStyle === 'right-box' ? 'selected' : ''}>Right Box [ ]</option>
@@ -517,7 +518,7 @@ function renderQpgSections() {
         ${sec.mode === 'standard' ? `
           <div style="margin-bottom:8px;">
             <textarea rows="2" placeholder="Optional passage / paragraph before questions..."
-              oninput="qpgPaper.sections[${secIdx}].passage = this.value"
+              oninput="qpgPaper.sections[${secIdx}].passage = this.value; scheduleQpgPreviewRefresh();"
               style="width:100%;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:6px;font-size:0.8rem;background:#f8fafc;">${qpgEscape(sec.passage || '')}</textarea>
           </div>
         ` : ''}
@@ -531,7 +532,7 @@ function renderQpgSections() {
                   <span style="font-weight:800;color:#1e293b;padding-top:6px;">${qIdx + 1}.</span>
                   <div style="flex:1;min-width:200px;">
                     <textarea rows="2" placeholder="Enter question ${qIdx + 1}..."
-                      oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value"
+                      oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
                       style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.84rem;resize:vertical;">${qpgEscape(q.text)}</textarea>
                     <div style="margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                       ${qpgRenderImageWidget(q.image, qTarget)}
@@ -544,7 +545,7 @@ function renderQpgSections() {
                   </div>
                   <div style="display:flex;align-items:center;gap:4px;">
                     <input type="number" min="0" step="0.25" value="${q.marks ?? 1}" title="Marks"
-                      oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge();"
+                      oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
                       style="width:54px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.78rem;">
                     <span style="font-size:0.72rem;color:#64748b;">M</span>
                     <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete Question"
@@ -559,7 +560,7 @@ function renderQpgSections() {
                         <span class="qpg-opt-badge">${qpgEscape(opt.label || String.fromCharCode(65 + optIdx))}</span>
                         <div style="flex:1;min-width:0;">
                           <input type="text" value="${qpgEscape(opt.text)}" placeholder="Option ${qpgEscape(opt.label || '')}..."
-                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].options[${optIdx}].text = this.value"
+                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].options[${optIdx}].text = this.value; scheduleQpgPreviewRefresh();"
                             style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;margin-bottom:4px;">
                           ${qpgRenderImageWidget(opt.image, `{secIdx:${secIdx},qIdx:${qIdx},optIdx:${optIdx}}`)}
                         </div>
@@ -579,13 +580,13 @@ function renderQpgSections() {
                       <div class="qpg-match-row">
                         <div class="qpg-match-cell">
                           <input type="text" value="${qpgEscape(pair.leftText)}" placeholder="Item ${pIdx + 1}..."
-                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].pairs[${pIdx}].leftText = this.value"
+                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].pairs[${pIdx}].leftText = this.value; scheduleQpgPreviewRefresh();"
                             style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;margin-bottom:4px;">
                           ${qpgRenderImageWidget(pair.leftImage, `{secIdx:${secIdx},qIdx:${qIdx},pairIdx:${pIdx},matchSide:'left'}`)}
                         </div>
                         <div class="qpg-match-cell">
                           <input type="text" value="${qpgEscape(pair.rightText)}" placeholder="Match ${String.fromCharCode(97 + pIdx)}..."
-                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].pairs[${pIdx}].rightText = this.value"
+                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].pairs[${pIdx}].rightText = this.value; scheduleQpgPreviewRefresh();"
                             style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;margin-bottom:4px;">
                           ${qpgRenderImageWidget(pair.rightImage, `{secIdx:${secIdx},qIdx:${qIdx},pairIdx:${pIdx},matchSide:'right'}`)}
                         </div>
@@ -606,7 +607,7 @@ function renderQpgSections() {
                         <span style="font-weight:700;color:#475569;padding-top:5px;">${subLetters[subIdx] || (subIdx + 1)})</span>
                         <div style="flex:1;min-width:160px;">
                           <input type="text" value="${qpgEscape(sq.text)}" placeholder="Sub-question ${subLetters[subIdx] || (subIdx + 1)}..."
-                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].subQuestions[${subIdx}].text = this.value"
+                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].subQuestions[${subIdx}].text = this.value; scheduleQpgPreviewRefresh();"
                             style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;margin-bottom:4px;">
                           ${qpgRenderImageWidget(sq.image, `{secIdx:${secIdx},qIdx:${qIdx},subIdx:${subIdx}}`)}
                         </div>
@@ -629,6 +630,7 @@ function renderQpgSections() {
   }).join('');
 
   updateQpgTotalBadge();
+  renderQpgLivePreview();
 }
 
 function updateQpgTotalBadge() {
@@ -926,7 +928,16 @@ function qpgFormatMarkFrac(val) {
   return String(n);
 }
 
-function printGeneratedQuestionPaper() {
+let qpgPreviewTimer = null;
+
+function scheduleQpgPreviewRefresh() {
+  if (qpgPreviewTimer) clearTimeout(qpgPreviewTimer);
+  qpgPreviewTimer = setTimeout(() => {
+    renderQpgLivePreview();
+  }, 120);
+}
+
+function buildQpgPaperContentHtml() {
   readQpgMetaInputs();
   const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
   const subLetters = 'abcdefghijklmnopqrstuvwxyz';
@@ -1026,78 +1037,99 @@ function printGeneratedQuestionPaper() {
     ? `Written : <span class="m-box"></span>/${wMarks} + Oral : <span class="m-box"></span>/${oMarks} = Total : <span class="m-box"></span>/${qpgPaper.maxMarks || (wMarks + oMarks)}`
     : `Marks Obtained : <span class="m-box"></span> / ${qpgPaper.maxMarks || 25}`;
 
+  const css = `
+    .qpg-paper-sheet { font-family: 'Cambria', Georgia, 'Times New Roman', serif; color: #0f172a; font-size: 12pt; line-height: 1.38; }
+    .qpg-paper-sheet .page-frame { border: 2px solid #0f172a; outline: 1.2px solid #0f172a; outline-offset: -5px; padding: 3px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
+    .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 6px 12px; border-bottom: 1.8px solid #0f172a; background: #ffffff; }
+    .qpg-paper-sheet .school-hdr img { max-width: 100%; max-height: 95px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
+    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: 12pt; border-bottom: 1.5px solid #0f172a; }
+    .qpg-paper-sheet .exam-grid td { padding: 3px 8px; border: 1px dotted #94a3b8; vertical-align: middle; }
+    .qpg-paper-sheet .exam-banner { background: #f1f5f9; font-weight: 800; font-size: 12pt; text-align: center; letter-spacing: 0.3px; }
+    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 4px 12px; font-weight: 700; font-size: 11pt; border-bottom: 1.8px solid #0f172a; background: #f8fafc; }
+    .qpg-paper-sheet .m-box { display: inline-block; width: 24px; height: 14px; border: 1px solid #0f172a; vertical-align: middle; margin: 0 2px; background: #fff; }
+    .qpg-paper-sheet .body-area { padding: 8px 10px; flex: 1; }
+    .qpg-paper-sheet .sec-block { margin-bottom: 10px; }
+    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; font-weight: 900; font-size: 12pt; padding: 4px 8px; background: #e2e8f0; border-top: 1.4px solid #0f172a; border-bottom: 1.4px solid #0f172a; border-left: 5px solid #0f172a; margin-bottom: 6px; }
+    .qpg-paper-sheet .sec-passage { padding: 6px 10px; margin: 4px 0 8px; background: #fafafa; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12pt; white-space: pre-wrap; }
+    .qpg-paper-sheet .q-row { padding: 4px 8px 6px; border-bottom: 1px dotted #cbd5e1; page-break-inside: avoid; font-size: 12pt; }
+    .qpg-paper-sheet .match-tbl { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 12pt; }
+    .qpg-paper-sheet .match-tbl td { border: 1px dotted #94a3b8; padding: 4px 8px; vertical-align: top; }
+    .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 4px 12px; border-top: 1.5px solid #0f172a; font-size: 11pt; font-weight: 700; background: #f8fafc; }
+  `;
+
+  const bodyHtml = `
+    <div class="qpg-paper-sheet">
+      <div class="page-frame">
+        <div class="school-hdr">
+          <img src="${photoLogoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
+        </div>
+
+        <table class="exam-grid">
+          <tr>
+            <td colspan="4" class="exam-banner">${qpgEscape(qpgPaper.examName || 'Examination')}</td>
+          </tr>
+          <tr>
+            <td style="width:12%;font-weight:700;">Subject</td>
+            <td style="width:33%;font-weight:700;">: ${qpgEscape(qpgPaper.subject)}</td>
+            <td style="width:13%;font-weight:700;">Name</td>
+            <td style="width:42%;font-weight:700;">: __________________________________</td>
+          </tr>
+          <tr>
+            <td style="font-weight:700;">Class</td>
+            <td style="font-weight:700;">: ${qpgEscape(qpgPaper.className)}</td>
+            <td style="font-weight:700;">Roll No</td>
+            <td style="font-weight:700;">: _________ &nbsp;&nbsp; Invg. Sign : ____________</td>
+          </tr>
+          <tr>
+            <td style="font-weight:700;">Date</td>
+            <td style="font-weight:700;">: ${qpgEscape(dateText)}</td>
+            <td colspan="2" rowspan="2" style="font-weight:700;">${marksHtml}</td>
+          </tr>
+          <tr>
+            <td style="font-weight:700;">Timing</td>
+            <td style="font-weight:700;">: ${qpgEscape(qpgPaper.duration || '1 Hour')}</td>
+          </tr>
+        </table>
+
+        <div class="sign-strip">
+          <span>C.T. Sign : _______________</span>
+          <span>Parent' Sign : _______________</span>
+          <span>H.M. Sign : _______________</span>
+        </div>
+
+        <div class="body-area">
+          ${qpgPaper.instructions ? `<div style="font-style:italic;font-size:11pt;margin-bottom:6px;color:#334155;"><strong>Note:</strong> ${qpgEscape(qpgPaper.instructions)}</div>` : ''}
+          ${sectionsHtml || '<p style="color:#64748b;text-align:center;padding:24px;">Add sections &amp; questions on the left to see the live Question Paper preview here.</p>'}
+        </div>
+
+        <div class="page-ftr">
+          <span>1 |</span>
+          <span>P.T.O.</span>
+          <span></span>
+        </div>
+      </div>
+    </div>
+  `;
+
+  return { css, bodyHtml };
+}
+
+function renderQpgLivePreview() {
+  const el = document.getElementById('qpgLivePreview');
+  if (!el) return;
+  const { css, bodyHtml } = buildQpgPaperContentHtml();
+  el.innerHTML = `<style>${css}</style>${bodyHtml}`;
+}
+
+function printGeneratedQuestionPaper() {
+  const { css, bodyHtml } = buildQpgPaperContentHtml();
   const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(qpgPaper.className)} - ${qpgEscape(qpgPaper.subject)}</title>
     <style>
       @page { size: A4; margin: 5mm; }
-      body { font-family: 'Cambria', Georgia, 'Times New Roman', serif; color: #0f172a; font-size: 12pt; line-height: 1.38; margin: 0; }
-      .page-frame { border: 2px solid #0f172a; outline: 1.2px solid #0f172a; outline-offset: -5px; padding: 3px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
-      .school-hdr { display: flex; align-items: center; justify-content: center; padding: 6px 12px; border-bottom: 1.8px solid #0f172a; background: #ffffff; }
-      .school-hdr img { max-width: 100%; max-height: 95px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
-      .exam-grid { width: 100%; border-collapse: collapse; font-size: 12pt; border-bottom: 1.5px solid #0f172a; }
-      .exam-grid td { padding: 3px 8px; border: 1px dotted #94a3b8; vertical-align: middle; }
-      .exam-banner { background: #f1f5f9; font-weight: 800; font-size: 12pt; text-align: center; letter-spacing: 0.3px; }
-      .sign-strip { display: flex; justify-content: space-between; padding: 4px 12px; font-weight: 700; font-size: 11pt; border-bottom: 1.8px solid #0f172a; background: #f8fafc; }
-      .m-box { display: inline-block; width: 24px; height: 14px; border: 1px solid #0f172a; vertical-align: middle; margin: 0 2px; background: #fff; }
-      .body-area { padding: 8px 10px; flex: 1; }
-      .sec-block { margin-bottom: 10px; }
-      .sec-hdr { display: flex; justify-content: space-between; font-weight: 900; font-size: 12pt; padding: 4px 8px; background: #e2e8f0; border-top: 1.4px solid #0f172a; border-bottom: 1.4px solid #0f172a; border-left: 5px solid #0f172a; margin-bottom: 6px; }
-      .sec-passage { padding: 6px 10px; margin: 4px 0 8px; background: #fafafa; border: 1px solid #cbd5e1; border-radius: 4px; font-size: 12pt; white-space: pre-wrap; }
-      .q-row { padding: 4px 8px 6px; border-bottom: 1px dotted #cbd5e1; page-break-inside: avoid; font-size: 12pt; }
-      .match-tbl { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: 12pt; }
-      .match-tbl td { border: 1px dotted #94a3b8; padding: 4px 8px; vertical-align: top; }
-      .page-ftr { display: flex; justify-content: space-between; padding: 4px 12px; border-top: 1.5px solid #0f172a; font-size: 11pt; font-weight: 700; background: #f8fafc; }
+      body { margin: 0; }
+      ${css}
     </style>
-  </head><body>
-    <div class="page-frame">
-      <div class="school-hdr">
-        <img src="${photoLogoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
-      </div>
-
-      <table class="exam-grid">
-        <tr>
-          <td colspan="4" class="exam-banner">${qpgEscape(qpgPaper.examName || 'Examination')}</td>
-        </tr>
-        <tr>
-          <td style="width:12%;font-weight:700;">Subject</td>
-          <td style="width:33%;font-weight:700;">: ${qpgEscape(qpgPaper.subject)}</td>
-          <td style="width:13%;font-weight:700;">Name</td>
-          <td style="width:42%;font-weight:700;">: __________________________________</td>
-        </tr>
-        <tr>
-          <td style="font-weight:700;">Class</td>
-          <td style="font-weight:700;">: ${qpgEscape(qpgPaper.className)}</td>
-          <td style="font-weight:700;">Roll No</td>
-          <td style="font-weight:700;">: _________ &nbsp;&nbsp; Invg. Sign : ____________</td>
-        </tr>
-        <tr>
-          <td style="font-weight:700;">Date</td>
-          <td style="font-weight:700;">: ${qpgEscape(dateText)}</td>
-          <td colspan="2" rowspan="2" style="font-weight:700;">${marksHtml}</td>
-        </tr>
-        <tr>
-          <td style="font-weight:700;">Timing</td>
-          <td style="font-weight:700;">: ${qpgEscape(qpgPaper.duration || '1 Hour')}</td>
-        </tr>
-      </table>
-
-      <div class="sign-strip">
-        <span>C.T. Sign : _______________</span>
-        <span>Parent' Sign : _______________</span>
-        <span>H.M. Sign : _______________</span>
-      </div>
-
-      <div class="body-area">
-        ${qpgPaper.instructions ? `<div style="font-style:italic;font-size:11px;margin-bottom:6px;color:#334155;"><strong>Note:</strong> ${qpgEscape(qpgPaper.instructions)}</div>` : ''}
-        ${sectionsHtml}
-      </div>
-
-      <div class="page-ftr">
-        <span>1 |</span>
-        <span>P.T.O.</span>
-        <span></span>
-      </div>
-    </div>
-  </body></html>`;
+  </head><body>${bodyHtml}</body></html>`;
 
   const w = window.open('', '_blank', 'width=900,height=750');
   if (!w) {
