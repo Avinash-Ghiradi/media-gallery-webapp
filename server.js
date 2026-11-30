@@ -726,6 +726,15 @@ app.post('/api/examination/question-paper/print-type', auth.requireAuth, async (
   }
 });
 
+app.post('/api/examination/custom-question-type', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.saveCustomQuestionType(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 /* ==========================================================================
    MANAGE & DELETE ROUTES (Protected)
    ========================================================================== */
