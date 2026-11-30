@@ -10,6 +10,7 @@ const auth = require('./src/auth');
 const googleService = require('./src/googleService');
 const homeworkService = require('./src/homeworkService');
 const pushService = require('./src/pushService');
+const docxGenerator = require('./src/docxGenerator');
 const videoWatermark = require('./src/videoWatermark');
 
 const MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024; // 500MB per file
@@ -750,6 +751,21 @@ app.get('/api/examination/generator/load', auth.requireAuth, async (req, res) =>
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/examination/generator/docx', auth.requireAuth, async (req, res) => {
+  try {
+    const paper = req.body || {};
+    const buf = await docxGenerator.buildQuestionPaperDocxBuffer(paper);
+    const safeName = `${paper.className || 'Class'}_${paper.subject || 'Subject'}_${paper.examName || 'Exam'}`
+      .replace(/[^a-zA-Z0-9_-]/g, '_')
+      .slice(0, 80);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+    res.setHeader('Content-Disposition', `attachment; filename="${safeName}.docx"`);
+    res.send(buf);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: 'Failed to generate .docx: ' + err.message });
   }
 });
 
