@@ -3765,6 +3765,18 @@ select:disabled {
   background: #e2e8f0;
 }
 
+.ex-print-type-select {
+  width: auto !important;
+  padding: 4px 8px !important;
+  font-size: 0.74rem !important;
+  font-weight: 600;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #0f172a;
+  cursor: pointer;
+}
+
 /* Mobile Live View: single-line compact buttons & clean fit */
 @media (max-width: 640px) {
   .lc-banner {
