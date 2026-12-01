@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=142">
+  <link rel="stylesheet" href="/css/styles.css?v=143">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1750,10 +1750,6 @@
               </div>
 
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
-                <select id="qpgAddSectionType" style="flex:1;min-width:180px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;"></select>
-                <button type="button" class="btn-secondary lc-inline-btn" onclick="qpgAddSection()" style="background:#f5f3ff;border-color:#ddd6fe;color:#5b21b6;font-weight:700;">
-                  <i class="fas fa-plus-circle"></i> Add Section
-                </button>
                 <button type="button" class="btn-secondary lc-inline-btn" onclick="qpgImportFromBlueprint()" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700;">
                   <i class="fas fa-download"></i> Import Blueprint
                 </button>
@@ -1765,32 +1761,41 @@
               <div id="qpgSavedList" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
             </div>
 
-            <div class="qpg-workspace-grid">
-              <div class="qpg-builder-col">
-                <div id="qpgSectionsContainer"></div>
-
-                <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;">
-                  <button type="button" id="qpgSaveBtn" class="btn-primary" style="flex:1;min-width:150px;background:#15803d;" onclick="saveGeneratedQuestionPaper()">
-                    <i class="fas fa-save"></i> Save All Questions
-                  </button>
-                  <button type="button" id="qpgDocxBtn" class="btn-primary" style="flex:1;min-width:150px;background:#1d4ed8;" onclick="downloadGeneratedQuestionPaperDocx()">
-                    <i class="fas fa-file-word"></i> Download .docx
-                  </button>
-                  <button type="button" class="btn-primary" style="flex:1;min-width:150px;background:#1e293b;" onclick="printGeneratedQuestionPaper()">
-                    <i class="fas fa-print"></i> Print / Save PDF
-                  </button>
+            <!-- Live Question Paper Preview (Above Questions) -->
+            <div class="card" id="qpgLivePreviewCard" style="margin-bottom: 14px;">
+              <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:0.9rem;">
+                <span><i class="fas fa-eye" style="color:#0284c7;"></i> Live Question Paper Preview</span>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <button type="button" class="qpg-mini-btn" onclick="renderQpgLivePreview()"><i class="fas fa-sync-alt"></i> Refresh</button>
+                  <button type="button" class="qpg-mini-btn" onclick="const p=document.getElementById('qpgLivePreview'); if(p){const hide=p.style.display!=='none'; p.style.display=hide?'none':'block'; this.textContent=hide?'Show Preview':'Hide Preview';}">Hide Preview</button>
                 </div>
               </div>
+              <div id="qpgLivePreview" class="qpg-live-preview-wrap" style="max-height:540px;overflow-y:auto;"></div>
+            </div>
 
-              <div class="qpg-preview-col">
-                <div class="card qpg-preview-sticky" id="qpgLivePreviewCard">
-                  <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:0.9rem;">
-                    <span><i class="fas fa-eye" style="color:#0284c7;"></i> Live Question Paper Preview</span>
-                    <button type="button" class="qpg-mini-btn" onclick="renderQpgLivePreview()"><i class="fas fa-sync-alt"></i> Refresh</button>
-                  </div>
-                  <div id="qpgLivePreview" class="qpg-live-preview-wrap"></div>
-                </div>
+            <!-- Sections & Questions Builder (Below Preview) -->
+            <div id="qpgSectionsContainer"></div>
+
+            <!-- Add Section Bar right here above Save/Download/Print -->
+            <div class="card" style="margin-top: 10px; margin-bottom: 14px; padding: 12px;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <select id="qpgAddSectionType" style="flex:1;min-width:180px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;"></select>
+                <button type="button" class="btn-secondary lc-inline-btn" onclick="qpgAddSection()" style="background:#f5f3ff;border-color:#ddd6fe;color:#5b21b6;font-weight:700;">
+                  <i class="fas fa-plus-circle"></i> Add Section
+                </button>
               </div>
+            </div>
+
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
+              <button type="button" id="qpgSaveBtn" class="btn-primary" style="flex:1;min-width:150px;background:#15803d;" onclick="saveGeneratedQuestionPaper()">
+                <i class="fas fa-save"></i> Save All Questions
+              </button>
+              <button type="button" id="qpgDocxBtn" class="btn-primary" style="flex:1;min-width:150px;background:#1d4ed8;" onclick="downloadGeneratedQuestionPaperDocx()">
+                <i class="fas fa-file-word"></i> Download .docx
+              </button>
+              <button type="button" class="btn-primary" style="flex:1;min-width:150px;background:#1e293b;" onclick="printGeneratedQuestionPaper()">
+                <i class="fas fa-print"></i> Print / Save PDF
+              </button>
             </div>
           </div>
 
