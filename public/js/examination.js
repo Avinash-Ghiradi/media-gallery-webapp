@@ -200,6 +200,9 @@ async function loadExaminationData() {
     renderExistingExamPatterns();
     renderExamHistory();
     renderExamTimetable();
+    renderExamQuestionPapers();
+    if (typeof renderQpgSavedList === 'function') renderQpgSavedList();
+    if (exActiveView === 'send') loadConsolidatedExamination();
   } catch (err) {
     showStatus('Error loading examination data.', 'error');
   }
