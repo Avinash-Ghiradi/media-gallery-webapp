@@ -1032,48 +1032,48 @@ function buildQpgPaperContentHtml() {
     const qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
       if (sec.mode === 'standard' && ansStyle === 'right-box') {
-        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-          <div style="font-weight:700;">${qIdx + 1}. ${qpgEscape(q.text || '')}</div>
-          <div style="width:36px;height:20px;border:1px solid #000;flex-shrink:0;"></div>
+        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;">
+          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${qpgEscape(q.text || '')}</span></div>
+          <div style="width:32px;height:19px;border:1.2px solid #0f172a;border-radius:2px;flex-shrink:0;margin-top:1px;"></div>
         </div>`;
       } else if (sec.mode === 'standard' && ansStyle === 'inline-blank') {
-        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;">
-          <div style="font-weight:700;">${qIdx + 1}. ${qpgEscape(q.text || '')}</div>
-          <div style="flex:1;max-width:48%;height:20px;border:1px solid #64748b;background:#cbd5e1;"></div>
+        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
+          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${qpgEscape(q.text || '')}</span></div>
+          <div style="flex:1;max-width:46%;border-bottom:1.2px solid #0f172a;height:18px;"></div>
         </div>`;
       } else {
-        bodyHtml += `<div style="font-weight:700;">${qIdx + 1}. ${qpgEscape(q.text || '')}</div>`;
+        bodyHtml += `<div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${qpgEscape(q.text || '')}</span></div>`;
       }
 
       bodyHtml += imgHtml(q.image);
 
       if (sec.mode === 'mcq' && Array.isArray(q.options)) {
-        bodyHtml += `<div style="display:grid;grid-template-columns:1fr 1fr;gap:5px 16px;margin:4px 0 6px 20px;">` +
-          q.options.map((opt, oIdx) => `<div><strong>${qpgEscape(opt.label || String.fromCharCode(65 + oIdx))})</strong> ${qpgEscape(opt.text || '')}${imgHtml(opt.image)}</div>`).join('') +
+        bodyHtml += `<div class="mcq-grid">` +
+          q.options.map((opt, oIdx) => `<div class="mcq-opt"><strong>(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong> <span>${qpgEscape(opt.text || '')}</span>${imgHtml(opt.image)}</div>`).join('') +
           `</div>`;
       }
 
       if (sec.mode === 'match' && Array.isArray(q.pairs)) {
         bodyHtml += `<table class="match-tbl"><tbody>` +
           q.pairs.map((p, pIdx) => `<tr>
-            <td style="width:6%;text-align:center;">${pIdx + 1}.</td>
-            <td style="width:34%;">${qpgEscape(p.leftText || '')}${imgHtml(p.leftImage)}</td>
-            <td style="width:20%;"></td>
-            <td style="width:40%;">${qpgEscape(p.rightText || '')}${imgHtml(p.rightImage)}</td>
+            <td style="width:5%;font-weight:700;">${pIdx + 1}.</td>
+            <td style="width:36%;">${qpgEscape(p.leftText || '')}${imgHtml(p.leftImage)}</td>
+            <td style="width:18%;"></td>
+            <td style="width:41%;">${qpgEscape(p.rightText || '')}${imgHtml(p.rightImage)}</td>
           </tr>`).join('') +
           `</tbody></table>`;
       }
 
       if (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) {
-        bodyHtml += `<div style="margin:4px 0 4px 20px;">` +
-          q.subQuestions.map((sq, subIdx) => `<div style="margin-bottom:4px;"><strong>${subLetters[subIdx] || (subIdx + 1)})</strong> ${qpgEscape(sq.text || '')}${imgHtml(sq.image)}</div>`).join('') +
+        bodyHtml += `<div class="subq-wrap">` +
+          q.subQuestions.map((sq, subIdx) => `<div class="subq-row"><strong>${subLetters[subIdx] || (subIdx + 1)})</strong> <span>${qpgEscape(sq.text || '')}</span>${imgHtml(sq.image)}</div>`).join('') +
           `</div>`;
       }
 
       if (sec.mode === 'standard' && ansStyle === 'ans-line') {
-        bodyHtml += `<div style="margin-top:4px;display:flex;align-items:flex-end;gap:6px;">
-          <span style="color:#1d4ed8;font-weight:700;text-decoration:underline;font-size:12px;">Ans. :</span>
-          <span style="flex:1;border-bottom:1.5px solid #000;height:14px;"></span>
+        bodyHtml += `<div class="ans-line-row">
+          <span class="ans-lbl">Ans.:</span>
+          <span class="ans-rule"></span>
         </div>`;
       }
 
@@ -1083,8 +1083,8 @@ function buildQpgPaperContentHtml() {
     return `
       <div class="sec-block">
         <div class="sec-hdr">
-          <span><strong style="margin-right:8px;">${roman[sIdx] || (sIdx + 1)}.</strong><span style="text-decoration:underline;">${qpgEscape(sec.heading || sec.questionType)}</span></span>
-          <span>${markFormula}</span>
+          <span class="sec-title"><span class="sec-roman">${roman[sIdx] || (sIdx + 1)}.</span><span>${qpgEscape(sec.heading || sec.questionType)}</span></span>
+          <span class="sec-marks">${markFormula}</span>
         </div>
         ${sec.passage ? `<div class="sec-passage">${qpgEscape(sec.passage)}</div>` : ''}
         ${qsHtml}
@@ -1107,23 +1107,35 @@ function buildQpgPaperContentHtml() {
   const subPt = Math.max(8, pt - 1);
 
   const css = `
-    .qpg-paper-sheet { font-family: 'Cambria', Georgia, 'Times New Roman', serif; color: #0f172a; font-size: ${pt}pt; line-height: 1.38; }
+    .qpg-paper-sheet { font-family: 'Cambria', Georgia, 'Times New Roman', serif; color: #0f172a; font-size: ${pt}pt; line-height: 1.42; }
     .qpg-paper-sheet .page-frame { border: 2px solid #0f172a; outline: 1.2px solid #0f172a; outline-offset: -5px; padding: 3px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
     .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 6px 12px; border-bottom: 1.6px solid #0f172a; background: #ffffff; }
     .qpg-paper-sheet .school-hdr img { max-width: 100%; max-height: 92px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
-    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${subPt}pt; border-bottom: 1.5px solid #0f172a; }
+    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${subPt}pt; border-bottom: 1.4px solid #0f172a; }
     .qpg-paper-sheet .exam-grid td { padding: 3px 8px; border: 1px solid #cbd5e1; vertical-align: middle; white-space: nowrap; }
-    .qpg-paper-sheet .exam-banner { background: #f1f5f9; font-weight: 800; font-size: ${pt}pt; text-align: center; letter-spacing: 0.4px; }
-    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 4px 12px; font-weight: 700; font-size: ${subPt}pt; border-bottom: 1.8px solid #0f172a; background: #f8fafc; white-space: nowrap; }
+    .qpg-paper-sheet .exam-banner { background: #f8fafc; font-weight: 800; font-size: ${pt}pt; text-align: center; letter-spacing: 0.4px; }
+    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 4px 12px; font-weight: 700; font-size: ${subPt}pt; border-bottom: 1.8px solid #0f172a; background: #ffffff; white-space: nowrap; }
     .qpg-paper-sheet .m-box { display: inline-block; width: 24px; height: 14px; border: 1px solid #0f172a; vertical-align: middle; margin: 0 2px; background: #fff; }
-    .qpg-paper-sheet .body-area { padding: 10px 12px; flex: 1; }
-    .qpg-paper-sheet .sec-block { margin-bottom: 11px; }
-    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; font-weight: 900; font-size: ${pt}pt; padding: 4px 10px; background: #e2e8f0; border-top: 1.5px solid #0f172a; border-bottom: 1.5px solid #0f172a; margin-bottom: 6px; }
-    .qpg-paper-sheet .sec-passage { padding: 6px 10px; margin: 4px 0 8px; background: #f8fafc; border-left: 3px solid #64748b; font-size: ${pt}pt; white-space: pre-wrap; }
-    .qpg-paper-sheet .q-row { padding: 3px 6px 6px; page-break-inside: avoid; font-size: ${pt}pt; }
-    .qpg-paper-sheet .match-tbl { width: 100%; border-collapse: collapse; margin-top: 5px; font-size: ${pt}pt; }
-    .qpg-paper-sheet .match-tbl td { border-bottom: 1px dotted #cbd5e1; padding: 4px 8px; vertical-align: top; }
-    .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 4px 12px; border-top: 1.5px solid #0f172a; font-size: ${subPt}pt; font-weight: 700; background: #f8fafc; }
+    .qpg-paper-sheet .body-area { padding: 10px 14px; flex: 1; }
+    .qpg-paper-sheet .sec-block { margin-bottom: 13px; }
+    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; font-size: ${pt}pt; padding: 3px 2px 4px; border-bottom: 1.5px solid #0f172a; margin-bottom: 7px; }
+    .qpg-paper-sheet .sec-title { display: inline-flex; align-items: baseline; gap: 7px; }
+    .qpg-paper-sheet .sec-roman { font-weight: 900; }
+    .qpg-paper-sheet .sec-marks { font-weight: 800; white-space: nowrap; }
+    .qpg-paper-sheet .sec-passage { padding: 7px 10px; margin: 4px 0 8px 18px; background: #f8fafc; border-left: 3px solid #334155; font-size: ${pt}pt; white-space: pre-wrap; }
+    .qpg-paper-sheet .q-row { padding: 3px 4px 6px 14px; page-break-inside: avoid; font-size: ${pt}pt; }
+    .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 6px; font-weight: 600; }
+    .qpg-paper-sheet .q-num { font-weight: 800; min-width: 18px; }
+    .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin: 4px 0 4px 24px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; flex-wrap: wrap; }
+    .qpg-paper-sheet .subq-wrap { margin: 4px 0 2px 24px; }
+    .qpg-paper-sheet .subq-row { margin-bottom: 3px; }
+    .qpg-paper-sheet .ans-line-row { margin-top: 5px; display: flex; align-items: flex-end; gap: 6px; padding-left: 22px; }
+    .qpg-paper-sheet .ans-lbl { font-weight: 700; font-size: ${subPt}pt; color: #334155; }
+    .qpg-paper-sheet .ans-rule { flex: 1; border-bottom: 1px solid #334155; height: 14px; }
+    .qpg-paper-sheet .match-tbl { width: calc(100% - 20px); border-collapse: collapse; margin: 4px 0 4px 20px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .match-tbl td { padding: 3px 6px; vertical-align: top; }
+    .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 4px 12px; border-top: 1.5px solid #0f172a; font-size: ${subPt}pt; font-weight: 700; background: #ffffff; }
   `;
 
   const bodyHtml = `
