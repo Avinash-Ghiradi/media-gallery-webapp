@@ -4428,3 +4428,15 @@ select:disabled {
   background: #f1f5f9;
   border-color: #cbd5e1;
 }
+
+.qpg-section-card.is-collapsed {
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  border-radius: 8px;
+}
+
+.qpg-section-card.is-collapsed .qpg-section-head {
+  padding-bottom: 0;
+  margin-bottom: 0;
+  border-bottom: none;
+}
