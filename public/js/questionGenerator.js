@@ -1119,7 +1119,7 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .body-area { padding: 12px 18px; flex: 1; }
     .qpg-paper-sheet .note-bar { font-style: italic; font-size: ${subPt}pt; margin-bottom: 10px; color: #334155; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; }
     .qpg-paper-sheet .sec-block { margin-bottom: 16px; }
-    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: ${pt}pt; padding: 4px 8px; background: linear-gradient(90deg, #f8fafc 0%, #ffffff 100%); border-bottom: 1.6px solid #0f172a; border-left: 4px solid #0f172a; margin-bottom: 8px; }
+    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: ${pt}pt; padding: 4px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 8px; }
     .qpg-paper-sheet .sec-title { display: inline-flex; align-items: center; gap: 8px; }
     .qpg-paper-sheet .sec-roman { background: #0f172a; color: #ffffff; padding: 1px 8px; border-radius: 3px; font-weight: 800; font-size: ${subPt}pt; }
     .qpg-paper-sheet .sec-marks { background: #ffffff; border: 1.2px solid #475569; padding: 1px 9px; border-radius: 4px; font-weight: 800; font-size: ${subPt}pt; white-space: nowrap; color: #0f172a; }
