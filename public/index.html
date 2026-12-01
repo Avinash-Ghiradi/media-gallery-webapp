@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=141">
+  <link rel="stylesheet" href="/css/styles.css?v=142">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1678,7 +1678,16 @@
             <div class="card" style="margin-bottom: 14px;">
               <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                 <span><i class="fas fa-magic" style="color:#6d28d9;"></i> Question Paper Generator</span>
-                <span id="qpgTotalMarksBadge" style="background:#ede9fe;color:#5b21b6;padding:4px 10px;border-radius:999px;font-size:0.78rem;font-weight:800;">Total Marks: 0</span>
+                <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <div class="qpg-font-ctrl" title="Adjust Question Paper Font Size">
+                    <button type="button" onclick="changeQpgFontSize(-0.5)">A-</button>
+                    <span id="qpgFontSizeLabel">12pt</span>
+                    <button type="button" onclick="changeQpgFontSize(0.5)">A+</button>
+                  </div>
+                  <button type="button" class="qpg-mini-btn" onclick="qpgToggleAllSections(true)" title="Collapse all sections"><i class="fas fa-compress-alt"></i> Hide All</button>
+                  <button type="button" class="qpg-mini-btn" onclick="qpgToggleAllSections(false)" title="Expand all sections"><i class="fas fa-expand-alt"></i> Show All</button>
+                  <span id="qpgTotalMarksBadge" style="background:#ede9fe;color:#5b21b6;padding:4px 10px;border-radius:999px;font-size:0.78rem;font-weight:800;">Total Marks: 0</span>
+                </div>
               </div>
 
               <div class="form-row">
