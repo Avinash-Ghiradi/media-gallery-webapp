@@ -81,6 +81,8 @@ function doPost(e) {
       res = getRecentUploads();
     } else if (action === 'getRandomPhotos') {
       res = getRandomPhotos();
+    } else if (action === 'getAlbumMedia') {
+      res = getAlbumMediaGAS();
     } else if (action === 'getAllEventsForDeletion') {
       res = getAllEventsForDeletion();
     } else if (action === 'deleteEventFolder') {
@@ -1274,6 +1276,55 @@ function getRandomPhotos() {
   } catch (error) {
     console.error('Error getting random photos:', error);
     return { status: 'error', message: error.toString() };
+  }
+}
+
+function getAlbumMediaGAS() {
+  try {
+    var spreadsheet = SpreadsheetApp.openById(LOG_SHEET_ID);
+    var sheet = spreadsheet.getSheetByName('Sheet1') || spreadsheet.getSheets()[0];
+    if (!sheet || sheet.getLastRow() <= 1) {
+      return { status: 'success', items: [] };
+    }
+    var data = sheet.getDataRange().getValues();
+    var items = [];
+    for (var i = data.length - 1; i >= 1; i--) {
+      var row = data[i];
+      var eventName = row[0] ? row[0].toString().trim() : '';
+      var className = row[1] ? row[1].toString().trim() : '';
+      var fileName = row[2] ? row[2].toString().trim() : '';
+      var rawUrl = row[3] ? row[3].toString().trim() : '';
+      var uploadedAt = row[4] ? row[4].toString() : '';
+      var contentType = row[5] ? row[5].toString().trim().toLowerCase() : '';
+      if (!rawUrl) continue;
+      if (eventName === 'Without Watermark' || eventName === '__AppBranding__') continue;
+      if (/\.(pdf|doc|docx|xls|xlsx|txt|json)$/i.test(fileName)) continue;
+
+      var isVideo = (contentType && contentType.indexOf('video/') === 0) ||
+        /\.(mp4|mov|avi|mkv|webm|3gp|m4v)$/i.test(fileName);
+      var idMatch = rawUrl.match(/\/d\/([-\w]{20,})/) || rawUrl.match(/[?&]id=([-\w]{20,})/);
+      var fileId = idMatch ? idMatch[1] : '';
+      var thumbUrl = fileId ? ('https://lh3.googleusercontent.com/d/' + fileId + '=w400') : rawUrl;
+      var fullUrl = fileId ? ('https://lh3.googleusercontent.com/d/' + fileId + '=w1600') : rawUrl;
+      var previewUrl = fileId ? ('https://drive.google.com/file/d/' + fileId + '/preview') : rawUrl;
+
+      items.push({
+        fileId: fileId,
+        eventName: eventName,
+        className: className,
+        fileName: fileName,
+        fileUrl: rawUrl,
+        thumbUrl: thumbUrl,
+        fullUrl: fullUrl,
+        previewUrl: previewUrl,
+        mediaType: isVideo ? 'video' : 'photo',
+        contentType: contentType,
+        uploadedAt: uploadedAt
+      });
+    }
+    return { status: 'success', items: items };
+  } catch (error) {
+    return { status: 'error', message: error.toString(), items: [] };
   }
 }
 
