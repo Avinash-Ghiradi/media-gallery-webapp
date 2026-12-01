@@ -520,6 +520,9 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   loadEvents();
   initializeFolderView();
   loadRecentFolders();
+  setTimeout(() => {
+    if (typeof loadAlbumMedia === 'function') loadAlbumMedia(false);
+  }, 2500);
 
   if (mustChangePassword) {
     showForceChangePasswordModal();
@@ -4032,6 +4035,7 @@ let albumFilteredItems = [];
 let albumMediaTypeFilter = 'all';
 let albumLightboxIndex = -1;
 let albumLoadedOnce = false;
+let albumVisibleLimit = 48;
 
 function escapeAlbumHtml(str) {
   return String(str == null ? '' : str)
@@ -4083,15 +4087,23 @@ async function loadAlbumMedia(forceRefresh = false) {
 
 function setAlbumMediaTypeFilter(type, btnEl) {
   albumMediaTypeFilter = type || 'all';
+  albumVisibleLimit = 48;
   document.querySelectorAll('.album-pill').forEach(b => b.classList.remove('active'));
   if (btnEl) btnEl.classList.add('active');
   renderAlbumGrid();
 }
 
-function renderAlbumGrid() {
+function loadMoreAlbumItems() {
+  albumVisibleLimit += 48;
+  renderAlbumGrid(true);
+}
+
+function renderAlbumGrid(keepLimit = false) {
   const grid = document.getElementById('albumGrid');
   const badge = document.getElementById('albumCountBadge');
   if (!grid) return;
+
+  if (!keepLimit) albumVisibleLimit = 48;
 
   const fEvent = ((document.getElementById('albumFilterEvent') || {}).value || '').toLowerCase();
   const fClass = ((document.getElementById('albumFilterClass') || {}).value || '').toLowerCase();
@@ -4113,12 +4125,13 @@ function renderAlbumGrid() {
     return;
   }
 
-  const maxShow = 180;
-  const visible = albumFilteredItems.slice(0, maxShow);
-  grid.innerHTML = visible.map((item, idx) => `
+  const visible = albumFilteredItems.slice(0, albumVisibleLimit);
+  const cardsHtml = visible.map((item, idx) => {
+    const thumb = String(item.thumbUrl || '').replace(/=w\d+$/i, '=w300');
+    return `
     <div class="album-card" onclick="openAlbumLightbox(${idx})">
       <div class="album-thumb-wrap">
-        <img src="${escapeAlbumHtml(item.thumbUrl)}" alt="${escapeAlbumHtml(item.fileName)}" loading="lazy"
+        <img src="${escapeAlbumHtml(thumb)}" alt="${escapeAlbumHtml(item.fileName)}" loading="lazy" decoding="async"
           onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';">
         <div class="album-thumb-fallback" style="display:none;">
           <i class="fas ${item.mediaType === 'video' ? 'fa-film' : 'fa-image'}"></i>
@@ -4130,7 +4143,18 @@ function renderAlbumGrid() {
         <div class="album-card-sub">${escapeAlbumHtml(item.className || '')}</div>
       </div>
     </div>
-  `).join('');
+  `;
+  }).join('');
+
+  const remaining = albumFilteredItems.length - visible.length;
+  const moreHtml = remaining > 0
+    ? `<div style="grid-column:1/-1;text-align:center;padding:12px 0;">
+         <button type="button" class="btn-secondary lc-inline-btn" onclick="loadMoreAlbumItems()" style="padding:8px 20px;font-weight:700;">
+           <i class="fas fa-chevron-down"></i> Load More (${remaining} remaining)
+         </button>
+       </div>`
+    : '';
+  grid.innerHTML = cardsHtml + moreHtml;
 }
 
 function openAlbumLightbox(idx) {
