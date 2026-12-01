@@ -240,6 +240,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       formula = `${qs.length} × ${formatMarkFrac(secMarks / qs.length)} = ${secMarks}`;
     }
 
+    const secCardBorder = { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' };
     children.push(
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
@@ -248,10 +249,11 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
             children: [
               new TableCell({
                 width: { size: 78, type: WidthType.PERCENTAGE },
-                borders: { top: noBorder, bottom: thinBorder, left: noBorder, right: noBorder },
+                shading: { fill: 'F8FAFC' },
+                borders: { top: secCardBorder, bottom: secCardBorder, left: secCardBorder, right: noBorder },
                 children: [
                   new Paragraph({
-                    spacing: { before: 80, after: 40 },
+                    spacing: { before: 50, after: 50 },
                     children: [
                       new TextRun({ text: `${roman[sIdx] || (sIdx + 1)}.  `, bold: true, color: '0F172A' }),
                       new TextRun({
@@ -265,11 +267,12 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
               }),
               new TableCell({
                 width: { size: 22, type: WidthType.PERCENTAGE },
-                borders: { top: noBorder, bottom: thinBorder, left: noBorder, right: noBorder },
+                shading: { fill: 'F8FAFC' },
+                borders: { top: secCardBorder, bottom: secCardBorder, left: noBorder, right: secCardBorder },
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.RIGHT,
-                    spacing: { before: 80, after: 40 },
+                    spacing: { before: 50, after: 50 },
                     children: [new TextRun({ text: formula, bold: true, color: '0F172A' })]
                   })
                 ]
