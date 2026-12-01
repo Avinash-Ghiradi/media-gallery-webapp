@@ -4036,6 +4036,8 @@ let albumMediaTypeFilter = 'all';
 let albumLightboxIndex = -1;
 let albumLoadedOnce = false;
 let albumVisibleLimit = 48;
+let albumSlideshowTimer = null;
+let albumSlideshowPlaying = false;
 
 function escapeAlbumHtml(str) {
   return String(str == null ? '' : str)
@@ -4166,6 +4168,7 @@ function openAlbumLightbox(idx) {
 }
 
 function closeAlbumLightbox() {
+  stopAlbumSlideshow();
   const modal = document.getElementById('albumLightboxModal');
   const wrap = document.getElementById('albumLbMediaWrap');
   if (wrap) wrap.innerHTML = '';
@@ -4177,6 +4180,75 @@ function navigateAlbumLightbox(delta) {
   if (albumFilteredItems.length === 0) return;
   albumLightboxIndex = (albumLightboxIndex + delta + albumFilteredItems.length) % albumFilteredItems.length;
   renderAlbumLightboxItem();
+  if (albumSlideshowPlaying) {
+    scheduleNextAlbumSlide();
+  }
+}
+
+function getAlbumSlideshowIntervalMs() {
+  const sel = document.getElementById('albumLbSpeedSelect');
+  const v = sel ? parseInt(sel.value, 10) : 5000;
+  return isNaN(v) || v < 1500 ? 5000 : v;
+}
+
+function updateAlbumSlideshowBtnUi() {
+  const btn = document.getElementById('albumLbPlayBtn');
+  if (!btn) return;
+  if (albumSlideshowPlaying) {
+    btn.classList.add('is-playing');
+    btn.innerHTML = '<i class="fas fa-pause"></i> Pause';
+  } else {
+    btn.classList.remove('is-playing');
+    btn.innerHTML = '<i class="fas fa-play"></i> Auto Play';
+  }
+}
+
+function scheduleNextAlbumSlide() {
+  if (albumSlideshowTimer) clearTimeout(albumSlideshowTimer);
+  if (!albumSlideshowPlaying) return;
+  const current = albumFilteredItems[albumLightboxIndex];
+  const baseMs = getAlbumSlideshowIntervalMs();
+  const delayMs = (current && current.mediaType === 'video') ? Math.max(baseMs, 12000) : baseMs;
+  albumSlideshowTimer = setTimeout(() => {
+    if (!albumSlideshowPlaying) return;
+    navigateAlbumLightbox(1);
+  }, delayMs);
+}
+
+function startAlbumSlideshow() {
+  if (!albumFilteredItems || albumFilteredItems.length === 0) {
+    showStatus('No photos or videos available for slideshow.', 'warning');
+    return;
+  }
+  if (albumLightboxIndex < 0) {
+    openAlbumLightbox(0);
+  }
+  albumSlideshowPlaying = true;
+  updateAlbumSlideshowBtnUi();
+  scheduleNextAlbumSlide();
+}
+
+function stopAlbumSlideshow() {
+  albumSlideshowPlaying = false;
+  if (albumSlideshowTimer) {
+    clearTimeout(albumSlideshowTimer);
+    albumSlideshowTimer = null;
+  }
+  updateAlbumSlideshowBtnUi();
+}
+
+function toggleAlbumSlideshow() {
+  if (albumSlideshowPlaying) {
+    stopAlbumSlideshow();
+  } else {
+    startAlbumSlideshow();
+  }
+}
+
+function onAlbumSlideshowSpeedChange() {
+  if (albumSlideshowPlaying) {
+    scheduleNextAlbumSlide();
+  }
 }
 
 function renderAlbumLightboxItem() {
