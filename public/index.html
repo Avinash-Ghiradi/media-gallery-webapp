@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=151">
+  <link rel="stylesheet" href="/css/styles.css?v=152">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -438,6 +438,9 @@
                 <button type="button" class="album-pill" data-type="photo" onclick="setAlbumMediaTypeFilter('photo', this)"><i class="fas fa-image"></i> Photos</button>
                 <button type="button" class="album-pill" data-type="video" onclick="setAlbumMediaTypeFilter('video', this)"><i class="fas fa-video"></i> Videos</button>
                 <span id="albumCountBadge" class="album-count-badge">0 items</span>
+                <button type="button" id="albumSlideshowBtn" class="album-pill" onclick="startAlbumSlideshow()" style="background:#0f766e;color:#fff;border-color:#0f766e;">
+                  <i class="fas fa-play"></i> Slideshow
+                </button>
                 <button type="button" class="btn-secondary lc-inline-btn" onclick="loadAlbumMedia(true)" title="Refresh Album" style="padding: 6px 10px;">
                   <i class="fas fa-sync-alt"></i>
                 </button>
@@ -2074,6 +2077,15 @@
       <div class="album-lb-caption">
         <div id="albumLbTitle" class="album-lb-title"></div>
         <div id="albumLbMeta" class="album-lb-meta"></div>
+        <button type="button" id="albumLbPlayBtn" class="album-lb-play-btn" onclick="toggleAlbumSlideshow()">
+          <i class="fas fa-play"></i> Auto Play
+        </button>
+        <select id="albumLbSpeedSelect" class="album-lb-speed" onchange="onAlbumSlideshowSpeedChange()" title="Slideshow Interval">
+          <option value="3000">3s</option>
+          <option value="5000" selected>5s</option>
+          <option value="8000">8s</option>
+          <option value="12000">12s</option>
+        </select>
         <a id="albumLbDriveLink" href="#" target="_blank" rel="noopener" class="album-lb-drive-btn">
           <i class="fab fa-google-drive"></i> Open / Download
         </a>
