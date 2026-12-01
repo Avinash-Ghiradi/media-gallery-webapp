@@ -528,16 +528,20 @@ function renderQpgSections() {
     const secMarks = (sec.questions || []).reduce((s, q) => s + (Number(q.marks) || 0), 0);
     const qCount = (sec.questions || []).length;
     return `
-      <div class="qpg-section-card">
-        <div class="qpg-section-head">
-          <div style="display:flex;align-items:center;gap:6px;flex:1;flex-wrap:wrap;">
-            <button type="button" class="qpg-mini-btn" onclick="toggleQpgSectionCollapse(${secIdx})" title="${sec.collapsed ? 'Expand section' : 'Hide section'}" style="padding:3px 7px;">
+      <div class="qpg-section-card ${sec.collapsed ? 'is-collapsed' : ''}">
+        <div class="qpg-section-head" ${sec.collapsed ? `onclick="toggleQpgSectionCollapse(${secIdx})" style="cursor:pointer;"` : ''}>
+          <div style="display:flex;align-items:center;gap:6px;flex:1;flex-wrap:wrap;min-width:0;">
+            <button type="button" class="qpg-mini-btn" onclick="event.stopPropagation(); toggleQpgSectionCollapse(${secIdx})" title="${sec.collapsed ? 'Expand section' : 'Hide section'}" style="padding:2px 6px;font-size:0.7rem;">
               <i class="fas ${sec.collapsed ? 'fa-chevron-right' : 'fa-chevron-down'}"></i>
             </button>
-            <span class="qpg-roman-badge">${roman[secIdx] || (secIdx + 1)}.</span>
-            <input type="text" value="${qpgEscape(sec.heading)}" placeholder="Section heading..."
-              oninput="qpgPaper.sections[${secIdx}].heading = this.value; scheduleQpgPreviewRefresh();"
-              style="flex:1;min-width:140px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;font-size:0.84rem;">
+            <span class="qpg-roman-badge" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.72rem;' : ''}">${roman[secIdx] || (secIdx + 1)}.</span>
+            ${sec.collapsed ? `
+              <span style="font-weight:700;font-size:0.8rem;color:#1e293b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${qpgEscape(sec.heading || sec.questionType)}</span>
+            ` : `
+              <input type="text" value="${qpgEscape(sec.heading)}" placeholder="Section heading..."
+                oninput="qpgPaper.sections[${secIdx}].heading = this.value; scheduleQpgPreviewRefresh();"
+                style="flex:1;min-width:140px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;font-size:0.84rem;">
+            `}
             ${!sec.collapsed && sec.mode === 'standard' ? `
               <select onchange="qpgPaper.sections[${secIdx}].answerStyle = this.value; scheduleQpgPreviewRefresh();" title="Answer line / box style"
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
@@ -547,10 +551,10 @@ function renderQpgSections() {
                 <option value="none" ${sec.answerStyle === 'none' ? 'selected' : ''}>Question Only</option>
               </select>
             ` : ''}
-            <span class="qpg-type-tag">${qpgEscape(sec.questionType)} (${qCount})</span>
-            <span class="qpg-marks-tag">${secMarks}M</span>
+            <span class="qpg-type-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${qpgEscape(sec.questionType)} (${qCount})</span>
+            <span class="qpg-marks-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${secMarks}M</span>
           </div>
-          <button type="button" class="lc-inline-btn" onclick="qpgRemoveSection(${secIdx})" style="padding:4px 8px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;font-size:0.74rem;font-weight:700;">
+          <button type="button" class="lc-inline-btn" onclick="event.stopPropagation(); qpgRemoveSection(${secIdx})" style="padding:${sec.collapsed ? '2px 6px' : '4px 8px'};border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;font-size:0.72rem;font-weight:700;">
             <i class="fas fa-trash"></i>
           </button>
         </div>
