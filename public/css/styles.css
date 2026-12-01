@@ -4669,3 +4669,34 @@ select:disabled {
 
 .album-lb-prev { left: 12px; }
 .album-lb-next { right: 12px; }
+
+.album-lb-play-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: none;
+  background: #0f766e;
+  color: #ffffff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  width: auto !important;
+}
+
+.album-lb-play-btn.is-playing {
+  background: #dc2626;
+}
+
+.album-lb-speed {
+  width: auto !important;
+  padding: 5px 10px !important;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(15, 23, 42, 0.8);
+  color: #ffffff;
+  font-size: 0.78rem !important;
+  font-weight: 700;
+  cursor: pointer;
+}
