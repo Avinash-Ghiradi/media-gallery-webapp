@@ -1281,47 +1281,52 @@ function getRandomPhotos() {
 
 function getAlbumMediaGAS() {
   try {
-    var spreadsheet = SpreadsheetApp.openById(LOG_SHEET_ID);
-    var sheet = spreadsheet.getSheetByName('Sheet1') || spreadsheet.getSheets()[0];
-    if (!sheet || sheet.getLastRow() <= 1) {
-      return { status: 'success', items: [] };
-    }
-    var data = sheet.getDataRange().getValues();
+    var rootFolder = DriveApp.getFolderById(DRIVE_ROOT_FOLDER_ID);
+    var eventFolders = rootFolder.getFolders();
     var items = [];
-    for (var i = data.length - 1; i >= 1; i--) {
-      var row = data[i];
-      var eventName = row[0] ? row[0].toString().trim() : '';
-      var className = row[1] ? row[1].toString().trim() : '';
-      var fileName = row[2] ? row[2].toString().trim() : '';
-      var rawUrl = row[3] ? row[3].toString().trim() : '';
-      var uploadedAt = row[4] ? row[4].toString() : '';
-      var contentType = row[5] ? row[5].toString().trim().toLowerCase() : '';
-      if (!rawUrl) continue;
-      if (eventName === 'Without Watermark' || eventName === '__AppBranding__') continue;
-      if (/\.(pdf|doc|docx|xls|xlsx|txt|json)$/i.test(fileName)) continue;
+    while (eventFolders.hasNext()) {
+      var evFolder = eventFolders.next();
+      var eventName = evFolder.getName();
+      if (!eventName || eventName === 'Without Watermark' || eventName === '__AppBranding__') continue;
 
-      var isVideo = (contentType && contentType.indexOf('video/') === 0) ||
-        /\.(mp4|mov|avi|mkv|webm|3gp|m4v)$/i.test(fileName);
-      var idMatch = rawUrl.match(/\/d\/([-\w]{20,})/) || rawUrl.match(/[?&]id=([-\w]{20,})/);
-      var fileId = idMatch ? idMatch[1] : '';
-      var thumbUrl = fileId ? ('https://lh3.googleusercontent.com/d/' + fileId + '=w400') : rawUrl;
-      var fullUrl = fileId ? ('https://lh3.googleusercontent.com/d/' + fileId + '=w1600') : rawUrl;
-      var previewUrl = fileId ? ('https://drive.google.com/file/d/' + fileId + '/preview') : rawUrl;
+      var classFolders = evFolder.getFolders();
+      while (classFolders.hasNext()) {
+        var clsFolder = classFolders.next();
+        var className = clsFolder.getName();
+        if (!className || className === 'Without Watermark') continue;
 
-      items.push({
-        fileId: fileId,
-        eventName: eventName,
-        className: className,
-        fileName: fileName,
-        fileUrl: rawUrl,
-        thumbUrl: thumbUrl,
-        fullUrl: fullUrl,
-        previewUrl: previewUrl,
-        mediaType: isVideo ? 'video' : 'photo',
-        contentType: contentType,
-        uploadedAt: uploadedAt
-      });
+        var wmFolders = clsFolder.getFoldersByName('With Watermark');
+        while (wmFolders.hasNext()) {
+          var wmFolder = wmFolders.next();
+          var files = wmFolder.getFiles();
+          while (files.hasNext()) {
+            var file = files.next();
+            var mime = String(file.getMimeType() || '').toLowerCase();
+            var fileName = String(file.getName() || '');
+            var isImage = mime.indexOf('image/') === 0 || /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(fileName);
+            var isVideo = mime.indexOf('video/') === 0 || /\.(mp4|mov|avi|mkv|webm|3gp|m4v)$/i.test(fileName);
+            if (!isImage && !isVideo) continue;
+
+            var fileId = file.getId();
+            var createdMs = file.getDateCreated() ? file.getDateCreated().getTime() : 0;
+            items.push({
+              fileId: fileId,
+              eventName: eventName,
+              className: className,
+              fileName: fileName,
+              fileUrl: file.getUrl(),
+              thumbUrl: 'https://lh3.googleusercontent.com/d/' + fileId + '=w400',
+              fullUrl: 'https://lh3.googleusercontent.com/d/' + fileId + '=w1600',
+              previewUrl: 'https://drive.google.com/file/d/' + fileId + '/preview',
+              mediaType: isVideo ? 'video' : 'photo',
+              contentType: mime,
+              createdMs: createdMs
+            });
+          }
+        }
+      }
     }
+    items.sort(function(a, b) { return (b.createdMs || 0) - (a.createdMs || 0); });
     return { status: 'success', items: items };
   } catch (error) {
     return { status: 'error', message: error.toString(), items: [] };
