@@ -4396,3 +4396,54 @@ select:disabled {
   min-height: auto;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.14);
 }
+
+.qpg-font-ctrl {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  background: #f8fafc;
+  overflow: hidden;
+}
+
+.qpg-font-ctrl button {
+  padding: 3px 8px !important;
+  font-size: 0.74rem !important;
+  font-weight: 800;
+  border: none;
+  background: transparent;
+  color: #1e293b;
+  cursor: pointer;
+  width: auto !important;
+}
+
+.qpg-font-ctrl button:hover {
+  background: #e2e8f0;
+}
+
+.qpg-font-ctrl span {
+  padding: 0 7px;
+  font-size: 0.73rem;
+  font-weight: 700;
+  color: #0369a1;
+  border-left: 1px solid #cbd5e1;
+  border-right: 1px solid #cbd5e1;
+}
+
+.qpg-collapsed-q {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 7px;
+  margin-bottom: 6px;
+  cursor: pointer;
+}
+
+.qpg-collapsed-q:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
