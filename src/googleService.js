@@ -1779,6 +1779,83 @@ async function getRandomPhotos() {
   }
 }
 
+async function getAlbumMedia(filters = {}) {
+  let rawItems = [];
+
+  if (config.gasWebAppUrl) {
+    try {
+      const res = await callGasBridge('getAlbumMedia');
+      if (res && res.status === 'success' && Array.isArray(res.items)) {
+        rawItems = res.items;
+      }
+    } catch (e) {
+      console.error('GAS getAlbumMedia error:', e.message);
+    }
+  }
+
+  if (rawItems.length === 0) {
+    const sheets = getSheetsClient();
+    if (sheets) {
+      try {
+        const res = await sheets.spreadsheets.values.get({
+          spreadsheetId: config.logSheetId,
+          range: 'Sheet1!A:F'
+        });
+        const rows = res.data.values || [];
+        for (let i = rows.length - 1; i >= 1; i--) {
+          const row = rows[i];
+          const eventName = String(row[0] || '').trim();
+          const className = String(row[1] || '').trim();
+          const fileName = String(row[2] || '').trim();
+          const rawUrl = String(row[3] || '').trim();
+          const uploadedAt = String(row[4] || '').trim();
+          const contentType = String(row[5] || '').trim().toLowerCase();
+          if (!rawUrl || IGNORED_SYSTEM_FOLDERS.has(eventName)) continue;
+          if (/\.(pdf|doc|docx|xls|xlsx|txt|json)$/i.test(fileName)) continue;
+
+          const isVideo = (contentType && contentType.startsWith('video/')) ||
+            /\.(mp4|mov|avi|mkv|webm|3gp|m4v)$/i.test(fileName);
+          const idMatch = rawUrl.match(/\/d\/([-\w]{20,})/) || rawUrl.match(/[?&]id=([-\w]{20,})/);
+          const fileId = idMatch ? idMatch[1] : '';
+          rawItems.push({
+            fileId,
+            eventName,
+            className,
+            fileName,
+            fileUrl: rawUrl,
+            thumbUrl: fileId ? `https://lh3.googleusercontent.com/d/${fileId}=w400` : rawUrl,
+            fullUrl: fileId ? `https://lh3.googleusercontent.com/d/${fileId}=w1600` : rawUrl,
+            previewUrl: fileId ? `https://drive.google.com/file/d/${fileId}/preview` : rawUrl,
+            mediaType: isVideo ? 'video' : 'photo',
+            contentType,
+            uploadedAt
+          });
+        }
+      } catch (err) {
+        return { status: 'error', message: err.message, items: [], events: [], classes: [] };
+      }
+    }
+  }
+
+  const events = Array.from(new Set(rawItems.map(i => i.eventName).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+  const classes = Array.from(new Set(rawItems.map(i => i.className).filter(Boolean))).sort((a, b) => a.localeCompare(b));
+
+  const fEvent = String(filters.eventName || '').trim().toLowerCase();
+  const fClass = String(filters.className || '').trim().toLowerCase();
+  const fType = String(filters.mediaType || 'all').trim().toLowerCase();
+
+  const items = rawItems.filter(item => {
+    if (IGNORED_SYSTEM_FOLDERS.has(item.eventName)) return false;
+    if (fEvent && String(item.eventName || '').toLowerCase() !== fEvent) return false;
+    if (fClass && String(item.className || '').toLowerCase() !== fClass) return false;
+    if (fType === 'photo' && item.mediaType !== 'photo') return false;
+    if (fType === 'video' && item.mediaType !== 'video') return false;
+    return true;
+  });
+
+  return { status: 'success', items, events, classes };
+}
+
 module.exports = {
   isConfigured: () => {
     initGoogleAuth();
@@ -1799,6 +1876,7 @@ module.exports = {
   getWithoutWatermarkFolderLinks,
   getRecentUploads,
   getRandomPhotos,
+  getAlbumMedia,
   getAllEventsForDeletion,
   deleteEventFolder,
   deleteClassFolder,
