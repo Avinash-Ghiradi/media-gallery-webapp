@@ -1779,79 +1779,122 @@ async function getRandomPhotos() {
   }
 }
 
-async function getAlbumMedia(filters = {}) {
-  let rawItems = [];
+let albumMediaCache = null;
+let albumMediaCacheAt = 0;
+let albumMediaInFlight = null;
+const ALBUM_MEDIA_TTL_MS = 5 * 60 * 1000;
 
-  if (config.gasWebAppUrl) {
-    try {
-      const res = await callGasBridge('getAlbumMedia');
-      if (res && res.status === 'success' && Array.isArray(res.items)) {
-        rawItems = res.items;
-      }
-    } catch (e) {
-      console.error('GAS getAlbumMedia error:', e.message);
-    }
+function invalidateAlbumMediaCache(rewarm = false) {
+  albumMediaCacheAt = 0;
+  if (rewarm) {
+    setTimeout(() => warmAlbumMediaCache(), 1500);
   }
+}
 
-  if (rawItems.length === 0) {
-    const drive = getDriveClient();
-    if (drive && config.driveRootFolderId) {
+async function fetchFreshAlbumMedia() {
+  if (albumMediaInFlight) return albumMediaInFlight;
+
+  albumMediaInFlight = (async () => {
+    let rawItems = [];
+    if (config.gasWebAppUrl) {
       try {
-        const evRes = await drive.files.list({
-          q: `'${config.driveRootFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
-          fields: 'files(id, name)',
-          pageSize: 100
-        });
-        const evFolders = (evRes.data.files || []).filter(f => f.name && !IGNORED_SYSTEM_FOLDERS.has(f.name));
-        const evById = new Map(evFolders.map(f => [f.id, f.name]));
+        const res = await callGasBridge('getAlbumMedia');
+        if (res && res.status === 'success' && Array.isArray(res.items)) {
+          rawItems = res.items;
+        }
+      } catch (e) {
+        console.error('GAS getAlbumMedia error:', e.message);
+      }
+    }
 
-        for (const ev of evFolders) {
-          const clsRes = await drive.files.list({
-            q: `'${ev.id}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+    if (rawItems.length === 0) {
+      const drive = getDriveClient();
+      if (drive && config.driveRootFolderId) {
+        try {
+          const evRes = await drive.files.list({
+            q: `'${config.driveRootFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
             fields: 'files(id, name)',
             pageSize: 100
           });
-          for (const cls of (clsRes.data.files || [])) {
-            if (!cls.name || cls.name === 'Without Watermark') continue;
-            const wmRes = await drive.files.list({
-              q: `'${cls.id}' in parents and name = 'With Watermark' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
-              fields: 'files(id)',
-              pageSize: 5
+          const evFolders = (evRes.data.files || []).filter(f => f.name && !IGNORED_SYSTEM_FOLDERS.has(f.name));
+
+          await Promise.all(evFolders.map(async (ev) => {
+            const clsRes = await drive.files.list({
+              q: `'${ev.id}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+              fields: 'files(id, name)',
+              pageSize: 100
             });
-            for (const wm of (wmRes.data.files || [])) {
-              const filesRes = await drive.files.list({
-                q: `'${wm.id}' in parents and trashed = false`,
-                fields: 'files(id, name, mimeType, webViewLink, createdTime)',
-                pageSize: 200
+            const clsFolders = (clsRes.data.files || []).filter(c => c.name && c.name !== 'Without Watermark');
+            await Promise.all(clsFolders.map(async (cls) => {
+              const wmRes = await drive.files.list({
+                q: `'${cls.id}' in parents and name = 'With Watermark' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+                fields: 'files(id)',
+                pageSize: 5
               });
-              for (const f of (filesRes.data.files || [])) {
-                const mime = String(f.mimeType || '').toLowerCase();
-                const fileName = String(f.name || '');
-                const isImage = mime.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(fileName);
-                const isVideo = mime.startsWith('video/') || /\.(mp4|mov|avi|mkv|webm|3gp|m4v)$/i.test(fileName);
-                if (!isImage && !isVideo) continue;
-                rawItems.push({
-                  fileId: f.id,
-                  eventName: evById.get(ev.id) || ev.name,
-                  className: cls.name,
-                  fileName,
-                  fileUrl: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`,
-                  thumbUrl: `https://lh3.googleusercontent.com/d/${f.id}=w400`,
-                  fullUrl: `https://lh3.googleusercontent.com/d/${f.id}=w1600`,
-                  previewUrl: `https://drive.google.com/file/d/${f.id}/preview`,
-                  mediaType: isVideo ? 'video' : 'photo',
-                  contentType: mime,
-                  createdMs: f.createdTime ? new Date(f.createdTime).getTime() : 0
+              for (const wm of (wmRes.data.files || [])) {
+                const filesRes = await drive.files.list({
+                  q: `'${wm.id}' in parents and trashed = false`,
+                  fields: 'files(id, name, mimeType, webViewLink, createdTime)',
+                  pageSize: 200
                 });
+                for (const f of (filesRes.data.files || [])) {
+                  const mime = String(f.mimeType || '').toLowerCase();
+                  const fileName = String(f.name || '');
+                  const isImage = mime.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(fileName);
+                  const isVideo = mime.startsWith('video/') || /\.(mp4|mov|avi|mkv|webm|3gp|m4v)$/i.test(fileName);
+                  if (!isImage && !isVideo) continue;
+                  rawItems.push({
+                    fileId: f.id,
+                    eventName: ev.name,
+                    className: cls.name,
+                    fileName,
+                    fileUrl: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`,
+                    thumbUrl: `https://lh3.googleusercontent.com/d/${f.id}=w300`,
+                    fullUrl: `https://lh3.googleusercontent.com/d/${f.id}=w1200`,
+                    previewUrl: `https://drive.google.com/file/d/${f.id}/preview`,
+                    mediaType: isVideo ? 'video' : 'photo',
+                    contentType: mime,
+                    createdMs: f.createdTime ? new Date(f.createdTime).getTime() : 0
+                  });
+                }
               }
-            }
-          }
+            }));
+          }));
+          rawItems.sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0));
+        } catch (err) {
+          console.error('Drive getAlbumMedia error:', err.message);
         }
-        rawItems.sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0));
-      } catch (err) {
-        return { status: 'error', message: err.message, items: [], events: [], classes: [] };
       }
     }
+
+    if (rawItems.length > 0 || !albumMediaCache) {
+      albumMediaCache = rawItems;
+      albumMediaCacheAt = Date.now();
+    }
+    return albumMediaCache || [];
+  })();
+
+  try {
+    return await albumMediaInFlight;
+  } finally {
+    albumMediaInFlight = null;
+  }
+}
+
+function warmAlbumMediaCache() {
+  fetchFreshAlbumMedia().catch(() => {});
+}
+
+async function getAlbumMedia(filters = {}) {
+  let rawItems;
+  if (albumMediaCache && (Date.now() - albumMediaCacheAt) < ALBUM_MEDIA_TTL_MS) {
+    rawItems = albumMediaCache;
+  } else if (albumMediaCache) {
+    // Stale-while-revalidate: serve immediately, refresh in background
+    rawItems = albumMediaCache;
+    warmAlbumMediaCache();
+  } else {
+    rawItems = await fetchFreshAlbumMedia();
   }
 
   const events = Array.from(new Set(rawItems.map(i => i.eventName).filter(Boolean))).sort((a, b) => a.localeCompare(b));
@@ -1894,6 +1937,8 @@ module.exports = {
   getRecentUploads,
   getRandomPhotos,
   getAlbumMedia,
+  warmAlbumMediaCache,
+  invalidateAlbumMediaCache,
   getAllEventsForDeletion,
   deleteEventFolder,
   deleteClassFolder,
