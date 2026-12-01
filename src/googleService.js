@@ -1794,43 +1794,60 @@ async function getAlbumMedia(filters = {}) {
   }
 
   if (rawItems.length === 0) {
-    const sheets = getSheetsClient();
-    if (sheets) {
+    const drive = getDriveClient();
+    if (drive && config.driveRootFolderId) {
       try {
-        const res = await sheets.spreadsheets.values.get({
-          spreadsheetId: config.logSheetId,
-          range: 'Sheet1!A:F'
+        const evRes = await drive.files.list({
+          q: `'${config.driveRootFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+          fields: 'files(id, name)',
+          pageSize: 100
         });
-        const rows = res.data.values || [];
-        for (let i = rows.length - 1; i >= 1; i--) {
-          const row = rows[i];
-          const eventName = String(row[0] || '').trim();
-          const className = String(row[1] || '').trim();
-          const fileName = String(row[2] || '').trim();
-          const rawUrl = String(row[3] || '').trim();
-          const uploadedAt = String(row[4] || '').trim();
-          const contentType = String(row[5] || '').trim().toLowerCase();
-          if (!rawUrl || IGNORED_SYSTEM_FOLDERS.has(eventName)) continue;
-          if (/\.(pdf|doc|docx|xls|xlsx|txt|json)$/i.test(fileName)) continue;
+        const evFolders = (evRes.data.files || []).filter(f => f.name && !IGNORED_SYSTEM_FOLDERS.has(f.name));
+        const evById = new Map(evFolders.map(f => [f.id, f.name]));
 
-          const isVideo = (contentType && contentType.startsWith('video/')) ||
-            /\.(mp4|mov|avi|mkv|webm|3gp|m4v)$/i.test(fileName);
-          const idMatch = rawUrl.match(/\/d\/([-\w]{20,})/) || rawUrl.match(/[?&]id=([-\w]{20,})/);
-          const fileId = idMatch ? idMatch[1] : '';
-          rawItems.push({
-            fileId,
-            eventName,
-            className,
-            fileName,
-            fileUrl: rawUrl,
-            thumbUrl: fileId ? `https://lh3.googleusercontent.com/d/${fileId}=w400` : rawUrl,
-            fullUrl: fileId ? `https://lh3.googleusercontent.com/d/${fileId}=w1600` : rawUrl,
-            previewUrl: fileId ? `https://drive.google.com/file/d/${fileId}/preview` : rawUrl,
-            mediaType: isVideo ? 'video' : 'photo',
-            contentType,
-            uploadedAt
+        for (const ev of evFolders) {
+          const clsRes = await drive.files.list({
+            q: `'${ev.id}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+            fields: 'files(id, name)',
+            pageSize: 100
           });
+          for (const cls of (clsRes.data.files || [])) {
+            if (!cls.name || cls.name === 'Without Watermark') continue;
+            const wmRes = await drive.files.list({
+              q: `'${cls.id}' in parents and name = 'With Watermark' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
+              fields: 'files(id)',
+              pageSize: 5
+            });
+            for (const wm of (wmRes.data.files || [])) {
+              const filesRes = await drive.files.list({
+                q: `'${wm.id}' in parents and trashed = false`,
+                fields: 'files(id, name, mimeType, webViewLink, createdTime)',
+                pageSize: 200
+              });
+              for (const f of (filesRes.data.files || [])) {
+                const mime = String(f.mimeType || '').toLowerCase();
+                const fileName = String(f.name || '');
+                const isImage = mime.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(fileName);
+                const isVideo = mime.startsWith('video/') || /\.(mp4|mov|avi|mkv|webm|3gp|m4v)$/i.test(fileName);
+                if (!isImage && !isVideo) continue;
+                rawItems.push({
+                  fileId: f.id,
+                  eventName: evById.get(ev.id) || ev.name,
+                  className: cls.name,
+                  fileName,
+                  fileUrl: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`,
+                  thumbUrl: `https://lh3.googleusercontent.com/d/${f.id}=w400`,
+                  fullUrl: `https://lh3.googleusercontent.com/d/${f.id}=w1600`,
+                  previewUrl: `https://drive.google.com/file/d/${f.id}/preview`,
+                  mediaType: isVideo ? 'video' : 'photo',
+                  contentType: mime,
+                  createdMs: f.createdTime ? new Date(f.createdTime).getTime() : 0
+                });
+              }
+            }
+          }
         }
+        rawItems.sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0));
       } catch (err) {
         return { status: 'error', message: err.message, items: [], events: [], classes: [] };
       }
