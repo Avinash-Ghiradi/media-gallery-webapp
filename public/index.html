@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=149">
+  <link rel="stylesheet" href="/css/styles.css?v=150">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -155,6 +155,10 @@
       <button class="tab-button active" onclick="switchTab('upload')">
         <i class="fas fa-camera-retro"></i>
         <span>Upload</span>
+      </button>
+      <button class="tab-button" onclick="switchTab('album')">
+        <i class="fas fa-images"></i>
+        <span>Album</span>
       </button>
       <button class="tab-button" onclick="switchTab('folders')">
         <i class="fas fa-folder-open"></i>
@@ -407,6 +411,42 @@
                 <i class="fas fa-cloud-upload-alt"></i> Upload Files
               </button>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Album Tab (View Photos & Videos) -->
+      <div id="albumTab" class="tab-content">
+        <div class="content">
+          <div class="page-heading">
+            <h1><i class="fas fa-images"></i> Photo &amp; Video Album</h1>
+            <p class="page-subtitle">Browse and view uploaded school photos &amp; videos by event and class</p>
+          </div>
+
+          <div class="card" style="margin-bottom: 14px;">
+            <div class="album-filter-bar">
+              <div class="album-filter-selects">
+                <select id="albumFilterEvent" onchange="renderAlbumGrid()">
+                  <option value="">All Events</option>
+                </select>
+                <select id="albumFilterClass" onchange="renderAlbumGrid()">
+                  <option value="">All Classes</option>
+                </select>
+              </div>
+              <div class="album-type-pills">
+                <button type="button" class="album-pill active" data-type="all" onclick="setAlbumMediaTypeFilter('all', this)">All</button>
+                <button type="button" class="album-pill" data-type="photo" onclick="setAlbumMediaTypeFilter('photo', this)"><i class="fas fa-image"></i> Photos</button>
+                <button type="button" class="album-pill" data-type="video" onclick="setAlbumMediaTypeFilter('video', this)"><i class="fas fa-video"></i> Videos</button>
+                <span id="albumCountBadge" class="album-count-badge">0 items</span>
+                <button type="button" class="btn-secondary lc-inline-btn" onclick="loadAlbumMedia(true)" title="Refresh Album" style="padding: 6px 10px;">
+                  <i class="fas fa-sync-alt"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div id="albumGrid" class="album-grid">
+            <div class="loading" style="grid-column:1/-1;text-align:center;padding:30px;color:#64748b;">Open Album to load photos &amp; videos...</div>
           </div>
         </div>
       </div>
@@ -2023,6 +2063,23 @@
         </div>
       </div>
     </div>
+  </div>
+
+  <!-- Album Lightbox Modal (Photo & Video Viewer) -->
+  <div id="albumLightboxModal" class="album-lightbox" style="display: none;" onclick="if(event.target===this) closeAlbumLightbox();">
+    <button type="button" class="album-lb-close" onclick="closeAlbumLightbox()" aria-label="Close">&times;</button>
+    <button type="button" class="album-lb-nav album-lb-prev" onclick="navigateAlbumLightbox(-1)" aria-label="Previous">&#10094;</button>
+    <div class="album-lb-stage">
+      <div id="albumLbMediaWrap" class="album-lb-media"></div>
+      <div class="album-lb-caption">
+        <div id="albumLbTitle" class="album-lb-title"></div>
+        <div id="albumLbMeta" class="album-lb-meta"></div>
+        <a id="albumLbDriveLink" href="#" target="_blank" rel="noopener" class="album-lb-drive-btn">
+          <i class="fab fa-google-drive"></i> Open / Download
+        </a>
+      </div>
+    </div>
+    <button type="button" class="album-lb-nav album-lb-next" onclick="navigateAlbumLightbox(1)" aria-label="Next">&#10095;</button>
   </div>
 
   <!-- Question Paper Image Camera & Focus Crop Modal -->
