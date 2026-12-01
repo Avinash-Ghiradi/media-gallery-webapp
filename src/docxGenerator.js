@@ -409,13 +409,16 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
     })
   );
 
+  const basePt = Math.max(8, Math.min(18, Number(paper.fontSizePt || 12)));
+  const baseHalfPt = Math.round(basePt * 2);
+
   const doc = new Document({
     styles: {
       default: {
         document: {
           run: {
             font: 'Cambria',
-            size: 24
+            size: baseHalfPt
           }
         }
       }
