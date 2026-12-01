@@ -1107,35 +1107,36 @@ function buildQpgPaperContentHtml() {
   const subPt = Math.max(8, pt - 1);
 
   const css = `
-    .qpg-paper-sheet { font-family: 'Cambria', Georgia, 'Times New Roman', serif; color: #0f172a; font-size: ${pt}pt; line-height: 1.42; }
-    .qpg-paper-sheet .page-frame { border: 2px solid #0f172a; outline: 1.2px solid #0f172a; outline-offset: -5px; padding: 3px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
-    .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 6px 12px; border-bottom: 1.6px solid #0f172a; background: #ffffff; }
-    .qpg-paper-sheet .school-hdr img { max-width: 100%; max-height: 92px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
-    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${subPt}pt; border-bottom: 1.4px solid #0f172a; }
-    .qpg-paper-sheet .exam-grid td { padding: 3px 8px; border: 1px solid #cbd5e1; vertical-align: middle; white-space: nowrap; }
-    .qpg-paper-sheet .exam-banner { background: #f8fafc; font-weight: 800; font-size: ${pt}pt; text-align: center; letter-spacing: 0.4px; }
-    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 4px 12px; font-weight: 700; font-size: ${subPt}pt; border-bottom: 1.8px solid #0f172a; background: #ffffff; white-space: nowrap; }
-    .qpg-paper-sheet .m-box { display: inline-block; width: 24px; height: 14px; border: 1px solid #0f172a; vertical-align: middle; margin: 0 2px; background: #fff; }
-    .qpg-paper-sheet .body-area { padding: 10px 14px; flex: 1; }
-    .qpg-paper-sheet .sec-block { margin-bottom: 13px; }
-    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: baseline; font-weight: 800; font-size: ${pt}pt; padding: 3px 2px 4px; border-bottom: 1.5px solid #0f172a; margin-bottom: 7px; }
-    .qpg-paper-sheet .sec-title { display: inline-flex; align-items: baseline; gap: 7px; }
-    .qpg-paper-sheet .sec-roman { font-weight: 900; }
-    .qpg-paper-sheet .sec-marks { font-weight: 800; white-space: nowrap; }
-    .qpg-paper-sheet .sec-passage { padding: 7px 10px; margin: 4px 0 8px 18px; background: #f8fafc; border-left: 3px solid #334155; font-size: ${pt}pt; white-space: pre-wrap; }
-    .qpg-paper-sheet .q-row { padding: 3px 4px 6px 14px; page-break-inside: avoid; font-size: ${pt}pt; }
-    .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 6px; font-weight: 600; }
-    .qpg-paper-sheet .q-num { font-weight: 800; min-width: 18px; }
-    .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; margin: 4px 0 4px 24px; font-size: ${pt}pt; }
-    .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; flex-wrap: wrap; }
-    .qpg-paper-sheet .subq-wrap { margin: 4px 0 2px 24px; }
-    .qpg-paper-sheet .subq-row { margin-bottom: 3px; }
-    .qpg-paper-sheet .ans-line-row { margin-top: 5px; display: flex; align-items: flex-end; gap: 6px; padding-left: 22px; }
+    .qpg-paper-sheet { font-family: 'Cambria', Georgia, 'Times New Roman', serif; color: #0f172a; font-size: ${pt}pt; line-height: 1.44; }
+    .qpg-paper-sheet .page-frame { border: 2px solid #1e293b; outline: 1px solid #475569; outline-offset: -5px; padding: 4px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
+    .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 8px 14px; border-bottom: 1.8px solid #1e293b; background: #ffffff; }
+    .qpg-paper-sheet .school-hdr img { max-width: 100%; max-height: 94px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
+    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${subPt}pt; border-bottom: 1.5px solid #1e293b; }
+    .qpg-paper-sheet .exam-grid td { padding: 4px 9px; border: 1px solid #cbd5e1; vertical-align: middle; white-space: nowrap; }
+    .qpg-paper-sheet .exam-banner { background: #f1f5f9; font-weight: 900; font-size: ${pt}pt; text-align: center; letter-spacing: 0.6px; text-transform: uppercase; color: #0f172a; border-bottom: 1.5px solid #1e293b !important; }
+    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 5px 14px; font-weight: 700; font-size: ${subPt}pt; border-bottom: 2px solid #1e293b; background: #f8fafc; white-space: nowrap; }
+    .qpg-paper-sheet .m-box { display: inline-block; width: 24px; height: 15px; border: 1.2px solid #1e293b; border-radius: 3px; vertical-align: middle; margin: 0 2px; background: #fff; }
+    .qpg-paper-sheet .body-area { padding: 12px 16px; flex: 1; }
+    .qpg-paper-sheet .sec-block { margin-bottom: 15px; }
+    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: ${pt}pt; padding: 0 0 5px 0; border-bottom: 1.5px solid #1e293b; margin-bottom: 8px; }
+    .qpg-paper-sheet .sec-title { display: inline-flex; align-items: center; gap: 8px; }
+    .qpg-paper-sheet .sec-roman { background: #1e293b; color: #ffffff; padding: 1px 8px; border-radius: 3px; font-weight: 800; font-size: ${subPt}pt; }
+    .qpg-paper-sheet .sec-marks { background: #f1f5f9; border: 1px solid #94a3b8; padding: 1px 8px; border-radius: 4px; font-weight: 800; font-size: ${subPt}pt; white-space: nowrap; }
+    .qpg-paper-sheet .sec-passage { padding: 8px 12px; margin: 4px 0 9px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #1e293b; border-radius: 4px; font-size: ${pt}pt; white-space: pre-wrap; }
+    .qpg-paper-sheet .q-row { padding: 4px 4px 7px 14px; page-break-inside: avoid; font-size: ${pt}pt; }
+    .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 600; }
+    .qpg-paper-sheet .q-num { font-weight: 800; min-width: 18px; color: #1e293b; }
+    .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 22px; margin: 5px 0 4px 25px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
+    .qpg-paper-sheet .subq-wrap { margin: 5px 0 2px 25px; }
+    .qpg-paper-sheet .subq-row { margin-bottom: 4px; }
+    .qpg-paper-sheet .ans-line-row { margin-top: 6px; display: flex; align-items: flex-end; gap: 6px; padding-left: 24px; }
     .qpg-paper-sheet .ans-lbl { font-weight: 700; font-size: ${subPt}pt; color: #334155; }
-    .qpg-paper-sheet .ans-rule { flex: 1; border-bottom: 1px solid #334155; height: 14px; }
-    .qpg-paper-sheet .match-tbl { width: calc(100% - 20px); border-collapse: collapse; margin: 4px 0 4px 20px; font-size: ${pt}pt; }
-    .qpg-paper-sheet .match-tbl td { padding: 3px 6px; vertical-align: top; }
-    .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 4px 12px; border-top: 1.5px solid #0f172a; font-size: ${subPt}pt; font-weight: 700; background: #ffffff; }
+    .qpg-paper-sheet .ans-rule { flex: 1; border-bottom: 1.2px dotted #475569; height: 15px; }
+    .qpg-paper-sheet .match-tbl { width: calc(100% - 22px); border-collapse: collapse; margin: 5px 0 4px 22px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .match-tbl td { border: 1px solid #e2e8f0; padding: 4px 8px; vertical-align: top; }
+    .qpg-paper-sheet .match-tbl td:nth-child(3) { border: none; }
+    .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 5px 14px; border-top: 1.5px solid #1e293b; font-size: ${subPt}pt; font-weight: 700; background: #f8fafc; color: #334155; }
   `;
 
   const bodyHtml = `
@@ -1184,9 +1185,9 @@ function buildQpgPaperContentHtml() {
         </div>
 
         <div class="page-ftr">
-          <span>1 |</span>
-          <span>P.T.O.</span>
-          <span></span>
+          <span>Page 1</span>
+          <span>★ Best of Luck ★ &nbsp;|&nbsp; P.T.O.</span>
+          <span>Success School, Indi</span>
         </div>
       </div>
     </div>
