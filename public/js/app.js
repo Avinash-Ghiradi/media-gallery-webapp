@@ -359,6 +359,7 @@ function openPublicLiveView() {
   });
 
   switchAppSection('liveClasses');
+  if (typeof initRealtimeLiveSync === 'function') initRealtimeLiveSync();
   setTimeout(() => {
     if (typeof switchLiveClassesView === 'function') switchLiveClassesView('live');
     if (typeof setLiveClassesFullscreen === 'function') setLiveClassesFullscreen(true);
@@ -452,6 +453,9 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   window._isLiveViewOnly = isLiveViewOnly;
   if (!isLiveViewOnly && typeof initDevicePushMapping === 'function') {
     initDevicePushMapping();
+  }
+  if (typeof initRealtimeLiveSync === 'function') {
+    initRealtimeLiveSync();
   }
 
   if (isLiveViewOnly) {
@@ -3929,4 +3933,86 @@ async function toggleDevicePushAlerts() {
   } catch (err) {
     showStatus('Could not enable alerts: ' + err.message, 'error');
   }
+}
+
+/* ==========================================================================
+   REAL-TIME AUTO REFRESH ACROSS LOGINS (SSE)
+   ========================================================================== */
+
+let liveSyncSource = null;
+const liveSyncTimers = {};
+
+function triggerLiveDomainRefresh(domain) {
+  if (!domain) return;
+  if (liveSyncTimers[domain]) clearTimeout(liveSyncTimers[domain]);
+  liveSyncTimers[domain] = setTimeout(async () => {
+    try {
+      if (domain === 'homework') {
+        if (typeof loadMyHomeworkList === 'function') loadMyHomeworkList();
+        if (typeof loadHomeworkHistory === 'function') loadHomeworkHistory();
+        if (typeof loadConsolidatedHomework === 'function') loadConsolidatedHomework();
+        if (typeof loadHomeworkTracker === 'function') loadHomeworkTracker();
+      } else if (domain === 'liveClasses') {
+        if (typeof loadLiveClasses === 'function') loadLiveClasses(true);
+        if (typeof loadAttendanceSummary === 'function') loadAttendanceSummary();
+        if (typeof loadSubstitutionBoard === 'function') loadSubstitutionBoard();
+        if (typeof checkMySubstitutionNotifications === 'function') checkMySubstitutionNotifications();
+      } else if (domain === 'examination') {
+        if (typeof loadExaminationData === 'function') loadExaminationData();
+      } else if (domain === 'gallery') {
+        if (typeof loadEvents === 'function') loadEvents();
+        if (typeof loadRecentFolders === 'function') loadRecentFolders(false);
+        if (typeof loadEventsForDeletion === 'function') loadEventsForDeletion(false);
+        if (typeof loadWhatsAppEvents === 'function') loadWhatsAppEvents();
+      } else if (domain === 'users') {
+        if (typeof loadUsersForAdmin === 'function') loadUsersForAdmin();
+      } else if (domain === 'branding') {
+        if (typeof loadAppBranding === 'function') loadAppBranding();
+      }
+    } catch (err) {
+      console.warn('Auto-refresh error for', domain, err);
+    }
+  }, 300);
+}
+
+function initRealtimeLiveSync() {
+  if (typeof EventSource === 'undefined') return;
+  if (liveSyncSource && liveSyncSource.readyState !== EventSource.CLOSED) return;
+
+  try {
+    liveSyncSource = new EventSource('/api/live-sync');
+    liveSyncSource.onmessage = (event) => {
+      if (!event || !event.data) return;
+      try {
+        const msg = JSON.parse(event.data);
+        if (msg && msg.domain) {
+          triggerLiveDomainRefresh(msg.domain);
+        }
+      } catch (e) {}
+    };
+    liveSyncSource.onerror = () => {
+      // Browser EventSource automatically reconnects; close & retry cleanly if permanently closed
+      if (liveSyncSource && liveSyncSource.readyState === EventSource.CLOSED) {
+        liveSyncSource = null;
+        setTimeout(initRealtimeLiveSync, 5000);
+      }
+    };
+  } catch (err) {
+    console.warn('Live sync init failed:', err);
+  }
+}
+
+if (!window._liveSyncVisibilityWired) {
+  window._liveSyncVisibilityWired = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      const mainApp = document.getElementById('mainApp');
+      if (mainApp && mainApp.style.display !== 'none') {
+        initRealtimeLiveSync();
+        if (typeof loadLiveClasses === 'function' && window._activeAppSection === 'liveClasses') {
+          loadLiveClasses(true);
+        }
+      }
+    }
+  });
 }
