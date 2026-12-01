@@ -297,6 +297,8 @@ function switchTab(tabName) {
       initializeFolderView();
     }
     loadFolderLinks();
+  } else if (tabName === 'album') {
+    loadAlbumMedia(false);
   } else if (tabName === 'recent') {
     loadRecentFolders();
     recentBadgeCount = 0;
@@ -3964,6 +3966,10 @@ function triggerLiveDomainRefresh(domain) {
         if (typeof loadRecentFolders === 'function') loadRecentFolders(false);
         if (typeof loadEventsForDeletion === 'function') loadEventsForDeletion(false);
         if (typeof loadWhatsAppEvents === 'function') loadWhatsAppEvents();
+        const albumTab = document.getElementById('albumTab');
+        if (albumTab && albumTab.classList.contains('active') && typeof loadAlbumMedia === 'function') {
+          loadAlbumMedia(true);
+        }
       } else if (domain === 'users') {
         if (typeof loadUsersForAdmin === 'function') loadUsersForAdmin();
       } else if (domain === 'branding') {
@@ -4014,5 +4020,167 @@ if (!window._liveSyncVisibilityWired) {
         }
       }
     }
+  });
+}
+
+/* ==========================================================================
+   PHOTO & VIDEO ALBUM VIEWER + LIGHTBOX
+   ========================================================================== */
+
+let albumAllItems = [];
+let albumFilteredItems = [];
+let albumMediaTypeFilter = 'all';
+let albumLightboxIndex = -1;
+let albumLoadedOnce = false;
+
+function escapeAlbumHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+async function loadAlbumMedia(forceRefresh = false) {
+  const grid = document.getElementById('albumGrid');
+  if (!grid) return;
+  if (albumLoadedOnce && !forceRefresh && albumAllItems.length > 0) {
+    renderAlbumGrid();
+    return;
+  }
+  grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#64748b;"><i class="fas fa-spinner fa-spin"></i> Loading photos &amp; videos...</div>';
+  try {
+    const res = await apiCall('/api/album');
+    if (!res || res.status !== 'success') {
+      grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#dc2626;">Could not load album media.</div>';
+      return;
+    }
+    albumLoadedOnce = true;
+    albumAllItems = Array.isArray(res.items) ? res.items : [];
+
+    const evSel = document.getElementById('albumFilterEvent');
+    const clsSel = document.getElementById('albumFilterClass');
+    if (evSel) {
+      const prev = evSel.value;
+      const events = res.events || [];
+      evSel.innerHTML = '<option value="">All Events</option>' +
+        events.map(e => `<option value="${escapeAlbumHtml(e)}">${escapeAlbumHtml(e)}</option>`).join('');
+      if (prev && events.includes(prev)) evSel.value = prev;
+    }
+    if (clsSel) {
+      const prev = clsSel.value;
+      const classes = res.classes || [];
+      clsSel.innerHTML = '<option value="">All Classes</option>' +
+        classes.map(c => `<option value="${escapeAlbumHtml(c)}">${escapeAlbumHtml(c)}</option>`).join('');
+      if (prev && classes.includes(prev)) clsSel.value = prev;
+    }
+    renderAlbumGrid();
+  } catch (err) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:30px;color:#dc2626;">Error loading album: ' + escapeAlbumHtml(err.message) + '</div>';
+  }
+}
+
+function setAlbumMediaTypeFilter(type, btnEl) {
+  albumMediaTypeFilter = type || 'all';
+  document.querySelectorAll('.album-pill').forEach(b => b.classList.remove('active'));
+  if (btnEl) btnEl.classList.add('active');
+  renderAlbumGrid();
+}
+
+function renderAlbumGrid() {
+  const grid = document.getElementById('albumGrid');
+  const badge = document.getElementById('albumCountBadge');
+  if (!grid) return;
+
+  const fEvent = ((document.getElementById('albumFilterEvent') || {}).value || '').toLowerCase();
+  const fClass = ((document.getElementById('albumFilterClass') || {}).value || '').toLowerCase();
+
+  albumFilteredItems = albumAllItems.filter(item => {
+    if (fEvent && String(item.eventName || '').toLowerCase() !== fEvent) return false;
+    if (fClass && String(item.className || '').toLowerCase() !== fClass) return false;
+    if (albumMediaTypeFilter === 'photo' && item.mediaType !== 'photo') return false;
+    if (albumMediaTypeFilter === 'video' && item.mediaType !== 'video') return false;
+    return true;
+  });
+
+  if (badge) {
+    badge.textContent = `${albumFilteredItems.length} item${albumFilteredItems.length === 1 ? '' : 's'}`;
+  }
+
+  if (albumFilteredItems.length === 0) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:36px;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;">No photos or videos found for this filter.</div>';
+    return;
+  }
+
+  const maxShow = 180;
+  const visible = albumFilteredItems.slice(0, maxShow);
+  grid.innerHTML = visible.map((item, idx) => `
+    <div class="album-card" onclick="openAlbumLightbox(${idx})">
+      <div class="album-thumb-wrap">
+        <img src="${escapeAlbumHtml(item.thumbUrl)}" alt="${escapeAlbumHtml(item.fileName)}" loading="lazy"
+          onerror="this.style.display='none'; if(this.nextElementSibling) this.nextElementSibling.style.display='flex';">
+        <div class="album-thumb-fallback" style="display:none;">
+          <i class="fas ${item.mediaType === 'video' ? 'fa-film' : 'fa-image'}"></i>
+        </div>
+        ${item.mediaType === 'video' ? '<div class="album-video-badge"><i class="fas fa-play"></i> Video</div>' : ''}
+      </div>
+      <div class="album-card-meta">
+        <div class="album-card-event">${escapeAlbumHtml(item.eventName || 'Event')}</div>
+        <div class="album-card-sub">${escapeAlbumHtml(item.className || '')}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+function openAlbumLightbox(idx) {
+  if (idx < 0 || idx >= albumFilteredItems.length) return;
+  albumLightboxIndex = idx;
+  const modal = document.getElementById('albumLightboxModal');
+  if (modal) modal.style.display = 'flex';
+  renderAlbumLightboxItem();
+}
+
+function closeAlbumLightbox() {
+  const modal = document.getElementById('albumLightboxModal');
+  const wrap = document.getElementById('albumLbMediaWrap');
+  if (wrap) wrap.innerHTML = '';
+  if (modal) modal.style.display = 'none';
+  albumLightboxIndex = -1;
+}
+
+function navigateAlbumLightbox(delta) {
+  if (albumFilteredItems.length === 0) return;
+  albumLightboxIndex = (albumLightboxIndex + delta + albumFilteredItems.length) % albumFilteredItems.length;
+  renderAlbumLightboxItem();
+}
+
+function renderAlbumLightboxItem() {
+  const item = albumFilteredItems[albumLightboxIndex];
+  const wrap = document.getElementById('albumLbMediaWrap');
+  const titleEl = document.getElementById('albumLbTitle');
+  const metaEl = document.getElementById('albumLbMeta');
+  const linkEl = document.getElementById('albumLbDriveLink');
+  if (!item || !wrap) return;
+
+  if (item.mediaType === 'video') {
+    wrap.innerHTML = `<iframe src="${escapeAlbumHtml(item.previewUrl)}" allow="autoplay; fullscreen" allowfullscreen style="width:min(860px, 88vw);height:min(520px, 68vh);border:none;border-radius:10px;background:#000;"></iframe>`;
+  } else {
+    wrap.innerHTML = `<img src="${escapeAlbumHtml(item.fullUrl)}" alt="${escapeAlbumHtml(item.fileName)}" style="max-width:90vw;max-height:74vh;border-radius:10px;object-fit:contain;box-shadow:0 8px 30px rgba(0,0,0,0.45);">`;
+  }
+
+  if (titleEl) titleEl.textContent = item.fileName || (item.mediaType === 'video' ? 'Video' : 'Photo');
+  if (metaEl) metaEl.textContent = `${item.eventName || ''} ${item.className ? '• ' + item.className : ''} (${albumLightboxIndex + 1} / ${albumFilteredItems.length})`;
+  if (linkEl) linkEl.href = item.fileUrl || '#';
+}
+
+if (!window._albumKeyWired) {
+  window._albumKeyWired = true;
+  document.addEventListener('keydown', (e) => {
+    const modal = document.getElementById('albumLightboxModal');
+    if (!modal || modal.style.display === 'none') return;
+    if (e.key === 'Escape') closeAlbumLightbox();
+    else if (e.key === 'ArrowLeft') navigateAlbumLightbox(-1);
+    else if (e.key === 'ArrowRight') navigateAlbumLightbox(1);
   });
 }
