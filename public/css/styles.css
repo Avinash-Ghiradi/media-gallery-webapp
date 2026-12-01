@@ -4366,25 +4366,6 @@ select:disabled {
   background: #e0f2fe;
 }
 
-.qpg-workspace-grid {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 16px;
-  align-items: start;
-}
-
-@media (min-width: 1024px) {
-  .qpg-workspace-grid {
-    grid-template-columns: 1.05fr 0.95fr;
-  }
-  .qpg-preview-sticky {
-    position: sticky;
-    top: 12px;
-    max-height: calc(100vh - 28px);
-    overflow-y: auto;
-  }
-}
-
 .qpg-live-preview-wrap {
   background: #e2e8f0;
   padding: 8px;
