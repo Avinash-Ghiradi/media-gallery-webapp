@@ -148,6 +148,7 @@ app.use('/api', (req, res, next) => {
         if (res.statusCode >= 200 && res.statusCode < 400) {
           const domain = getLiveSyncDomainForPath(req.originalUrl || req.url);
           if (domain) {
+            if (domain === 'gallery') googleService.invalidateAlbumMediaCache(true);
             const actor = (req.session && req.session.user && req.session.user.username) || '';
             broadcastLiveSync(domain, req.originalUrl || req.url, actor);
           }
@@ -1323,6 +1324,7 @@ const server = app.listen(config.port, () => {
   console.log(` Mode: ${googleService.isConfigured() ? 'Google Cloud Service Account' : 'Mock Service (Local Testing)'}`);
   console.log(`=================================================`);
   pushService.startPushScheduler();
+  setTimeout(() => googleService.warmAlbumMediaCache(), 10000);
 });
 
 // Allow up to 30 minutes for large (up to 500MB) uploads over mobile networks
