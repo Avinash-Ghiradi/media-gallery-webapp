@@ -106,6 +106,84 @@ app.get('/custom-photo-logo.png', async (req, res, next) => {
 app.use(express.static(path.join(__dirname, 'public')));
 
 /* ==========================================================================
+   REAL-TIME LIVE SYNC (SSE) ACROSS ALL ACTIVE LOGINS
+   ========================================================================== */
+
+const liveSyncClients = new Set();
+
+function broadcastLiveSync(domain, reqPath = '', actor = '') {
+  if (liveSyncClients.size === 0) return;
+  const payload = `data: ${JSON.stringify({ domain, path: reqPath, actor, ts: Date.now() })}\n\n`;
+  for (const clientRes of liveSyncClients) {
+    try {
+      clientRes.write(payload);
+    } catch (e) {
+      liveSyncClients.delete(clientRes);
+    }
+  }
+}
+
+function getLiveSyncDomainForPath(reqPath) {
+  const p = String(reqPath || '').toLowerCase();
+  if (p.startsWith('/api/homework')) return 'homework';
+  if (p.startsWith('/api/live-classes')) return 'liveClasses';
+  if (p.startsWith('/api/examination')) return 'examination';
+  if (p.startsWith('/api/users')) return 'users';
+  if (p.startsWith('/api/branding')) return 'branding';
+  if (p.startsWith('/api/upload') || p.startsWith('/api/manage')) return 'gallery';
+  return null;
+}
+
+app.use('/api', (req, res, next) => {
+  if (req.method === 'POST' || req.method === 'PUT' || req.method === 'DELETE') {
+    const p = String(req.path || '').toLowerCase();
+    const skip = p.startsWith('/auth/login') ||
+      p.startsWith('/auth/logout') ||
+      p.startsWith('/push/') ||
+      p.endsWith('/pdf') ||
+      p.endsWith('/consolidated-pdf') ||
+      p.endsWith('/docx');
+    if (!skip) {
+      res.on('finish', () => {
+        if (res.statusCode >= 200 && res.statusCode < 400) {
+          const domain = getLiveSyncDomainForPath(req.originalUrl || req.url);
+          if (domain) {
+            const actor = (req.session && req.session.user && req.session.user.username) || '';
+            broadcastLiveSync(domain, req.originalUrl || req.url, actor);
+          }
+        }
+      });
+    }
+  }
+  next();
+});
+
+app.get('/api/live-sync', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.setHeader('X-Accel-Buffering', 'no');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  res.write(': connected\n\n');
+  liveSyncClients.add(res);
+
+  const heartbeat = setInterval(() => {
+    try {
+      res.write(': ping\n\n');
+    } catch (e) {
+      clearInterval(heartbeat);
+      liveSyncClients.delete(res);
+    }
+  }, 25000);
+
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    liveSyncClients.delete(res);
+  });
+});
+
+/* ==========================================================================
    AUTHENTICATION ROUTES
    ========================================================================== */
 
