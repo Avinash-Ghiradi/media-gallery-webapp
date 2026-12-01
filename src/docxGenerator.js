@@ -248,19 +248,16 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
             children: [
               new TableCell({
                 width: { size: 78, type: WidthType.PERCENTAGE },
-                shading: { fill: 'E2E8F0' },
-                borders: { top: thinBorder, bottom: thinBorder, left: thinBorder, right: noBorder },
+                borders: { top: noBorder, bottom: thinBorder, left: noBorder, right: noBorder },
                 children: [
                   new Paragraph({
-                    spacing: { before: 50, after: 50 },
+                    spacing: { before: 80, after: 40 },
                     children: [
-                      new TextRun({ text: `${roman[sIdx] || (sIdx + 1)}.  `, bold: true, size: 23, color: '0F172A' }),
+                      new TextRun({ text: `${roman[sIdx] || (sIdx + 1)}.  `, bold: true, color: '0F172A' }),
                       new TextRun({
                         text: String(sec.heading || sec.questionType || ''),
                         bold: true,
-                        size: 23,
-                        color: '0F172A',
-                        underline: { type: UnderlineType.SINGLE }
+                        color: '0F172A'
                       })
                     ]
                   })
@@ -268,13 +265,12 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
               }),
               new TableCell({
                 width: { size: 22, type: WidthType.PERCENTAGE },
-                shading: { fill: 'E2E8F0' },
-                borders: { top: thinBorder, bottom: thinBorder, left: noBorder, right: thinBorder },
+                borders: { top: noBorder, bottom: thinBorder, left: noBorder, right: noBorder },
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.RIGHT,
-                    spacing: { before: 50, after: 50 },
-                    children: [new TextRun({ text: formula, bold: true, size: 22, color: '0F172A' })]
+                    spacing: { before: 80, after: 40 },
+                    children: [new TextRun({ text: formula, bold: true, color: '0F172A' })]
                   })
                 ]
               })
