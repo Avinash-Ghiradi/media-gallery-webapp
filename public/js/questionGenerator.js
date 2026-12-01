@@ -1058,7 +1058,7 @@ function buildQpgPaperContentHtml() {
           q.pairs.map((p, pIdx) => `<tr>
             <td style="width:5%;font-weight:700;">${pIdx + 1}.</td>
             <td style="width:36%;">${qpgEscape(p.leftText || '')}${imgHtml(p.leftImage)}</td>
-            <td style="width:18%;"></td>
+            <td style="width:18%;text-align:center;color:#475569;font-size:10pt;letter-spacing:14px;">• &nbsp; •</td>
             <td style="width:41%;">${qpgEscape(p.rightText || '')}${imgHtml(p.rightImage)}</td>
           </tr>`).join('') +
           `</tbody></table>`;
@@ -1107,36 +1107,37 @@ function buildQpgPaperContentHtml() {
   const subPt = Math.max(8, pt - 1);
 
   const css = `
-    .qpg-paper-sheet { font-family: 'Cambria', Georgia, 'Times New Roman', serif; color: #0f172a; font-size: ${pt}pt; line-height: 1.44; }
-    .qpg-paper-sheet .page-frame { border: 2px solid #1e293b; outline: 1px solid #475569; outline-offset: -5px; padding: 4px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
-    .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 8px 14px; border-bottom: 1.8px solid #1e293b; background: #ffffff; }
+    .qpg-paper-sheet { font-family: 'Cambria', Georgia, 'Times New Roman', serif; color: #0f172a; font-size: ${pt}pt; line-height: 1.46; }
+    .qpg-paper-sheet .page-frame { border: 2.2px solid #0f172a; outline: 1px solid #334155; outline-offset: -5px; padding: 5px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
+    .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 8px 16px; border-bottom: 1.5px solid #0f172a; background: #ffffff; }
     .qpg-paper-sheet .school-hdr img { max-width: 100%; max-height: 94px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
-    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${subPt}pt; border-bottom: 1.5px solid #1e293b; }
-    .qpg-paper-sheet .exam-grid td { padding: 4px 9px; border: 1px solid #cbd5e1; vertical-align: middle; white-space: nowrap; }
-    .qpg-paper-sheet .exam-banner { background: #f1f5f9; font-weight: 900; font-size: ${pt}pt; text-align: center; letter-spacing: 0.6px; text-transform: uppercase; color: #0f172a; border-bottom: 1.5px solid #1e293b !important; }
-    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 5px 14px; font-weight: 700; font-size: ${subPt}pt; border-bottom: 2px solid #1e293b; background: #f8fafc; white-space: nowrap; }
-    .qpg-paper-sheet .m-box { display: inline-block; width: 24px; height: 15px; border: 1.2px solid #1e293b; border-radius: 3px; vertical-align: middle; margin: 0 2px; background: #fff; }
-    .qpg-paper-sheet .body-area { padding: 12px 16px; flex: 1; }
-    .qpg-paper-sheet .sec-block { margin-bottom: 15px; }
-    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: ${pt}pt; padding: 0 0 5px 0; border-bottom: 1.5px solid #1e293b; margin-bottom: 8px; }
+    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${subPt}pt; border-bottom: 1.5px solid #0f172a; }
+    .qpg-paper-sheet .exam-grid td { padding: 4px 10px; border: 1px solid #cbd5e1; vertical-align: middle; white-space: nowrap; }
+    .qpg-paper-sheet .exam-banner { background: linear-gradient(90deg, #f8fafc 0%, #e2e8f0 50%, #f8fafc 100%); font-weight: 900; font-size: ${pt}pt; text-align: center; letter-spacing: 0.8px; text-transform: uppercase; color: #0f172a; border-top: 1.4px solid #0f172a !important; border-bottom: 1.5px solid #0f172a !important; padding: 5px 10px !important; }
+    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 5px 16px; font-weight: 700; font-size: ${subPt}pt; border-bottom: 2px solid #0f172a; background: #f8fafc; white-space: nowrap; color: #1e293b; }
+    .qpg-paper-sheet .m-box { display: inline-block; width: 25px; height: 15px; border: 1.2px solid #0f172a; border-radius: 3px; vertical-align: middle; margin: 0 2px; background: #fff; }
+    .qpg-paper-sheet .body-area { padding: 12px 18px; flex: 1; }
+    .qpg-paper-sheet .note-bar { font-style: italic; font-size: ${subPt}pt; margin-bottom: 10px; color: #334155; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; }
+    .qpg-paper-sheet .sec-block { margin-bottom: 16px; }
+    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: ${pt}pt; padding: 4px 8px; background: linear-gradient(90deg, #f8fafc 0%, #ffffff 100%); border-bottom: 1.6px solid #0f172a; border-left: 4px solid #0f172a; margin-bottom: 8px; }
     .qpg-paper-sheet .sec-title { display: inline-flex; align-items: center; gap: 8px; }
-    .qpg-paper-sheet .sec-roman { background: #1e293b; color: #ffffff; padding: 1px 8px; border-radius: 3px; font-weight: 800; font-size: ${subPt}pt; }
-    .qpg-paper-sheet .sec-marks { background: #f1f5f9; border: 1px solid #94a3b8; padding: 1px 8px; border-radius: 4px; font-weight: 800; font-size: ${subPt}pt; white-space: nowrap; }
-    .qpg-paper-sheet .sec-passage { padding: 8px 12px; margin: 4px 0 9px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #1e293b; border-radius: 4px; font-size: ${pt}pt; white-space: pre-wrap; }
-    .qpg-paper-sheet .q-row { padding: 4px 4px 7px 14px; page-break-inside: avoid; font-size: ${pt}pt; }
+    .qpg-paper-sheet .sec-roman { background: #0f172a; color: #ffffff; padding: 1px 8px; border-radius: 3px; font-weight: 800; font-size: ${subPt}pt; }
+    .qpg-paper-sheet .sec-marks { background: #ffffff; border: 1.2px solid #475569; padding: 1px 9px; border-radius: 4px; font-weight: 800; font-size: ${subPt}pt; white-space: nowrap; color: #0f172a; }
+    .qpg-paper-sheet .sec-passage { padding: 8px 12px; margin: 4px 0 10px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #334155; border-radius: 4px; font-size: ${pt}pt; white-space: pre-wrap; }
+    .qpg-paper-sheet .q-row { padding: 4px 4px 8px 14px; page-break-inside: avoid; font-size: ${pt}pt; }
     .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 600; }
-    .qpg-paper-sheet .q-num { font-weight: 800; min-width: 18px; color: #1e293b; }
-    .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 22px; margin: 5px 0 4px 25px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .q-num { font-weight: 800; min-width: 19px; color: #0f172a; }
+    .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 24px; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
-    .qpg-paper-sheet .subq-wrap { margin: 5px 0 2px 25px; }
+    .qpg-paper-sheet .subq-wrap { margin: 5px 0 2px 26px; }
     .qpg-paper-sheet .subq-row { margin-bottom: 4px; }
     .qpg-paper-sheet .ans-line-row { margin-top: 6px; display: flex; align-items: flex-end; gap: 6px; padding-left: 24px; }
-    .qpg-paper-sheet .ans-lbl { font-weight: 700; font-size: ${subPt}pt; color: #334155; }
+    .qpg-paper-sheet .ans-lbl { font-weight: 700; font-size: ${subPt}pt; color: #1e293b; }
     .qpg-paper-sheet .ans-rule { flex: 1; border-bottom: 1.2px dotted #475569; height: 15px; }
     .qpg-paper-sheet .match-tbl { width: calc(100% - 22px); border-collapse: collapse; margin: 5px 0 4px 22px; font-size: ${pt}pt; }
-    .qpg-paper-sheet .match-tbl td { border: 1px solid #e2e8f0; padding: 4px 8px; vertical-align: top; }
+    .qpg-paper-sheet .match-tbl td { border: 1px solid #e2e8f0; padding: 4px 8px; vertical-align: middle; }
     .qpg-paper-sheet .match-tbl td:nth-child(3) { border: none; }
-    .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 5px 14px; border-top: 1.5px solid #1e293b; font-size: ${subPt}pt; font-weight: 700; background: #f8fafc; color: #334155; }
+    .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 5px 16px; border-top: 1.5px solid #0f172a; font-size: ${subPt}pt; font-weight: 700; background: #f8fafc; color: #1e293b; }
   `;
 
   const bodyHtml = `
@@ -1180,8 +1181,8 @@ function buildQpgPaperContentHtml() {
         </div>
 
         <div class="body-area">
-          ${qpgPaper.instructions ? `<div style="font-style:italic;font-size:11pt;margin-bottom:6px;color:#334155;"><strong>Note:</strong> ${qpgEscape(qpgPaper.instructions)}</div>` : ''}
-          ${sectionsHtml || '<p style="color:#64748b;text-align:center;padding:24px;">Add sections &amp; questions on the left to see the live Question Paper preview here.</p>'}
+          ${qpgPaper.instructions ? `<div class="note-bar"><strong>Note:</strong> ${qpgEscape(qpgPaper.instructions)}</div>` : ''}
+          ${sectionsHtml || '<p style="color:#64748b;text-align:center;padding:24px;">Add sections &amp; questions below to see the live Question Paper preview here.</p>'}
         </div>
 
         <div class="page-ftr">
