@@ -80,11 +80,13 @@ async function callGasBridge(action, payload = {}) {
       }
     }
 
+    const timeoutMs = String(action || '').toLowerCase().includes('upload') ? 60000 : 25000;
     const res = await fetch(url.toString(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: action, ...payload }),
-      redirect: 'follow'
+      redirect: 'follow',
+      signal: AbortSignal.timeout(timeoutMs)
     });
 
     if (res.ok) {
@@ -1808,61 +1810,46 @@ async function fetchFreshAlbumMedia() {
     }
 
     if (rawItems.length === 0) {
-      const drive = getDriveClient();
-      if (drive && config.driveRootFolderId) {
+      const sheets = getSheetsClient();
+      if (sheets && config.logSheetId) {
         try {
-          const evRes = await drive.files.list({
-            q: `'${config.driveRootFolderId}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
-            fields: 'files(id, name)',
-            pageSize: 100
+          const res = await sheets.spreadsheets.values.get({
+            spreadsheetId: config.logSheetId,
+            range: 'Sheet1!A:H'
           });
-          const evFolders = (evRes.data.files || []).filter(f => f.name && !IGNORED_SYSTEM_FOLDERS.has(f.name));
-
-          await Promise.all(evFolders.map(async (ev) => {
-            const clsRes = await drive.files.list({
-              q: `'${ev.id}' in parents and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
-              fields: 'files(id, name)',
-              pageSize: 100
+          const rows = res.data.values || [];
+          for (let i = rows.length - 1; i >= 1; i--) {
+            const row = rows[i];
+            const eventName = String(row[0] || '').trim();
+            const className = String(row[1] || '').trim();
+            const fileName = String(row[2] || '').trim();
+            const rawUrl = String(row[3] || '').trim();
+            const uploadedAt = String(row[4] || '').trim();
+            const contentType = String(row[5] || '').trim().toLowerCase();
+            const wmFlag = String(row[7] || '').trim().toLowerCase();
+            if (!rawUrl || IGNORED_SYSTEM_FOLDERS.has(eventName)) continue;
+            if (wmFlag === 'without watermark') continue;
+            if (/\.(pdf|doc|docx|xls|xlsx|txt|json)$/i.test(fileName)) continue;
+            const isVideo = (contentType && contentType.startsWith('video/')) ||
+              /\.(mp4|mov|avi|mkv|webm|3gp|m4v)$/i.test(fileName);
+            const idMatch = rawUrl.match(/\/d\/([-\w]{20,})/) || rawUrl.match(/[?&]id=([-\w]{20,})/);
+            const fileId = idMatch ? idMatch[1] : '';
+            rawItems.push({
+              fileId,
+              eventName,
+              className,
+              fileName,
+              fileUrl: rawUrl,
+              thumbUrl: fileId ? `https://lh3.googleusercontent.com/d/${fileId}=w300` : rawUrl,
+              fullUrl: fileId ? `https://lh3.googleusercontent.com/d/${fileId}=w1200` : rawUrl,
+              previewUrl: fileId ? `https://drive.google.com/file/d/${fileId}/preview` : rawUrl,
+              mediaType: isVideo ? 'video' : 'photo',
+              contentType,
+              uploadedAt
             });
-            const clsFolders = (clsRes.data.files || []).filter(c => c.name && c.name !== 'Without Watermark');
-            await Promise.all(clsFolders.map(async (cls) => {
-              const wmRes = await drive.files.list({
-                q: `'${cls.id}' in parents and name = 'With Watermark' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`,
-                fields: 'files(id)',
-                pageSize: 5
-              });
-              for (const wm of (wmRes.data.files || [])) {
-                const filesRes = await drive.files.list({
-                  q: `'${wm.id}' in parents and trashed = false`,
-                  fields: 'files(id, name, mimeType, webViewLink, createdTime)',
-                  pageSize: 200
-                });
-                for (const f of (filesRes.data.files || [])) {
-                  const mime = String(f.mimeType || '').toLowerCase();
-                  const fileName = String(f.name || '');
-                  const isImage = mime.startsWith('image/') || /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(fileName);
-                  const isVideo = mime.startsWith('video/') || /\.(mp4|mov|avi|mkv|webm|3gp|m4v)$/i.test(fileName);
-                  if (!isImage && !isVideo) continue;
-                  rawItems.push({
-                    fileId: f.id,
-                    eventName: ev.name,
-                    className: cls.name,
-                    fileName,
-                    fileUrl: f.webViewLink || `https://drive.google.com/file/d/${f.id}/view`,
-                    thumbUrl: `https://lh3.googleusercontent.com/d/${f.id}=w300`,
-                    fullUrl: `https://lh3.googleusercontent.com/d/${f.id}=w1200`,
-                    previewUrl: `https://drive.google.com/file/d/${f.id}/preview`,
-                    mediaType: isVideo ? 'video' : 'photo',
-                    contentType: mime,
-                    createdMs: f.createdTime ? new Date(f.createdTime).getTime() : 0
-                  });
-                }
-              }
-            }));
-          }));
-          rawItems.sort((a, b) => (b.createdMs || 0) - (a.createdMs || 0));
+          }
         } catch (err) {
-          console.error('Drive getAlbumMedia error:', err.message);
+          console.error('Sheets getAlbumMedia error:', err.message);
         }
       }
     }
