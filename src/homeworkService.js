@@ -81,11 +81,13 @@ async function callGasBridge(action, payload = {}) {
     try {
       const url = new URL(config.gasWebAppUrl);
       url.searchParams.set('action', action);
+      const timeoutMs = (String(action || '').includes('Pdf') || String(action || '').includes('upload')) ? 45000 : 25000;
       const res = await fetch(url.toString(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action, ...payload }),
-        redirect: 'follow'
+        redirect: 'follow',
+        signal: AbortSignal.timeout(timeoutMs)
       });
       if (res.ok) {
         const text = await res.text();
