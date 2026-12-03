@@ -103,17 +103,69 @@ async function callGasBridge(action, payload = {}) {
   return null;
 }
 
-async function getUsersFromSheet() {
-  if (config.gasWebAppUrl) {
-    try {
-      const gasResult = await callGasBridge('getUsersFromSheet');
-      if (gasResult && typeof gasResult === 'object' && Object.keys(gasResult).length > 0) {
-        return gasResult;
-      }
-    } catch (e) {
-      console.error('GAS getUsersFromSheet error:', e.message);
-    }
+const swrStore = new Map();
+
+async function getWithSwrCache(key, ttlMs, fetcher) {
+  const entry = swrStore.get(key);
+  const now = Date.now();
+  if (entry && entry.data && (now - entry.ts) < ttlMs) {
+    return entry.data;
   }
+  if (entry && entry.data) {
+    if (!entry.inFlight) {
+      entry.inFlight = fetcher().then((fresh) => {
+        if (fresh) {
+          swrStore.set(key, { data: fresh, ts: Date.now(), inFlight: null });
+        } else {
+          entry.inFlight = null;
+        }
+        return fresh;
+      }).catch(() => {
+        entry.inFlight = null;
+        return entry.data;
+      });
+    }
+    return entry.data;
+  }
+  if (entry && entry.inFlight) {
+    return entry.inFlight;
+  }
+  const p = fetcher().then((fresh) => {
+    if (fresh) {
+      swrStore.set(key, { data: fresh, ts: Date.now(), inFlight: null });
+    } else {
+      swrStore.delete(key);
+    }
+    return fresh;
+  }).catch((err) => {
+    swrStore.delete(key);
+    throw err;
+  });
+  swrStore.set(key, { data: null, ts: 0, inFlight: p });
+  return p;
+}
+
+function invalidateSwrCache(...keys) {
+  keys.forEach((k) => swrStore.delete(k));
+}
+
+async function getUsersFromSheet() {
+  return getWithSwrCache('users', 180000, async () => {
+    if (config.gasWebAppUrl) {
+      try {
+        const gasResult = await callGasBridge('getUsersFromSheet');
+        if (gasResult && typeof gasResult === 'object' && Object.keys(gasResult).length > 0) {
+          return gasResult;
+        }
+      } catch (e) {
+        console.error('GAS getUsersFromSheet error:', e.message);
+      }
+    }
+    return await getUsersFromSheetDirect();
+  });
+}
+
+async function getUsersFromSheetDirect() {
 
   const sheets = getSheetsClient();
   if (!sheets) return mockService.getUsersFromSheet();
@@ -672,15 +724,21 @@ async function getEventsFromSheet2() {
 }
 
 async function getFolderLinksFromSheet2() {
-  if (config.gasWebAppUrl) {
-    try {
-      const res = await callGasBridge('getFolderLinksFromSheet2');
-      if (res && res.status === 'success') return res;
-      if (res && Array.isArray(res.data)) return { status: 'success', data: res.data };
-    } catch (e) {
-      console.error('GAS getFolderLinksFromSheet2 error:', e.message);
+  return getWithSwrCache('folderLinks', 120000, async () => {
+    if (config.gasWebAppUrl) {
+      try {
+        const res = await callGasBridge('getFolderLinksFromSheet2');
+        if (res && res.status === 'success') return res;
+        if (res && Array.isArray(res.data)) return { status: 'success', data: res.data };
+      } catch (e) {
+        console.error('GAS getFolderLinksFromSheet2 error:', e.message);
+      }
     }
-  }
+    return await getFolderLinksFromSheet2Direct();
+  });
+}
+
+async function getFolderLinksFromSheet2Direct() {
 
   const sheets = getSheetsClient();
   if (!sheets) return mockService.getFolderLinksFromSheet2();
@@ -765,6 +823,12 @@ async function getFolderLinksForEvent(eventName) {
 }
 
 async function getRecentUploads() {
+  return getWithSwrCache('recentUploads', 90000, async () => {
+    return await getRecentUploadsDirect();
+  });
+}
+
+async function getRecentUploadsDirect() {
   if (config.gasWebAppUrl) {
     try {
       const res = await callGasBridge('getRecentUploads');
@@ -1926,6 +1990,7 @@ module.exports = {
   getAlbumMedia,
   warmAlbumMediaCache,
   invalidateAlbumMediaCache,
+  invalidateSwrCache,
   getAllEventsForDeletion,
   deleteEventFolder,
   deleteClassFolder,
