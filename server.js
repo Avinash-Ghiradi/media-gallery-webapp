@@ -1324,7 +1324,6 @@ const server = app.listen(config.port, () => {
   console.log(` Mode: ${googleService.isConfigured() ? 'Google Cloud Service Account' : 'Mock Service (Local Testing)'}`);
   console.log(`=================================================`);
   pushService.startPushScheduler();
-  setTimeout(() => googleService.warmAlbumMediaCache(), 10000);
 });
 
 // Allow up to 30 minutes for large (up to 500MB) uploads over mobile networks
