@@ -520,9 +520,6 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   loadEvents();
   initializeFolderView();
   loadRecentFolders();
-  setTimeout(() => {
-    if (typeof loadAlbumMedia === 'function') loadAlbumMedia(false);
-  }, 2500);
 
   if (mustChangePassword) {
     showForceChangePasswordModal();
