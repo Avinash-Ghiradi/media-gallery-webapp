@@ -56,7 +56,7 @@ function getSheetsClient() {
 let gasBundleCache = null;
 let gasBundleCacheAt = 0;
 let gasBundleInFlight = null;
-const GAS_BUNDLE_TTL_MS = 15000;
+const GAS_BUNDLE_TTL_MS = 120000;
 
 function invalidateGasBundleCache() {
   gasBundleCache = null;
@@ -70,8 +70,32 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleCache && (Date.now() - gasBundleCacheAt) < GAS_BUNDLE_TTL_MS) {
       return gasBundleCache;
     }
+    if (gasBundleCache && !gasBundleInFlight) {
+      // Stale-while-revalidate: serve cached bundle immediately & refresh in background
+      gasBundleInFlight = (async () => {
+        try {
+          const url = new URL(config.gasWebAppUrl);
+          url.searchParams.set('action', 'getHomeworkBundle');
+          const res = await fetch(url.toString(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'getHomeworkBundle' }),
+            redirect: 'follow',
+            signal: AbortSignal.timeout(25000)
+          });
+          if (res.ok) {
+            const parsed = JSON.parse(await res.text());
+            if (parsed && parsed.status === 'success') {
+              gasBundleCache = parsed;
+              gasBundleCacheAt = Date.now();
+            }
+          }
+        } catch (e) {}
+      })().finally(() => { gasBundleInFlight = null; });
+      return gasBundleCache;
+    }
     if (gasBundleInFlight) {
-      return gasBundleInFlight;
+      return gasBundleCache || gasBundleInFlight;
     }
   } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'saveCustomQuestionType', 'saveGeneratedQuestionPaper', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
     invalidateGasBundleCache();
