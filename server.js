@@ -1472,23 +1472,28 @@ app.post('/api/secret-chat/activity', auth.requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/secret-chat/send-media', auth.requireAuth, secretChatUpload.single('file'), async (req, res) => {
-  try {
-    const result = await homeworkService.sendSecretChatMedia(req.session.user, req.body || {}, req.file || null);
-    if (result.status === 'success') {
-      const sender = String((req.session.user && req.session.user.username) || '').trim();
-      const target = String((req.body && req.body.peer) || '').trim();
-      if (liveSyncClients.size > 0) {
-        const payload = `data: ${JSON.stringify({ domain: 'secretChat', sender, target, message: result.message || null, repliedCleared: !!result.repliedCleared, ts: Date.now() })}\n\n`;
-        for (const clientRes of liveSyncClients) {
-          try { clientRes.write(payload); } catch (e) { liveSyncClients.delete(clientRes); }
+app.post('/api/secret-chat/send-media', auth.requireAuth, (req, res) => {
+  upload.single('file')(req, res, async (uploadErr) => {
+    if (uploadErr) {
+      return res.status(400).json({ status: 'error', message: uploadErr.message || 'File upload failed.' });
+    }
+    try {
+      const result = await homeworkService.sendSecretChatMedia(req.session.user, req.body || {}, req.file || null);
+      if (result.status === 'success') {
+        const sender = String((req.session.user && req.session.user.username) || '').trim();
+        const target = String((req.body && req.body.peer) || '').trim();
+        if (liveSyncClients.size > 0) {
+          const payload = `data: ${JSON.stringify({ domain: 'secretChat', sender, target, message: result.message || null, repliedCleared: !!result.repliedCleared, ts: Date.now() })}\n\n`;
+          for (const clientRes of liveSyncClients) {
+            try { clientRes.write(payload); } catch (e) { liveSyncClients.delete(clientRes); }
+          }
         }
       }
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ status: 'error', message: err.message });
     }
-    res.json(result);
-  } catch (err) {
-    res.status(500).json({ status: 'error', message: err.message });
-  }
+  });
 });
 
 app.get('/api/secret-chat/media', auth.requireAuth, async (req, res) => {
