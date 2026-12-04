@@ -3070,6 +3070,7 @@ module.exports = {
   hasSecretChatAccess,
   getSecretChatAccessConfig,
   saveSecretChatAccessConfig,
+  isSupabaseSecretChatConfigured,
   callGasBridge,
   teachersMatch,
   timeToMinutes,
