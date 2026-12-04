@@ -3083,7 +3083,7 @@ async function getSecretChatUnreadStatus(sessionUser) {
 async function getSecretChatRoomTheme(sessionUser, peerUsername) {
   const me = String((sessionUser && sessionUser.username) || '').trim();
   const peer = String(peerUsername || '').trim();
-  if (!me || !peer) return { bg: 'default', opacity: 0.76 };
+  if (!me || !peer) return { bg: 'default', opacity: 0.76, bgImageUrl: '' };
   const roomKey = buildSecretRoomKey(me, peer);
   const themeId = `THEME__${roomKey}`;
   if (isSupabaseSecretChatConfigured()) {
@@ -3091,9 +3091,12 @@ async function getSecretChatRoomTheme(sessionUser, peerUsername) {
       const rows = await supabaseSecretChatRequest('GET', `secret_chat_messages?id=eq.${encodeURIComponent(themeId)}&select=text`);
       if (Array.isArray(rows) && rows[0] && rows[0].text) {
         const parsed = JSON.parse(rows[0].text);
+        const bgImagePath = String(parsed.bgImagePath || '');
         return {
           bg: String(parsed.bg || 'default'),
-          opacity: Math.min(0.96, Math.max(0.25, Number(parsed.opacity) || 0.76))
+          opacity: Math.min(0.96, Math.max(0.25, Number(parsed.opacity) || 0.76)),
+          bgImagePath,
+          bgImageUrl: bgImagePath ? `/api/secret-chat/media?path=${encodeURIComponent(bgImagePath)}` : ''
         };
       }
     } catch (e) {}
@@ -3101,12 +3104,15 @@ async function getSecretChatRoomTheme(sessionUser, peerUsername) {
   const fb = readFallbackData();
   if (fb.secretChatThemes && fb.secretChatThemes[roomKey]) {
     const t = fb.secretChatThemes[roomKey];
+    const bgImagePath = String(t.bgImagePath || '');
     return {
       bg: String(t.bg || 'default'),
-      opacity: Math.min(0.96, Math.max(0.25, Number(t.opacity) || 0.76))
+      opacity: Math.min(0.96, Math.max(0.25, Number(t.opacity) || 0.76)),
+      bgImagePath,
+      bgImageUrl: bgImagePath ? `/api/secret-chat/media?path=${encodeURIComponent(bgImagePath)}` : ''
     };
   }
-  return { bg: 'default', opacity: 0.76 };
+  return { bg: 'default', opacity: 0.76, bgImagePath: '', bgImageUrl: '' };
 }
 
 async function saveSecretChatRoomTheme(sessionUser, peerUsername, payload = {}) {
@@ -3117,9 +3123,15 @@ async function saveSecretChatRoomTheme(sessionUser, peerUsername, payload = {}) 
   const peer = String(peerUsername || '').trim();
   if (!me || !peer) return { status: 'error', message: 'Peer is required.' };
   const roomKey = buildSecretRoomKey(me, peer);
+  const prev = await getSecretChatRoomTheme(sessionUser, peer);
+  const bgImagePath = payload.clearBgImage ? '' : (payload.bgImagePath !== undefined ? String(payload.bgImagePath || '') : (prev.bgImagePath || ''));
+  if ((payload.clearBgImage || (payload.bgImagePath && payload.bgImagePath !== prev.bgImagePath)) && prev.bgImagePath) {
+    await deleteSecretChatMediaPaths([prev.bgImagePath]);
+  }
   const theme = {
-    bg: String(payload.bg || 'default').slice(0, 32),
-    opacity: Math.min(0.96, Math.max(0.25, Number(payload.opacity) || 0.76))
+    bg: String(payload.bg || prev.bg || 'default').slice(0, 32),
+    opacity: Math.min(0.96, Math.max(0.25, Number(payload.opacity || prev.opacity) || 0.76)),
+    bgImagePath
   };
   const fb = readFallbackData();
   fb.secretChatThemes = fb.secretChatThemes || {};
@@ -3147,7 +3159,43 @@ async function saveSecretChatRoomTheme(sessionUser, peerUsername, payload = {}) 
       console.warn('Supabase saveSecretChatRoomTheme error:', err.message);
     }
   }
-  return { status: 'success', theme };
+  return {
+    status: 'success',
+    theme: {
+      ...theme,
+      bgImageUrl: bgImagePath ? `/api/secret-chat/media?path=${encodeURIComponent(bgImagePath)}` : ''
+    }
+  };
+}
+
+async function saveSecretChatRoomThemeImage(sessionUser, peerUsername, file = null) {
+  if (!(await hasSecretChatAccess(sessionUser))) {
+    return { status: 'error', message: 'Secret Chat is not enabled for your account.' };
+  }
+  if (!isSupabaseSecretChatConfigured()) {
+    return { status: 'error', message: 'Supabase must be configured for background images.' };
+  }
+  const me = String((sessionUser && sessionUser.username) || '').trim();
+  const peer = String(peerUsername || '').trim();
+  const hasFileData = !!(file && (file.buffer || (file.path && fs.existsSync(file.path))));
+  if (!me || !peer || !hasFileData) {
+    return { status: 'error', message: 'Peer and image file are required.' };
+  }
+  const roomKey = buildSecretRoomKey(me, peer);
+  const extMatch = String(file.originalname || '').match(/\.([a-zA-Z0-9]{1,8})$/);
+  const ext = extMatch ? extMatch[1].toLowerCase() : 'jpg';
+  const objectPath = `${roomKey}/bg_${Date.now()}.${ext}`;
+  try {
+    const fileBuffer = file.buffer || fs.readFileSync(file.path);
+    await uploadSecretChatMediaToSupabase(objectPath, fileBuffer, file.mimetype || 'image/jpeg');
+    return await saveSecretChatRoomTheme(sessionUser, peer, { bgImagePath: objectPath });
+  } catch (err) {
+    return { status: 'error', message: 'Background upload failed: ' + err.message };
+  } finally {
+    if (file && file.path && fs.existsSync(file.path)) {
+      try { fs.unlinkSync(file.path); } catch (e) {}
+    }
+  }
 }
 
 async function getSecretChatMessages(sessionUser, peerUsername) {
@@ -3571,6 +3619,7 @@ module.exports = {
   getSecretChatUnreadStatus,
   getSecretChatMessages,
   saveSecretChatRoomTheme,
+  saveSecretChatRoomThemeImage,
   sendSecretChatMessage,
   sendSecretChatMedia,
   getSecretChatMediaSignedUrl,
