@@ -1502,6 +1502,25 @@ app.post('/api/secret-chat/theme', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.post('/api/secret-chat/theme-image', auth.requireAuth, (req, res) => {
+  upload.single('file')(req, res, async (uploadErr) => {
+    if (uploadErr) {
+      return res.status(400).json({ status: 'error', message: uploadErr.message || 'Image upload failed.' });
+    }
+    try {
+      const sender = String((req.session.user && req.session.user.username) || '').trim();
+      const target = String((req.body && req.body.peer) || '').trim();
+      const result = await homeworkService.saveSecretChatRoomThemeImage(req.session.user, target, req.file || null);
+      if (result.status === 'success' && sender && target) {
+        broadcastSecretChatPayload({ domain: 'secretChatTheme', sender, target, theme: result.theme, ts: Date.now() });
+      }
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ status: 'error', message: err.message });
+    }
+  });
+});
+
 app.post('/api/secret-chat/send-media', auth.requireAuth, (req, res) => {
   upload.single('file')(req, res, async (uploadErr) => {
     if (uploadErr) {
