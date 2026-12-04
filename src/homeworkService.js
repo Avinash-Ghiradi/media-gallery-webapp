@@ -2650,6 +2650,15 @@ async function getSecretChatPeers(sessionUser) {
       usersList = bundle.usersList;
     }
   }
+  const fb = readFallbackData();
+  const fbMsgs = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
+  const unreadSenders = new Set();
+  fbMsgs.forEach(m => {
+    if (String(m.receiverUsername || '').trim().toLowerCase() === me) {
+      const s = String(m.senderUsername || '').trim().toLowerCase();
+      if (s) unreadSenders.add(s);
+    }
+  });
   const seen = new Set();
   const peers = [];
   usersList.forEach(u => {
@@ -2663,11 +2672,36 @@ async function getSecretChatPeers(sessionUser) {
     peers.push({
       username: uname,
       fullName: u.fullName || uname,
-      designation: u.designation || ''
+      designation: u.designation || '',
+      hasUnread: unreadSenders.has(low)
     });
   });
-  peers.sort((a, b) => a.fullName.localeCompare(b.fullName));
+  peers.sort((a, b) => (b.hasUnread ? 1 : 0) - (a.hasUnread ? 1 : 0) || a.fullName.localeCompare(b.fullName));
   return { status: 'success', peers };
+}
+
+function buildSecretRoomKey(a, b) {
+  return [String(a || '').trim().toLowerCase(), String(b || '').trim().toLowerCase()].sort().join('__');
+}
+
+async function getSecretChatUnreadStatus(sessionUser) {
+  if (!(await hasSecretChatAccess(sessionUser))) {
+    return { status: 'success', unreadCount: 0, senders: [] };
+  }
+  const me = String((sessionUser && sessionUser.username) || '').trim().toLowerCase();
+  if (!me) return { status: 'success', unreadCount: 0, senders: [] };
+  const fb = readFallbackData();
+  const fbMsgs = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
+  let unreadCount = 0;
+  const senderSet = new Set();
+  fbMsgs.forEach(m => {
+    if (String(m.receiverUsername || '').trim().toLowerCase() === me) {
+      unreadCount++;
+      const s = String(m.senderUsername || '').trim();
+      if (s) senderSet.add(s);
+    }
+  });
+  return { status: 'success', unreadCount, senders: Array.from(senderSet) };
 }
 
 async function getSecretChatMessages(sessionUser, peerUsername) {
@@ -2679,9 +2713,47 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
   if (!me || !peer || me.toLowerCase() === peer.toLowerCase()) {
     return { status: 'success', messages: [] };
   }
-  const res = await callGasBridge('getSecretChatMessages', { me, peer });
-  if (res && res.status === 'success') return res;
-  return { status: 'error', message: (res && res.message) || 'Failed to load messages.', messages: [] };
+  const roomKey = buildSecretRoomKey(me, peer);
+  const meLower = me.toLowerCase();
+
+  if (config.gasWebAppUrl) {
+    const res = await callGasBridge('getSecretChatMessages', { me, peer });
+    if (res && res.status === 'success') {
+      return res;
+    }
+  }
+
+  // Fallback local storage (auto-delete once seen by recipient)
+  const fb = readFallbackData();
+  const all = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
+  const messages = [];
+  const remaining = [];
+  let deletedCount = 0;
+  for (const m of all) {
+    if (String(m.roomKey || '').toLowerCase() !== roomKey) {
+      remaining.push(m);
+      continue;
+    }
+    messages.push({
+      id: m.id,
+      senderUsername: m.senderUsername,
+      senderName: m.senderName,
+      receiverUsername: m.receiverUsername,
+      receiverName: m.receiverName,
+      text: m.text,
+      createdAt: m.createdAt
+    });
+    if (String(m.receiverUsername || '').trim().toLowerCase() === meLower) {
+      deletedCount++;
+    } else {
+      remaining.push(m);
+    }
+  }
+  if (deletedCount > 0) {
+    fb.secretChatMessages = remaining;
+    writeFallbackData(fb);
+  }
+  return { status: 'success', messages: messages.slice(-150), deletedCount };
 }
 
 async function sendSecretChatMessage(sessionUser, payload = {}) {
@@ -2696,14 +2768,40 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
   if (!me || !peer || me.toLowerCase() === peer.toLowerCase() || !text) {
     return { status: 'error', message: 'Recipient and message text are required.' };
   }
-  const res = await callGasBridge('sendSecretChatMessage', {
+
+  if (config.gasWebAppUrl) {
+    const res = await callGasBridge('sendSecretChatMessage', {
+      senderUsername: me,
+      senderName: myName,
+      receiverUsername: peer,
+      receiverName: peerName,
+      text
+    });
+    if (res && res.status === 'success') {
+      return res;
+    }
+  }
+
+  // Fallback local storage
+  const roomKey = buildSecretRoomKey(me, peer);
+  const now = new Date();
+  const createdAt = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+  const msgObj = {
+    id: `SC-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    roomKey,
     senderUsername: me,
     senderName: myName,
     receiverUsername: peer,
     receiverName: peerName,
-    text
-  });
-  return res || { status: 'error', message: 'Failed to send message.' };
+    text,
+    createdAt
+  };
+  const fb = readFallbackData();
+  const all = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
+  all.push(msgObj);
+  fb.secretChatMessages = all.slice(-500);
+  writeFallbackData(fb);
+  return { status: 'success', message: msgObj };
 }
 
 async function clearSecretChat(sessionUser, peerUsername) {
@@ -2713,8 +2811,19 @@ async function clearSecretChat(sessionUser, peerUsername) {
   const me = String((sessionUser && sessionUser.username) || '').trim();
   const peer = String(peerUsername || '').trim();
   if (!me || !peer) return { status: 'success' };
-  const res = await callGasBridge('clearSecretChat', { me, peer });
-  return res || { status: 'success' };
+  const roomKey = buildSecretRoomKey(me, peer);
+
+  const fb = readFallbackData();
+  if (Array.isArray(fb.secretChatMessages)) {
+    fb.secretChatMessages = fb.secretChatMessages.filter(m => String(m.roomKey || '').toLowerCase() !== roomKey);
+    writeFallbackData(fb);
+  }
+
+  if (config.gasWebAppUrl) {
+    const res = await callGasBridge('clearSecretChat', { me, peer });
+    if (res && res.status === 'success') return res;
+  }
+  return { status: 'success' };
 }
 
 module.exports = {
@@ -2750,6 +2859,7 @@ module.exports = {
   saveGeneratedQuestionPaper,
   getGeneratedQuestionPaper,
   getSecretChatPeers,
+  getSecretChatUnreadStatus,
   getSecretChatMessages,
   sendSecretChatMessage,
   clearSecretChat,
