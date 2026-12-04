@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=164">
+  <link rel="stylesheet" href="/css/styles.css?v=165">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2082,18 +2082,24 @@
             <div id="secretChatModalSub" style="display:none;font-size:0.7rem;color:#8b9eb0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;">
-          <button type="button" id="secretChatAutoDelBtn" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatAutoDelete()" title="Auto-delete incoming messages on your side after you reply" style="padding:4px 9px;font-size:0.73rem;background:#242f3d;color:#94a3b8;border-color:#334155;">
-            <i class="fas fa-fire"></i> Auto-Del: OFF
-          </button>
-          <button type="button" id="secretChatAssignBtn" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatAccessBox()" title="Assign Secret Chat Access (Super Admin)" style="display:none;padding:4px 9px;font-size:0.73rem;background:#242f3d;color:#93c5fd;border-color:#334155;">
-            <i class="fas fa-user-shield"></i> Access
-          </button>
-          <button type="button" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatIconPicker()" title="Change Display Icon" style="padding:4px 9px;font-size:0.73rem;background:#242f3d;color:#e2e8f0;border-color:#334155;">
-            <i class="fas fa-icons"></i> Icon
+        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+          <button type="button" id="secretChatOptionsToggleBtn" onclick="toggleSecretChatOptionsBar()" title="Chat Options" style="width:28px!important;height:28px;padding:0;border-radius:50%;border:none;background:#242f3d;color:#cbd5e1;font-size:0.85rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">
+            <i class="fas fa-ellipsis-v"></i>
           </button>
           <button type="button" onclick="closeSecretChatModal()" style="background:none;border:none;color:#94a3b8;font-size:21px;cursor:pointer;padding:0 4px;width:auto!important;line-height:1;">&times;</button>
         </div>
+      </div>
+
+      <div id="secretChatOptionsBar" style="display:none;padding:7px 12px;background:#131c26;border-bottom:1px solid #0b1118;gap:6px;align-items:center;flex-wrap:wrap;">
+        <button type="button" id="secretChatAutoDelBtn" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatAutoDelete()" title="Auto-delete incoming messages on your side after you reply" style="padding:4px 9px;font-size:0.72rem;background:#242f3d;color:#94a3b8;border-color:#334155;white-space:nowrap;">
+          <i class="fas fa-fire"></i> Auto-Del: OFF
+        </button>
+        <button type="button" id="secretChatAssignBtn" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatAccessBox()" title="Assign Chat Access (Super Admin)" style="display:none;padding:4px 9px;font-size:0.72rem;background:#242f3d;color:#93c5fd;border-color:#334155;white-space:nowrap;">
+          <i class="fas fa-user-shield"></i> Access
+        </button>
+        <button type="button" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatIconPicker()" title="Change Display Icon" style="padding:4px 9px;font-size:0.72rem;background:#242f3d;color:#e2e8f0;border-color:#334155;white-space:nowrap;">
+          <i class="fas fa-icons"></i> Icon
+        </button>
       </div>
 
       <div id="secretChatAccessBox" style="display:none;padding:10px 14px;background:#17212b;border-bottom:1px solid #242f3d;">
