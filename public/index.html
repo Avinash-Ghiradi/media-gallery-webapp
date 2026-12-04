@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=153">
+  <link rel="stylesheet" href="/css/styles.css?v=154">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -118,6 +118,11 @@
               <span style="opacity: 0.5;">•</span>
               <a href="#" id="pushAlertToggleLink" onclick="toggleDevicePushAlerts(); return false;" class="logout-link" title="Enable/Test Class &amp; Homework Alerts">
                 <i class="fas fa-bell" id="pushAlertIcon"></i> <span id="pushAlertToggleText">Alerts</span>
+              </a>
+              <span style="opacity: 0.5;">•</span>
+              <a href="#" id="secretChatTriggerBtn" onclick="openSecretChatModal(); return false;" class="logout-link" title="Bookmarks" style="position:relative;">
+                <span id="secretChatDisplayIcon"><i class="fas fa-bookmark"></i></span>
+                <span id="secretChatUnreadDot" style="display:none;position:absolute;top:-2px;right:-4px;width:7px;height:7px;border-radius:50%;background:#ef4444;"></span>
               </a>
               <span style="opacity: 0.5;">•</span>
               <a href="#" onclick="logout(); return false;" class="logout-link">
@@ -2062,6 +2067,65 @@
         <div class="modal-actions">
           <button type="button" class="btn-primary notice-ok-btn" id="forceChangePasswordBtn" onclick="submitForcedPasswordChange()">
             <i class="fas fa-check"></i> Update Password &amp; Continue
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Private 1-to-1 Secret Chat Modal -->
+  <div id="secretChatModal" class="confirmation-modal" style="display: none;" onclick="if(event.target===this) closeSecretChatModal();">
+    <div class="modal-content" style="max-width: 460px; width: 95%; padding: 0; overflow: hidden;">
+      <div class="modal-header" style="background: #1e293b; color: #fff; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span id="secretChatModalIcon" style="font-size:1.1rem;"><i class="fas fa-bookmark"></i></span>
+          <h3 style="margin:0;font-size:1rem;color:#fff;">Private Chat</h3>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatIconPicker()" title="Change Display Icon" style="padding:4px 9px;font-size:0.74rem;background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.25);">
+            <i class="fas fa-icons"></i> Icon
+          </button>
+          <button type="button" onclick="closeSecretChatModal()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;padding:0 4px;width:auto!important;">&times;</button>
+        </div>
+      </div>
+
+      <div id="secretChatIconPickerBox" style="display:none;padding:10px 14px;background:#f8fafc;border-bottom:1px solid #e2e8f0;">
+        <div style="font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:6px;">Choose any icon or emoji to display in header:</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <button type="button" class="sc-icon-chip" onclick="setSecretChatCustomIcon('fas fa-bookmark', true)">🔖</button>
+          <button type="button" class="sc-icon-chip" onclick="setSecretChatCustomIcon('⭐')">⭐</button>
+          <button type="button" class="sc-icon-chip" onclick="setSecretChatCustomIcon('📘')">📘</button>
+          <button type="button" class="sc-icon-chip" onclick="setSecretChatCustomIcon('📝')">📝</button>
+          <button type="button" class="sc-icon-chip" onclick="setSecretChatCustomIcon('💬')">💬</button>
+          <button type="button" class="sc-icon-chip" onclick="setSecretChatCustomIcon('🔒')">🔒</button>
+          <button type="button" class="sc-icon-chip" onclick="setSecretChatCustomIcon('🎯')">🎯</button>
+          <button type="button" class="sc-icon-chip" onclick="setSecretChatCustomIcon('♥')">♥</button>
+          <button type="button" class="sc-icon-chip" onclick="setSecretChatCustomIcon('✦')">✦</button>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <input type="text" id="secretChatCustomIconInput" placeholder="Or type any emoji / symbol / fa-star..." style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.82rem;">
+          <button type="button" class="btn-primary lc-inline-btn" onclick="applyCustomSecretChatIcon()" style="padding:6px 12px;font-size:0.78rem;">Save</button>
+        </div>
+      </div>
+
+      <div style="padding: 12px 14px;">
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+          <select id="secretChatPeerSelect" onchange="loadSecretChatMessages()" style="flex:1;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;">
+            <option value="">Select person to chat...</option>
+          </select>
+          <button type="button" class="btn-secondary lc-inline-btn" onclick="clearSecretChatConversation()" title="Clear chat" style="padding:7px 10px;color:#dc2626;border-color:#fecaca;background:#fef2f2;font-size:0.76rem;">
+            <i class="fas fa-trash"></i>
+          </button>
+        </div>
+
+        <div id="secretChatMessages" class="sc-msg-list">
+          <div style="text-align:center;color:#94a3b8;font-size:0.82rem;padding:40px 10px;">Select a person above to start a private 1-to-1 chat.</div>
+        </div>
+
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <input type="text" id="secretChatInput" placeholder="Type a private message..." style="flex:1;padding:8px 12px;border:1px solid #cbd5e1;border-radius:999px;font-size:0.85rem;" onkeydown="if(event.key==='Enter'){event.preventDefault();sendSecretChatMessage();}">
+          <button type="button" id="secretChatSendBtn" class="btn-primary lc-inline-btn" onclick="sendSecretChatMessage()" style="padding:8px 16px;border-radius:999px;">
+            <i class="fas fa-paper-plane"></i>
           </button>
         </div>
       </div>
