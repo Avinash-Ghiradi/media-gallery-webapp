@@ -1488,6 +1488,20 @@ app.post('/api/secret-chat/activity', auth.requireAuth, (req, res) => {
   }
 });
 
+app.post('/api/secret-chat/theme', auth.requireAuth, async (req, res) => {
+  try {
+    const sender = String((req.session.user && req.session.user.username) || '').trim();
+    const target = String((req.body && req.body.peer) || '').trim();
+    const result = await homeworkService.saveSecretChatRoomTheme(req.session.user, target, req.body || {});
+    if (result.status === 'success' && sender && target) {
+      broadcastSecretChatPayload({ domain: 'secretChatTheme', sender, target, theme: result.theme, ts: Date.now() });
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.post('/api/secret-chat/send-media', auth.requireAuth, (req, res) => {
   upload.single('file')(req, res, async (uploadErr) => {
     if (uploadErr) {
