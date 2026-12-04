@@ -4637,6 +4637,22 @@ function closeSecretChatModal() {
 const _scPeerActivityState = {};
 const _scPeerActivityTimers = {};
 
+function formatSecretChatLastSeen(ts) {
+  const n = Number(ts);
+  if (!n || Number.isNaN(n)) return '';
+  const diffSec = Math.floor((Date.now() - n) / 1000);
+  if (diffSec < 60) return 'last seen just now';
+  const d = new Date(n);
+  const timeStr = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
+  const todayStr = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+  const msgDateStr = d.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+  if (todayStr === msgDateStr) return `last seen today at ${timeStr}`;
+  const yestStr = new Date(Date.now() - 86400000).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
+  if (yestStr === msgDateStr) return `last seen yesterday at ${timeStr}`;
+  const dayMon = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'Asia/Kolkata' });
+  return `last seen ${dayMon} at ${timeStr}`;
+}
+
 function updateSecretChatHeaderForPeer(peerUsername) {
   const titleEl = document.getElementById('secretChatModalTitle');
   const subEl = document.getElementById('secretChatModalSub');
@@ -4662,14 +4678,17 @@ function updateSecretChatHeaderForPeer(peerUsername) {
       subEl.innerHTML = '<span style="color:#60a5fa;font-weight:600;">sending video...</span>';
       subEl.style.display = 'block';
     } else if (peerObj.online) {
-      subEl.innerHTML = '<span style="color:#4ade80;font-weight:600;">● online</span>' + (peerObj.designation ? ` <span style="color:#8b9eb0;">• ${escapeAlbumHtml(peerObj.designation)}</span>` : '');
+      subEl.innerHTML = '<span style="color:#4ade80;font-weight:600;">● online</span>' + (peerObj.designation ? ` <span style="color:#94a3b8;">• ${escapeAlbumHtml(peerObj.designation)}</span>` : '');
+      subEl.style.display = 'block';
+    } else if (peerObj.lastSeen) {
+      subEl.innerHTML = `<span style="color:#94a3b8;">${escapeAlbumHtml(formatSecretChatLastSeen(peerObj.lastSeen))}</span>`;
       subEl.style.display = 'block';
     } else if (peerObj.designation) {
-      subEl.innerHTML = `<span style="color:#8b9eb0;">${escapeAlbumHtml(peerObj.designation)}</span>`;
+      subEl.innerHTML = `<span style="color:#94a3b8;">${escapeAlbumHtml(peerObj.designation)}</span>`;
       subEl.style.display = 'block';
     } else {
-      subEl.textContent = '';
-      subEl.style.display = 'none';
+      subEl.innerHTML = '<span style="color:#94a3b8;">offline</span>';
+      subEl.style.display = 'block';
     }
   }
   if (avatarEl) {
@@ -5040,6 +5059,9 @@ function handleSecretChatPresenceEvent(msg) {
   const peerObj = secretChatPeersList.find(p => String(p.username || '').trim().toLowerCase() === userLow);
   if (peerObj) {
     peerObj.online = !!msg.online;
+    if (!msg.online) {
+      peerObj.lastSeen = msg.lastSeen || Date.now();
+    }
     const sel = document.getElementById('secretChatPeerSelect');
     if (sel && String(sel.value || '').trim().toLowerCase() === userLow) {
       updateSecretChatHeaderForPeer(sel.value);
