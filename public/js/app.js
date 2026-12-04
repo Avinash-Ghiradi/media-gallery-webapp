@@ -5211,7 +5211,7 @@ function cleanupSecretChatVoiceRecorder() {
   const bar = document.getElementById('secretChatRecBar');
   if (bar) bar.style.display = 'none';
   const micBtn = document.getElementById('secretChatMicBtn');
-  if (micBtn) micBtn.style.background = '#242f3d';
+  if (micBtn) micBtn.style.color = '#fca5a5';
 }
 
 function cancelSecretChatVoiceRecording() {
@@ -5279,7 +5279,7 @@ async function toggleSecretChatVoiceRecording() {
     const bar = document.getElementById('secretChatRecBar');
     if (bar) bar.style.display = 'flex';
     const micBtn = document.getElementById('secretChatMicBtn');
-    if (micBtn) micBtn.style.background = '#991b1b';
+    if (micBtn) micBtn.style.color = '#ef4444';
     sendSecretChatActivity(peer, 'audio');
   } catch (err) {
     cleanupSecretChatVoiceRecorder();
@@ -5349,6 +5349,20 @@ function triggerSecretChatMediaPick() {
     window._secretChatPickingFileUntil = Date.now() + 180000;
     fileInp.value = '';
     fileInp.click();
+  }
+}
+
+function triggerSecretChatCameraPick() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  if (!sel || !sel.value) {
+    showStatus('Please select a person to chat with first.', 'warning');
+    return;
+  }
+  const camInp = document.getElementById('secretChatCameraInput');
+  if (camInp) {
+    window._secretChatPickingFileUntil = Date.now() + 180000;
+    camInp.value = '';
+    camInp.click();
   }
 }
 
