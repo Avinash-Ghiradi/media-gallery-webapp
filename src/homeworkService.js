@@ -2556,6 +2556,70 @@ async function getGeneratedQuestionPaper(sessionUser, query = {}) {
   return gasRes || { status: 'not_found' };
 }
 
+async function getSecretChatPeers(sessionUser) {
+  const me = String((sessionUser && sessionUser.username) || '').trim().toLowerCase();
+  let usersList = [];
+  if (config.gasWebAppUrl) {
+    const bundle = await callGasBridge('getHomeworkBundle');
+    if (bundle && Array.isArray(bundle.usersList)) {
+      usersList = bundle.usersList;
+    }
+  }
+  const seen = new Set();
+  const peers = [];
+  usersList.forEach(u => {
+    const uname = String(u.username || '').trim();
+    const low = uname.toLowerCase();
+    if (!uname || low === me || seen.has(low)) return;
+    seen.add(low);
+    peers.push({
+      username: uname,
+      fullName: u.fullName || uname,
+      designation: u.designation || ''
+    });
+  });
+  peers.sort((a, b) => a.fullName.localeCompare(b.fullName));
+  return { status: 'success', peers };
+}
+
+async function getSecretChatMessages(sessionUser, peerUsername) {
+  const me = String((sessionUser && sessionUser.username) || '').trim();
+  const peer = String(peerUsername || '').trim();
+  if (!me || !peer || me.toLowerCase() === peer.toLowerCase()) {
+    return { status: 'success', messages: [] };
+  }
+  const res = await callGasBridge('getSecretChatMessages', { me, peer });
+  if (res && res.status === 'success') return res;
+  return { status: 'error', message: (res && res.message) || 'Failed to load messages.', messages: [] };
+}
+
+async function sendSecretChatMessage(sessionUser, payload = {}) {
+  const me = String((sessionUser && sessionUser.username) || '').trim();
+  const myName = String((sessionUser && (sessionUser.fullName || sessionUser.username)) || me).trim();
+  const peer = String(payload.peer || '').trim();
+  const peerName = String(payload.peerName || peer).trim();
+  const text = String(payload.text || '').trim();
+  if (!me || !peer || me.toLowerCase() === peer.toLowerCase() || !text) {
+    return { status: 'error', message: 'Recipient and message text are required.' };
+  }
+  const res = await callGasBridge('sendSecretChatMessage', {
+    senderUsername: me,
+    senderName: myName,
+    receiverUsername: peer,
+    receiverName: peerName,
+    text
+  });
+  return res || { status: 'error', message: 'Failed to send message.' };
+}
+
+async function clearSecretChat(sessionUser, peerUsername) {
+  const me = String((sessionUser && sessionUser.username) || '').trim();
+  const peer = String(peerUsername || '').trim();
+  if (!me || !peer) return { status: 'success' };
+  const res = await callGasBridge('clearSecretChat', { me, peer });
+  return res || { status: 'success' };
+}
+
 module.exports = {
   ensureHomeworkSheets,
   resolveTeacherProfile,
@@ -2588,6 +2652,10 @@ module.exports = {
   saveCustomQuestionType,
   saveGeneratedQuestionPaper,
   getGeneratedQuestionPaper,
+  getSecretChatPeers,
+  getSecretChatMessages,
+  sendSecretChatMessage,
+  clearSecretChat,
   callGasBridge,
   teachersMatch,
   timeToMinutes,
