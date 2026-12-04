@@ -4499,13 +4499,14 @@ const SECRET_CHAT_BG_PRESETS = {
   rose: [76, 5, 25],
   midnight: [2, 6, 23]
 };
-let _scCurrentTheme = { bg: 'default', opacity: 0.76 };
+let _scCurrentTheme = { bg: 'default', opacity: 0.76, bgImageUrl: '' };
 
 function applySecretChatTheme(theme) {
   const t = theme || {};
   const bgKey = SECRET_CHAT_BG_PRESETS[t.bg] ? t.bg : 'default';
   const opacity = Math.min(0.96, Math.max(0.25, Number(t.opacity) || 0.76));
-  _scCurrentTheme = { bg: bgKey, opacity };
+  const bgImageUrl = t.bgImageUrl !== undefined ? String(t.bgImageUrl || '') : (_scCurrentTheme.bgImageUrl || '');
+  _scCurrentTheme = { bg: bgKey, opacity, bgImageUrl };
 
   const rgb = SECRET_CHAT_BG_PRESETS[bgKey];
   const modalCard = document.querySelector('#secretChatModal .sc-tg-modal');
@@ -4516,12 +4517,70 @@ function applySecretChatTheme(theme) {
   if (msgList) {
     const listAlpha = Math.max(0.18, Math.min(0.85, opacity - 0.14)).toFixed(2);
     msgList.style.backgroundColor = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${listAlpha})`;
+    if (bgImageUrl) {
+      const overlay = (1 - Math.min(0.85, Math.max(0.15, opacity - 0.1))).toFixed(2);
+      msgList.style.backgroundImage = `linear-gradient(rgba(10,18,30,${overlay}), rgba(10,18,30,${overlay})), url('${bgImageUrl}')`;
+      msgList.style.backgroundSize = 'cover';
+      msgList.style.backgroundPosition = 'center';
+    } else {
+      msgList.style.backgroundImage = '';
+      msgList.style.backgroundSize = '';
+      msgList.style.backgroundPosition = '';
+    }
   }
+  const clearBtn = document.getElementById('secretChatClearBgImgBtn');
+  if (clearBtn) clearBtn.style.display = bgImageUrl ? 'inline-flex' : 'none';
   const rangeEl = document.getElementById('secretChatOpacityRange');
   const valEl = document.getElementById('secretChatOpacityVal');
   const pct = Math.round(opacity * 100);
   if (rangeEl) rangeEl.value = String(pct);
   if (valEl) valEl.textContent = `${pct}%`;
+}
+
+function triggerSecretChatBgImagePick() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  if (!sel || !sel.value) return;
+  const inp = document.getElementById('secretChatBgFileInput');
+  if (inp) {
+    window._secretChatPickingFileUntil = Date.now() + 180000;
+    inp.value = '';
+    inp.click();
+  }
+}
+
+async function handleSecretChatBgImageSelected(fileInp) {
+  window._secretChatPickingFileUntil = 0;
+  const file = fileInp && fileInp.files && fileInp.files[0];
+  const sel = document.getElementById('secretChatPeerSelect');
+  const peer = sel ? sel.value : '';
+  if (!file || !peer) return;
+  const localUrl = URL.createObjectURL(file);
+  applySecretChatTheme({ bg: _scCurrentTheme.bg, opacity: _scCurrentTheme.opacity, bgImageUrl: localUrl });
+  try {
+    const fd = new FormData();
+    fd.append('peer', peer);
+    fd.append('file', file);
+    const resp = await fetch('/api/secret-chat/theme-image', { method: 'POST', body: fd });
+    const res = await resp.json().catch(() => null);
+    if (res && res.status === 'success' && res.theme) {
+      applySecretChatTheme(res.theme);
+    }
+  } finally {
+    fileInp.value = '';
+  }
+}
+
+async function clearSecretChatBgImage() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  const peer = sel ? sel.value : '';
+  applySecretChatTheme({ bg: _scCurrentTheme.bg, opacity: _scCurrentTheme.opacity, bgImageUrl: '' });
+  if (!peer) return;
+  await apiCall('/api/secret-chat/theme', 'POST', {
+    peer,
+    bg: _scCurrentTheme.bg,
+    opacity: _scCurrentTheme.opacity,
+    clearBgImage: true
+  }).catch(() => {});
 }
 
 function toggleSecretChatBgBox() {
