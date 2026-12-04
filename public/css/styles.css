@@ -5052,3 +5052,46 @@ select:disabled {
   margin-bottom: 3px;
   border-radius: 999px;
 }
+
+.sc-composer-pill {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 4px 10px;
+  min-width: 0;
+}
+
+.sc-composer-pill .sc-tg-input {
+  background: transparent !important;
+  border: none !important;
+  padding: 6px 6px !important;
+  outline: none !important;
+  box-shadow: none !important;
+  min-width: 0;
+}
+
+.sc-pill-icon-btn {
+  background: none !important;
+  border: none !important;
+  width: auto !important;
+  min-width: 26px !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  padding: 0 5px !important;
+  margin: 0 !important;
+  font-size: 0.98rem !important;
+  cursor: pointer;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  opacity: 0.85;
+}
+
+.sc-pill-icon-btn:hover {
+  opacity: 1;
+}
