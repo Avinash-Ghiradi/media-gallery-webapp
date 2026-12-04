@@ -2729,17 +2729,18 @@ function normalizeReplyTo(raw) {
   if (!obj || typeof obj !== 'object') return null;
   const senderName = String(obj.senderName || '').trim();
   const text = String(obj.text || '').trim();
-  const mediaType = obj.mediaType === 'video' ? 'video' : (obj.mediaType === 'image' ? 'image' : '');
+  const mediaType = obj.mediaType === 'video' ? 'video' : (obj.mediaType === 'audio' ? 'audio' : (obj.mediaType === 'image' ? 'image' : ''));
   const id = String(obj.id || '').trim();
   if (!senderName && !text && !mediaType) return null;
   return { id, senderName, text: text.slice(0, 140), mediaType };
 }
 
 function encodeSecretChatMediaText(caption, mediaType, mediaPath, fileName, replyTo = null) {
+  const mt = mediaType === 'video' ? 'video' : (mediaType === 'audio' ? 'audio' : 'image');
   const payload = {
     __scMedia: 1,
     text: String(caption || '').trim(),
-    mediaType: mediaType === 'video' ? 'video' : 'image',
+    mediaType: mt,
     mediaPath: String(mediaPath || ''),
     fileName: String(fileName || '')
   };
@@ -2756,9 +2757,10 @@ function decodeSecretChatTextPayload(rawText) {
         const hiddenFor = Array.isArray(obj.hiddenFor)
           ? obj.hiddenFor.map(u => String(u || '').trim().toLowerCase()).filter(Boolean)
           : [];
+        const mt = obj.mediaType === 'video' ? 'video' : (obj.mediaType === 'audio' ? 'audio' : 'image');
         return {
           text: String(obj.text || ''),
-          mediaType: obj.mediaPath ? (obj.mediaType === 'video' ? 'video' : 'image') : '',
+          mediaType: obj.mediaPath ? mt : '',
           mediaPath: String(obj.mediaPath || ''),
           mediaUrl: obj.mediaPath ? `/api/secret-chat/media?path=${encodeURIComponent(obj.mediaPath)}` : '',
           fileName: String(obj.fileName || ''),
@@ -3419,8 +3421,12 @@ async function sendSecretChatMedia(sessionUser, payload = {}, file = null) {
   const extLower = extMatch ? extMatch[1].toLowerCase() : '';
   const videoExts = new Set(['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', '3gp', '3gpp', 'wmv', 'flv', 'mpeg', 'mpg']);
   const imageExts = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif']);
+  const audioExts = new Set(['ogg', 'oga', 'opus', 'mp3', 'm4a', 'wav', 'aac']);
   let mediaType = '';
-  if (mime.startsWith('video/') || videoExts.has(extLower)) {
+  if (mime.startsWith('audio/') || (audioExts.has(extLower) && !mime.startsWith('video/'))) {
+    mediaType = 'audio';
+    if (!mime.startsWith('audio/')) mime = extLower === 'mp3' ? 'audio/mpeg' : (extLower === 'm4a' ? 'audio/mp4' : 'audio/webm');
+  } else if (mime.startsWith('video/') || videoExts.has(extLower)) {
     mediaType = 'video';
     if (!mime.startsWith('video/')) mime = extLower === 'webm' ? 'video/webm' : (extLower === 'mov' ? 'video/quicktime' : 'video/mp4');
   } else if (mime.startsWith('image/') || imageExts.has(extLower)) {
@@ -3429,7 +3435,7 @@ async function sendSecretChatMedia(sessionUser, payload = {}, file = null) {
   }
   if (!mediaType) {
     if (file.path && fs.existsSync(file.path)) { try { fs.unlinkSync(file.path); } catch (e) {} }
-    return { status: 'error', message: 'Only image and video files are supported.' };
+    return { status: 'error', message: 'Only image, video, and voice note files are supported.' };
   }
 
   const fileSize = Number(file.size || (file.buffer ? file.buffer.length : 0));
