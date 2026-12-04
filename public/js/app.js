@@ -4447,11 +4447,43 @@ async function checkSecretChatUnread() {
   } catch (e) {}
 }
 
+function getSecretChatAutoDelKey() {
+  const me = String(window._currentUsername || '').trim().toLowerCase() || 'anon';
+  return `scAutoDelete_${me}`;
+}
+
+function isSecretChatAutoDeleteEnabled() {
+  try {
+    return localStorage.getItem(getSecretChatAutoDelKey()) === '1';
+  } catch (e) {
+    return false;
+  }
+}
+
+function updateSecretChatAutoDelUi() {
+  const btn = document.getElementById('secretChatAutoDelBtn');
+  if (!btn) return;
+  const on = isSecretChatAutoDeleteEnabled();
+  btn.innerHTML = `<i class="fas fa-fire"></i> Auto-Del: ${on ? 'ON' : 'OFF'}`;
+  btn.style.background = on ? '#7c2d12' : '#242f3d';
+  btn.style.color = on ? '#fed7aa' : '#94a3b8';
+  btn.style.borderColor = on ? '#ea580c' : '#334155';
+}
+
+function toggleSecretChatAutoDelete() {
+  try {
+    const next = !isSecretChatAutoDeleteEnabled();
+    localStorage.setItem(getSecretChatAutoDelKey(), next ? '1' : '0');
+  } catch (e) {}
+  updateSecretChatAutoDelUi();
+}
+
 async function openSecretChatModal() {
   if (!window._secretChatAllowed) return;
   const modal = document.getElementById('secretChatModal');
   const dot = document.getElementById('secretChatUnreadDot');
   if (dot) dot.style.display = 'none';
+  updateSecretChatAutoDelUi();
   if (modal) modal.style.display = 'flex';
   await loadSecretChatPeers();
   const sel = document.getElementById('secretChatPeerSelect');
@@ -4668,8 +4700,11 @@ async function handleSecretChatFileSelected(fileInp) {
   const tempId = 'sc-media-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
   const localUrl = URL.createObjectURL(file);
 
+  const autoDelOn = isSecretChatAutoDeleteEnabled();
   if (box) {
-    box.querySelectorAll('.sc-bubble-peer').forEach(el => el.remove());
+    if (autoDelOn) {
+      box.querySelectorAll('.sc-bubble-peer').forEach(el => el.remove());
+    }
     const emptyEl = box.querySelector('[data-sc-empty="1"]');
     if (emptyEl) emptyEl.remove();
     box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text: caption, mediaType, mediaUrl: localUrl, createdAt: nowStr }, true, true, tempId));
@@ -4681,6 +4716,7 @@ async function handleSecretChatFileSelected(fileInp) {
     fd.append('peer', peer);
     fd.append('peerName', peerName);
     fd.append('caption', caption);
+    fd.append('autoDeleteAfterReply', autoDelOn ? 'true' : 'false');
     fd.append('file', file);
     const resp = await fetch('/api/secret-chat/send-media', { method: 'POST', body: fd });
     const res = await resp.json().catch(() => ({ status: 'error', message: 'Upload failed' }));
@@ -4730,12 +4766,16 @@ async function sendSecretChatMessage() {
   const nowStr = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
   const tempId = 'sc-temp-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
 
-  // Super-fast optimistic UI: clear input, remove peer's previous bubbles (replied!), append immediately
+  const autoDelOn = isSecretChatAutoDeleteEnabled();
+
+  // Super-fast optimistic UI: clear input, remove peer's previous bubbles only if Auto-Del is ON on my side
   inp.value = '';
   inp.focus();
 
   if (box) {
-    box.querySelectorAll('.sc-bubble-peer').forEach(el => el.remove());
+    if (autoDelOn) {
+      box.querySelectorAll('.sc-bubble-peer').forEach(el => el.remove());
+    }
     const emptyEl = box.querySelector('[data-sc-empty="1"]');
     if (emptyEl) emptyEl.remove();
     box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text, createdAt: nowStr }, true, true, tempId));
@@ -4743,7 +4783,7 @@ async function sendSecretChatMessage() {
   }
 
   try {
-    const res = await apiCall('/api/secret-chat/send', 'POST', { peer, peerName, text });
+    const res = await apiCall('/api/secret-chat/send', 'POST', { peer, peerName, text, autoDeleteAfterReply: autoDelOn });
     const tempEl = document.getElementById(tempId);
     if (res && res.status === 'success') {
       if (tempEl) {
@@ -4795,8 +4835,7 @@ function handleSecretChatLiveEvent(msg) {
     if (activePeer === sender || activePeer === target) {
       const box = document.getElementById('secretChatMessages');
       if (msg.message && box) {
-        // Instant 0ms delivery via SSE without extra GET round-trip
-        box.querySelectorAll('.sc-bubble-me').forEach(el => el.remove());
+        // Instant 0ms delivery via SSE without removing my own messages (one-sided auto-delete!)
         const emptyEl = box.querySelector('[data-sc-empty="1"]');
         if (emptyEl) emptyEl.remove();
         box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml(msg.message, false, false));
