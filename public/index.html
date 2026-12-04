@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=175">
+  <link rel="stylesheet" href="/css/styles.css?v=176">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2100,6 +2100,26 @@
         <button type="button" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatIconPicker()" title="Change Display Icon" style="padding:4px 9px;font-size:0.72rem;background:#242f3d;color:#e2e8f0;border-color:#334155;white-space:nowrap;">
           <i class="fas fa-icons"></i> Icon
         </button>
+        <button type="button" id="secretChatBgBtn" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatBgBox()" title="Shared Background & Opacity" style="padding:4px 9px;font-size:0.72rem;background:#242f3d;color:#a5f3fc;border-color:#334155;white-space:nowrap;">
+          <i class="fas fa-palette"></i> Theme
+        </button>
+      </div>
+
+      <div id="secretChatBgBox" style="display:none;padding:10px 14px;background:rgba(15,23,42,0.88);border-bottom:1px solid rgba(255,255,255,0.08);">
+        <div style="font-size:0.74rem;font-weight:700;color:#cbd5e1;margin-bottom:6px;">Shared Chat Background (Syncs to Both Sides):</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <button type="button" onclick="selectSecretChatBg('default')" title="Glass Slate" style="width:26px!important;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,0.4);background:linear-gradient(135deg,#0f172a,#1e293b);cursor:pointer;padding:0;"></button>
+          <button type="button" onclick="selectSecretChatBg('ocean')" title="Ocean" style="width:26px!important;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,0.4);background:linear-gradient(135deg,#0c4a6e,#1d4ed8);cursor:pointer;padding:0;"></button>
+          <button type="button" onclick="selectSecretChatBg('aurora')" title="Aurora" style="width:26px!important;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,0.4);background:linear-gradient(135deg,#312e81,#0f766e);cursor:pointer;padding:0;"></button>
+          <button type="button" onclick="selectSecretChatBg('emerald')" title="Emerald" style="width:26px!important;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,0.4);background:linear-gradient(135deg,#064e3b,#047857);cursor:pointer;padding:0;"></button>
+          <button type="button" onclick="selectSecretChatBg('sunset')" title="Sunset" style="width:26px!important;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,0.4);background:linear-gradient(135deg,#7c2d12,#9d174d);cursor:pointer;padding:0;"></button>
+          <button type="button" onclick="selectSecretChatBg('rose')" title="Rose" style="width:26px!important;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,0.4);background:linear-gradient(135deg,#4c0519,#831843);cursor:pointer;padding:0;"></button>
+          <button type="button" onclick="selectSecretChatBg('midnight')" title="Midnight" style="width:26px!important;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,0.4);background:linear-gradient(135deg,#020617,#1e1b4b);cursor:pointer;padding:0;"></button>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:0.72rem;color:#94a3b8;white-space:nowrap;">Opacity: <strong id="secretChatOpacityVal" style="color:#e2e8f0;">76%</strong></span>
+          <input type="range" id="secretChatOpacityRange" min="25" max="96" value="76" oninput="onSecretChatOpacityInput(this.value, false)" onchange="onSecretChatOpacityInput(this.value, true)" style="flex:1;margin:0;accent-color:#38bdf8;">
+        </div>
       </div>
 
       <div id="secretChatAccessBox" style="display:none;padding:10px 14px;background:#17212b;border-bottom:1px solid #242f3d;">
