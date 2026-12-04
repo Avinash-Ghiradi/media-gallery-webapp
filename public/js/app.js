@@ -4006,6 +4006,14 @@ function initRealtimeLiveSync() {
           if (typeof handleSecretChatLiveEvent === 'function') {
             handleSecretChatLiveEvent(msg);
           }
+        } else if (msg && msg.domain === 'secretChatPresence') {
+          if (typeof handleSecretChatPresenceEvent === 'function') {
+            handleSecretChatPresenceEvent(msg);
+          }
+        } else if (msg && msg.domain === 'secretChatActivity') {
+          if (typeof handleSecretChatActivityEvent === 'function') {
+            handleSecretChatActivityEvent(msg);
+          }
         } else if (msg && msg.domain === 'secretChatAccess') {
           if (typeof refreshSecretChatAccessState === 'function') {
             refreshSecretChatAccessState();
@@ -4626,6 +4634,9 @@ function closeSecretChatModal() {
   if (modal) modal.style.display = 'none';
 }
 
+const _scPeerActivityState = {};
+const _scPeerActivityTimers = {};
+
 function updateSecretChatHeaderForPeer(peerUsername) {
   const titleEl = document.getElementById('secretChatModalTitle');
   const subEl = document.getElementById('secretChatModalSub');
@@ -4639,8 +4650,22 @@ function updateSecretChatHeaderForPeer(peerUsername) {
   }
   if (titleEl) titleEl.textContent = peerObj.fullName || peerObj.username;
   if (subEl) {
-    if (peerObj.designation) {
-      subEl.textContent = peerObj.designation;
+    const low = String(peerObj.username || '').trim().toLowerCase();
+    const act = _scPeerActivityState[low] || '';
+    if (act === 'typing') {
+      subEl.innerHTML = '<span style="color:#4ade80;font-weight:600;">typing...</span>';
+      subEl.style.display = 'block';
+    } else if (act === 'photo') {
+      subEl.innerHTML = '<span style="color:#60a5fa;font-weight:600;">sending photo...</span>';
+      subEl.style.display = 'block';
+    } else if (act === 'video') {
+      subEl.innerHTML = '<span style="color:#60a5fa;font-weight:600;">sending video...</span>';
+      subEl.style.display = 'block';
+    } else if (peerObj.online) {
+      subEl.innerHTML = '<span style="color:#4ade80;font-weight:600;">● online</span>' + (peerObj.designation ? ` <span style="color:#8b9eb0;">• ${escapeAlbumHtml(peerObj.designation)}</span>` : '');
+      subEl.style.display = 'block';
+    } else if (peerObj.designation) {
+      subEl.innerHTML = `<span style="color:#8b9eb0;">${escapeAlbumHtml(peerObj.designation)}</span>`;
       subEl.style.display = 'block';
     } else {
       subEl.textContent = '';
@@ -4671,7 +4696,7 @@ async function loadSecretChatPeers() {
       secretChatPeersList = res.peers;
       const prev = sel.value;
       sel.innerHTML = '<option value="">Select person to chat...</option>' +
-        res.peers.map(p => `<option value="${escapeAlbumHtml(p.username)}">${escapeAlbumHtml(p.fullName)}${p.designation ? ' (' + escapeAlbumHtml(p.designation) + ')' : ''}${p.hasUnread ? ' • New' : ''}</option>`).join('');
+        res.peers.map(p => `<option value="${escapeAlbumHtml(p.username)}">${p.online ? '🟢 ' : ''}${escapeAlbumHtml(p.fullName)}${p.designation ? ' (' + escapeAlbumHtml(p.designation) + ')' : ''}${p.hasUnread ? ' • New' : ''}</option>`).join('');
       if (prev && res.peers.some(p => p.username === prev)) {
         sel.value = prev;
       }
@@ -4814,6 +4839,7 @@ async function handleSecretChatFileSelected(fileInp) {
   const nowStr = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
   const tempId = 'sc-media-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
   const localUrl = URL.createObjectURL(file);
+  sendSecretChatActivity(peer, mediaType);
 
   const autoDelOn = isSecretChatAutoDeleteEnabled();
   if (box) {
@@ -4856,7 +4882,80 @@ async function handleSecretChatFileSelected(fileInp) {
     const tempEl = document.getElementById(tempId);
     if (tempEl) tempEl.style.opacity = '0.5';
   } finally {
+    sendSecretChatActivity(peer, 'idle');
     fileInp.value = '';
+  }
+}
+
+let _scLastTypingSentAt = 0;
+let _scTypingIdleTimer = null;
+
+function sendSecretChatActivity(peer, state) {
+  if (!peer) return;
+  fetch('/api/secret-chat/activity', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ peer, state })
+  }).catch(() => {});
+}
+
+function notifySecretChatTyping() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  const peer = sel ? sel.value : '';
+  if (!peer) return;
+  const now = Date.now();
+  if (now - _scLastTypingSentAt > 1800) {
+    _scLastTypingSentAt = now;
+    sendSecretChatActivity(peer, 'typing');
+  }
+  if (_scTypingIdleTimer) clearTimeout(_scTypingIdleTimer);
+  _scTypingIdleTimer = setTimeout(() => {
+    _scLastTypingSentAt = 0;
+    sendSecretChatActivity(peer, 'idle');
+  }, 2600);
+}
+
+function handleSecretChatPresenceEvent(msg) {
+  if (!msg || !msg.user) return;
+  const userLow = String(msg.user).trim().toLowerCase();
+  const peerObj = secretChatPeersList.find(p => String(p.username || '').trim().toLowerCase() === userLow);
+  if (peerObj) {
+    peerObj.online = !!msg.online;
+    const sel = document.getElementById('secretChatPeerSelect');
+    if (sel && String(sel.value || '').trim().toLowerCase() === userLow) {
+      updateSecretChatHeaderForPeer(sel.value);
+    }
+  }
+}
+
+function handleSecretChatActivityEvent(msg) {
+  const me = String(window._currentUsername || '').trim().toLowerCase();
+  if (!me || !msg) return;
+  const sender = String(msg.sender || '').trim().toLowerCase();
+  const target = String(msg.target || '').trim().toLowerCase();
+  if (target !== me || !sender) return;
+
+  const state = String(msg.state || 'idle').trim().toLowerCase();
+  if (_scPeerActivityTimers[sender]) {
+    clearTimeout(_scPeerActivityTimers[sender]);
+    delete _scPeerActivityTimers[sender];
+  }
+  if (state === 'idle') {
+    delete _scPeerActivityState[sender];
+  } else {
+    _scPeerActivityState[sender] = state;
+    const ttl = (state === 'photo' || state === 'video') ? 15000 : 3800;
+    _scPeerActivityTimers[sender] = setTimeout(() => {
+      delete _scPeerActivityState[sender];
+      const sel = document.getElementById('secretChatPeerSelect');
+      if (sel && String(sel.value || '').trim().toLowerCase() === sender) {
+        updateSecretChatHeaderForPeer(sel.value);
+      }
+    }, ttl);
+  }
+  const sel = document.getElementById('secretChatPeerSelect');
+  if (sel && String(sel.value || '').trim().toLowerCase() === sender) {
+    updateSecretChatHeaderForPeer(sel.value);
   }
 }
 
@@ -4884,6 +4983,9 @@ async function sendSecretChatMessage() {
   const autoDelOn = isSecretChatAutoDeleteEnabled();
 
   // Super-fast optimistic UI: clear input, remove peer's previous bubbles only if Auto-Del is ON on my side
+  if (_scTypingIdleTimer) { clearTimeout(_scTypingIdleTimer); _scTypingIdleTimer = null; }
+  _scLastTypingSentAt = 0;
+  sendSecretChatActivity(peer, 'idle');
   inp.value = '';
   inp.focus();
 
