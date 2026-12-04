@@ -4893,3 +4893,22 @@ select:disabled {
 .sc-tg-emoji-btn:hover {
   background: #2b5278;
 }
+
+.sc-media-img {
+  display: block;
+  max-width: 220px;
+  max-height: 220px;
+  border-radius: 10px;
+  object-fit: cover;
+  cursor: pointer;
+  margin-bottom: 4px;
+}
+
+.sc-media-video {
+  display: block;
+  max-width: 240px;
+  max-height: 220px;
+  border-radius: 10px;
+  background: #000;
+  margin-bottom: 4px;
+}
