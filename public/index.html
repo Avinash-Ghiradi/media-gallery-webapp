@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=179">
+  <link rel="stylesheet" href="/css/styles.css?v=180">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2252,18 +2252,24 @@
         </div>
       </div>
 
-      <div style="display:flex;gap:8px;align-items:center;padding:10px 12px;background:#17212b;border-top:1px solid #0b1118;">
-        <button type="button" id="secretChatEmojiBtn" onclick="toggleSecretChatEmojiPicker()" title="Emojis" style="width:36px!important;height:36px;padding:0;border-radius:50%;border:none;background:#242f3d;color:#cbd5e1;font-size:1.05rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
-          <i class="far fa-smile"></i>
-        </button>
-        <button type="button" id="secretChatMediaBtn" onclick="triggerSecretChatMediaPick()" title="Send Photo or Video" style="width:36px!important;height:36px;padding:0;border-radius:50%;border:none;background:#242f3d;color:#93c5fd;font-size:1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
-          <i class="fas fa-paperclip"></i>
-        </button>
-        <button type="button" id="secretChatMicBtn" onclick="toggleSecretChatVoiceRecording()" title="Send Voice Note" style="width:36px!important;height:36px;padding:0;border-radius:50%;border:none;background:#242f3d;color:#fca5a5;font-size:0.95rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
-          <i class="fas fa-microphone"></i>
-        </button>
+      <div style="display:flex;gap:8px;align-items:center;padding:10px 12px;background:rgba(23,33,43,0.65);border-top:1px solid rgba(255,255,255,0.08);">
+        <div class="sc-composer-pill">
+          <button type="button" id="secretChatEmojiBtn" class="sc-pill-icon-btn" onclick="toggleSecretChatEmojiPicker()" title="Emojis" style="color:#cbd5e1;">
+            <i class="far fa-smile"></i>
+          </button>
+          <input type="text" id="secretChatInput" class="sc-tg-input" placeholder="Message..." oninput="notifySecretChatTyping()" onkeydown="if(event.key==='Enter'){event.preventDefault();sendSecretChatMessage();}">
+          <button type="button" id="secretChatMediaBtn" class="sc-pill-icon-btn" onclick="triggerSecretChatMediaPick()" title="Attach Photo or Video" style="color:#93c5fd;">
+            <i class="fas fa-paperclip"></i>
+          </button>
+          <button type="button" id="secretChatCameraBtn" class="sc-pill-icon-btn" onclick="triggerSecretChatCameraPick()" title="Take Photo (Camera)" style="color:#86efac;">
+            <i class="fas fa-camera"></i>
+          </button>
+          <button type="button" id="secretChatMicBtn" class="sc-pill-icon-btn" onclick="toggleSecretChatVoiceRecording()" title="Voice Note" style="color:#fca5a5;">
+            <i class="fas fa-microphone"></i>
+          </button>
+        </div>
         <input type="file" id="secretChatFileInput" accept="image/*,video/*" style="display:none;" onchange="handleSecretChatFileSelected(this)">
-        <input type="text" id="secretChatInput" class="sc-tg-input" placeholder="Message..." oninput="notifySecretChatTyping()" onkeydown="if(event.key==='Enter'){event.preventDefault();sendSecretChatMessage();}">
+        <input type="file" id="secretChatCameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleSecretChatFileSelected(this)">
         <button type="button" id="secretChatSendBtn" class="sc-tg-send-btn" onclick="sendSecretChatMessage()" title="Send">
           <i class="fas fa-paper-plane"></i>
         </button>
