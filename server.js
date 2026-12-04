@@ -21,6 +21,13 @@ const upload = multer({
     files: 1000
   }
 });
+const secretChatUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: {
+    fileSize: 50 * 1024 * 1024, // 50MB per Secret Chat photo/video
+    files: 1
+  }
+});
 
 const app = express();
 
@@ -1401,6 +1408,38 @@ app.post('/api/secret-chat/send', auth.requireAuth, async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/secret-chat/send-media', auth.requireAuth, secretChatUpload.single('file'), async (req, res) => {
+  try {
+    const result = await homeworkService.sendSecretChatMedia(req.session.user, req.body || {}, req.file || null);
+    if (result.status === 'success') {
+      const sender = String((req.session.user && req.session.user.username) || '').trim();
+      const target = String((req.body && req.body.peer) || '').trim();
+      if (liveSyncClients.size > 0) {
+        const payload = `data: ${JSON.stringify({ domain: 'secretChat', sender, target, message: result.message || null, repliedCleared: true, ts: Date.now() })}\n\n`;
+        for (const clientRes of liveSyncClients) {
+          try { clientRes.write(payload); } catch (e) { liveSyncClients.delete(clientRes); }
+        }
+      }
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.get('/api/secret-chat/media', auth.requireAuth, async (req, res) => {
+  try {
+    const objectPath = String((req.query && req.query.path) || '').trim();
+    const result = await homeworkService.getSecretChatMediaSignedUrl(req.session.user, objectPath);
+    if (result.status !== 'success' || !result.signedUrl) {
+      return res.status(403).send(result.message || 'Access denied');
+    }
+    res.redirect(302, result.signedUrl);
+  } catch (err) {
+    res.status(500).send(err.message);
   }
 });
 
