@@ -4700,3 +4700,68 @@ select:disabled {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* ==========================================================================
+   PRIVATE 1-TO-1 SECRET CHAT STYLES
+   ========================================================================== */
+
+.sc-icon-chip {
+  width: 34px !important;
+  height: 34px;
+  padding: 0 !important;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 1rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sc-icon-chip:hover {
+  background: #e0f2fe;
+  border-color: #38bdf8;
+}
+
+.sc-msg-list {
+  height: 300px;
+  overflow-y: auto;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sc-bubble-me {
+  align-self: flex-end;
+  max-width: 78%;
+  background: #2563eb;
+  color: #ffffff;
+  padding: 8px 12px;
+  border-radius: 14px 14px 4px 14px;
+  font-size: 0.85rem;
+  word-break: break-word;
+}
+
+.sc-bubble-peer {
+  align-self: flex-start;
+  max-width: 78%;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  padding: 8px 12px;
+  border-radius: 14px 14px 14px 4px;
+  font-size: 0.85rem;
+  word-break: break-word;
+}
+
+.sc-bubble-time {
+  font-size: 0.66rem;
+  opacity: 0.72;
+  margin-top: 3px;
+  text-align: right;
+}
