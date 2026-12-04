@@ -4732,6 +4732,9 @@ async function loadSecretChatMessages() {
   if (!sel || !box) return;
   const peer = sel.value;
   updateSecretChatHeaderForPeer(peer);
+  clearSecretChatReply();
+  toggleSecretChatSelectMode(false);
+  _scMessagesById = {};
   if (!peer) {
     box.innerHTML = '<div data-sc-empty="1" style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start chatting.</div>';
     return;
@@ -4749,6 +4752,7 @@ async function loadSecretChatMessages() {
     }
     const me = String(window._currentUsername || '').trim().toLowerCase();
     box.innerHTML = msgs.map(m => {
+      if (m && m.id) _scMessagesById[m.id] = m;
       const isMe = String(m.senderUsername || '').trim().toLowerCase() === me;
       return buildSecretChatBubbleHtml(m, isMe, false);
     }).join('');
@@ -4777,27 +4781,133 @@ function insertSecretChatEmoji(emoji) {
   }
 }
 
+let _scMessagesById = {};
+let _scReplyTo = null;
+let _scSelectMode = false;
+const _scSelectedIds = new Set();
+
+function setSecretChatReply(msgId) {
+  const m = _scMessagesById[msgId];
+  if (!m) return;
+  const senderName = m.senderName || m.senderUsername || 'User';
+  const snippet = m.text || (m.mediaType === 'video' ? '🎥 Video' : (m.mediaType === 'image' ? '📷 Photo' : ''));
+  _scReplyTo = {
+    id: m.id || '',
+    senderName,
+    text: String(snippet || '').slice(0, 140),
+    mediaType: m.mediaType || ''
+  };
+  const bar = document.getElementById('secretChatReplyBar');
+  const sEl = document.getElementById('secretChatReplySender');
+  const tEl = document.getElementById('secretChatReplyText');
+  if (sEl) sEl.textContent = senderName;
+  if (tEl) tEl.textContent = snippet;
+  if (bar) bar.style.display = 'flex';
+  const inp = document.getElementById('secretChatInput');
+  if (inp) inp.focus();
+}
+
+function clearSecretChatReply() {
+  _scReplyTo = null;
+  const bar = document.getElementById('secretChatReplyBar');
+  if (bar) bar.style.display = 'none';
+}
+
+function updateSecretChatSelectBar() {
+  const bar = document.getElementById('secretChatSelectBar');
+  const cnt = document.getElementById('secretChatSelectCount');
+  if (cnt) cnt.textContent = `${_scSelectedIds.size} selected`;
+  if (bar) bar.style.display = _scSelectMode ? 'flex' : 'none';
+  document.querySelectorAll('#secretChatMessages .sc-select-chk').forEach(el => {
+    el.style.display = _scSelectMode ? 'inline-flex' : 'none';
+    const row = el.closest('.sc-msg-row');
+    const id = row ? row.getAttribute('data-msg-id') : '';
+    const isSel = !!(id && _scSelectedIds.has(id));
+    el.innerHTML = isSel
+      ? '<i class="fas fa-check-circle" style="color:#38bdf8;"></i>'
+      : '<i class="far fa-circle" style="color:#64748b;"></i>';
+    const bubble = row ? row.querySelector('.sc-bubble-me, .sc-bubble-peer') : null;
+    if (bubble) bubble.classList.toggle('sc-bubble-selected', isSel);
+  });
+}
+
+function toggleSecretChatSelectMode(forceState) {
+  _scSelectMode = typeof forceState === 'boolean' ? forceState : !_scSelectMode;
+  if (!_scSelectMode) _scSelectedIds.clear();
+  const btn = document.getElementById('secretChatSelectToggleBtn');
+  if (btn) {
+    btn.style.background = _scSelectMode ? '#1d4ed8' : '#242f3d';
+    btn.style.color = _scSelectMode ? '#fff' : '#cbd5e1';
+  }
+  updateSecretChatSelectBar();
+}
+
+function onSecretChatRowClick(msgId) {
+  if (!_scSelectMode || !msgId) return;
+  if (_scSelectedIds.has(msgId)) _scSelectedIds.delete(msgId);
+  else _scSelectedIds.add(msgId);
+  updateSecretChatSelectBar();
+}
+
+async function deleteSelectedSecretChatMessages() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  const peer = sel ? sel.value : '';
+  const ids = Array.from(_scSelectedIds);
+  if (!peer || ids.length === 0) return;
+  const res = await apiCall('/api/secret-chat/delete-messages', 'POST', { peer, ids });
+  if (res && res.status === 'success') {
+    ids.forEach(id => {
+      delete _scMessagesById[id];
+      const row = document.querySelector(`#secretChatMessages .sc-msg-row[data-msg-id="${CSS.escape(id)}"]`);
+      if (row) row.remove();
+    });
+    toggleSecretChatSelectMode(false);
+  }
+}
+
 function buildSecretChatBubbleHtml(m, isMe, isPending = false, domId = '') {
   const tickIcon = isPending ? 'fa-check' : 'fa-check-double';
   const tickColor = isPending ? '#93adc6' : '#60a5fa';
+  const msgId = (m && m.id) || domId || '';
   const idAttr = domId ? ` id="${escapeAlbumHtml(domId)}"` : '';
+  const dataIdAttr = msgId ? ` data-msg-id="${escapeAlbumHtml(msgId)}"` : '';
+  let quoteHtml = '';
+  if (m && m.replyTo && (m.replyTo.senderName || m.replyTo.text || m.replyTo.mediaType)) {
+    const qText = m.replyTo.text || (m.replyTo.mediaType === 'video' ? '🎥 Video' : '📷 Photo');
+    quoteHtml = `
+      <div class="sc-reply-quote">
+        <div class="sc-reply-quote-sender">${escapeAlbumHtml(m.replyTo.senderName || '')}</div>
+        <div class="sc-reply-quote-text">${escapeAlbumHtml(qText)}</div>
+      </div>
+    `;
+  }
   let mediaHtml = '';
   if (m && m.mediaUrl) {
     if (m.mediaType === 'video') {
       mediaHtml = `<video class="sc-media-video" src="${escapeAlbumHtml(m.mediaUrl)}" controls playsinline preload="metadata"></video>`;
     } else {
-      mediaHtml = `<img class="sc-media-img" src="${escapeAlbumHtml(m.mediaUrl)}" alt="Photo" onclick="window.open('${escapeAlbumHtml(m.mediaUrl)}', '_blank')">`;
+      mediaHtml = `<img class="sc-media-img" src="${escapeAlbumHtml(m.mediaUrl)}" alt="Photo" onclick="if(!_scSelectMode) window.open('${escapeAlbumHtml(m.mediaUrl)}', '_blank')">`;
     }
   }
   const textHtml = (m && m.text) ? `<div>${escapeAlbumHtml(m.text)}</div>` : '';
+  const replyBtnHtml = msgId && !isPending
+    ? `<button type="button" class="sc-reply-btn" onclick="event.stopPropagation();setSecretChatReply('${escapeAlbumHtml(msgId)}')" title="Reply"><i class="fas fa-reply"></i></button>`
+    : '';
+  const chkHtml = `<span class="sc-select-chk" style="display:${_scSelectMode ? 'inline-flex' : 'none'};"><i class="far fa-circle"></i></span>`;
   return `
-    <div${idAttr} class="${isMe ? 'sc-bubble-me' : 'sc-bubble-peer'}">
-      ${mediaHtml}
-      ${textHtml}
-      <div class="sc-bubble-time">
-        <span>${escapeAlbumHtml(formatSecretChatTime((m && m.createdAt) || ''))}</span>
-        ${isMe ? `<span class="sc-tick-icon" style="color:${tickColor};font-size:0.72rem;" title="${isPending ? 'Sending...' : 'Sent'}"><i class="fas ${tickIcon}"></i></span>` : ''}
+    <div${idAttr}${dataIdAttr} class="sc-msg-row ${isMe ? 'sc-msg-row-me' : 'sc-msg-row-peer'}" onclick="onSecretChatRowClick('${escapeAlbumHtml(msgId)}')">
+      ${chkHtml}
+      ${isMe ? replyBtnHtml : ''}
+      <div class="${isMe ? 'sc-bubble-me' : 'sc-bubble-peer'}">
+        ${quoteHtml}
+        ${mediaHtml}
+        ${textHtml}
+        <div class="sc-bubble-time">
+          <span>${escapeAlbumHtml(formatSecretChatTime((m && m.createdAt) || ''))}</span>
+          ${isMe ? `<span class="sc-tick-icon" style="color:${tickColor};font-size:0.72rem;" title="${isPending ? 'Sending...' : 'Sent'}"><i class="fas ${tickIcon}"></i></span>` : ''}
+        </div>
       </div>
+      ${!isMe ? replyBtnHtml : ''}
     </div>
   `;
 }
@@ -4842,13 +4952,16 @@ async function handleSecretChatFileSelected(fileInp) {
   sendSecretChatActivity(peer, mediaType);
 
   const autoDelOn = isSecretChatAutoDeleteEnabled();
+  const replySnapshot = _scReplyTo ? { ..._scReplyTo } : null;
+  clearSecretChatReply();
   if (box) {
     if (autoDelOn) {
-      box.querySelectorAll('.sc-bubble-me, .sc-bubble-peer').forEach(el => el.remove());
+      box.querySelectorAll('.sc-msg-row').forEach(el => el.remove());
+      _scMessagesById = {};
     }
     const emptyEl = box.querySelector('[data-sc-empty="1"]');
     if (emptyEl) emptyEl.remove();
-    box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text: caption, mediaType, mediaUrl: localUrl, createdAt: nowStr }, true, true, tempId));
+    box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text: caption, mediaType, mediaUrl: localUrl, replyTo: replySnapshot, createdAt: nowStr }, true, true, tempId));
     box.scrollTop = box.scrollHeight;
   }
 
@@ -4858,12 +4971,16 @@ async function handleSecretChatFileSelected(fileInp) {
     fd.append('peerName', peerName);
     fd.append('caption', caption);
     fd.append('autoDeleteAfterReply', autoDelOn ? 'true' : 'false');
+    if (replySnapshot) fd.append('replyTo', JSON.stringify(replySnapshot));
     fd.append('file', file);
     const resp = await fetch('/api/secret-chat/send-media', { method: 'POST', body: fd });
     const res = await resp.json().catch(() => ({ status: 'error', message: 'Upload failed' }));
     const tempEl = document.getElementById(tempId);
     if (res && res.status === 'success') {
-      if (tempEl) {
+      if (res.message && res.message.id && tempEl) {
+        _scMessagesById[res.message.id] = res.message;
+        tempEl.outerHTML = buildSecretChatBubbleHtml(res.message, true, false);
+      } else if (tempEl) {
         const tick = tempEl.querySelector('.sc-tick-icon');
         if (tick) {
           tick.style.color = '#60a5fa';
@@ -4981,8 +5098,10 @@ async function sendSecretChatMessage() {
   const tempId = 'sc-temp-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
 
   const autoDelOn = isSecretChatAutoDeleteEnabled();
+  const replySnapshot = _scReplyTo ? { ..._scReplyTo } : null;
+  clearSecretChatReply();
 
-  // Super-fast optimistic UI: clear input, remove peer's previous bubbles only if Auto-Del is ON on my side
+  // Super-fast optimistic UI: clear input, remove previous bubbles only if Auto-Del is ON on my side
   if (_scTypingIdleTimer) { clearTimeout(_scTypingIdleTimer); _scTypingIdleTimer = null; }
   _scLastTypingSentAt = 0;
   sendSecretChatActivity(peer, 'idle');
@@ -4991,19 +5110,23 @@ async function sendSecretChatMessage() {
 
   if (box) {
     if (autoDelOn) {
-      box.querySelectorAll('.sc-bubble-me, .sc-bubble-peer').forEach(el => el.remove());
+      box.querySelectorAll('.sc-msg-row').forEach(el => el.remove());
+      _scMessagesById = {};
     }
     const emptyEl = box.querySelector('[data-sc-empty="1"]');
     if (emptyEl) emptyEl.remove();
-    box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text, createdAt: nowStr }, true, true, tempId));
+    box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text, replyTo: replySnapshot, createdAt: nowStr }, true, true, tempId));
     box.scrollTop = box.scrollHeight;
   }
 
   try {
-    const res = await apiCall('/api/secret-chat/send', 'POST', { peer, peerName, text, autoDeleteAfterReply: autoDelOn });
+    const res = await apiCall('/api/secret-chat/send', 'POST', { peer, peerName, text, autoDeleteAfterReply: autoDelOn, replyTo: replySnapshot });
     const tempEl = document.getElementById(tempId);
     if (res && res.status === 'success') {
-      if (tempEl) {
+      if (res.message && res.message.id && tempEl) {
+        _scMessagesById[res.message.id] = res.message;
+        tempEl.outerHTML = buildSecretChatBubbleHtml(res.message, true, false);
+      } else if (tempEl) {
         const tick = tempEl.querySelector('.sc-tick-icon');
         if (tick) {
           tick.style.color = '#60a5fa';
@@ -5051,7 +5174,14 @@ function handleSecretChatLiveEvent(msg) {
     const activePeer = sel ? String(sel.value || '').trim().toLowerCase() : '';
     if (activePeer === sender || activePeer === target) {
       const box = document.getElementById('secretChatMessages');
-      if (msg.message && box) {
+      if (Array.isArray(msg.deletedIds) && msg.deletedIds.length > 0 && box) {
+        msg.deletedIds.forEach(id => {
+          delete _scMessagesById[id];
+          const row = box.querySelector(`.sc-msg-row[data-msg-id="${CSS.escape(String(id))}"]`);
+          if (row) row.remove();
+        });
+      } else if (msg.message && box) {
+        if (msg.message.id) _scMessagesById[msg.message.id] = msg.message;
         // One-sided Auto-Del: do NOT erase the other side's screen when sender replies
         const emptyEl = box.querySelector('[data-sc-empty="1"]');
         if (emptyEl) emptyEl.remove();
