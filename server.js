@@ -172,6 +172,27 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+function isSecretChatUserOnline(username) {
+  const low = String(username || '').trim().toLowerCase();
+  if (!low) return false;
+  for (const clientRes of liveSyncClients) {
+    if (clientRes._scUsername === low) return true;
+  }
+  return false;
+}
+
+function broadcastSecretChatPayload(obj) {
+  if (liveSyncClients.size === 0) return;
+  const payload = `data: ${JSON.stringify(obj)}\n\n`;
+  for (const clientRes of liveSyncClients) {
+    try {
+      clientRes.write(payload);
+    } catch (e) {
+      liveSyncClients.delete(clientRes);
+    }
+  }
+}
+
 app.get('/api/live-sync', (req, res) => {
   res.setHeader('Content-Type', 'text/event-stream');
   res.setHeader('Cache-Control', 'no-cache, no-transform');
@@ -179,8 +200,16 @@ app.get('/api/live-sync', (req, res) => {
   res.setHeader('X-Accel-Buffering', 'no');
   if (typeof res.flushHeaders === 'function') res.flushHeaders();
 
+  const scUser = (req.session && req.session.user && req.session.user.username)
+    ? String(req.session.user.username).trim().toLowerCase()
+    : '';
+  res._scUsername = scUser;
+
   res.write(': connected\n\n');
   liveSyncClients.add(res);
+  if (scUser) {
+    broadcastSecretChatPayload({ domain: 'secretChatPresence', user: scUser, online: true, ts: Date.now() });
+  }
 
   const heartbeat = setInterval(() => {
     try {
@@ -194,6 +223,9 @@ app.get('/api/live-sync', (req, res) => {
   req.on('close', () => {
     clearInterval(heartbeat);
     liveSyncClients.delete(res);
+    if (scUser && !isSecretChatUserOnline(scUser)) {
+      broadcastSecretChatPayload({ domain: 'secretChatPresence', user: scUser, online: false, ts: Date.now() });
+    }
   });
 });
 
@@ -1371,6 +1403,7 @@ app.get('/api/secret-chat/users', auth.requireAuth, async (req, res) => {
       result.peers.forEach(p => {
         const low = String(p.username || '').trim().toLowerCase();
         p.photoUrl = photoMap[low] || '';
+        p.online = isSecretChatUserOnline(low);
       });
     }
     res.json(result);
@@ -1420,6 +1453,20 @@ app.post('/api/secret-chat/send', auth.requireAuth, async (req, res) => {
       }
     }
     res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/secret-chat/activity', auth.requireAuth, (req, res) => {
+  try {
+    const sender = String((req.session.user && req.session.user.username) || '').trim();
+    const target = String((req.body && req.body.peer) || '').trim();
+    const state = String((req.body && req.body.state) || 'idle').trim().toLowerCase();
+    if (sender && target) {
+      broadcastSecretChatPayload({ domain: 'secretChatActivity', sender, target, state, ts: Date.now() });
+    }
+    res.json({ status: 'success' });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
   }
