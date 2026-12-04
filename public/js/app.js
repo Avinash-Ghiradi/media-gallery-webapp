@@ -336,7 +336,8 @@ async function checkAuthentication() {
         authStatus.photoUrl || '',
         authStatus.fullName || '',
         !!authStatus.mustChangePassword,
-        authStatus.details || ''
+        authStatus.details || '',
+        !!authStatus.secretChatAllowed
       );
     } else {
       showLogin();
@@ -424,7 +425,7 @@ function applyAssignedClassLock() {
   }
 }
 
-function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = '', fullName = '', mustChangePassword = false, details = '') {
+function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = '', fullName = '', mustChangePassword = false, details = '', secretChatAllowed = false) {
   currentUserAssignedClass = assignedClass || '';
   currentUserProfile = {
     username: username || '',
@@ -454,7 +455,12 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   window._currentUsername = username || '';
   window._isAttendanceOnly = isAttendanceOnly;
   window._isLiveViewOnly = isLiveViewOnly;
-  if (!isLiveViewOnly && typeof initSecretChatIcon === 'function') {
+  window._secretChatAllowed = !isLiveViewOnly && (!!secretChatAllowed || isSuperAdmin);
+  const scWrap = document.getElementById('secretChatTriggerWrap');
+  if (scWrap) scWrap.style.display = window._secretChatAllowed ? 'inline' : 'none';
+  const scAssignBtn = document.getElementById('secretChatAssignBtn');
+  if (scAssignBtn) scAssignBtn.style.display = isSuperAdmin ? 'inline-flex' : 'none';
+  if (window._secretChatAllowed && typeof initSecretChatIcon === 'function') {
     initSecretChatIcon();
   }
   if (!isLiveViewOnly && typeof initDevicePushMapping === 'function') {
@@ -3999,6 +4005,10 @@ function initRealtimeLiveSync() {
           if (typeof handleSecretChatLiveEvent === 'function') {
             handleSecretChatLiveEvent(msg);
           }
+        } else if (msg && msg.domain === 'secretChatAccess') {
+          if (typeof refreshSecretChatAccessState === 'function') {
+            refreshSecretChatAccessState();
+          }
         } else if (msg && msg.domain) {
           triggerLiveDomainRefresh(msg.domain);
         }
@@ -4305,7 +4315,73 @@ function toggleSecretChatIconPicker() {
   box.style.display = box.style.display === 'none' ? 'block' : 'none';
 }
 
+async function refreshSecretChatAccessState() {
+  try {
+    const authStatus = await apiCall('/api/auth/status');
+    if (!authStatus || !authStatus.isAuthenticated) return;
+    window._secretChatAllowed = !window._isLiveViewOnly && (!!authStatus.secretChatAllowed || !!window._isSuperAdmin);
+    const scWrap = document.getElementById('secretChatTriggerWrap');
+    if (scWrap) scWrap.style.display = window._secretChatAllowed ? 'inline' : 'none';
+    if (!window._secretChatAllowed) {
+      closeSecretChatModal();
+    } else {
+      initSecretChatIcon();
+    }
+  } catch (e) {}
+}
+
+async function toggleSecretChatAccessBox() {
+  const box = document.getElementById('secretChatAccessBox');
+  if (!box) return;
+  const open = box.style.display === 'none';
+  box.style.display = open ? 'block' : 'none';
+  if (open) {
+    await loadSecretChatAccessUsers();
+  }
+}
+
+async function loadSecretChatAccessUsers() {
+  const listEl = document.getElementById('secretChatAccessList');
+  if (!listEl) return;
+  listEl.innerHTML = '<div style="font-size:0.78rem;color:#64748b;">Loading users...</div>';
+  try {
+    const res = await apiCall('/api/secret-chat/access');
+    if (!res || res.status !== 'success' || !Array.isArray(res.users)) {
+      listEl.innerHTML = '<div style="font-size:0.78rem;color:#dc2626;">Could not load users.</div>';
+      return;
+    }
+    listEl.innerHTML = res.users.map(u => `
+      <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;color:#0f172a;background:#fff;padding:4px 8px;border:1px solid #dbeafe;border-radius:6px;cursor:pointer;">
+        <input type="checkbox" class="sc-access-cb" value="${escapeAlbumHtml(u.username)}" ${u.allowed ? 'checked' : ''} style="width:auto!important;">
+        <span><strong>${escapeAlbumHtml(u.fullName)}</strong> ${u.designation ? `<span style="color:#64748b;">(${escapeAlbumHtml(u.designation)})</span>` : ''}</span>
+      </label>
+    `).join('');
+  } catch (err) {
+    listEl.innerHTML = '<div style="font-size:0.78rem;color:#dc2626;">Error loading users.</div>';
+  }
+}
+
+async function saveSecretChatAccessUsers() {
+  const btn = document.getElementById('secretChatAccessSaveBtn');
+  const checked = Array.from(document.querySelectorAll('.sc-access-cb:checked')).map(cb => cb.value);
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiCall('/api/secret-chat/access', 'POST', { allowedUsers: checked });
+    if (res && res.status === 'success') {
+      const box = document.getElementById('secretChatAccessBox');
+      if (box) box.style.display = 'none';
+      await loadSecretChatPeers();
+      showCopyNotification('Secret Chat access updated!');
+    } else {
+      showStatus((res && res.message) || 'Failed to save access.', 'error');
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function openSecretChatModal() {
+  if (!window._secretChatAllowed) return;
   const modal = document.getElementById('secretChatModal');
   const dot = document.getElementById('secretChatUnreadDot');
   if (dot) dot.style.display = 'none';
@@ -4319,6 +4395,10 @@ async function openSecretChatModal() {
 
 function closeSecretChatModal() {
   const modal = document.getElementById('secretChatModal');
+  const box = document.getElementById('secretChatMessages');
+  if (box) {
+    box.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:0.82rem;padding:40px 10px;">Select a person above to start a private 1-to-1 chat.</div>';
+  }
   if (modal) modal.style.display = 'none';
 }
 
