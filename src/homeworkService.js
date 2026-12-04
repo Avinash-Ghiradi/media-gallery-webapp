@@ -2568,10 +2568,17 @@ async function getSecretChatAllowedUsers() {
   if (secretChatAllowedCache && (Date.now() - secretChatAllowedCacheAt) < 60000) {
     return secretChatAllowedCache;
   }
-  if (!config.gasWebAppUrl) return [];
-  const res = await callGasBridge('getSecretChatAccess');
-  if (res && res.status === 'success' && Array.isArray(res.allowedUsers)) {
-    secretChatAllowedCache = res.allowedUsers.map(u => String(u || '').trim().toLowerCase()).filter(Boolean);
+  if (config.gasWebAppUrl) {
+    const res = await callGasBridge('getSecretChatAccess');
+    if (res && res.status === 'success' && Array.isArray(res.allowedUsers)) {
+      secretChatAllowedCache = res.allowedUsers.map(u => String(u || '').trim().toLowerCase()).filter(Boolean);
+      secretChatAllowedCacheAt = Date.now();
+      return secretChatAllowedCache;
+    }
+  }
+  const fb = readFallbackData();
+  if (Array.isArray(fb.secretChatAllowedUsers)) {
+    secretChatAllowedCache = fb.secretChatAllowedUsers.map(u => String(u || '').trim().toLowerCase()).filter(Boolean);
     secretChatAllowedCacheAt = Date.now();
     return secretChatAllowedCache;
   }
@@ -2618,13 +2625,15 @@ async function saveSecretChatAccessConfig(sessionUser, payload = {}) {
     return { status: 'error', message: 'Only Super Admin can assign Secret Chat access.' };
   }
   const list = Array.isArray(payload.allowedUsers) ? payload.allowedUsers : [];
-  const res = await callGasBridge('saveSecretChatAccess', { allowedUsers: list });
-  if (res && res.status === 'success') {
-    secretChatAllowedCache = Array.isArray(res.allowedUsers) ? res.allowedUsers : [];
-    secretChatAllowedCacheAt = Date.now();
-    return res;
-  }
-  return { status: 'error', message: (res && res.message) || 'Failed to save Secret Chat access.' };
+  const clean = Array.from(new Set(list.map(u => String(u || '').trim().toLowerCase()).filter(Boolean)));
+  const fb = readFallbackData();
+  fb.secretChatAllowedUsers = clean;
+  writeFallbackData(fb);
+
+  const res = await callGasBridge('saveSecretChatAccess', { allowedUsers: clean });
+  secretChatAllowedCache = (res && res.status === 'success' && Array.isArray(res.allowedUsers)) ? res.allowedUsers : clean;
+  secretChatAllowedCacheAt = Date.now();
+  return { status: 'success', allowedUsers: secretChatAllowedCache };
 }
 
 async function getSecretChatPeers(sessionUser) {
