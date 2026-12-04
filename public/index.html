@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=160">
+  <link rel="stylesheet" href="/css/styles.css?v=161">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2144,7 +2144,37 @@
         <div style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start a Telegram-style secret chat.</div>
       </div>
 
+      <div id="secretChatEmojiBox" class="sc-tg-emoji-box" style="display:none;">
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('😀')">😀</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('😂')">😂</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('😊')">😊</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('😍')">😍</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('🥰')">🥰</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('😎')">😎</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('🤔')">🤔</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('😅')">😅</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('👍')">👍</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('👏')">👏</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('🙏')">🙏</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('🤝')">🤝</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('👌')">👌</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('❤️')">❤️</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('🔥')">🔥</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('✨')">✨</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('🎉')">🎉</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('💯')">💯</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('👀')">👀</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('✅')">✅</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('❌')">❌</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('😢')">😢</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('😡')">😡</button>
+        <button type="button" class="sc-tg-emoji-btn" onclick="insertSecretChatEmoji('🥳')">🥳</button>
+      </div>
+
       <div style="display:flex;gap:8px;align-items:center;padding:10px 12px;background:#17212b;border-top:1px solid #0b1118;">
+        <button type="button" id="secretChatEmojiBtn" onclick="toggleSecretChatEmojiPicker()" title="Emojis" style="width:36px!important;height:36px;padding:0;border-radius:50%;border:none;background:#242f3d;color:#cbd5e1;font-size:1.05rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <i class="far fa-smile"></i>
+        </button>
         <input type="text" id="secretChatInput" class="sc-tg-input" placeholder="Write a secret message..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendSecretChatMessage();}">
         <button type="button" id="secretChatSendBtn" class="sc-tg-send-btn" onclick="sendSecretChatMessage()" title="Send">
           <i class="fas fa-paper-plane"></i>
