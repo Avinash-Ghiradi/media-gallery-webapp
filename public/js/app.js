@@ -4475,9 +4475,46 @@ function closeSecretChatModal() {
   const modal = document.getElementById('secretChatModal');
   const box = document.getElementById('secretChatMessages');
   if (box) {
-    box.innerHTML = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div><div style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start a Telegram-style secret chat.</div>';
+    box.innerHTML = '<div data-sc-empty="1" style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start chatting.</div>';
   }
+  updateSecretChatHeaderForPeer('');
   if (modal) modal.style.display = 'none';
+}
+
+function updateSecretChatHeaderForPeer(peerUsername) {
+  const titleEl = document.getElementById('secretChatModalTitle');
+  const subEl = document.getElementById('secretChatModalSub');
+  const avatarEl = document.getElementById('secretChatModalAvatar');
+  const peerObj = peerUsername ? secretChatPeersList.find(p => p.username === peerUsername) : null;
+  if (!peerObj) {
+    if (titleEl) titleEl.textContent = 'Chat';
+    if (subEl) { subEl.textContent = ''; subEl.style.display = 'none'; }
+    if (avatarEl) avatarEl.innerHTML = '<i class="fas fa-comments"></i>';
+    return;
+  }
+  if (titleEl) titleEl.textContent = peerObj.fullName || peerObj.username;
+  if (subEl) {
+    if (peerObj.designation) {
+      subEl.textContent = peerObj.designation;
+      subEl.style.display = 'block';
+    } else {
+      subEl.textContent = '';
+      subEl.style.display = 'none';
+    }
+  }
+  if (avatarEl) {
+    const initials = (peerObj.fullName || peerObj.username || '?')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map(w => w[0].toUpperCase())
+      .join('') || '?';
+    if (peerObj.photoUrl) {
+      avatarEl.innerHTML = `<img src="${escapeAlbumHtml(peerObj.photoUrl)}" alt="${escapeAlbumHtml(peerObj.fullName || '')}" style="width:34px;height:34px;border-radius:50%;object-fit:cover;display:block;" onerror="this.parentElement.textContent='${escapeAlbumHtml(initials)}'">`;
+    } else {
+      avatarEl.textContent = initials;
+    }
+  }
 }
 
 async function loadSecretChatPeers() {
@@ -4524,8 +4561,9 @@ async function loadSecretChatMessages() {
   const box = document.getElementById('secretChatMessages');
   if (!sel || !box) return;
   const peer = sel.value;
+  updateSecretChatHeaderForPeer(peer);
   if (!peer) {
-    box.innerHTML = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div><div style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start a Telegram-style secret chat.</div>';
+    box.innerHTML = '<div data-sc-empty="1" style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start chatting.</div>';
     return;
   }
   try {
@@ -4535,13 +4573,12 @@ async function loadSecretChatMessages() {
       return;
     }
     const msgs = Array.isArray(res.messages) ? res.messages : [];
-    const noticeHtml = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div>';
     if (msgs.length === 0) {
-      box.innerHTML = noticeHtml + '<div data-sc-empty="1" style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">No messages yet. Say hello!</div>';
+      box.innerHTML = '<div data-sc-empty="1" style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">No messages yet. Say hello!</div>';
       return;
     }
     const me = String(window._currentUsername || '').trim().toLowerCase();
-    box.innerHTML = noticeHtml + msgs.map(m => {
+    box.innerHTML = msgs.map(m => {
       const isMe = String(m.senderUsername || '').trim().toLowerCase() === me;
       return buildSecretChatBubbleHtml(m, isMe, false);
     }).join('');
@@ -4635,9 +4672,6 @@ async function handleSecretChatFileSelected(fileInp) {
     box.querySelectorAll('.sc-bubble-peer').forEach(el => el.remove());
     const emptyEl = box.querySelector('[data-sc-empty="1"]');
     if (emptyEl) emptyEl.remove();
-    if (!box.querySelector('.sc-tg-notice')) {
-      box.innerHTML = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div>';
-    }
     box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text: caption, mediaType, mediaUrl: localUrl, createdAt: nowStr }, true, true, tempId));
     box.scrollTop = box.scrollHeight;
   }
@@ -4704,9 +4738,6 @@ async function sendSecretChatMessage() {
     box.querySelectorAll('.sc-bubble-peer').forEach(el => el.remove());
     const emptyEl = box.querySelector('[data-sc-empty="1"]');
     if (emptyEl) emptyEl.remove();
-    if (!box.querySelector('.sc-tg-notice')) {
-      box.innerHTML = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div>';
-    }
     box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text, createdAt: nowStr }, true, true, tempId));
     box.scrollTop = box.scrollHeight;
   }
@@ -4766,9 +4797,8 @@ function handleSecretChatLiveEvent(msg) {
       if (msg.message && box) {
         // Instant 0ms delivery via SSE without extra GET round-trip
         box.querySelectorAll('.sc-bubble-me').forEach(el => el.remove());
-        if (!box.querySelector('.sc-tg-notice')) {
-          box.innerHTML = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div>';
-        }
+        const emptyEl = box.querySelector('[data-sc-empty="1"]');
+        if (emptyEl) emptyEl.remove();
         box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml(msg.message, false, false));
         box.scrollTop = box.scrollHeight;
       } else {
