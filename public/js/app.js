@@ -4537,7 +4537,7 @@ async function loadSecretChatMessages() {
     const msgs = Array.isArray(res.messages) ? res.messages : [];
     const noticeHtml = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div>';
     if (msgs.length === 0) {
-      box.innerHTML = noticeHtml + '<div style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">No messages yet. Say hello!</div>';
+      box.innerHTML = noticeHtml + '<div data-sc-empty="1" style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">No messages yet. Say hello!</div>';
       return;
     }
     const me = String(window._currentUsername || '').trim().toLowerCase();
@@ -4559,10 +4559,44 @@ async function loadSecretChatMessages() {
   }
 }
 
+function toggleSecretChatEmojiPicker() {
+  const box = document.getElementById('secretChatEmojiBox');
+  if (!box) return;
+  box.style.display = box.style.display === 'none' ? 'flex' : 'none';
+}
+
+function insertSecretChatEmoji(emoji) {
+  const inp = document.getElementById('secretChatInput');
+  if (!inp) return;
+  const start = typeof inp.selectionStart === 'number' ? inp.selectionStart : inp.value.length;
+  const end = typeof inp.selectionEnd === 'number' ? inp.selectionEnd : inp.value.length;
+  inp.value = inp.value.slice(0, start) + emoji + inp.value.slice(end);
+  const pos = start + emoji.length;
+  inp.focus();
+  if (typeof inp.setSelectionRange === 'function') {
+    inp.setSelectionRange(pos, pos);
+  }
+}
+
+function buildSecretChatBubbleHtml(m, isMe, isPending = false, domId = '') {
+  const tickIcon = isPending ? 'fa-check' : 'fa-check-double';
+  const tickColor = isPending ? '#93adc6' : '#60a5fa';
+  const idAttr = domId ? ` id="${escapeAlbumHtml(domId)}"` : '';
+  return `
+    <div${idAttr} class="${isMe ? 'sc-bubble-me' : 'sc-bubble-peer'}">
+      <div>${escapeAlbumHtml(m.text)}</div>
+      <div class="sc-bubble-time">
+        <span>${escapeAlbumHtml(formatSecretChatTime(m.createdAt))}</span>
+        ${isMe ? `<span class="sc-tick-icon" style="color:${tickColor};font-size:0.72rem;" title="${isPending ? 'Sending...' : 'Sent'}"><i class="fas ${tickIcon}"></i></span>` : ''}
+      </div>
+    </div>
+  `;
+}
+
 async function sendSecretChatMessage() {
   const sel = document.getElementById('secretChatPeerSelect');
   const inp = document.getElementById('secretChatInput');
-  const btn = document.getElementById('secretChatSendBtn');
+  const box = document.getElementById('secretChatMessages');
   if (!sel || !inp) return;
   const peer = sel.value;
   const text = inp.value.trim();
@@ -4571,23 +4605,52 @@ async function sendSecretChatMessage() {
     return;
   }
   if (!text) return;
+
+  const emojiBox = document.getElementById('secretChatEmojiBox');
+  if (emojiBox) emojiBox.style.display = 'none';
+
   const peerObj = secretChatPeersList.find(p => p.username === peer);
   const peerName = peerObj ? peerObj.fullName : peer;
+  const nowStr = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
+  const tempId = 'sc-temp-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+
+  // Super-fast optimistic UI: clear input, remove peer's previous bubbles (replied!), append immediately
   inp.value = '';
-  if (btn) btn.disabled = true;
+  inp.focus();
+
+  if (box) {
+    box.querySelectorAll('.sc-bubble-peer').forEach(el => el.remove());
+    const emptyEl = box.querySelector('[data-sc-empty="1"]');
+    if (emptyEl) emptyEl.remove();
+    if (!box.querySelector('.sc-tg-notice')) {
+      box.innerHTML = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div>';
+    }
+    box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text, createdAt: nowStr }, true, true, tempId));
+    box.scrollTop = box.scrollHeight;
+  }
+
   try {
     const res = await apiCall('/api/secret-chat/send', 'POST', { peer, peerName, text });
+    const tempEl = document.getElementById(tempId);
     if (res && res.status === 'success') {
-      await loadSecretChatMessages();
+      if (tempEl) {
+        const tick = tempEl.querySelector('.sc-tick-icon');
+        if (tick) {
+          tick.style.color = '#60a5fa';
+          tick.title = 'Sent';
+          tick.innerHTML = '<i class="fas fa-check-double"></i>';
+        }
+      }
     } else {
-      const box = document.getElementById('secretChatMessages');
+      if (tempEl) tempEl.style.opacity = '0.55';
       if (box) {
-        box.innerHTML += `<div style="text-align:center;color:#dc2626;font-size:0.78rem;padding:6px;">${escapeAlbumHtml((res && res.message) || 'Failed to send message.')}</div>`;
+        box.insertAdjacentHTML('beforeend', `<div style="text-align:center;color:#f87171;font-size:0.78rem;padding:4px;">${escapeAlbumHtml((res && res.message) || 'Failed to send message.')}</div>`);
+        box.scrollTop = box.scrollHeight;
       }
     }
-  } finally {
-    if (btn) btn.disabled = false;
-    inp.focus();
+  } catch (err) {
+    const tempEl = document.getElementById(tempId);
+    if (tempEl) tempEl.style.opacity = '0.55';
   }
 }
 
@@ -4608,13 +4671,27 @@ function handleSecretChatLiveEvent(msg) {
   const target = String(msg.target || '').trim().toLowerCase();
   if (me !== sender && me !== target) return;
 
+  // Ignore our own send echo (already rendered optimistically)
+  if (sender === me && msg.message) return;
+
   const modal = document.getElementById('secretChatModal');
   const isOpen = modal && modal.style.display !== 'none';
   if (isOpen) {
     const sel = document.getElementById('secretChatPeerSelect');
     const activePeer = sel ? String(sel.value || '').trim().toLowerCase() : '';
     if (activePeer === sender || activePeer === target) {
-      loadSecretChatMessages();
+      const box = document.getElementById('secretChatMessages');
+      if (msg.message && box) {
+        // Instant 0ms delivery via SSE without extra GET round-trip
+        box.querySelectorAll('.sc-bubble-me').forEach(el => el.remove());
+        if (!box.querySelector('.sc-tg-notice')) {
+          box.innerHTML = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div>';
+        }
+        box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml(msg.message, false, false));
+        box.scrollTop = box.scrollHeight;
+      } else {
+        loadSecretChatMessages();
+      }
     } else if (target === me) {
       loadSecretChatPeers();
       const dot = document.getElementById('secretChatUnreadDot');
