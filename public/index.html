@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=162">
+  <link rel="stylesheet" href="/css/styles.css?v=163">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2076,12 +2076,10 @@
     <div class="modal-content sc-tg-modal">
       <div class="sc-tg-header">
         <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-          <span id="secretChatModalIcon" class="sc-tg-lock-badge"><i class="fas fa-lock"></i></span>
+          <span id="secretChatModalAvatar" class="sc-tg-lock-badge" style="overflow:hidden;"><i class="fas fa-comments"></i></span>
           <div style="min-width:0;">
-            <h3 style="margin:0;font-size:0.96rem;color:#fff;font-weight:700;display:flex;align-items:center;gap:6px;">
-              Secret Chat <span style="font-size:0.68rem;color:#4ade80;font-weight:600;"><i class="fas fa-shield-alt"></i></span>
-            </h3>
-            <div style="font-size:0.7rem;color:#8b9eb0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Private 1-to-1 • Deletes after reply</div>
+            <h3 id="secretChatModalTitle" style="margin:0;font-size:0.96rem;color:#fff;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Chat</h3>
+            <div id="secretChatModalSub" style="display:none;font-size:0.7rem;color:#8b9eb0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
@@ -2140,8 +2138,7 @@
       </div>
 
       <div id="secretChatMessages" class="sc-msg-list">
-        <div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div>
-        <div style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start a Telegram-style secret chat.</div>
+        <div data-sc-empty="1" style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start chatting.</div>
       </div>
 
       <div id="secretChatEmojiBox" class="sc-tg-emoji-box" style="display:none;">
@@ -2179,7 +2176,7 @@
           <i class="fas fa-paperclip"></i>
         </button>
         <input type="file" id="secretChatFileInput" accept="image/*,video/*" style="display:none;" onchange="handleSecretChatFileSelected(this)">
-        <input type="text" id="secretChatInput" class="sc-tg-input" placeholder="Write a secret message..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendSecretChatMessage();}">
+        <input type="text" id="secretChatInput" class="sc-tg-input" placeholder="Message..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendSecretChatMessage();}">
         <button type="button" id="secretChatSendBtn" class="sc-tg-send-btn" onclick="sendSecretChatMessage()" title="Send">
           <i class="fas fa-paper-plane"></i>
         </button>
