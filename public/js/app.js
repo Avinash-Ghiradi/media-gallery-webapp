@@ -4499,6 +4499,26 @@ async function loadSecretChatPeers() {
   }
 }
 
+function formatSecretChatTime(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  // If already short like "01:38 pm" or "1:38 PM"
+  if (/^\d{1,2}:\d{2}(\s?(am|pm))?$/i.test(s)) return s;
+  // Extract HH:MM from long JS Date strings like "Sun Apr 12 2026 13:38:00 GMT+0500 (Pakistan Standard Time)" or "12/04 13:38"
+  const m = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?(?:\s*(am|pm))?/i);
+  if (m) {
+    let h = parseInt(m[1], 10);
+    const min = m[2];
+    let ampm = m[3] ? m[3].toUpperCase() : '';
+    if (!ampm) {
+      ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+    }
+    return `${h}:${min} ${ampm}`;
+  }
+  return s;
+}
+
 async function loadSecretChatMessages() {
   const sel = document.getElementById('secretChatPeerSelect');
   const box = document.getElementById('secretChatMessages');
@@ -4525,7 +4545,7 @@ async function loadSecretChatMessages() {
       return `
         <div class="${isMe ? 'sc-bubble-me' : 'sc-bubble-peer'}">
           <div>${escapeAlbumHtml(m.text)}</div>
-          <div class="sc-bubble-time">${escapeAlbumHtml(m.createdAt || '')}</div>
+          <div class="sc-bubble-time">${escapeAlbumHtml(formatSecretChatTime(m.createdAt))}</div>
         </div>
       `;
     }).join('');
