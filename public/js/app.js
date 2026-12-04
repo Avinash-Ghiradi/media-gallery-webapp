@@ -4920,7 +4920,7 @@ function triggerSecretChatMediaPick() {
   }
   const fileInp = document.getElementById('secretChatFileInput');
   if (fileInp) {
-    window._secretChatPickingFileUntil = Date.now() + 60000;
+    window._secretChatPickingFileUntil = Date.now() + 180000;
     fileInp.value = '';
     fileInp.click();
   }
@@ -4936,7 +4936,9 @@ async function handleSecretChatFileSelected(fileInp) {
   const peer = sel ? sel.value : '';
   if (!peer) return;
 
-  const isVideo = String(file.type || '').toLowerCase().startsWith('video/');
+  const mimeLower = String(file.type || '').toLowerCase();
+  const extLower = (String(file.name || '').split('.').pop() || '').toLowerCase();
+  const isVideo = mimeLower.startsWith('video/') || ['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', '3gp', '3gpp', 'wmv', 'flv'].includes(extLower);
   const mediaType = isVideo ? 'video' : 'image';
   const caption = inp ? inp.value.trim() : '';
   if (inp) inp.value = '';
