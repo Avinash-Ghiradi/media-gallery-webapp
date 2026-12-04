@@ -3825,15 +3825,8 @@ function getSecretChatMessagesGAS(p) {
         text: r[6] ? r[6].toString() : '',
         createdAt: r[7] ? r[7].toString().trim() : ''
       });
-      // Auto-delete once seen by recipient
-      if (recvUser.toLowerCase() === meLower) {
-        rowsToDelete.push(i + 1);
-      }
     }
-    for (var d = rowsToDelete.length - 1; d >= 0; d--) {
-      sheet.deleteRow(rowsToDelete[d]);
-    }
-    return { status: 'success', messages: messages.slice(-150), deletedCount: rowsToDelete.length };
+    return { status: 'success', messages: messages.slice(-150), deletedCount: 0 };
   } catch (err) {
     return { status: 'error', message: err.message, messages: [] };
   }
@@ -3854,6 +3847,15 @@ function sendSecretChatMessageGAS(p) {
     var createdAt = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'hh:mm a');
     var sheetsObj = ensureHomeworkSheetsGAS();
     var sheet = sheetsObj.secretChatSheet;
+    // Delete previous messages sent to senderUsername in this room (auto-delete after reply)
+    var existing = sheet.getDataRange().getValues();
+    var senderLow = senderUsername.toLowerCase();
+    for (var i = existing.length - 1; i >= 1; i--) {
+      if (String(existing[i][1] || '').trim().toLowerCase() === roomKey &&
+          String(existing[i][4] || '').trim().toLowerCase() === senderLow) {
+        sheet.deleteRow(i + 1);
+      }
+    }
     sheet.appendRow([msgId, roomKey, senderUsername, senderName, receiverUsername, receiverName, text, createdAt]);
     var lr = sheet.getLastRow();
     sheet.getRange(lr, 3).setNumberFormat('@');
