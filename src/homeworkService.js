@@ -2586,9 +2586,58 @@ function isSuperAdminSessionUser(sessionUser) {
   return detailsLower === 'super admin' || detailsLower === 'superadmin' || detailsLower === 'super administrator';
 }
 
+function isSupabaseSecretChatConfigured() {
+  return !!(config.supabaseUrl && config.supabaseServiceRoleKey);
+}
+
+async function supabaseSecretChatRequest(method, pathWithQuery, body = null, extraHeaders = {}) {
+  if (!isSupabaseSecretChatConfigured()) return null;
+  const fetchFn = typeof fetch === 'function' ? fetch : require('undici').fetch;
+  const url = `${config.supabaseUrl}/rest/v1/${pathWithQuery}`;
+  const headers = {
+    apikey: config.supabaseServiceRoleKey,
+    Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
+    ...extraHeaders
+  };
+  const opts = { method, headers };
+  if (body !== null && body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    opts.body = JSON.stringify(body);
+  }
+  const res = await fetchFn(url, opts);
+  const text = await res.text();
+  if (!res.ok) {
+    throw new Error(`Supabase ${method} ${pathWithQuery} failed (${res.status}): ${text.slice(0, 200)}`);
+  }
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch (e) {
+    return null;
+  }
+}
+
+function formatSupabaseTimeIst(isoOrDate) {
+  const d = isoOrDate ? new Date(isoOrDate) : new Date();
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
+}
+
 async function getSecretChatAllowedUsers() {
   if (secretChatAllowedCache && (Date.now() - secretChatAllowedCacheAt) < 60000) {
     return secretChatAllowedCache;
+  }
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      const rows = await supabaseSecretChatRequest('GET', 'secret_chat_access?select=username');
+      if (Array.isArray(rows)) {
+        secretChatAllowedCache = rows.map(r => String(r.username || '').trim().toLowerCase()).filter(Boolean);
+        secretChatAllowedCacheAt = Date.now();
+        return secretChatAllowedCache;
+      }
+    } catch (err) {
+      console.warn('Supabase getSecretChatAllowedUsers error:', err.message);
+    }
   }
   if (config.gasWebAppUrl) {
     const res = await callGasBridge('getSecretChatAccess');
@@ -2652,6 +2701,23 @@ async function saveSecretChatAccessConfig(sessionUser, payload = {}) {
   fb.secretChatAllowedUsers = clean;
   writeFallbackData(fb);
 
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      await supabaseSecretChatRequest('DELETE', 'secret_chat_access?username=neq.__never__');
+      if (clean.length > 0) {
+        await supabaseSecretChatRequest('POST', 'secret_chat_access', clean.map(username => ({ username })), {
+          Prefer: 'return=minimal'
+        });
+      }
+      secretChatAllowedCache = clean;
+      secretChatAllowedCacheAt = Date.now();
+      return { status: 'success', allowedUsers: secretChatAllowedCache };
+    } catch (err) {
+      console.warn('Supabase saveSecretChatAccessConfig error:', err.message);
+      return { status: 'error', message: 'Supabase access save failed: ' + err.message };
+    }
+  }
+
   const res = await callGasBridge('saveSecretChatAccess', { allowedUsers: clean });
   secretChatAllowedCache = (res && res.status === 'success' && Array.isArray(res.allowedUsers)) ? res.allowedUsers : clean;
   secretChatAllowedCacheAt = Date.now();
@@ -2672,15 +2738,29 @@ async function getSecretChatPeers(sessionUser) {
       usersList = bundle.usersList;
     }
   }
-  const fb = readFallbackData();
-  const fbMsgs = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
   const unreadSenders = new Set(secretChatPendingUnread.get(me) || []);
-  fbMsgs.forEach(m => {
-    if (String(m.receiverUsername || '').trim().toLowerCase() === me) {
-      const s = String(m.senderUsername || '').trim().toLowerCase();
-      if (s) unreadSenders.add(s);
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      const rows = await supabaseSecretChatRequest('GET', `secret_chat_messages?receiver_username=ilike.${encodeURIComponent(me)}&select=sender_username`);
+      if (Array.isArray(rows)) {
+        rows.forEach(r => {
+          const s = String(r.sender_username || '').trim().toLowerCase();
+          if (s) unreadSenders.add(s);
+        });
+      }
+    } catch (err) {
+      console.warn('Supabase getSecretChatPeers unread error:', err.message);
     }
-  });
+  } else {
+    const fb = readFallbackData();
+    const fbMsgs = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
+    fbMsgs.forEach(m => {
+      if (String(m.receiverUsername || '').trim().toLowerCase() === me) {
+        const s = String(m.senderUsername || '').trim().toLowerCase();
+        if (s) unreadSenders.add(s);
+      }
+    });
+  }
   const seen = new Set();
   const peers = [];
   usersList.forEach(u => {
@@ -2712,6 +2792,17 @@ async function getSecretChatUnreadStatus(sessionUser) {
   }
   const me = String((sessionUser && sessionUser.username) || '').trim().toLowerCase();
   if (!me) return { status: 'success', unreadCount: 0, senders: [] };
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      const rows = await supabaseSecretChatRequest('GET', `secret_chat_messages?receiver_username=ilike.${encodeURIComponent(me)}&select=sender_username`);
+      if (Array.isArray(rows)) {
+        const senderSet = new Set(rows.map(r => String(r.sender_username || '').trim().toLowerCase()).filter(Boolean));
+        return { status: 'success', unreadCount: rows.length, senders: Array.from(senderSet) };
+      }
+    } catch (err) {
+      console.warn('Supabase getSecretChatUnreadStatus error:', err.message);
+    }
+  }
   const fb = readFallbackData();
   const fbMsgs = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
   let unreadCount = 0;
@@ -2738,6 +2829,40 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
   }
   const roomKey = buildSecretRoomKey(me, peer);
   const meLower = me.toLowerCase();
+
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      const rows = await supabaseSecretChatRequest(
+        'GET',
+        `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&order=created_at.asc&limit=150&select=id,sender_username,sender_name,receiver_username,receiver_name,text,created_at`
+      );
+      const list = Array.isArray(rows) ? rows : [];
+      const idsToDelete = [];
+      const messages = list.map(r => {
+        if (String(r.receiver_username || '').trim().toLowerCase() === meLower && r.id) {
+          idsToDelete.push(r.id);
+        }
+        return {
+          id: r.id,
+          senderUsername: r.sender_username,
+          senderName: r.sender_name,
+          receiverUsername: r.receiver_username,
+          receiverName: r.receiver_name,
+          text: r.text,
+          createdAt: formatSupabaseTimeIst(r.created_at)
+        };
+      });
+      if (idsToDelete.length > 0) {
+        const inList = idsToDelete.map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
+        await supabaseSecretChatRequest('DELETE', `secret_chat_messages?id=in.(${encodeURIComponent(inList)})`);
+      }
+      clearSecretChatUnreadFor(me, peer);
+      return { status: 'success', messages, deletedCount: idsToDelete.length };
+    } catch (err) {
+      console.warn('Supabase getSecretChatMessages error:', err.message);
+      return { status: 'error', message: 'Failed to load messages from Supabase.', messages: [] };
+    }
+  }
 
   if (config.gasWebAppUrl) {
     const res = await callGasBridge('getSecretChatMessages', { me, peer });
@@ -2794,6 +2919,44 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
     return { status: 'error', message: 'Recipient and message text are required.' };
   }
 
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      const roomKey = buildSecretRoomKey(me, peer);
+      const id = `SC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+      const inserted = await supabaseSecretChatRequest(
+        'POST',
+        'secret_chat_messages',
+        {
+          id,
+          room_key: roomKey,
+          sender_username: me,
+          sender_name: myName,
+          receiver_username: peer,
+          receiver_name: peerName,
+          text
+        },
+        { Prefer: 'return=representation' }
+      );
+      const row = Array.isArray(inserted) && inserted[0] ? inserted[0] : null;
+      markSecretChatUnread(me, peer);
+      return {
+        status: 'success',
+        message: {
+          id,
+          senderUsername: me,
+          senderName: myName,
+          receiverUsername: peer,
+          receiverName: peerName,
+          text,
+          createdAt: formatSupabaseTimeIst(row && row.created_at)
+        }
+      };
+    } catch (err) {
+      console.warn('Supabase sendSecretChatMessage error:', err.message);
+      return { status: 'error', message: 'Failed to send message via Supabase.' };
+    }
+  }
+
   if (config.gasWebAppUrl) {
     const res = await callGasBridge('sendSecretChatMessage', {
       senderUsername: me,
@@ -2847,6 +3010,16 @@ async function clearSecretChat(sessionUser, peerUsername) {
   }
   clearSecretChatUnreadFor(me, peer);
   clearSecretChatUnreadFor(peer, me);
+
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      await supabaseSecretChatRequest('DELETE', `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}`);
+      return { status: 'success' };
+    } catch (err) {
+      console.warn('Supabase clearSecretChat error:', err.message);
+      return { status: 'error', message: 'Failed to clear chat in Supabase.' };
+    }
+  }
 
   if (config.gasWebAppUrl) {
     const res = await callGasBridge('clearSecretChat', { me, peer });
