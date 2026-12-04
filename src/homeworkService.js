@@ -2725,21 +2725,81 @@ function encodeSecretChatMediaText(caption, mediaType, mediaPath, fileName) {
 
 function decodeSecretChatTextPayload(rawText) {
   const s = String(rawText || '');
-  if (s.startsWith('{"__scMedia":')) {
+  if (s.startsWith('{"__scMedia":') || s.startsWith('{"__scWrap":')) {
     try {
       const obj = JSON.parse(s);
-      if (obj && obj.__scMedia === 1 && obj.mediaPath) {
+      if (obj && (obj.__scMedia === 1 || obj.__scWrap === 1)) {
+        const hiddenFor = Array.isArray(obj.hiddenFor)
+          ? obj.hiddenFor.map(u => String(u || '').trim().toLowerCase()).filter(Boolean)
+          : [];
         return {
           text: String(obj.text || ''),
-          mediaType: obj.mediaType === 'video' ? 'video' : 'image',
-          mediaPath: String(obj.mediaPath),
-          mediaUrl: `/api/secret-chat/media?path=${encodeURIComponent(obj.mediaPath)}`,
-          fileName: String(obj.fileName || '')
+          mediaType: obj.mediaPath ? (obj.mediaType === 'video' ? 'video' : 'image') : '',
+          mediaPath: String(obj.mediaPath || ''),
+          mediaUrl: obj.mediaPath ? `/api/secret-chat/media?path=${encodeURIComponent(obj.mediaPath)}` : '',
+          fileName: String(obj.fileName || ''),
+          hiddenFor
         };
       }
     } catch (e) {}
   }
-  return { text: s, mediaType: '', mediaPath: '', mediaUrl: '', fileName: '' };
+  return { text: s, mediaType: '', mediaPath: '', mediaUrl: '', fileName: '', hiddenFor: [] };
+}
+
+function encodeSecretChatPayloadWithHidden(decoded, hiddenFor) {
+  if (decoded.mediaPath) {
+    return JSON.stringify({
+      __scMedia: 1,
+      text: decoded.text || '',
+      mediaType: decoded.mediaType || 'image',
+      mediaPath: decoded.mediaPath,
+      fileName: decoded.fileName || '',
+      hiddenFor
+    });
+  }
+  return JSON.stringify({
+    __scWrap: 1,
+    text: decoded.text || '',
+    hiddenFor
+  });
+}
+
+async function hidePriorIncomingMessagesForUser(roomKey, meLower) {
+  if (!isSupabaseSecretChatConfigured()) return;
+  const rows = await supabaseSecretChatRequest(
+    'GET',
+    `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&receiver_username=ilike.${encodeURIComponent(meLower)}&select=id,sender_username,receiver_username,text`
+  ).catch(() => []);
+  if (!Array.isArray(rows) || rows.length === 0) return;
+
+  const idsToDelete = [];
+  const mediaPathsToDelete = [];
+  for (const r of rows) {
+    const decoded = decodeSecretChatTextPayload(r.text);
+    const hiddenSet = new Set(decoded.hiddenFor || []);
+    hiddenSet.add(meLower);
+    const senderLow = String(r.sender_username || '').trim().toLowerCase();
+    const receiverLow = String(r.receiver_username || '').trim().toLowerCase();
+    if (senderLow && receiverLow && hiddenSet.has(senderLow) && hiddenSet.has(receiverLow)) {
+      idsToDelete.push(r.id);
+      if (decoded.mediaPath) mediaPathsToDelete.push(decoded.mediaPath);
+    } else {
+      const nextText = encodeSecretChatPayloadWithHidden(decoded, Array.from(hiddenSet));
+      await supabaseSecretChatRequest(
+        'PATCH',
+        `secret_chat_messages?id=eq.${encodeURIComponent(r.id)}`,
+        { text: nextText },
+        { Prefer: 'return=minimal' }
+      ).catch(() => {});
+    }
+  }
+  if (mediaPathsToDelete.length > 0) {
+    await deleteSecretChatMediaPaths(mediaPathsToDelete);
+  }
+  if (idsToDelete.length > 0) {
+    const inList = idsToDelete.map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
+    await supabaseSecretChatRequest('DELETE', `secret_chat_messages?id=in.(${encodeURIComponent(inList)})`).catch(() => {});
+  }
 }
 
 async function getSecretChatMediaSignedUrl(sessionUser, objectPath) {
@@ -2997,12 +3057,14 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
       );
       const list = Array.isArray(rows) ? rows : [];
       const seenIds = [];
-      const messages = list.map(r => {
+      const messages = [];
+      for (const r of list) {
+        const decoded = decodeSecretChatTextPayload(r.text);
+        if (decoded.hiddenFor && decoded.hiddenFor.includes(meLower)) continue;
         if (String(r.receiver_username || '').trim().toLowerCase() === meLower && r.id) {
           seenIds.push(r.id);
         }
-        const decoded = decodeSecretChatTextPayload(r.text);
-        return {
+        messages.push({
           id: r.id,
           senderUsername: r.sender_username,
           senderName: r.sender_name,
@@ -3013,8 +3075,8 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
           mediaUrl: decoded.mediaUrl,
           fileName: decoded.fileName,
           createdAt: formatSupabaseTimeIst(r.created_at)
-        };
-      });
+        });
+      }
       markSecretChatIdsSeen(me, seenIds);
       clearSecretChatUnreadFor(me, peer);
       return { status: 'success', messages, deletedCount: 0 };
@@ -3041,6 +3103,7 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
   const seenIds = [];
   for (const m of all) {
     if (String(m.roomKey || '').toLowerCase() !== roomKey) continue;
+    if (Array.isArray(m.hiddenFor) && m.hiddenFor.includes(meLower)) continue;
     messages.push({
       id: m.id,
       senderUsername: m.senderUsername,
@@ -3074,22 +3137,14 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
   const roomKey = buildSecretRoomKey(me, peer);
   const meLower = me.toLowerCase();
 
+  const autoDeleteAfterReply = payload.autoDeleteAfterReply === true || payload.autoDeleteAfterReply === 'true';
+
   if (isSupabaseSecretChatConfigured()) {
     try {
-      // Collect any media paths in messages I am replying to so they are also deleted from Supabase Storage
-      const toDelete = await supabaseSecretChatRequest(
-        'GET',
-        `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&receiver_username=ilike.${encodeURIComponent(meLower)}&select=text`
-      ).catch(() => []);
-      if (Array.isArray(toDelete) && toDelete.length > 0) {
-        const mediaPaths = toDelete.map(r => decodeSecretChatTextPayload(r.text).mediaPath).filter(Boolean);
-        if (mediaPaths.length > 0) await deleteSecretChatMediaPaths(mediaPaths);
+      // One-sided auto-delete: hide previous incoming messages ONLY for me if I enabled auto-delete
+      if (autoDeleteAfterReply) {
+        await hidePriorIncomingMessagesForUser(roomKey, meLower);
       }
-      // Auto-delete previous messages sent to me (the messages I am replying to)
-      await supabaseSecretChatRequest(
-        'DELETE',
-        `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&receiver_username=ilike.${encodeURIComponent(meLower)}`
-      );
       const id = `SC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
       const inserted = await supabaseSecretChatRequest(
         'POST',
@@ -3156,7 +3211,16 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
   };
   const fb = readFallbackData();
   const all = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
-  const filtered = all.filter(m => !(String(m.roomKey || '').toLowerCase() === roomKey && String(m.receiverUsername || '').trim().toLowerCase() === meLower));
+  const filtered = autoDeleteAfterReply
+    ? all.map(m => {
+        if (String(m.roomKey || '').toLowerCase() === roomKey && String(m.receiverUsername || '').trim().toLowerCase() === meLower) {
+          const hs = new Set(Array.isArray(m.hiddenFor) ? m.hiddenFor : []);
+          hs.add(meLower);
+          return { ...m, hiddenFor: Array.from(hs) };
+        }
+        return m;
+      })
+    : all;
   filtered.push(msgObj);
   fb.secretChatMessages = filtered.slice(-500);
   writeFallbackData(fb);
@@ -3192,20 +3256,13 @@ async function sendSecretChatMedia(sessionUser, payload = {}, file = null) {
   const id = `SC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   const objectPath = `${roomKey}/${id}.${ext}`;
 
+  const autoDeleteAfterReply = payload.autoDeleteAfterReply === true || payload.autoDeleteAfterReply === 'true';
+
   try {
     await uploadSecretChatMediaToSupabase(objectPath, file.buffer, mime);
-    const toDelete = await supabaseSecretChatRequest(
-      'GET',
-      `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&receiver_username=ilike.${encodeURIComponent(meLower)}&select=text`
-    ).catch(() => []);
-    if (Array.isArray(toDelete) && toDelete.length > 0) {
-      const mediaPaths = toDelete.map(r => decodeSecretChatTextPayload(r.text).mediaPath).filter(Boolean);
-      if (mediaPaths.length > 0) await deleteSecretChatMediaPaths(mediaPaths);
+    if (autoDeleteAfterReply) {
+      await hidePriorIncomingMessagesForUser(roomKey, meLower);
     }
-    await supabaseSecretChatRequest(
-      'DELETE',
-      `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&receiver_username=ilike.${encodeURIComponent(meLower)}`
-    );
     const encodedText = encodeSecretChatMediaText(caption, mediaType, objectPath, file.originalname || `${mediaType}.${ext}`);
     const inserted = await supabaseSecretChatRequest(
       'POST',
