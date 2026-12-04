@@ -172,6 +172,13 @@ app.use('/api', (req, res, next) => {
   next();
 });
 
+const secretChatLastSeenMap = new Map();
+
+function touchSecretChatLastSeen(username) {
+  const low = String(username || '').trim().toLowerCase();
+  if (low) secretChatLastSeenMap.set(low, Date.now());
+}
+
 function isSecretChatUserOnline(username) {
   const low = String(username || '').trim().toLowerCase();
   if (!low) return false;
@@ -208,7 +215,8 @@ app.get('/api/live-sync', (req, res) => {
   res.write(': connected\n\n');
   liveSyncClients.add(res);
   if (scUser) {
-    broadcastSecretChatPayload({ domain: 'secretChatPresence', user: scUser, online: true, ts: Date.now() });
+    touchSecretChatLastSeen(scUser);
+    broadcastSecretChatPayload({ domain: 'secretChatPresence', user: scUser, online: true, lastSeen: Date.now(), ts: Date.now() });
   }
 
   const heartbeat = setInterval(() => {
@@ -223,8 +231,11 @@ app.get('/api/live-sync', (req, res) => {
   req.on('close', () => {
     clearInterval(heartbeat);
     liveSyncClients.delete(res);
-    if (scUser && !isSecretChatUserOnline(scUser)) {
-      broadcastSecretChatPayload({ domain: 'secretChatPresence', user: scUser, online: false, ts: Date.now() });
+    if (scUser) {
+      touchSecretChatLastSeen(scUser);
+      if (!isSecretChatUserOnline(scUser)) {
+        broadcastSecretChatPayload({ domain: 'secretChatPresence', user: scUser, online: false, lastSeen: secretChatLastSeenMap.get(scUser) || Date.now(), ts: Date.now() });
+      }
     }
   });
 });
@@ -1389,6 +1400,9 @@ app.post('/api/secret-chat/access', auth.requireSuperAdmin, async (req, res) => 
 
 app.get('/api/secret-chat/users', auth.requireAuth, async (req, res) => {
   try {
+    if (req.session && req.session.user && req.session.user.username) {
+      touchSecretChatLastSeen(req.session.user.username);
+    }
     const result = await homeworkService.getSecretChatPeers(req.session.user);
     if (result.status === 'error') return res.status(403).json(result);
     if (Array.isArray(result.peers) && result.peers.length > 0) {
@@ -1404,6 +1418,7 @@ app.get('/api/secret-chat/users', auth.requireAuth, async (req, res) => {
         const low = String(p.username || '').trim().toLowerCase();
         p.photoUrl = photoMap[low] || '';
         p.online = isSecretChatUserOnline(low);
+        p.lastSeen = p.online ? Date.now() : (secretChatLastSeenMap.get(low) || null);
       });
     }
     res.json(result);
@@ -1461,6 +1476,7 @@ app.post('/api/secret-chat/send', auth.requireAuth, async (req, res) => {
 app.post('/api/secret-chat/activity', auth.requireAuth, (req, res) => {
   try {
     const sender = String((req.session.user && req.session.user.username) || '').trim();
+    if (sender) touchSecretChatLastSeen(sender);
     const target = String((req.body && req.body.peer) || '').trim();
     const state = String((req.body && req.body.state) || 'idle').trim().toLowerCase();
     if (sender && target) {
