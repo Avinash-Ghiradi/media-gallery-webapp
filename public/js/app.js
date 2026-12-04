@@ -4543,15 +4543,7 @@ async function loadSecretChatMessages() {
     const me = String(window._currentUsername || '').trim().toLowerCase();
     box.innerHTML = noticeHtml + msgs.map(m => {
       const isMe = String(m.senderUsername || '').trim().toLowerCase() === me;
-      return `
-        <div class="${isMe ? 'sc-bubble-me' : 'sc-bubble-peer'}">
-          <div>${escapeAlbumHtml(m.text)}</div>
-          <div class="sc-bubble-time">
-            <span>${escapeAlbumHtml(formatSecretChatTime(m.createdAt))}</span>
-            ${isMe ? '<span style="color:#60a5fa;font-size:0.72rem;" title="Sent"><i class="fas fa-check-double"></i></span>' : ''}
-          </div>
-        </div>
-      `;
+      return buildSecretChatBubbleHtml(m, isMe, false);
     }).join('');
     box.scrollTop = box.scrollHeight;
   } catch (err) {
@@ -4582,15 +4574,105 @@ function buildSecretChatBubbleHtml(m, isMe, isPending = false, domId = '') {
   const tickIcon = isPending ? 'fa-check' : 'fa-check-double';
   const tickColor = isPending ? '#93adc6' : '#60a5fa';
   const idAttr = domId ? ` id="${escapeAlbumHtml(domId)}"` : '';
+  let mediaHtml = '';
+  if (m && m.mediaUrl) {
+    if (m.mediaType === 'video') {
+      mediaHtml = `<video class="sc-media-video" src="${escapeAlbumHtml(m.mediaUrl)}" controls playsinline preload="metadata"></video>`;
+    } else {
+      mediaHtml = `<img class="sc-media-img" src="${escapeAlbumHtml(m.mediaUrl)}" alt="Photo" onclick="window.open('${escapeAlbumHtml(m.mediaUrl)}', '_blank')">`;
+    }
+  }
+  const textHtml = (m && m.text) ? `<div>${escapeAlbumHtml(m.text)}</div>` : '';
   return `
     <div${idAttr} class="${isMe ? 'sc-bubble-me' : 'sc-bubble-peer'}">
-      <div>${escapeAlbumHtml(m.text)}</div>
+      ${mediaHtml}
+      ${textHtml}
       <div class="sc-bubble-time">
-        <span>${escapeAlbumHtml(formatSecretChatTime(m.createdAt))}</span>
+        <span>${escapeAlbumHtml(formatSecretChatTime((m && m.createdAt) || ''))}</span>
         ${isMe ? `<span class="sc-tick-icon" style="color:${tickColor};font-size:0.72rem;" title="${isPending ? 'Sending...' : 'Sent'}"><i class="fas ${tickIcon}"></i></span>` : ''}
       </div>
     </div>
   `;
+}
+
+function triggerSecretChatMediaPick() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  if (!sel || !sel.value) {
+    showStatus('Please select a person to chat with first.', 'warning');
+    return;
+  }
+  const fileInp = document.getElementById('secretChatFileInput');
+  if (fileInp) {
+    fileInp.value = '';
+    fileInp.click();
+  }
+}
+
+async function handleSecretChatFileSelected(fileInp) {
+  const file = fileInp && fileInp.files && fileInp.files[0];
+  if (!file) return;
+  const sel = document.getElementById('secretChatPeerSelect');
+  const inp = document.getElementById('secretChatInput');
+  const box = document.getElementById('secretChatMessages');
+  const peer = sel ? sel.value : '';
+  if (!peer) return;
+
+  const isVideo = String(file.type || '').toLowerCase().startsWith('video/');
+  const mediaType = isVideo ? 'video' : 'image';
+  const caption = inp ? inp.value.trim() : '';
+  if (inp) inp.value = '';
+
+  const emojiBox = document.getElementById('secretChatEmojiBox');
+  if (emojiBox) emojiBox.style.display = 'none';
+
+  const peerObj = secretChatPeersList.find(p => p.username === peer);
+  const peerName = peerObj ? peerObj.fullName : peer;
+  const nowStr = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
+  const tempId = 'sc-media-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+  const localUrl = URL.createObjectURL(file);
+
+  if (box) {
+    box.querySelectorAll('.sc-bubble-peer').forEach(el => el.remove());
+    const emptyEl = box.querySelector('[data-sc-empty="1"]');
+    if (emptyEl) emptyEl.remove();
+    if (!box.querySelector('.sc-tg-notice')) {
+      box.innerHTML = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div>';
+    }
+    box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text: caption, mediaType, mediaUrl: localUrl, createdAt: nowStr }, true, true, tempId));
+    box.scrollTop = box.scrollHeight;
+  }
+
+  try {
+    const fd = new FormData();
+    fd.append('peer', peer);
+    fd.append('peerName', peerName);
+    fd.append('caption', caption);
+    fd.append('file', file);
+    const resp = await fetch('/api/secret-chat/send-media', { method: 'POST', body: fd });
+    const res = await resp.json().catch(() => ({ status: 'error', message: 'Upload failed' }));
+    const tempEl = document.getElementById(tempId);
+    if (res && res.status === 'success') {
+      if (tempEl) {
+        const tick = tempEl.querySelector('.sc-tick-icon');
+        if (tick) {
+          tick.style.color = '#60a5fa';
+          tick.title = 'Sent';
+          tick.innerHTML = '<i class="fas fa-check-double"></i>';
+        }
+      }
+    } else {
+      if (tempEl) tempEl.style.opacity = '0.5';
+      if (box) {
+        box.insertAdjacentHTML('beforeend', `<div style="text-align:center;color:#f87171;font-size:0.78rem;padding:4px;">${escapeAlbumHtml((res && res.message) || 'Failed to send media.')}</div>`);
+        box.scrollTop = box.scrollHeight;
+      }
+    }
+  } catch (err) {
+    const tempEl = document.getElementById(tempId);
+    if (tempEl) tempEl.style.opacity = '0.5';
+  } finally {
+    fileInp.value = '';
+  }
 }
 
 async function sendSecretChatMessage() {
