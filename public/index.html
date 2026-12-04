@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=172">
+  <link rel="stylesheet" href="/css/styles.css?v=173">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2141,13 +2141,36 @@
         <select id="secretChatPeerSelect" class="sc-tg-select" onchange="loadSecretChatMessages()">
           <option value="">Select person to chat...</option>
         </select>
+        <button type="button" id="secretChatSelectToggleBtn" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatSelectMode()" title="Select messages" style="padding:8px 10px;color:#cbd5e1;border-color:#2b3b4e;background:#242f3d;font-size:0.78rem;border-radius:10px;">
+          <i class="far fa-check-square"></i>
+        </button>
         <button type="button" class="btn-secondary lc-inline-btn" onclick="clearSecretChatConversation()" title="Clear chat" style="padding:8px 10px;color:#fca5a5;border-color:#3f1d24;background:#2a171c;font-size:0.78rem;border-radius:10px;">
           <i class="fas fa-trash"></i>
         </button>
       </div>
 
+      <div id="secretChatSelectBar" style="display:none;padding:7px 12px;background:#1b2836;border-bottom:1px solid #0b1118;align-items:center;justify-content:space-between;gap:8px;">
+        <span id="secretChatSelectCount" style="font-size:0.78rem;font-weight:700;color:#e2e8f0;">0 selected</span>
+        <div style="display:flex;gap:6px;">
+          <button type="button" onclick="deleteSelectedSecretChatMessages()" style="padding:5px 10px;border-radius:8px;border:1px solid #7f1d1d;background:#991b1b;color:#fff;font-size:0.74rem;font-weight:600;cursor:pointer;width:auto!important;">
+            <i class="fas fa-trash-alt"></i> Delete Selected
+          </button>
+          <button type="button" onclick="toggleSecretChatSelectMode(false)" style="padding:5px 10px;border-radius:8px;border:1px solid #334155;background:#242f3d;color:#cbd5e1;font-size:0.74rem;cursor:pointer;width:auto!important;">
+            Cancel
+          </button>
+        </div>
+      </div>
+
       <div id="secretChatMessages" class="sc-msg-list">
         <div data-sc-empty="1" style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start chatting.</div>
+      </div>
+
+      <div id="secretChatReplyBar" style="display:none;padding:7px 12px;background:#131c26;border-top:1px solid #242f3d;align-items:center;justify-content:space-between;gap:8px;">
+        <div style="min-width:0;border-left:3px solid #3b82f6;padding-left:8px;">
+          <div id="secretChatReplySender" style="font-size:0.72rem;font-weight:700;color:#60a5fa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+          <div id="secretChatReplyText" style="font-size:0.74rem;color:#cbd5e1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;"></div>
+        </div>
+        <button type="button" onclick="clearSecretChatReply()" style="background:none;border:none;color:#94a3b8;font-size:17px;cursor:pointer;padding:0 4px;width:auto!important;">&times;</button>
       </div>
 
       <div id="secretChatEmojiBox" class="sc-tg-emoji-box" style="display:none;">
