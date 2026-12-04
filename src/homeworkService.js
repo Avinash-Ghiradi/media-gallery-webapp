@@ -2558,8 +2558,10 @@ async function getGeneratedQuestionPaper(sessionUser, query = {}) {
 
 let secretChatAllowedCache = null;
 let secretChatAllowedCacheAt = 0;
-// In-memory unread tracker: receiverLower -> Set<senderLower>
+// In-memory unread & seen trackers
 const secretChatPendingUnread = new Map();
+// receiverLower -> Set<messageId> already viewed in UI (stays in DB until receiver replies)
+const secretChatSeenIds = new Map();
 
 function markSecretChatUnread(senderUsername, receiverUsername) {
   const s = String(senderUsername || '').trim().toLowerCase();
@@ -2579,6 +2581,26 @@ function clearSecretChatUnreadFor(receiverUsername, senderUsername) {
     secretChatPendingUnread.get(r).delete(s);
     if (secretChatPendingUnread.get(r).size === 0) secretChatPendingUnread.delete(r);
   }
+}
+
+function markSecretChatIdsSeen(receiverUsername, ids = []) {
+  const r = String(receiverUsername || '').trim().toLowerCase();
+  if (!r || !Array.isArray(ids) || ids.length === 0) return;
+  if (!secretChatSeenIds.has(r)) secretChatSeenIds.set(r, new Set());
+  const set = secretChatSeenIds.get(r);
+  ids.forEach(id => {
+    if (id) set.add(String(id));
+  });
+  if (set.size > 1000) {
+    const arr = Array.from(set).slice(-500);
+    secretChatSeenIds.set(r, new Set(arr));
+  }
+}
+
+function isSecretChatMsgSeen(receiverUsername, msgId) {
+  const r = String(receiverUsername || '').trim().toLowerCase();
+  const set = secretChatSeenIds.get(r);
+  return !!(set && msgId && set.has(String(msgId)));
 }
 
 function isSuperAdminSessionUser(sessionUser) {
@@ -2743,9 +2765,10 @@ async function getSecretChatPeers(sessionUser) {
   const unreadSenders = new Set(secretChatPendingUnread.get(me) || []);
   if (isSupabaseSecretChatConfigured()) {
     try {
-      const rows = await supabaseSecretChatRequest('GET', `secret_chat_messages?receiver_username=ilike.${encodeURIComponent(me)}&select=sender_username`);
+      const rows = await supabaseSecretChatRequest('GET', `secret_chat_messages?receiver_username=ilike.${encodeURIComponent(me)}&select=id,sender_username`);
       if (Array.isArray(rows)) {
         rows.forEach(r => {
+          if (isSecretChatMsgSeen(me, r.id)) return;
           const s = String(r.sender_username || '').trim().toLowerCase();
           if (s) unreadSenders.add(s);
         });
@@ -2757,7 +2780,7 @@ async function getSecretChatPeers(sessionUser) {
     const fb = readFallbackData();
     const fbMsgs = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
     fbMsgs.forEach(m => {
-      if (String(m.receiverUsername || '').trim().toLowerCase() === me) {
+      if (String(m.receiverUsername || '').trim().toLowerCase() === me && !isSecretChatMsgSeen(me, m.id)) {
         const s = String(m.senderUsername || '').trim().toLowerCase();
         if (s) unreadSenders.add(s);
       }
@@ -2796,10 +2819,11 @@ async function getSecretChatUnreadStatus(sessionUser) {
   if (!me) return { status: 'success', unreadCount: 0, senders: [] };
   if (isSupabaseSecretChatConfigured()) {
     try {
-      const rows = await supabaseSecretChatRequest('GET', `secret_chat_messages?receiver_username=ilike.${encodeURIComponent(me)}&select=sender_username`);
+      const rows = await supabaseSecretChatRequest('GET', `secret_chat_messages?receiver_username=ilike.${encodeURIComponent(me)}&select=id,sender_username`);
       if (Array.isArray(rows)) {
-        const senderSet = new Set(rows.map(r => String(r.sender_username || '').trim().toLowerCase()).filter(Boolean));
-        return { status: 'success', unreadCount: rows.length, senders: Array.from(senderSet) };
+        const unseen = rows.filter(r => !isSecretChatMsgSeen(me, r.id));
+        const senderSet = new Set(unseen.map(r => String(r.sender_username || '').trim().toLowerCase()).filter(Boolean));
+        return { status: 'success', unreadCount: unseen.length, senders: Array.from(senderSet) };
       }
     } catch (err) {
       console.warn('Supabase getSecretChatUnreadStatus error:', err.message);
@@ -2810,7 +2834,7 @@ async function getSecretChatUnreadStatus(sessionUser) {
   let unreadCount = 0;
   const senderSet = new Set(secretChatPendingUnread.get(me) || []);
   fbMsgs.forEach(m => {
-    if (String(m.receiverUsername || '').trim().toLowerCase() === me) {
+    if (String(m.receiverUsername || '').trim().toLowerCase() === me && !isSecretChatMsgSeen(me, m.id)) {
       unreadCount++;
       const s = String(m.senderUsername || '').trim().toLowerCase();
       if (s) senderSet.add(s);
@@ -2839,10 +2863,10 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
         `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&order=created_at.asc&limit=150&select=id,sender_username,sender_name,receiver_username,receiver_name,text,created_at`
       );
       const list = Array.isArray(rows) ? rows : [];
-      const idsToDelete = [];
+      const seenIds = [];
       const messages = list.map(r => {
         if (String(r.receiver_username || '').trim().toLowerCase() === meLower && r.id) {
-          idsToDelete.push(r.id);
+          seenIds.push(r.id);
         }
         return {
           id: r.id,
@@ -2854,12 +2878,9 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
           createdAt: formatSupabaseTimeIst(r.created_at)
         };
       });
-      if (idsToDelete.length > 0) {
-        const inList = idsToDelete.map(id => `"${String(id).replace(/"/g, '')}"`).join(',');
-        await supabaseSecretChatRequest('DELETE', `secret_chat_messages?id=in.(${encodeURIComponent(inList)})`);
-      }
+      markSecretChatIdsSeen(me, seenIds);
       clearSecretChatUnreadFor(me, peer);
-      return { status: 'success', messages, deletedCount: idsToDelete.length };
+      return { status: 'success', messages, deletedCount: 0 };
     } catch (err) {
       console.warn('Supabase getSecretChatMessages error:', err.message);
       return { status: 'error', message: 'Failed to load messages from Supabase.', messages: [] };
@@ -2869,22 +2890,20 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
   if (config.gasWebAppUrl) {
     const res = await callGasBridge('getSecretChatMessages', { me, peer });
     if (res && res.status === 'success') {
+      const seenIds = (res.messages || []).filter(m => String(m.receiverUsername || '').trim().toLowerCase() === meLower).map(m => m.id);
+      markSecretChatIdsSeen(me, seenIds);
       clearSecretChatUnreadFor(me, peer);
       return res;
     }
   }
 
-  // Fallback local storage (auto-delete once seen by recipient)
+  // Fallback local storage (stays visible until receiver replies)
   const fb = readFallbackData();
   const all = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
   const messages = [];
-  const remaining = [];
-  let deletedCount = 0;
+  const seenIds = [];
   for (const m of all) {
-    if (String(m.roomKey || '').toLowerCase() !== roomKey) {
-      remaining.push(m);
-      continue;
-    }
+    if (String(m.roomKey || '').toLowerCase() !== roomKey) continue;
     messages.push({
       id: m.id,
       senderUsername: m.senderUsername,
@@ -2895,17 +2914,12 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
       createdAt: m.createdAt
     });
     if (String(m.receiverUsername || '').trim().toLowerCase() === meLower) {
-      deletedCount++;
-    } else {
-      remaining.push(m);
+      seenIds.push(m.id);
     }
   }
-  if (deletedCount > 0) {
-    fb.secretChatMessages = remaining;
-    writeFallbackData(fb);
-  }
+  markSecretChatIdsSeen(me, seenIds);
   clearSecretChatUnreadFor(me, peer);
-  return { status: 'success', messages: messages.slice(-150), deletedCount };
+  return { status: 'success', messages: messages.slice(-150), deletedCount: 0 };
 }
 
 async function sendSecretChatMessage(sessionUser, payload = {}) {
@@ -2920,10 +2934,16 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
   if (!me || !peer || me.toLowerCase() === peer.toLowerCase() || !text) {
     return { status: 'error', message: 'Recipient and message text are required.' };
   }
+  const roomKey = buildSecretRoomKey(me, peer);
+  const meLower = me.toLowerCase();
 
   if (isSupabaseSecretChatConfigured()) {
     try {
-      const roomKey = buildSecretRoomKey(me, peer);
+      // Auto-delete previous messages sent to me (the messages I am replying to)
+      await supabaseSecretChatRequest(
+        'DELETE',
+        `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&receiver_username=ilike.${encodeURIComponent(meLower)}`
+      );
       const id = `SC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
       const inserted = await supabaseSecretChatRequest(
         'POST',
@@ -2940,6 +2960,7 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
         { Prefer: 'return=representation' }
       );
       const row = Array.isArray(inserted) && inserted[0] ? inserted[0] : null;
+      clearSecretChatUnreadFor(me, peer);
       markSecretChatUnread(me, peer);
       return {
         status: 'success',
@@ -2968,15 +2989,15 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
       text
     });
     if (res && res.status === 'success') {
+      clearSecretChatUnreadFor(me, peer);
       markSecretChatUnread(me, peer);
       return res;
     }
   }
 
-  // Fallback local storage
-  const roomKey = buildSecretRoomKey(me, peer);
+  // Fallback local storage: delete messages sent to me before saving reply
   const now = new Date();
-  const createdAt = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
+  const createdAt = now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
   const msgObj = {
     id: `SC-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     roomKey,
@@ -2989,9 +3010,11 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
   };
   const fb = readFallbackData();
   const all = Array.isArray(fb.secretChatMessages) ? fb.secretChatMessages : [];
-  all.push(msgObj);
-  fb.secretChatMessages = all.slice(-500);
+  const filtered = all.filter(m => !(String(m.roomKey || '').toLowerCase() === roomKey && String(m.receiverUsername || '').trim().toLowerCase() === meLower));
+  filtered.push(msgObj);
+  fb.secretChatMessages = filtered.slice(-500);
   writeFallbackData(fb);
+  clearSecretChatUnreadFor(me, peer);
   markSecretChatUnread(me, peer);
   return { status: 'success', message: msgObj };
 }
