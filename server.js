@@ -1357,6 +1357,15 @@ app.get('/api/secret-chat/users', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/secret-chat/unread', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.getSecretChatUnreadStatus(req.session.user);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.get('/api/secret-chat/messages', auth.requireAuth, async (req, res) => {
   try {
     const peer = String(req.query.peer || '').trim();
