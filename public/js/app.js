@@ -4790,13 +4790,15 @@ function stopSecretChatWatchdog() {
 }
 
 function startSecretChatWatchdog() {
+  if (typeof cancelSecretChatVoiceRecording === 'function') cancelSecretChatVoiceRecording();
   stopSecretChatWatchdog();
   _scLastActivityAt = Date.now();
   _scLastHeartbeatAt = Date.now();
   _scWatchdogTimer = setInterval(() => {
     const modal = document.getElementById('secretChatModal');
     if (!modal || modal.hidden || modal.style.display === 'none') {
-      stopSecretChatWatchdog();
+      if (typeof cancelSecretChatVoiceRecording === 'function') cancelSecretChatVoiceRecording();
+  stopSecretChatWatchdog();
       return;
     }
     const now = Date.now();
@@ -4817,6 +4819,7 @@ function lockAndHideSecretChat() {
   if (window._secretChatPickingFileUntil && Date.now() < window._secretChatPickingFileUntil) {
     return;
   }
+  if (typeof cancelSecretChatVoiceRecording === 'function') cancelSecretChatVoiceRecording();
   stopSecretChatWatchdog();
   const modal = document.getElementById('secretChatModal');
   if (modal) {
@@ -4920,6 +4923,9 @@ function updateSecretChatHeaderForPeer(peerUsername) {
       subEl.style.display = 'block';
     } else if (act === 'video') {
       subEl.innerHTML = '<span style="color:#60a5fa;font-weight:600;">sending video...</span>';
+      subEl.style.display = 'block';
+    } else if (act === 'audio') {
+      subEl.innerHTML = '<span style="color:#fca5a5;font-weight:600;">recording voice...</span>';
       subEl.style.display = 'block';
     } else if (peerObj.online) {
       subEl.innerHTML = '<span style="color:#4ade80;font-weight:600;">● online</span>' + (peerObj.designation ? ` <span style="color:#94a3b8;">• ${escapeAlbumHtml(peerObj.designation)}</span>` : '');
@@ -5056,7 +5062,7 @@ function setSecretChatReply(msgId) {
   const m = _scMessagesById[msgId];
   if (!m) return;
   const senderName = m.senderName || m.senderUsername || 'User';
-  const snippet = m.text || (m.mediaType === 'video' ? '🎥 Video' : (m.mediaType === 'image' ? '📷 Photo' : ''));
+  const snippet = m.text || (m.mediaType === 'video' ? '🎥 Video' : (m.mediaType === 'audio' ? '🎤 Voice note' : (m.mediaType === 'image' ? '📷 Photo' : '')));
   _scReplyTo = {
     id: m.id || '',
     senderName,
@@ -5139,7 +5145,7 @@ function buildSecretChatBubbleHtml(m, isMe, isPending = false, domId = '') {
   const dataIdAttr = msgId ? ` data-msg-id="${escapeAlbumHtml(msgId)}"` : '';
   let quoteHtml = '';
   if (m && m.replyTo && (m.replyTo.senderName || m.replyTo.text || m.replyTo.mediaType)) {
-    const qText = m.replyTo.text || (m.replyTo.mediaType === 'video' ? '🎥 Video' : '📷 Photo');
+    const qText = m.replyTo.text || (m.replyTo.mediaType === 'video' ? '🎥 Video' : (m.replyTo.mediaType === 'audio' ? '🎤 Voice note' : '📷 Photo'));
     quoteHtml = `
       <div class="sc-reply-quote">
         <div class="sc-reply-quote-sender">${escapeAlbumHtml(m.replyTo.senderName || '')}</div>
@@ -5151,6 +5157,8 @@ function buildSecretChatBubbleHtml(m, isMe, isPending = false, domId = '') {
   if (m && m.mediaUrl) {
     if (m.mediaType === 'video') {
       mediaHtml = `<video class="sc-media-video" src="${escapeAlbumHtml(m.mediaUrl)}" controls playsinline preload="metadata"></video>`;
+    } else if (m.mediaType === 'audio') {
+      mediaHtml = `<audio class="sc-media-audio" src="${escapeAlbumHtml(m.mediaUrl)}" controls preload="metadata"></audio>`;
     } else {
       mediaHtml = `<img class="sc-media-img" src="${escapeAlbumHtml(m.mediaUrl)}" alt="Photo" onclick="if(!_scSelectMode) window.open('${escapeAlbumHtml(m.mediaUrl)}', '_blank')">`;
     }
@@ -5176,6 +5184,158 @@ function buildSecretChatBubbleHtml(m, isMe, isPending = false, domId = '') {
       ${!isMe ? replyBtnHtml : ''}
     </div>
   `;
+}
+
+let _scMediaRecorder = null;
+let _scVoiceChunks = [];
+let _scVoiceStream = null;
+let _scVoiceTimer = null;
+let _scVoiceSeconds = 0;
+let _scVoiceSendOnStop = false;
+
+function updateSecretChatRecTimeUi() {
+  const el = document.getElementById('secretChatRecTime');
+  if (!el) return;
+  const mins = Math.floor(_scVoiceSeconds / 60);
+  const secs = String(_scVoiceSeconds % 60).padStart(2, '0');
+  el.textContent = `${mins}:${secs}`;
+}
+
+function cleanupSecretChatVoiceRecorder() {
+  if (_scVoiceTimer) { clearInterval(_scVoiceTimer); _scVoiceTimer = null; }
+  if (_scVoiceStream) {
+    try { _scVoiceStream.getTracks().forEach(t => t.stop()); } catch (e) {}
+    _scVoiceStream = null;
+  }
+  _scMediaRecorder = null;
+  const bar = document.getElementById('secretChatRecBar');
+  if (bar) bar.style.display = 'none';
+  const micBtn = document.getElementById('secretChatMicBtn');
+  if (micBtn) micBtn.style.background = '#242f3d';
+}
+
+function cancelSecretChatVoiceRecording() {
+  _scVoiceSendOnStop = false;
+  if (_scMediaRecorder && _scMediaRecorder.state !== 'inactive') {
+    try { _scMediaRecorder.stop(); } catch (e) {}
+  }
+  const sel = document.getElementById('secretChatPeerSelect');
+  if (sel && sel.value) sendSecretChatActivity(sel.value, 'idle');
+  cleanupSecretChatVoiceRecorder();
+}
+
+function stopAndSendSecretChatVoice() {
+  if (!_scMediaRecorder || _scMediaRecorder.state === 'inactive') return;
+  _scVoiceSendOnStop = true;
+  try { _scMediaRecorder.stop(); } catch (e) { cleanupSecretChatVoiceRecorder(); }
+}
+
+async function toggleSecretChatVoiceRecording() {
+  if (_scMediaRecorder && _scMediaRecorder.state !== 'inactive') {
+    stopAndSendSecretChatVoice();
+    return;
+  }
+  const sel = document.getElementById('secretChatPeerSelect');
+  const peer = sel ? sel.value : '';
+  if (!peer) {
+    showStatus('Please select a person to chat with first.', 'warning');
+    return;
+  }
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof MediaRecorder === 'undefined') {
+    showStatus('Voice recording is not supported in this browser.', 'error');
+    return;
+  }
+  try {
+    _scVoiceStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+      ? 'audio/webm;codecs=opus'
+      : (MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm' : '');
+    _scVoiceChunks = [];
+    _scVoiceSendOnStop = false;
+    _scMediaRecorder = mimeType ? new MediaRecorder(_scVoiceStream, { mimeType }) : new MediaRecorder(_scVoiceStream);
+    _scMediaRecorder.ondataavailable = (e) => {
+      if (e.data && e.data.size > 0) _scVoiceChunks.push(e.data);
+    };
+    _scMediaRecorder.onstop = async () => {
+      const shouldSend = _scVoiceSendOnStop;
+      const chunks = _scVoiceChunks.slice();
+      const recMime = (_scMediaRecorder && _scMediaRecorder.mimeType) || 'audio/webm';
+      cleanupSecretChatVoiceRecorder();
+      if (shouldSend && chunks.length > 0) {
+        const blob = new Blob(chunks, { type: recMime });
+        await sendSecretChatAudioBlob(blob, recMime);
+      } else {
+        sendSecretChatActivity(peer, 'idle');
+      }
+    };
+    _scMediaRecorder.start();
+    _scVoiceSeconds = 0;
+    updateSecretChatRecTimeUi();
+    _scVoiceTimer = setInterval(() => {
+      _scVoiceSeconds++;
+      updateSecretChatRecTimeUi();
+      if (_scVoiceSeconds >= 120) stopAndSendSecretChatVoice();
+    }, 1000);
+    const bar = document.getElementById('secretChatRecBar');
+    if (bar) bar.style.display = 'flex';
+    const micBtn = document.getElementById('secretChatMicBtn');
+    if (micBtn) micBtn.style.background = '#991b1b';
+    sendSecretChatActivity(peer, 'audio');
+  } catch (err) {
+    cleanupSecretChatVoiceRecorder();
+    showStatus('Microphone access denied or unavailable.', 'error');
+  }
+}
+
+async function sendSecretChatAudioBlob(blob, mimeType) {
+  const sel = document.getElementById('secretChatPeerSelect');
+  const box = document.getElementById('secretChatMessages');
+  const peer = sel ? sel.value : '';
+  if (!peer || !blob) return;
+
+  const peerObj = secretChatPeersList.find(p => p.username === peer);
+  const peerName = peerObj ? peerObj.fullName : peer;
+  const nowStr = new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
+  const tempId = 'sc-voice-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
+  const localUrl = URL.createObjectURL(blob);
+  const autoDelOn = isSecretChatAutoDeleteEnabled();
+  const replySnapshot = _scReplyTo ? { ..._scReplyTo } : null;
+  clearSecretChatReply();
+
+  if (box) {
+    if (autoDelOn) {
+      box.querySelectorAll('.sc-msg-row').forEach(el => el.remove());
+      _scMessagesById = {};
+    }
+    const emptyEl = box.querySelector('[data-sc-empty="1"]');
+    if (emptyEl) emptyEl.remove();
+    box.insertAdjacentHTML('beforeend', buildSecretChatBubbleHtml({ text: '', mediaType: 'audio', mediaUrl: localUrl, replyTo: replySnapshot, createdAt: nowStr }, true, true, tempId));
+    box.scrollTop = box.scrollHeight;
+  }
+
+  try {
+    const ext = String(mimeType || '').includes('mp4') ? 'm4a' : (String(mimeType || '').includes('ogg') ? 'ogg' : 'webm');
+    const fd = new FormData();
+    fd.append('peer', peer);
+    fd.append('peerName', peerName);
+    fd.append('caption', '');
+    fd.append('autoDeleteAfterReply', autoDelOn ? 'true' : 'false');
+    if (replySnapshot) fd.append('replyTo', JSON.stringify(replySnapshot));
+    fd.append('file', blob, `voice_${Date.now()}.${ext}`);
+    const resp = await fetch('/api/secret-chat/send-media', { method: 'POST', body: fd });
+    const res = await resp.json().catch(() => ({ status: 'error', message: 'Voice upload failed' }));
+    const tempEl = document.getElementById(tempId);
+    if (res && res.status === 'success') {
+      if (res.message && res.message.id && tempEl) {
+        _scMessagesById[res.message.id] = res.message;
+        tempEl.outerHTML = buildSecretChatBubbleHtml(res.message, true, false);
+      }
+    } else if (tempEl) {
+      tempEl.style.opacity = '0.5';
+    }
+  } finally {
+    sendSecretChatActivity(peer, 'idle');
+  }
 }
 
 function triggerSecretChatMediaPick() {
