@@ -4478,6 +4478,19 @@ function toggleSecretChatAutoDelete() {
   updateSecretChatAutoDelUi();
 }
 
+function toggleSecretChatOptionsBar() {
+  const bar = document.getElementById('secretChatOptionsBar');
+  if (!bar) return;
+  const open = bar.style.display === 'none';
+  bar.style.display = open ? 'flex' : 'none';
+  if (!open) {
+    const ab = document.getElementById('secretChatAccessBox');
+    const ib = document.getElementById('secretChatIconPickerBox');
+    if (ab) ab.style.display = 'none';
+    if (ib) ib.style.display = 'none';
+  }
+}
+
 async function openSecretChatModal() {
   if (!window._secretChatAllowed) return;
   const modal = document.getElementById('secretChatModal');
@@ -4510,6 +4523,8 @@ function closeSecretChatModal() {
     box.innerHTML = '<div data-sc-empty="1" style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start chatting.</div>';
   }
   updateSecretChatHeaderForPeer('');
+  const optBar = document.getElementById('secretChatOptionsBar');
+  if (optBar) optBar.style.display = 'none';
   if (modal) modal.style.display = 'none';
 }
 
