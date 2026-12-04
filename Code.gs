@@ -155,6 +155,12 @@ function doPost(e) {
       res = saveGeneratedQuestionPaperInDrive(contents);
     } else if (action === 'getGeneratedQuestionPaper') {
       res = getGeneratedQuestionPaperFromDrive(contents);
+    } else if (action === 'getSecretChatMessages') {
+      res = getSecretChatMessagesGAS(contents);
+    } else if (action === 'sendSecretChatMessage') {
+      res = sendSecretChatMessageGAS(contents);
+    } else if (action === 'clearSecretChat') {
+      res = clearSecretChatGAS(contents);
     } else if (action === 'getVapidKeys') {
       res = getVapidKeysGAS();
     } else if (action === 'saveVapidKeys') {
@@ -2162,7 +2168,19 @@ function ensureHomeworkSheetsGAS() {
     ]);
   }
 
-  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet, pushSheet: pushSheet, customQSheet: customQSheet, savedQpSheet: savedQpSheet };
+  var secretChatSheet = ss.getSheetByName('SecretChats');
+  if (!secretChatSheet) {
+    secretChatSheet = ss.insertSheet('SecretChats');
+  }
+  if (secretChatSheet.getLastRow() === 0) {
+    secretChatSheet.getRange(1, 1, 1, 8).setValues([
+      ['MsgID', 'RoomKey', 'SenderUsername', 'SenderName', 'ReceiverUsername', 'ReceiverName', 'Message', 'CreatedAt']
+    ]);
+  }
+  secretChatSheet.getRange('C:C').setNumberFormat('@');
+  secretChatSheet.getRange('E:E').setNumberFormat('@');
+
+  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet, pushSheet: pushSheet, customQSheet: customQSheet, savedQpSheet: savedQpSheet, secretChatSheet: secretChatSheet };
 }
 
 function getHomeworkBundle() {
@@ -3767,6 +3785,96 @@ function getGeneratedQuestionPaperFromDrive(p) {
     var file = DriveApp.getFileById(fileId);
     var parsed = JSON.parse(file.getBlob().getDataAsString());
     return { status: 'success', fileId: fileId, paperData: parsed };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function buildSecretRoomKeyGAS(u1, u2) {
+  var a = String(u1 || '').trim().toLowerCase();
+  var b = String(u2 || '').trim().toLowerCase();
+  return [a, b].sort().join('__');
+}
+
+function getSecretChatMessagesGAS(p) {
+  try {
+    var me = String(p.me || '').trim();
+    var peer = String(p.peer || '').trim();
+    if (!me || !peer) return { status: 'success', messages: [] };
+    var roomKey = buildSecretRoomKeyGAS(me, peer);
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var data = sheetsObj.secretChatSheet.getDataRange().getValues();
+    var messages = [];
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      if (String(r[1] || '').trim().toLowerCase() !== roomKey) continue;
+      messages.push({
+        id: r[0] ? r[0].toString().trim() : '',
+        senderUsername: r[2] ? r[2].toString().trim() : '',
+        senderName: r[3] ? r[3].toString().trim() : '',
+        receiverUsername: r[4] ? r[4].toString().trim() : '',
+        receiverName: r[5] ? r[5].toString().trim() : '',
+        text: r[6] ? r[6].toString() : '',
+        createdAt: r[7] ? r[7].toString().trim() : ''
+      });
+    }
+    return { status: 'success', messages: messages.slice(-150) };
+  } catch (err) {
+    return { status: 'error', message: err.message, messages: [] };
+  }
+}
+
+function sendSecretChatMessageGAS(p) {
+  try {
+    var senderUsername = String(p.senderUsername || '').trim();
+    var senderName = String(p.senderName || senderUsername).trim();
+    var receiverUsername = String(p.receiverUsername || '').trim();
+    var receiverName = String(p.receiverName || receiverUsername).trim();
+    var text = String(p.text || '').trim();
+    if (!senderUsername || !receiverUsername || !text) {
+      return { status: 'error', message: 'Sender, recipient, and message are required.' };
+    }
+    var roomKey = buildSecretRoomKeyGAS(senderUsername, receiverUsername);
+    var msgId = 'SC-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1000);
+    var createdAt = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM HH:mm');
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.secretChatSheet;
+    sheet.appendRow([msgId, roomKey, senderUsername, senderName, receiverUsername, receiverName, text, createdAt]);
+    var lr = sheet.getLastRow();
+    sheet.getRange(lr, 3).setNumberFormat('@');
+    sheet.getRange(lr, 5).setNumberFormat('@');
+    return {
+      status: 'success',
+      message: {
+        id: msgId,
+        senderUsername: senderUsername,
+        senderName: senderName,
+        receiverUsername: receiverUsername,
+        receiverName: receiverName,
+        text: text,
+        createdAt: createdAt
+      }
+    };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function clearSecretChatGAS(p) {
+  try {
+    var me = String(p.me || '').trim();
+    var peer = String(p.peer || '').trim();
+    if (!me || !peer) return { status: 'success' };
+    var roomKey = buildSecretRoomKeyGAS(me, peer);
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.secretChatSheet;
+    var data = sheet.getDataRange().getValues();
+    for (var i = data.length - 1; i >= 1; i--) {
+      if (String(data[i][1] || '').trim().toLowerCase() === roomKey) {
+        sheet.deleteRow(i + 1);
+      }
+    }
+    return { status: 'success' };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
