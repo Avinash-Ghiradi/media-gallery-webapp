@@ -2596,9 +2596,11 @@ async function supabaseSecretChatRequest(method, pathWithQuery, body = null, ext
   const url = `${config.supabaseUrl}/rest/v1/${pathWithQuery}`;
   const headers = {
     apikey: config.supabaseServiceRoleKey,
-    Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
     ...extraHeaders
   };
+  if (String(config.supabaseServiceRoleKey).startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${config.supabaseServiceRoleKey}`;
+  }
   const opts = { method, headers };
   if (body !== null && body !== undefined) {
     headers['Content-Type'] = 'application/json';
