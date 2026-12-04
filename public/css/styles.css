@@ -4866,3 +4866,30 @@ select:disabled {
   justify-content: flex-end;
   gap: 4px;
 }
+
+.sc-tg-emoji-box {
+  background: #17212b;
+  border-top: 1px solid #242f3d;
+  padding: 8px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sc-tg-emoji-btn {
+  width: 32px !important;
+  height: 32px;
+  padding: 0 !important;
+  border: none;
+  border-radius: 8px;
+  background: #242f3d;
+  font-size: 1.05rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sc-tg-emoji-btn:hover {
+  background: #2b5278;
+}
