@@ -4340,44 +4340,98 @@ async function toggleSecretChatAccessBox() {
   }
 }
 
+let secretChatAllUsersForAccess = [];
+
 async function loadSecretChatAccessUsers() {
   const listEl = document.getElementById('secretChatAccessList');
-  if (!listEl) return;
-  listEl.innerHTML = '<div style="font-size:0.78rem;color:#64748b;">Loading users...</div>';
+  const selEl = document.getElementById('secretChatGrantSelect');
+  if (!listEl || !selEl) return;
+  listEl.innerHTML = '<div style="font-size:0.78rem;color:#64748b;">Loading...</div>';
   try {
     const res = await apiCall('/api/secret-chat/access');
     if (!res || res.status !== 'success' || !Array.isArray(res.users)) {
-      listEl.innerHTML = '<div style="font-size:0.78rem;color:#dc2626;">Could not load users.</div>';
+      listEl.innerHTML = '<div style="font-size:0.78rem;color:#dc2626;">Could not load access list.</div>';
       return;
     }
-    listEl.innerHTML = res.users.map(u => `
-      <label style="display:flex;align-items:center;gap:8px;font-size:0.8rem;color:#0f172a;background:#fff;padding:4px 8px;border:1px solid #dbeafe;border-radius:6px;cursor:pointer;">
-        <input type="checkbox" class="sc-access-cb" value="${escapeAlbumHtml(u.username)}" ${u.allowed ? 'checked' : ''} style="width:auto!important;">
-        <span><strong>${escapeAlbumHtml(u.fullName)}</strong> ${u.designation ? `<span style="color:#64748b;">(${escapeAlbumHtml(u.designation)})</span>` : ''}</span>
-      </label>
-    `).join('');
+    secretChatAllUsersForAccess = res.users;
+    renderSecretChatAccessUi();
   } catch (err) {
-    listEl.innerHTML = '<div style="font-size:0.78rem;color:#dc2626;">Error loading users.</div>';
+    listEl.innerHTML = '<div style="font-size:0.78rem;color:#dc2626;">Error loading access list.</div>';
   }
 }
 
-async function saveSecretChatAccessUsers() {
+function renderSecretChatAccessUi() {
+  const listEl = document.getElementById('secretChatAccessList');
+  const selEl = document.getElementById('secretChatGrantSelect');
+  if (!listEl || !selEl) return;
+
+  const granted = secretChatAllUsersForAccess.filter(u => u.allowed);
+  const notGranted = secretChatAllUsersForAccess.filter(u => !u.allowed);
+
+  selEl.innerHTML = '<option value="">Select user to grant access...</option>' +
+    notGranted.map(u => `<option value="${escapeAlbumHtml(u.username)}">${escapeAlbumHtml(u.fullName)}${u.designation ? ' (' + escapeAlbumHtml(u.designation) + ')' : ''}</option>`).join('');
+
+  if (granted.length === 0) {
+    listEl.innerHTML = '<span style="font-size:0.76rem;color:#64748b;">No users assigned yet. Select a user above and click Grant.</span>';
+  } else {
+    listEl.innerHTML = granted.map(u => `
+      <span style="display:inline-flex;align-items:center;gap:6px;background:#ffffff;border:1px solid #93c5fd;color:#1e3a8a;padding:4px 9px;border-radius:999px;font-size:0.76rem;font-weight:700;">
+        <span>${escapeAlbumHtml(u.fullName)}</span>
+        <button type="button" onclick="revokeSecretChatUserAccess('${escapeAlbumHtml(u.username)}')" title="Remove access" style="background:none;border:none;color:#dc2626;font-weight:800;cursor:pointer;padding:0;width:auto!important;line-height:1;">&times;</button>
+      </span>
+    `).join('');
+  }
+}
+
+function showSecretChatAccessMsg(msg, isErr = false) {
+  const el = document.getElementById('secretChatAccessStatus');
+  if (!el) return;
+  el.textContent = msg;
+  el.style.color = isErr ? '#dc2626' : '#15803d';
+  el.style.display = 'block';
+  setTimeout(() => { el.style.display = 'none'; }, 3500);
+}
+
+async function persistSecretChatAllowedList(nextAllowed) {
   const btn = document.getElementById('secretChatAccessSaveBtn');
-  const checked = Array.from(document.querySelectorAll('.sc-access-cb:checked')).map(cb => cb.value);
   if (btn) btn.disabled = true;
   try {
-    const res = await apiCall('/api/secret-chat/access', 'POST', { allowedUsers: checked });
+    const res = await apiCall('/api/secret-chat/access', 'POST', { allowedUsers: nextAllowed });
     if (res && res.status === 'success') {
-      const box = document.getElementById('secretChatAccessBox');
-      if (box) box.style.display = 'none';
+      const savedSet = new Set((res.allowedUsers || nextAllowed).map(x => String(x).toLowerCase()));
+      secretChatAllUsersForAccess.forEach(u => {
+        u.allowed = savedSet.has(String(u.username).toLowerCase());
+      });
+      renderSecretChatAccessUi();
       await loadSecretChatPeers();
-      showCopyNotification('Secret Chat access updated!');
+      showSecretChatAccessMsg('Access updated!', false);
     } else {
-      showStatus((res && res.message) || 'Failed to save access.', 'error');
+      showSecretChatAccessMsg((res && res.message) || 'Failed to save access.', true);
     }
+  } catch (err) {
+    showSecretChatAccessMsg('Error: ' + err.message, true);
   } finally {
     if (btn) btn.disabled = false;
   }
+}
+
+async function grantSecretChatUserAccess() {
+  const selEl = document.getElementById('secretChatGrantSelect');
+  const uname = selEl ? selEl.value.trim() : '';
+  if (!uname) {
+    showSecretChatAccessMsg('Please select a user first.', true);
+    return;
+  }
+  const current = secretChatAllUsersForAccess.filter(u => u.allowed).map(u => u.username);
+  if (!current.includes(uname)) current.push(uname);
+  await persistSecretChatAllowedList(current);
+}
+
+async function revokeSecretChatUserAccess(uname) {
+  const next = secretChatAllUsersForAccess
+    .filter(u => u.allowed && String(u.username).toLowerCase() !== String(uname).toLowerCase())
+    .map(u => u.username);
+  await persistSecretChatAllowedList(next);
 }
 
 async function openSecretChatModal() {
