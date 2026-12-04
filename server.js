@@ -1359,6 +1359,20 @@ app.get('/api/secret-chat/users', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.getSecretChatPeers(req.session.user);
     if (result.status === 'error') return res.status(403).json(result);
+    if (Array.isArray(result.peers) && result.peers.length > 0) {
+      const sheetUsers = await googleService.getUsersFromSheet().catch(() => ({}));
+      const photoMap = {};
+      Object.keys(sheetUsers || {}).forEach(k => {
+        const entry = sheetUsers[k];
+        if (entry && typeof entry === 'object' && entry.photoUrl) {
+          photoMap[String(k).trim().toLowerCase()] = entry.photoUrl;
+        }
+      });
+      result.peers.forEach(p => {
+        const low = String(p.username || '').trim().toLowerCase();
+        p.photoUrl = photoMap[low] || '';
+      });
+    }
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
