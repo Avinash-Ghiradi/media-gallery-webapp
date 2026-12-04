@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=161">
+  <link rel="stylesheet" href="/css/styles.css?v=162">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2175,6 +2175,10 @@
         <button type="button" id="secretChatEmojiBtn" onclick="toggleSecretChatEmojiPicker()" title="Emojis" style="width:36px!important;height:36px;padding:0;border-radius:50%;border:none;background:#242f3d;color:#cbd5e1;font-size:1.05rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
           <i class="far fa-smile"></i>
         </button>
+        <button type="button" id="secretChatMediaBtn" onclick="triggerSecretChatMediaPick()" title="Send Photo or Video" style="width:36px!important;height:36px;padding:0;border-radius:50%;border:none;background:#242f3d;color:#93c5fd;font-size:1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <i class="fas fa-paperclip"></i>
+        </button>
+        <input type="file" id="secretChatFileInput" accept="image/*,video/*" style="display:none;" onchange="handleSecretChatFileSelected(this)">
         <input type="text" id="secretChatInput" class="sc-tg-input" placeholder="Write a secret message..." onkeydown="if(event.key==='Enter'){event.preventDefault();sendSecretChatMessage();}">
         <button type="button" id="secretChatSendBtn" class="sc-tg-send-btn" onclick="sendSecretChatMessage()" title="Send">
           <i class="fas fa-paper-plane"></i>
