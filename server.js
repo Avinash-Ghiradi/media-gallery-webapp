@@ -140,6 +140,7 @@ app.use('/api', (req, res, next) => {
     const skip = p.startsWith('/auth/login') ||
       p.startsWith('/auth/logout') ||
       p.startsWith('/push/') ||
+      p.startsWith('/secret-chat/') ||
       p.endsWith('/pdf') ||
       p.endsWith('/consolidated-pdf') ||
       p.endsWith('/docx');
@@ -1310,6 +1311,65 @@ app.post('/api/push/test', auth.requireAuth, async (req, res) => {
   try {
     const result = await pushService.sendTestNotification(req.session.user);
     if (result.status === 'error') return res.status(400).json(result);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+// ==========================================
+// SECRET 1-TO-1 CHAT API (STRICTLY SCOPED TO SENDER & RECEIVER)
+// ==========================================
+app.get('/api/secret-chat/users', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.getSecretChatPeers(req.session.user);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.get('/api/secret-chat/messages', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.getSecretChatMessages(req.session.user, req.query.peer || '');
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/secret-chat/send', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.sendSecretChatMessage(req.session.user, req.body || {});
+    if (result.status === 'success') {
+      const sender = String((req.session.user && req.session.user.username) || '').trim();
+      const target = String((req.body && req.body.peer) || '').trim();
+      if (liveSyncClients.size > 0) {
+        const payload = `data: ${JSON.stringify({ domain: 'secretChat', sender, target, ts: Date.now() })}\n\n`;
+        for (const clientRes of liveSyncClients) {
+          try { clientRes.write(payload); } catch (e) { liveSyncClients.delete(clientRes); }
+        }
+      }
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.delete('/api/secret-chat/clear', auth.requireAuth, async (req, res) => {
+  try {
+    const peer = String((req.query && req.query.peer) || '').trim();
+    const result = await homeworkService.clearSecretChat(req.session.user, peer);
+    if (result.status === 'success') {
+      const sender = String((req.session.user && req.session.user.username) || '').trim();
+      if (liveSyncClients.size > 0) {
+        const payload = `data: ${JSON.stringify({ domain: 'secretChat', sender, target: peer, ts: Date.now() })}\n\n`;
+        for (const clientRes of liveSyncClients) {
+          try { clientRes.write(payload); } catch (e) { liveSyncClients.delete(clientRes); }
+        }
+      }
+    }
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
