@@ -4498,10 +4498,12 @@ async function openSecretChatModal() {
   if (dot) dot.style.display = 'none';
   updateSecretChatAutoDelUi();
   if (modal) {
+    modal.hidden = false;
     modal.style.visibility = 'visible';
     modal.style.opacity = '1';
     modal.style.display = 'flex';
   }
+  startSecretChatWatchdog();
   await loadSecretChatPeers();
   const sel = document.getElementById('secretChatPeerSelect');
   if (sel) {
@@ -4520,12 +4522,53 @@ async function openSecretChatModal() {
   }
 }
 
+let _scLastActivityAt = 0;
+let _scLastHeartbeatAt = 0;
+let _scWatchdogTimer = null;
+
+function touchSecretChatActivity() {
+  _scLastActivityAt = Date.now();
+}
+
+function stopSecretChatWatchdog() {
+  if (_scWatchdogTimer) {
+    clearInterval(_scWatchdogTimer);
+    _scWatchdogTimer = null;
+  }
+}
+
+function startSecretChatWatchdog() {
+  stopSecretChatWatchdog();
+  _scLastActivityAt = Date.now();
+  _scLastHeartbeatAt = Date.now();
+  _scWatchdogTimer = setInterval(() => {
+    const modal = document.getElementById('secretChatModal');
+    if (!modal || modal.hidden || modal.style.display === 'none') {
+      stopSecretChatWatchdog();
+      return;
+    }
+    const now = Date.now();
+    // Sleep / screen-off gap detected (> 2.5s jump between 1s ticks)
+    if (now - _scLastHeartbeatAt > 2500) {
+      lockAndHideSecretChat();
+      return;
+    }
+    _scLastHeartbeatAt = now;
+    // Inactivity auto-lock (25s with no touch/mouse/key/scroll) before device screen timeout
+    if (now - _scLastActivityAt > 25000) {
+      lockAndHideSecretChat();
+    }
+  }, 1000);
+}
+
 function lockAndHideSecretChat() {
   if (window._secretChatPickingFileUntil && Date.now() < window._secretChatPickingFileUntil) {
     return;
   }
+  stopSecretChatWatchdog();
   const modal = document.getElementById('secretChatModal');
   if (modal) {
+    modal.hidden = true;
     modal.style.setProperty('display', 'none', 'important');
     modal.style.visibility = 'hidden';
     modal.style.opacity = '0';
@@ -4566,6 +4609,9 @@ if (!window._secretChatScreenLockWired) {
   window.addEventListener('blur', lockAndHideSecretChat);
   window.addEventListener('freeze', lockAndHideSecretChat);
   window.addEventListener('beforeunload', lockAndHideSecretChat);
+  ['mousemove', 'mousedown', 'keydown', 'touchstart', 'input', 'scroll'].forEach(ev => {
+    document.addEventListener(ev, touchSecretChatActivity, { passive: true, capture: true });
+  });
 }
 
 function closeSecretChatModal() {
