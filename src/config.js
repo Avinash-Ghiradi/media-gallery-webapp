@@ -24,7 +24,7 @@ module.exports = {
 
   // Optional Supabase REST config for Secret Chat
   supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/+$/, ''),
-  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '',
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_ANON_KEY || '',
 
   defaultWatermark: process.env.DEFAULT_WATERMARK !== 'false'
 };
