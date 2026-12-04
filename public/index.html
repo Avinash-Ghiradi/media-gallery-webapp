@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=177">
+  <link rel="stylesheet" href="/css/styles.css?v=178">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2126,6 +2126,20 @@
         <div style="display:flex;align-items:center;gap:10px;">
           <span style="font-size:0.72rem;color:#94a3b8;white-space:nowrap;">Opacity: <strong id="secretChatOpacityVal" style="color:#e2e8f0;">76%</strong></span>
           <input type="range" id="secretChatOpacityRange" class="sc-opacity-range" min="25" max="96" value="76" oninput="onSecretChatOpacityInput(this.value, false)" onchange="onSecretChatOpacityInput(this.value, true)">
+        </div>
+        <div id="secretChatCropWrap" style="display:none;margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.12);">
+          <div style="font-size:0.72rem;color:#cbd5e1;margin-bottom:6px;">Drag image to position &amp; zoom to crop:</div>
+          <div style="display:flex;justify-content:center;margin-bottom:8px;">
+            <canvas id="secretChatCropCanvas" width="320" height="240" style="width:100%;max-width:320px;height:210px;border-radius:10px;border:1px solid rgba(255,255,255,0.22);background:#020617;cursor:grab;touch-action:none;"></canvas>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+            <span style="font-size:0.71rem;color:#94a3b8;white-space:nowrap;">Zoom:</span>
+            <input type="range" id="secretChatCropZoom" class="sc-opacity-range" min="100" max="300" value="100" oninput="renderSecretChatCropCanvas()">
+          </div>
+          <div style="display:flex;gap:6px;justify-content:flex-end;">
+            <button type="button" onclick="cancelSecretChatBgCrop()" style="padding:5px 10px;border-radius:8px;border:1px solid #334155;background:#242f3d;color:#cbd5e1;font-size:0.74rem;cursor:pointer;width:auto!important;">Cancel</button>
+            <button type="button" id="secretChatCropApplyBtn" onclick="applySecretChatBgCrop()" style="padding:5px 12px;border-radius:8px;border:none;background:#2563eb;color:#fff;font-size:0.74rem;font-weight:600;cursor:pointer;width:auto!important;">Crop &amp; Set</button>
+          </div>
         </div>
       </div>
 
