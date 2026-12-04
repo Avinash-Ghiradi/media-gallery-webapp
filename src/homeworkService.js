@@ -3073,6 +3073,76 @@ async function getSecretChatUnreadStatus(sessionUser) {
   return { status: 'success', unreadCount, senders: Array.from(senderSet) };
 }
 
+async function getSecretChatRoomTheme(sessionUser, peerUsername) {
+  const me = String((sessionUser && sessionUser.username) || '').trim();
+  const peer = String(peerUsername || '').trim();
+  if (!me || !peer) return { bg: 'default', opacity: 0.76 };
+  const roomKey = buildSecretRoomKey(me, peer);
+  const themeId = `THEME__${roomKey}`;
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      const rows = await supabaseSecretChatRequest('GET', `secret_chat_messages?id=eq.${encodeURIComponent(themeId)}&select=text`);
+      if (Array.isArray(rows) && rows[0] && rows[0].text) {
+        const parsed = JSON.parse(rows[0].text);
+        return {
+          bg: String(parsed.bg || 'default'),
+          opacity: Math.min(0.96, Math.max(0.25, Number(parsed.opacity) || 0.76))
+        };
+      }
+    } catch (e) {}
+  }
+  const fb = readFallbackData();
+  if (fb.secretChatThemes && fb.secretChatThemes[roomKey]) {
+    const t = fb.secretChatThemes[roomKey];
+    return {
+      bg: String(t.bg || 'default'),
+      opacity: Math.min(0.96, Math.max(0.25, Number(t.opacity) || 0.76))
+    };
+  }
+  return { bg: 'default', opacity: 0.76 };
+}
+
+async function saveSecretChatRoomTheme(sessionUser, peerUsername, payload = {}) {
+  if (!(await hasSecretChatAccess(sessionUser))) {
+    return { status: 'error', message: 'Secret Chat is not enabled for your account.' };
+  }
+  const me = String((sessionUser && sessionUser.username) || '').trim();
+  const peer = String(peerUsername || '').trim();
+  if (!me || !peer) return { status: 'error', message: 'Peer is required.' };
+  const roomKey = buildSecretRoomKey(me, peer);
+  const theme = {
+    bg: String(payload.bg || 'default').slice(0, 32),
+    opacity: Math.min(0.96, Math.max(0.25, Number(payload.opacity) || 0.76))
+  };
+  const fb = readFallbackData();
+  fb.secretChatThemes = fb.secretChatThemes || {};
+  fb.secretChatThemes[roomKey] = theme;
+  writeFallbackData(fb);
+
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      const themeId = `THEME__${roomKey}`;
+      await supabaseSecretChatRequest(
+        'POST',
+        'secret_chat_messages',
+        {
+          id: themeId,
+          room_key: `__theme__${roomKey}`,
+          sender_username: '__theme__',
+          sender_name: '__theme__',
+          receiver_username: '__theme__',
+          receiver_name: '__theme__',
+          text: JSON.stringify(theme)
+        },
+        { Prefer: 'resolution=merge-duplicates,return=minimal' }
+      );
+    } catch (err) {
+      console.warn('Supabase saveSecretChatRoomTheme error:', err.message);
+    }
+  }
+  return { status: 'success', theme };
+}
+
 async function getSecretChatMessages(sessionUser, peerUsername) {
   if (!(await hasSecretChatAccess(sessionUser))) {
     return { status: 'error', message: 'Secret Chat is not enabled for your account.', messages: [] };
@@ -3116,7 +3186,8 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
       }
       markSecretChatIdsSeen(me, seenIds);
       clearSecretChatUnreadFor(me, peer);
-      return { status: 'success', messages, deletedCount: 0 };
+      const theme = await getSecretChatRoomTheme(sessionUser, peer);
+      return { status: 'success', messages, theme, deletedCount: 0 };
     } catch (err) {
       console.warn('Supabase getSecretChatMessages error:', err.message);
       return { status: 'error', message: 'Failed to load messages from Supabase.', messages: [] };
@@ -3156,7 +3227,8 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
   }
   markSecretChatIdsSeen(me, seenIds);
   clearSecretChatUnreadFor(me, peer);
-  return { status: 'success', messages: messages.slice(-150), deletedCount: 0 };
+  const theme = await getSecretChatRoomTheme(sessionUser, peer);
+  return { status: 'success', messages: messages.slice(-150), theme, deletedCount: 0 };
 }
 
 async function sendSecretChatMessage(sessionUser, payload = {}) {
@@ -3491,6 +3563,7 @@ module.exports = {
   getSecretChatPeers,
   getSecretChatUnreadStatus,
   getSecretChatMessages,
+  saveSecretChatRoomTheme,
   sendSecretChatMessage,
   sendSecretChatMedia,
   getSecretChatMediaSignedUrl,
