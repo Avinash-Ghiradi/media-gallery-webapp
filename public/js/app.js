@@ -451,8 +451,12 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   window._isSuperAdmin = isSuperAdmin;
   const isAttendanceOnly = !isSuperAdmin && (detailsLower === 'attendance' || detailsLower === 'attendance staff' || detailsLower === 'attendance officer');
   const isLiveViewOnly = !isSuperAdmin && (detailsLower === 'live view' || detailsLower === 'liveview' || detailsLower === 'live display' || detailsLower === 'tv display' || detailsLower === 'display');
+  window._currentUsername = username || '';
   window._isAttendanceOnly = isAttendanceOnly;
   window._isLiveViewOnly = isLiveViewOnly;
+  if (!isLiveViewOnly && typeof initSecretChatIcon === 'function') {
+    initSecretChatIcon();
+  }
   if (!isLiveViewOnly && typeof initDevicePushMapping === 'function') {
     initDevicePushMapping();
   }
@@ -3991,7 +3995,11 @@ function initRealtimeLiveSync() {
       if (!event || !event.data) return;
       try {
         const msg = JSON.parse(event.data);
-        if (msg && msg.domain) {
+        if (msg && msg.domain === 'secretChat') {
+          if (typeof handleSecretChatLiveEvent === 'function') {
+            handleSecretChatLiveEvent(msg);
+          }
+        } else if (msg && msg.domain) {
           triggerLiveDomainRefresh(msg.domain);
         }
       } catch (e) {}
@@ -4245,6 +4253,187 @@ function toggleAlbumSlideshow() {
 function onAlbumSlideshowSpeedChange() {
   if (albumSlideshowPlaying) {
     scheduleNextAlbumSlide();
+  }
+}
+
+/* ==========================================================================
+   PRIVATE 1-TO-1 SECRET CHAT + CUSTOM ICON
+   ========================================================================== */
+
+let secretChatPeersList = [];
+
+function renderSecretChatIconHtml(val) {
+  const s = String(val || '').trim();
+  if (!s) return '<i class="fas fa-bookmark"></i>';
+  if (s.startsWith('fa') || s.startsWith('fas ') || s.startsWith('far ') || s.startsWith('fab ')) {
+    const cls = s.includes(' ') ? s : `fas ${s}`;
+    return `<i class="${escapeAlbumHtml(cls)}"></i>`;
+  }
+  return `<span>${escapeAlbumHtml(s)}</span>`;
+}
+
+function initSecretChatIcon() {
+  let saved = '';
+  try { saved = localStorage.getItem('mysuccess_secret_chat_icon') || ''; } catch (e) {}
+  const html = renderSecretChatIconHtml(saved);
+  const topEl = document.getElementById('secretChatDisplayIcon');
+  const modalEl = document.getElementById('secretChatModalIcon');
+  if (topEl) topEl.innerHTML = html;
+  if (modalEl) modalEl.innerHTML = html;
+}
+
+function setSecretChatCustomIcon(val, isFaClass = false) {
+  const clean = String(val || '').trim();
+  if (!clean) return;
+  try { localStorage.setItem('mysuccess_secret_chat_icon', clean); } catch (e) {}
+  initSecretChatIcon();
+  const box = document.getElementById('secretChatIconPickerBox');
+  if (box) box.style.display = 'none';
+  showCopyNotification('Display icon updated!');
+}
+
+function applyCustomSecretChatIcon() {
+  const inp = document.getElementById('secretChatCustomIconInput');
+  const val = (inp && inp.value || '').trim();
+  if (!val) return;
+  setSecretChatCustomIcon(val);
+}
+
+function toggleSecretChatIconPicker() {
+  const box = document.getElementById('secretChatIconPickerBox');
+  if (!box) return;
+  box.style.display = box.style.display === 'none' ? 'block' : 'none';
+}
+
+async function openSecretChatModal() {
+  const modal = document.getElementById('secretChatModal');
+  const dot = document.getElementById('secretChatUnreadDot');
+  if (dot) dot.style.display = 'none';
+  if (modal) modal.style.display = 'flex';
+  await loadSecretChatPeers();
+  const sel = document.getElementById('secretChatPeerSelect');
+  if (sel && sel.value) {
+    loadSecretChatMessages();
+  }
+}
+
+function closeSecretChatModal() {
+  const modal = document.getElementById('secretChatModal');
+  if (modal) modal.style.display = 'none';
+}
+
+async function loadSecretChatPeers() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  if (!sel) return;
+  try {
+    const res = await apiCall('/api/secret-chat/users');
+    if (res && res.status === 'success' && Array.isArray(res.peers)) {
+      secretChatPeersList = res.peers;
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">Select person to chat...</option>' +
+        res.peers.map(p => `<option value="${escapeAlbumHtml(p.username)}">${escapeAlbumHtml(p.fullName)}${p.designation ? ' (' + escapeAlbumHtml(p.designation) + ')' : ''}</option>`).join('');
+      if (prev && res.peers.some(p => p.username === prev)) {
+        sel.value = prev;
+      }
+    }
+  } catch (err) {
+    console.warn('loadSecretChatPeers error:', err);
+  }
+}
+
+async function loadSecretChatMessages() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  const box = document.getElementById('secretChatMessages');
+  if (!sel || !box) return;
+  const peer = sel.value;
+  if (!peer) {
+    box.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:0.82rem;padding:40px 10px;">Select a person above to start a private 1-to-1 chat.</div>';
+    return;
+  }
+  try {
+    const res = await apiCall(`/api/secret-chat/messages?peer=${encodeURIComponent(peer)}`);
+    if (!res || res.status !== 'success') {
+      box.innerHTML = '<div style="text-align:center;color:#dc2626;font-size:0.82rem;padding:20px;">Could not load messages.</div>';
+      return;
+    }
+    const msgs = Array.isArray(res.messages) ? res.messages : [];
+    if (msgs.length === 0) {
+      box.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:0.82rem;padding:40px 10px;">No messages yet. Say hello!</div>';
+      return;
+    }
+    const me = String(window._currentUsername || '').trim().toLowerCase();
+    box.innerHTML = msgs.map(m => {
+      const isMe = String(m.senderUsername || '').trim().toLowerCase() === me;
+      return `
+        <div class="${isMe ? 'sc-bubble-me' : 'sc-bubble-peer'}">
+          <div>${escapeAlbumHtml(m.text)}</div>
+          <div class="sc-bubble-time">${escapeAlbumHtml(m.createdAt || '')}</div>
+        </div>
+      `;
+    }).join('');
+    box.scrollTop = box.scrollHeight;
+  } catch (err) {
+    box.innerHTML = '<div style="text-align:center;color:#dc2626;font-size:0.82rem;padding:20px;">Error loading messages.</div>';
+  }
+}
+
+async function sendSecretChatMessage() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  const inp = document.getElementById('secretChatInput');
+  const btn = document.getElementById('secretChatSendBtn');
+  if (!sel || !inp) return;
+  const peer = sel.value;
+  const text = inp.value.trim();
+  if (!peer) {
+    showStatus('Please select a person to chat with.', 'warning');
+    return;
+  }
+  if (!text) return;
+  const peerObj = secretChatPeersList.find(p => p.username === peer);
+  const peerName = peerObj ? peerObj.fullName : peer;
+  inp.value = '';
+  if (btn) btn.disabled = true;
+  try {
+    const res = await apiCall('/api/secret-chat/send', 'POST', { peer, peerName, text });
+    if (res && res.status === 'success') {
+      await loadSecretChatMessages();
+    } else {
+      showStatus((res && res.message) || 'Failed to send message.', 'error');
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+    inp.focus();
+  }
+}
+
+async function clearSecretChatConversation() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  if (!sel || !sel.value) return;
+  if (!confirm('Clear all private messages with this person?')) return;
+  const res = await apiCall(`/api/secret-chat/clear?peer=${encodeURIComponent(sel.value)}`, 'DELETE');
+  if (res && res.status === 'success') {
+    loadSecretChatMessages();
+  }
+}
+
+function handleSecretChatLiveEvent(msg) {
+  const me = String(window._currentUsername || '').trim().toLowerCase();
+  if (!me || !msg) return;
+  const sender = String(msg.sender || '').trim().toLowerCase();
+  const target = String(msg.target || '').trim().toLowerCase();
+  if (me !== sender && me !== target) return;
+
+  const modal = document.getElementById('secretChatModal');
+  const isOpen = modal && modal.style.display !== 'none';
+  if (isOpen) {
+    const sel = document.getElementById('secretChatPeerSelect');
+    const activePeer = sel ? String(sel.value || '').trim().toLowerCase() : '';
+    if (activePeer === sender || activePeer === target) {
+      loadSecretChatMessages();
+    }
+  } else if (target === me) {
+    const dot = document.getElementById('secretChatUnreadDot');
+    if (dot) dot.style.display = 'block';
   }
 }
 
