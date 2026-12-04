@@ -4913,3 +4913,68 @@ select:disabled {
   background: #000;
   margin-bottom: 4px;
 }
+
+.sc-reply-quote {
+  background: rgba(0, 0, 0, 0.22);
+  border-left: 3px solid #60a5fa;
+  border-radius: 6px;
+  padding: 4px 8px;
+  margin-bottom: 5px;
+  font-size: 0.75rem;
+}
+
+.sc-reply-quote-sender {
+  font-weight: 700;
+  color: #93c5fd;
+  font-size: 0.71rem;
+}
+
+.sc-reply-quote-text {
+  color: #cbd5e1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 220px;
+}
+
+.sc-msg-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.sc-msg-row-me {
+  justify-content: flex-end;
+}
+
+.sc-msg-row-peer {
+  justify-content: flex-start;
+}
+
+.sc-reply-btn {
+  background: none !important;
+  border: none !important;
+  color: #64748b !important;
+  font-size: 0.72rem !important;
+  padding: 2px 5px !important;
+  cursor: pointer;
+  width: auto !important;
+  opacity: 0.75;
+}
+
+.sc-reply-btn:hover {
+  color: #93c5fd !important;
+  opacity: 1;
+}
+
+.sc-select-chk {
+  color: #64748b;
+  font-size: 0.95rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.sc-bubble-selected {
+  outline: 2px solid #38bdf8;
+}
