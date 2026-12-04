@@ -1504,6 +1504,21 @@ app.get('/api/secret-chat/media', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.post('/api/secret-chat/delete-messages', auth.requireAuth, async (req, res) => {
+  try {
+    const peer = String((req.body && req.body.peer) || '').trim();
+    const ids = Array.isArray(req.body && req.body.ids) ? req.body.ids : [];
+    const result = await homeworkService.deleteSelectedSecretChatMessages(req.session.user, peer, ids);
+    if (result.status === 'success' && Array.isArray(result.deletedIds) && result.deletedIds.length > 0) {
+      const sender = String((req.session.user && req.session.user.username) || '').trim();
+      broadcastSecretChatPayload({ domain: 'secretChat', sender, target: peer, deletedIds: result.deletedIds, ts: Date.now() });
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.delete('/api/secret-chat/clear', auth.requireAuth, async (req, res) => {
   try {
     const peer = String((req.query && req.query.peer) || '').trim();
