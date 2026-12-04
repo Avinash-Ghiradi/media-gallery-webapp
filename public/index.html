@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=154">
+  <link rel="stylesheet" href="/css/styles.css?v=155">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -119,11 +119,13 @@
               <a href="#" id="pushAlertToggleLink" onclick="toggleDevicePushAlerts(); return false;" class="logout-link" title="Enable/Test Class &amp; Homework Alerts">
                 <i class="fas fa-bell" id="pushAlertIcon"></i> <span id="pushAlertToggleText">Alerts</span>
               </a>
-              <span style="opacity: 0.5;">•</span>
-              <a href="#" id="secretChatTriggerBtn" onclick="openSecretChatModal(); return false;" class="logout-link" title="Bookmarks" style="position:relative;">
-                <span id="secretChatDisplayIcon"><i class="fas fa-bookmark"></i></span>
-                <span id="secretChatUnreadDot" style="display:none;position:absolute;top:-2px;right:-4px;width:7px;height:7px;border-radius:50%;background:#ef4444;"></span>
-              </a>
+              <span id="secretChatTriggerWrap" style="display:none;">
+                <span style="opacity: 0.5;">•</span>
+                <a href="#" id="secretChatTriggerBtn" onclick="openSecretChatModal(); return false;" class="logout-link" title="Bookmarks" style="position:relative;">
+                  <span id="secretChatDisplayIcon"><i class="fas fa-bookmark"></i></span>
+                  <span id="secretChatUnreadDot" style="display:none;position:absolute;top:-2px;right:-4px;width:7px;height:7px;border-radius:50%;background:#ef4444;"></span>
+                </a>
+              </span>
               <span style="opacity: 0.5;">•</span>
               <a href="#" onclick="logout(); return false;" class="logout-link">
                 <i class="fas fa-sign-out-alt"></i> Logout
@@ -2082,10 +2084,24 @@
           <h3 style="margin:0;font-size:1rem;color:#fff;">Private Chat</h3>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" id="secretChatAssignBtn" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatAccessBox()" title="Assign Secret Chat Access (Super Admin)" style="display:none;padding:4px 9px;font-size:0.74rem;background:rgba(59,130,246,0.3);color:#fff;border-color:rgba(147,197,253,0.45);">
+            <i class="fas fa-user-shield"></i> Access
+          </button>
           <button type="button" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatIconPicker()" title="Change Display Icon" style="padding:4px 9px;font-size:0.74rem;background:rgba(255,255,255,0.14);color:#fff;border-color:rgba(255,255,255,0.25);">
             <i class="fas fa-icons"></i> Icon
           </button>
           <button type="button" onclick="closeSecretChatModal()" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer;padding:0 4px;width:auto!important;">&times;</button>
+        </div>
+      </div>
+
+      <div id="secretChatAccessBox" style="display:none;padding:10px 14px;background:#eff6ff;border-bottom:1px solid #bfdbfe;">
+        <div style="font-size:0.76rem;font-weight:700;color:#1e3a8a;margin-bottom:6px;">
+          <i class="fas fa-user-lock"></i> Assign Secret Chat Access (Super Admin Only):
+        </div>
+        <div id="secretChatAccessList" style="max-height:150px;overflow-y:auto;display:grid;grid-template-columns:1fr;gap:4px;margin-bottom:8px;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:6px;">
+          <button type="button" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatAccessBox()" style="padding:5px 10px;font-size:0.76rem;">Cancel</button>
+          <button type="button" id="secretChatAccessSaveBtn" class="btn-primary lc-inline-btn" onclick="saveSecretChatAccessUsers()" style="padding:5px 12px;font-size:0.76rem;">Save Access</button>
         </div>
       </div>
 
@@ -2116,6 +2132,10 @@
           <button type="button" class="btn-secondary lc-inline-btn" onclick="clearSecretChatConversation()" title="Clear chat" style="padding:7px 10px;color:#dc2626;border-color:#fecaca;background:#fef2f2;font-size:0.76rem;">
             <i class="fas fa-trash"></i>
           </button>
+        </div>
+
+        <div style="font-size:0.71rem;color:#64748b;margin-bottom:6px;display:flex;align-items:center;gap:5px;">
+          <i class="fas fa-fire" style="color:#f97316;"></i> Messages auto-delete immediately after being seen by the recipient.
         </div>
 
         <div id="secretChatMessages" class="sc-msg-list">
