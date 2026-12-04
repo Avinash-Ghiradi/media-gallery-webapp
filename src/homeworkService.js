@@ -1432,18 +1432,25 @@ function timeToMinutes(hhmm) {
 
 function getIstDayAndMinutes() {
   const now = new Date();
-  const istStr = now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour12: false });
-  const d = new Date(istStr);
-  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-  const dayName = days[d.getDay()];
-  const minutes = d.getHours() * 60 + d.getMinutes();
-  return { dayName, minutes };
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'Asia/Kolkata',
+    weekday: 'long',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(now);
+  const map = {};
+  parts.forEach(p => { map[p.type] = p.value; });
+  const dayName = map.weekday || 'Monday';
+  const h = parseInt(map.hour, 10) || 0;
+  const m = parseInt(map.minute, 10) || 0;
+  return { dayName, minutes: (h % 24) * 60 + m };
 }
 
 async function getLiveTimetableData(sessionUser, dayOverride = '') {
   const profile = await resolveTeacherProfile(sessionUser);
   const { dayName: istDayName, minutes: istMinutes } = getIstDayAndMinutes();
-  const activeDay = (dayOverride || istDayName).trim();
+  const activeDay = String(dayOverride || istDayName || '').trim();
   const isSaturday = activeDay.toLowerCase().includes('saturday');
   const isSunday = activeDay.toLowerCase().includes('sunday');
   const dayType = isSaturday ? 'Saturday' : 'Weekday';
