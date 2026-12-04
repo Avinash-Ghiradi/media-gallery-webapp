@@ -4497,7 +4497,11 @@ async function openSecretChatModal() {
   const dot = document.getElementById('secretChatUnreadDot');
   if (dot) dot.style.display = 'none';
   updateSecretChatAutoDelUi();
-  if (modal) modal.style.display = 'flex';
+  if (modal) {
+    modal.style.visibility = 'visible';
+    modal.style.opacity = '1';
+    modal.style.display = 'flex';
+  }
   await loadSecretChatPeers();
   const sel = document.getElementById('secretChatPeerSelect');
   if (sel) {
@@ -4521,9 +4525,13 @@ function lockAndHideSecretChat() {
     return;
   }
   const modal = document.getElementById('secretChatModal');
-  if (modal && modal.style.display !== 'none') {
-    closeSecretChatModal();
+  if (modal) {
+    modal.style.setProperty('display', 'none', 'important');
+    modal.style.visibility = 'hidden';
+    modal.style.opacity = '0';
   }
+  const box = document.getElementById('secretChatMessages');
+  if (box) box.innerHTML = '';
   const inp = document.getElementById('secretChatInput');
   if (inp) inp.value = '';
   const sel = document.getElementById('secretChatPeerSelect');
@@ -4534,6 +4542,14 @@ function lockAndHideSecretChat() {
   if (accBox) accBox.style.display = 'none';
   const iconBox = document.getElementById('secretChatIconPickerBox');
   if (iconBox) iconBox.style.display = 'none';
+  const optBar = document.getElementById('secretChatOptionsBar');
+  if (optBar) optBar.style.display = 'none';
+  updateSecretChatHeaderForPeer('');
+  try {
+    if (document.activeElement && typeof document.activeElement.blur === 'function') {
+      document.activeElement.blur();
+    }
+  } catch (e) {}
 }
 
 if (!window._secretChatScreenLockWired) {
@@ -4544,8 +4560,12 @@ if (!window._secretChatScreenLockWired) {
     }
   });
   window.addEventListener('pagehide', lockAndHideSecretChat);
+  window.addEventListener('pageshow', (e) => {
+    if (e && e.persisted) lockAndHideSecretChat();
+  });
   window.addEventListener('blur', lockAndHideSecretChat);
   window.addEventListener('freeze', lockAndHideSecretChat);
+  window.addEventListener('beforeunload', lockAndHideSecretChat);
 }
 
 function closeSecretChatModal() {
