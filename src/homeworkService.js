@@ -2713,14 +2713,31 @@ async function deleteSecretChatMediaPaths(paths = []) {
   }).catch(() => {});
 }
 
-function encodeSecretChatMediaText(caption, mediaType, mediaPath, fileName) {
-  return JSON.stringify({
+function normalizeReplyTo(raw) {
+  if (!raw) return null;
+  let obj = raw;
+  if (typeof raw === 'string') {
+    try { obj = JSON.parse(raw); } catch (e) { return null; }
+  }
+  if (!obj || typeof obj !== 'object') return null;
+  const senderName = String(obj.senderName || '').trim();
+  const text = String(obj.text || '').trim();
+  const mediaType = obj.mediaType === 'video' ? 'video' : (obj.mediaType === 'image' ? 'image' : '');
+  const id = String(obj.id || '').trim();
+  if (!senderName && !text && !mediaType) return null;
+  return { id, senderName, text: text.slice(0, 140), mediaType };
+}
+
+function encodeSecretChatMediaText(caption, mediaType, mediaPath, fileName, replyTo = null) {
+  const payload = {
     __scMedia: 1,
     text: String(caption || '').trim(),
     mediaType: mediaType === 'video' ? 'video' : 'image',
     mediaPath: String(mediaPath || ''),
     fileName: String(fileName || '')
-  });
+  };
+  if (replyTo) payload.replyTo = replyTo;
+  return JSON.stringify(payload);
 }
 
 function decodeSecretChatTextPayload(rawText) {
@@ -2738,30 +2755,35 @@ function decodeSecretChatTextPayload(rawText) {
           mediaPath: String(obj.mediaPath || ''),
           mediaUrl: obj.mediaPath ? `/api/secret-chat/media?path=${encodeURIComponent(obj.mediaPath)}` : '',
           fileName: String(obj.fileName || ''),
+          replyTo: normalizeReplyTo(obj.replyTo),
           hiddenFor
         };
       }
     } catch (e) {}
   }
-  return { text: s, mediaType: '', mediaPath: '', mediaUrl: '', fileName: '', hiddenFor: [] };
+  return { text: s, mediaType: '', mediaPath: '', mediaUrl: '', fileName: '', replyTo: null, hiddenFor: [] };
 }
 
 function encodeSecretChatPayloadWithHidden(decoded, hiddenFor) {
   if (decoded.mediaPath) {
-    return JSON.stringify({
+    const p = {
       __scMedia: 1,
       text: decoded.text || '',
       mediaType: decoded.mediaType || 'image',
       mediaPath: decoded.mediaPath,
       fileName: decoded.fileName || '',
       hiddenFor
-    });
+    };
+    if (decoded.replyTo) p.replyTo = decoded.replyTo;
+    return JSON.stringify(p);
   }
-  return JSON.stringify({
+  const p = {
     __scWrap: 1,
     text: decoded.text || '',
     hiddenFor
-  });
+  };
+  if (decoded.replyTo) p.replyTo = decoded.replyTo;
+  return JSON.stringify(p);
 }
 
 async function hideAllMessagesInRoomForUser(roomKey, meLower) {
@@ -3088,6 +3110,7 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
           mediaType: decoded.mediaType,
           mediaUrl: decoded.mediaUrl,
           fileName: decoded.fileName,
+          replyTo: decoded.replyTo || null,
           createdAt: formatSupabaseTimeIst(r.created_at)
         });
       }
@@ -3152,6 +3175,8 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
   const meLower = me.toLowerCase();
 
   const autoDeleteAfterReply = payload.autoDeleteAfterReply === true || payload.autoDeleteAfterReply === 'true';
+  const replyTo = normalizeReplyTo(payload.replyTo);
+  const storedText = replyTo ? JSON.stringify({ __scWrap: 1, text, replyTo }) : text;
 
   if (isSupabaseSecretChatConfigured()) {
     try {
@@ -3170,7 +3195,7 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
           sender_name: myName,
           receiver_username: peer,
           receiver_name: peerName,
-          text
+          text: storedText
         },
         { Prefer: 'return=representation' }
       );
@@ -3187,6 +3212,7 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
           receiverUsername: peer,
           receiverName: peerName,
           text,
+          replyTo,
           createdAt: formatSupabaseTimeIst(row && row.created_at)
         }
       };
@@ -3272,13 +3298,14 @@ async function sendSecretChatMedia(sessionUser, payload = {}, file = null) {
   const objectPath = `${roomKey}/${id}.${ext}`;
 
   const autoDeleteAfterReply = payload.autoDeleteAfterReply === true || payload.autoDeleteAfterReply === 'true';
+  const replyTo = normalizeReplyTo(payload.replyTo);
 
   try {
     await uploadSecretChatMediaToSupabase(objectPath, file.buffer, mime);
     if (autoDeleteAfterReply) {
       await hideAllMessagesInRoomForUser(roomKey, meLower);
     }
-    const encodedText = encodeSecretChatMediaText(caption, mediaType, objectPath, file.originalname || `${mediaType}.${ext}`);
+    const encodedText = encodeSecretChatMediaText(caption, mediaType, objectPath, file.originalname || `${mediaType}.${ext}`, replyTo);
     const inserted = await supabaseSecretChatRequest(
       'POST',
       'secret_chat_messages',
@@ -3309,6 +3336,7 @@ async function sendSecretChatMedia(sessionUser, payload = {}, file = null) {
         mediaType,
         mediaUrl: `/api/secret-chat/media?path=${encodeURIComponent(objectPath)}`,
         fileName: file.originalname || `${mediaType}.${ext}`,
+        replyTo,
         createdAt: formatSupabaseTimeIst(row && row.created_at)
       }
     };
@@ -3316,6 +3344,49 @@ async function sendSecretChatMedia(sessionUser, payload = {}, file = null) {
     console.warn('Supabase sendSecretChatMedia error:', err.message);
     return { status: 'error', message: 'Failed to send media via Supabase: ' + err.message };
   }
+}
+
+async function deleteSelectedSecretChatMessages(sessionUser, peerUsername, ids = []) {
+  if (!(await hasSecretChatAccess(sessionUser))) {
+    return { status: 'error', message: 'Secret Chat is not enabled for your account.', deletedIds: [] };
+  }
+  const me = String((sessionUser && sessionUser.username) || '').trim();
+  const peer = String(peerUsername || '').trim();
+  const cleanIds = Array.isArray(ids) ? Array.from(new Set(ids.map(x => String(x || '').trim()).filter(Boolean))) : [];
+  if (!me || !peer || cleanIds.length === 0) {
+    return { status: 'success', deletedIds: [] };
+  }
+  const roomKey = buildSecretRoomKey(me, peer);
+
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      const inList = cleanIds.map(id => `"${id.replace(/"/g, '')}"`).join(',');
+      const rows = await supabaseSecretChatRequest(
+        'GET',
+        `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&id=in.(${encodeURIComponent(inList)})&select=id,text`
+      ).catch(() => []);
+      if (Array.isArray(rows) && rows.length > 0) {
+        const mediaPaths = rows.map(r => decodeSecretChatTextPayload(r.text).mediaPath).filter(Boolean);
+        if (mediaPaths.length > 0) await deleteSecretChatMediaPaths(mediaPaths);
+      }
+      await supabaseSecretChatRequest(
+        'DELETE',
+        `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&id=in.(${encodeURIComponent(inList)})`
+      );
+      return { status: 'success', deletedIds: cleanIds };
+    } catch (err) {
+      console.warn('Supabase deleteSelectedSecretChatMessages error:', err.message);
+      return { status: 'error', message: 'Failed to delete selected messages.', deletedIds: [] };
+    }
+  }
+
+  const fb = readFallbackData();
+  if (Array.isArray(fb.secretChatMessages)) {
+    const idSet = new Set(cleanIds);
+    fb.secretChatMessages = fb.secretChatMessages.filter(m => !(String(m.roomKey || '').toLowerCase() === roomKey && idSet.has(String(m.id || ''))));
+    writeFallbackData(fb);
+  }
+  return { status: 'success', deletedIds: cleanIds };
 }
 
 async function clearSecretChat(sessionUser, peerUsername) {
@@ -3398,6 +3469,7 @@ module.exports = {
   sendSecretChatMessage,
   sendSecretChatMedia,
   getSecretChatMediaSignedUrl,
+  deleteSelectedSecretChatMessages,
   clearSecretChat,
   hasSecretChatAccess,
   getSecretChatAccessConfig,
