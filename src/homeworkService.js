@@ -2556,7 +2556,83 @@ async function getGeneratedQuestionPaper(sessionUser, query = {}) {
   return gasRes || { status: 'not_found' };
 }
 
+let secretChatAllowedCache = null;
+let secretChatAllowedCacheAt = 0;
+
+function isSuperAdminSessionUser(sessionUser) {
+  const detailsLower = String((sessionUser && sessionUser.details) || '').trim().toLowerCase();
+  return detailsLower === 'super admin' || detailsLower === 'superadmin' || detailsLower === 'super administrator';
+}
+
+async function getSecretChatAllowedUsers() {
+  if (secretChatAllowedCache && (Date.now() - secretChatAllowedCacheAt) < 60000) {
+    return secretChatAllowedCache;
+  }
+  if (!config.gasWebAppUrl) return [];
+  const res = await callGasBridge('getSecretChatAccess');
+  if (res && res.status === 'success' && Array.isArray(res.allowedUsers)) {
+    secretChatAllowedCache = res.allowedUsers.map(u => String(u || '').trim().toLowerCase()).filter(Boolean);
+    secretChatAllowedCacheAt = Date.now();
+    return secretChatAllowedCache;
+  }
+  return secretChatAllowedCache || [];
+}
+
+async function hasSecretChatAccess(sessionUser) {
+  if (!sessionUser || !sessionUser.username) return false;
+  if (isSuperAdminSessionUser(sessionUser)) return true;
+  const allowed = await getSecretChatAllowedUsers();
+  return allowed.includes(String(sessionUser.username).trim().toLowerCase());
+}
+
+async function getSecretChatAccessConfig(sessionUser) {
+  if (!isSuperAdminSessionUser(sessionUser)) {
+    return { status: 'error', message: 'Only Super Admin can manage Secret Chat access.' };
+  }
+  const allowedUsers = await getSecretChatAllowedUsers();
+  let usersList = [];
+  if (config.gasWebAppUrl) {
+    const bundle = await callGasBridge('getHomeworkBundle');
+    if (bundle && Array.isArray(bundle.usersList)) usersList = bundle.usersList;
+  }
+  const seen = new Set();
+  const users = [];
+  usersList.forEach(u => {
+    const uname = String(u.username || '').trim();
+    const low = uname.toLowerCase();
+    if (!uname || seen.has(low)) return;
+    seen.add(low);
+    users.push({
+      username: uname,
+      fullName: u.fullName || uname,
+      designation: u.designation || '',
+      allowed: allowedUsers.includes(low)
+    });
+  });
+  users.sort((a, b) => a.fullName.localeCompare(b.fullName));
+  return { status: 'success', allowedUsers, users };
+}
+
+async function saveSecretChatAccessConfig(sessionUser, payload = {}) {
+  if (!isSuperAdminSessionUser(sessionUser)) {
+    return { status: 'error', message: 'Only Super Admin can assign Secret Chat access.' };
+  }
+  const list = Array.isArray(payload.allowedUsers) ? payload.allowedUsers : [];
+  const res = await callGasBridge('saveSecretChatAccess', { allowedUsers: list });
+  if (res && res.status === 'success') {
+    secretChatAllowedCache = Array.isArray(res.allowedUsers) ? res.allowedUsers : [];
+    secretChatAllowedCacheAt = Date.now();
+    return res;
+  }
+  return { status: 'error', message: (res && res.message) || 'Failed to save Secret Chat access.' };
+}
+
 async function getSecretChatPeers(sessionUser) {
+  const allowedSelf = await hasSecretChatAccess(sessionUser);
+  if (!allowedSelf) {
+    return { status: 'error', message: 'Secret Chat is not enabled for your account.' };
+  }
+  const allowedList = await getSecretChatAllowedUsers();
   const me = String((sessionUser && sessionUser.username) || '').trim().toLowerCase();
   let usersList = [];
   if (config.gasWebAppUrl) {
@@ -2571,6 +2647,9 @@ async function getSecretChatPeers(sessionUser) {
     const uname = String(u.username || '').trim();
     const low = uname.toLowerCase();
     if (!uname || low === me || seen.has(low)) return;
+    const desigLower = String(u.designation || '').trim().toLowerCase();
+    const isSuper = desigLower === 'super admin' || desigLower === 'superadmin' || desigLower === 'super administrator';
+    if (!isSuper && !allowedList.includes(low)) return;
     seen.add(low);
     peers.push({
       username: uname,
@@ -2583,6 +2662,9 @@ async function getSecretChatPeers(sessionUser) {
 }
 
 async function getSecretChatMessages(sessionUser, peerUsername) {
+  if (!(await hasSecretChatAccess(sessionUser))) {
+    return { status: 'error', message: 'Secret Chat is not enabled for your account.', messages: [] };
+  }
   const me = String((sessionUser && sessionUser.username) || '').trim();
   const peer = String(peerUsername || '').trim();
   if (!me || !peer || me.toLowerCase() === peer.toLowerCase()) {
@@ -2594,6 +2676,9 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
 }
 
 async function sendSecretChatMessage(sessionUser, payload = {}) {
+  if (!(await hasSecretChatAccess(sessionUser))) {
+    return { status: 'error', message: 'Secret Chat is not enabled for your account.' };
+  }
   const me = String((sessionUser && sessionUser.username) || '').trim();
   const myName = String((sessionUser && (sessionUser.fullName || sessionUser.username)) || me).trim();
   const peer = String(payload.peer || '').trim();
@@ -2613,6 +2698,9 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
 }
 
 async function clearSecretChat(sessionUser, peerUsername) {
+  if (!(await hasSecretChatAccess(sessionUser))) {
+    return { status: 'error', message: 'Secret Chat is not enabled for your account.' };
+  }
   const me = String((sessionUser && sessionUser.username) || '').trim();
   const peer = String(peerUsername || '').trim();
   if (!me || !peer) return { status: 'success' };
@@ -2656,6 +2744,9 @@ module.exports = {
   getSecretChatMessages,
   sendSecretChatMessage,
   clearSecretChat,
+  hasSecretChatAccess,
+  getSecretChatAccessConfig,
+  saveSecretChatAccessConfig,
   callGasBridge,
   teachersMatch,
   timeToMinutes,
