@@ -3282,18 +3282,38 @@ async function sendSecretChatMedia(sessionUser, payload = {}, file = null) {
   const peer = String(payload.peer || '').trim();
   const peerName = String(payload.peerName || peer).trim();
   const caption = String(payload.caption || '').trim();
-  if (!me || !peer || me.toLowerCase() === peer.toLowerCase() || !file || !file.buffer) {
+  const hasFileData = !!(file && (file.buffer || (file.path && fs.existsSync(file.path))));
+  if (!me || !peer || me.toLowerCase() === peer.toLowerCase() || !hasFileData) {
     return { status: 'error', message: 'Recipient and photo/video file are required.' };
   }
-  const mime = String(file.mimetype || '').toLowerCase();
-  const mediaType = mime.startsWith('video/') ? 'video' : (mime.startsWith('image/') ? 'image' : '');
+
+  let mime = String(file.mimetype || '').toLowerCase();
+  const extMatch = String(file.originalname || '').match(/\.([a-zA-Z0-9]{1,8})$/);
+  const extLower = extMatch ? extMatch[1].toLowerCase() : '';
+  const videoExts = new Set(['mp4', 'mov', 'm4v', 'webm', 'mkv', 'avi', '3gp', '3gpp', 'wmv', 'flv', 'mpeg', 'mpg']);
+  const imageExts = new Set(['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif']);
+  let mediaType = '';
+  if (mime.startsWith('video/') || videoExts.has(extLower)) {
+    mediaType = 'video';
+    if (!mime.startsWith('video/')) mime = extLower === 'webm' ? 'video/webm' : (extLower === 'mov' ? 'video/quicktime' : 'video/mp4');
+  } else if (mime.startsWith('image/') || imageExts.has(extLower)) {
+    mediaType = 'image';
+    if (!mime.startsWith('image/')) mime = extLower === 'png' ? 'image/png' : 'image/jpeg';
+  }
   if (!mediaType) {
+    if (file.path && fs.existsSync(file.path)) { try { fs.unlinkSync(file.path); } catch (e) {} }
     return { status: 'error', message: 'Only image and video files are supported.' };
   }
+
+  const fileSize = Number(file.size || (file.buffer ? file.buffer.length : 0));
+  if (fileSize > 50 * 1024 * 1024) {
+    if (file.path && fs.existsSync(file.path)) { try { fs.unlinkSync(file.path); } catch (e) {} }
+    return { status: 'error', message: 'Video/photo is larger than 50MB. Please send a smaller or shorter clip.' };
+  }
+
   const roomKey = buildSecretRoomKey(me, peer);
   const meLower = me.toLowerCase();
-  const extMatch = String(file.originalname || '').match(/\.([a-zA-Z0-9]{1,8})$/);
-  const ext = extMatch ? extMatch[1].toLowerCase() : (mediaType === 'video' ? 'mp4' : 'jpg');
+  const ext = extLower || (mediaType === 'video' ? 'mp4' : 'jpg');
   const id = `SC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
   const objectPath = `${roomKey}/${id}.${ext}`;
 
@@ -3301,7 +3321,8 @@ async function sendSecretChatMedia(sessionUser, payload = {}, file = null) {
   const replyTo = normalizeReplyTo(payload.replyTo);
 
   try {
-    await uploadSecretChatMediaToSupabase(objectPath, file.buffer, mime);
+    const fileBuffer = file.buffer || fs.readFileSync(file.path);
+    await uploadSecretChatMediaToSupabase(objectPath, fileBuffer, mime);
     if (autoDeleteAfterReply) {
       await hideAllMessagesInRoomForUser(roomKey, meLower);
     }
@@ -3343,6 +3364,10 @@ async function sendSecretChatMedia(sessionUser, payload = {}, file = null) {
   } catch (err) {
     console.warn('Supabase sendSecretChatMedia error:', err.message);
     return { status: 'error', message: 'Failed to send media via Supabase: ' + err.message };
+  } finally {
+    if (file && file.path && fs.existsSync(file.path)) {
+      try { fs.unlinkSync(file.path); } catch (e) {}
+    }
   }
 }
 
