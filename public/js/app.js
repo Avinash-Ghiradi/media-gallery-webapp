@@ -4516,6 +4516,38 @@ async function openSecretChatModal() {
   }
 }
 
+function lockAndHideSecretChat() {
+  if (window._secretChatPickingFileUntil && Date.now() < window._secretChatPickingFileUntil) {
+    return;
+  }
+  const modal = document.getElementById('secretChatModal');
+  if (modal && modal.style.display !== 'none') {
+    closeSecretChatModal();
+  }
+  const inp = document.getElementById('secretChatInput');
+  if (inp) inp.value = '';
+  const sel = document.getElementById('secretChatPeerSelect');
+  if (sel) sel.value = '';
+  const emojiBox = document.getElementById('secretChatEmojiBox');
+  if (emojiBox) emojiBox.style.display = 'none';
+  const accBox = document.getElementById('secretChatAccessBox');
+  if (accBox) accBox.style.display = 'none';
+  const iconBox = document.getElementById('secretChatIconPickerBox');
+  if (iconBox) iconBox.style.display = 'none';
+}
+
+if (!window._secretChatScreenLockWired) {
+  window._secretChatScreenLockWired = true;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') {
+      lockAndHideSecretChat();
+    }
+  });
+  window.addEventListener('pagehide', lockAndHideSecretChat);
+  window.addEventListener('blur', lockAndHideSecretChat);
+  window.addEventListener('freeze', lockAndHideSecretChat);
+}
+
 function closeSecretChatModal() {
   const modal = document.getElementById('secretChatModal');
   const box = document.getElementById('secretChatMessages');
@@ -4687,12 +4719,14 @@ function triggerSecretChatMediaPick() {
   }
   const fileInp = document.getElementById('secretChatFileInput');
   if (fileInp) {
+    window._secretChatPickingFileUntil = Date.now() + 60000;
     fileInp.value = '';
     fileInp.click();
   }
 }
 
 async function handleSecretChatFileSelected(fileInp) {
+  window._secretChatPickingFileUntil = 0;
   const file = fileInp && fileInp.files && fileInp.files[0];
   if (!file) return;
   const sel = document.getElementById('secretChatPeerSelect');
