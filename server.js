@@ -197,7 +197,7 @@ app.get('/api/live-sync', (req, res) => {
 app.get('/api/auth/status', async (req, res) => {
   const status = auth.checkAuthStatus(req);
   status.googleConfigured = googleService.isConfigured();
-  if (status.authenticated && req.session && req.session.user) {
+  if (status.isAuthenticated && req.session && req.session.user) {
     status.secretChatAllowed = await homeworkService.hasSecretChatAccess(req.session.user).catch(() => false);
   } else {
     status.secretChatAllowed = false;
