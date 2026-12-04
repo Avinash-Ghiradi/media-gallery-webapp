@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=163">
+  <link rel="stylesheet" href="/css/styles.css?v=164">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2083,6 +2083,9 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:6px;">
+          <button type="button" id="secretChatAutoDelBtn" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatAutoDelete()" title="Auto-delete incoming messages on your side after you reply" style="padding:4px 9px;font-size:0.73rem;background:#242f3d;color:#94a3b8;border-color:#334155;">
+            <i class="fas fa-fire"></i> Auto-Del: OFF
+          </button>
           <button type="button" id="secretChatAssignBtn" class="btn-secondary lc-inline-btn" onclick="toggleSecretChatAccessBox()" title="Assign Secret Chat Access (Super Admin)" style="display:none;padding:4px 9px;font-size:0.73rem;background:#242f3d;color:#93c5fd;border-color:#334155;">
             <i class="fas fa-user-shield"></i> Access
           </button>
