@@ -4734,6 +4734,7 @@ select:disabled {
   border: 1px solid #1f2c3a !important;
   border-radius: 16px !important;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+  animation: none !important;
 }
 
 .sc-tg-header {
