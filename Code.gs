@@ -161,6 +161,10 @@ function doPost(e) {
       res = sendSecretChatMessageGAS(contents);
     } else if (action === 'clearSecretChat') {
       res = clearSecretChatGAS(contents);
+    } else if (action === 'getSecretChatAccess') {
+      res = getSecretChatAccessGAS();
+    } else if (action === 'saveSecretChatAccess') {
+      res = saveSecretChatAccessGAS(contents);
     } else if (action === 'getVapidKeys') {
       res = getVapidKeysGAS();
     } else if (action === 'saveVapidKeys') {
@@ -3803,22 +3807,33 @@ function getSecretChatMessagesGAS(p) {
     if (!me || !peer) return { status: 'success', messages: [] };
     var roomKey = buildSecretRoomKeyGAS(me, peer);
     var sheetsObj = ensureHomeworkSheetsGAS();
-    var data = sheetsObj.secretChatSheet.getDataRange().getValues();
+    var sheet = sheetsObj.secretChatSheet;
+    var data = sheet.getDataRange().getValues();
     var messages = [];
+    var rowsToDelete = [];
+    var meLower = me.toLowerCase();
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
       if (String(r[1] || '').trim().toLowerCase() !== roomKey) continue;
+      var recvUser = String(r[4] || '').trim();
       messages.push({
         id: r[0] ? r[0].toString().trim() : '',
         senderUsername: r[2] ? r[2].toString().trim() : '',
         senderName: r[3] ? r[3].toString().trim() : '',
-        receiverUsername: r[4] ? r[4].toString().trim() : '',
+        receiverUsername: recvUser,
         receiverName: r[5] ? r[5].toString().trim() : '',
         text: r[6] ? r[6].toString() : '',
         createdAt: r[7] ? r[7].toString().trim() : ''
       });
+      // Auto-delete once seen by recipient
+      if (recvUser.toLowerCase() === meLower) {
+        rowsToDelete.push(i + 1);
+      }
     }
-    return { status: 'success', messages: messages.slice(-150) };
+    for (var d = rowsToDelete.length - 1; d >= 0; d--) {
+      sheet.deleteRow(rowsToDelete[d]);
+    }
+    return { status: 'success', messages: messages.slice(-150), deletedCount: rowsToDelete.length };
   } catch (err) {
     return { status: 'error', message: err.message, messages: [] };
   }
@@ -3875,6 +3890,38 @@ function clearSecretChatGAS(p) {
       }
     }
     return { status: 'success' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function getSecretChatAccessGAS() {
+  try {
+    var props = PropertiesService.getScriptProperties();
+    var raw = props.getProperty('SECRET_CHAT_ALLOWED_USERS') || '[]';
+    var list = [];
+    try { list = JSON.parse(raw); } catch (e) { list = []; }
+    if (!Array.isArray(list)) list = [];
+    return { status: 'success', allowedUsers: list };
+  } catch (err) {
+    return { status: 'error', message: err.message, allowedUsers: [] };
+  }
+}
+
+function saveSecretChatAccessGAS(p) {
+  try {
+    var list = Array.isArray(p.allowedUsers) ? p.allowedUsers : [];
+    var clean = [];
+    var seen = {};
+    for (var i = 0; i < list.length; i++) {
+      var u = String(list[i] || '').trim().toLowerCase();
+      if (u && !seen[u]) {
+        seen[u] = true;
+        clean.push(u);
+      }
+    }
+    PropertiesService.getScriptProperties().setProperty('SECRET_CHAT_ALLOWED_USERS', JSON.stringify(clean));
+    return { status: 'success', allowedUsers: clean };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
