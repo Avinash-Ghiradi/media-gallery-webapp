@@ -22,5 +22,9 @@ module.exports = {
   // Optional Google Apps Script Web App Bridge URL
   gasWebAppUrl: process.env.GAS_WEBAPP_URL || 'https://script.google.com/macros/s/AKfycbwbR9za-b4cKtq2XjdEMxjnum0HuNMm_6cBuUYpaRt1_LN5oBRYDk2Vl_OtX9QoXV4gvg/exec',
 
+  // Optional Supabase REST config for Secret Chat
+  supabaseUrl: (process.env.SUPABASE_URL || '').replace(/\/+$/, ''),
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_ANON_KEY || '',
+
   defaultWatermark: process.env.DEFAULT_WATERMARK !== 'false'
 };
