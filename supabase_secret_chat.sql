@@ -24,3 +24,6 @@ CREATE INDEX IF NOT EXISTS idx_secret_chat_messages_receiver
 
 ALTER TABLE secret_chat_access ENABLE ROW LEVEL SECURITY;
 ALTER TABLE secret_chat_messages ENABLE ROW LEVEL SECURITY;
+
+GRANT ALL ON TABLE public.secret_chat_access TO service_role;
+GRANT ALL ON TABLE public.secret_chat_messages TO service_role;
