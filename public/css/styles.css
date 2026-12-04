@@ -4730,21 +4730,25 @@ select:disabled {
   width: 95% !important;
   padding: 0 !important;
   overflow: hidden !important;
-  background: #0e1621 !important;
-  border: 1px solid #1f2c3a !important;
-  border-radius: 16px !important;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55) !important;
+  background: rgba(15, 23, 42, 0.76) !important;
+  backdrop-filter: blur(22px) saturate(165%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(165%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.16) !important;
+  border-radius: 18px !important;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
   animation: none !important;
 }
 
 .sc-tg-header {
-  background: #17212b;
+  background: rgba(23, 33, 43, 0.62);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   color: #ffffff;
   padding: 12px 14px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-bottom: 1px solid #0b1118;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
 }
 
 .sc-tg-lock-badge {
@@ -4758,32 +4762,37 @@ select:disabled {
   justify-content: center;
   font-size: 0.95rem;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(16, 185, 129, 0.35);
+  box-shadow: 0 2px 10px rgba(16, 185, 129, 0.35);
 }
 
 .sc-tg-select {
   flex: 1;
   padding: 8px 12px !important;
-  border: 1px solid #2b3b4e !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 10px !important;
   font-size: 0.84rem !important;
-  background: #242f3d !important;
+  background: rgba(255, 255, 255, 0.08) !important;
   color: #f1f5f9 !important;
+}
+
+.sc-tg-select option {
+  background: #17212b;
+  color: #f1f5f9;
 }
 
 .sc-tg-input {
   flex: 1;
   padding: 10px 14px !important;
-  border: 1px solid #242f3d !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
   border-radius: 999px !important;
   font-size: 0.86rem !important;
-  background: #242f3d !important;
+  background: rgba(255, 255, 255, 0.09) !important;
   color: #f8fafc !important;
   margin: 0 !important;
 }
 
 .sc-tg-input::placeholder {
-  color: #7f91a4;
+  color: #94a3b8;
 }
 
 .sc-tg-send-btn {
@@ -4791,26 +4800,30 @@ select:disabled {
   height: 40px !important;
   padding: 0 !important;
   border-radius: 50% !important;
-  background: #3b82f6 !important;
+  background: linear-gradient(135deg, #3b82f6, #2563eb) !important;
   color: #ffffff !important;
-  border: none !important;
+  border: 1px solid rgba(147, 197, 253, 0.35) !important;
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   cursor: pointer;
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
 }
 
 .sc-tg-send-btn:hover {
-  background: #2563eb !important;
+  background: linear-gradient(135deg, #60a5fa, #3b82f6) !important;
 }
 
 .sc-msg-list {
   height: 330px;
   overflow-y: auto;
-  background-color: #0e1621;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background-color: rgba(10, 18, 30, 0.52);
+  background-image:
+    radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.08), transparent 45%),
+    radial-gradient(circle at 80% 80%, rgba(99, 102, 241, 0.08), transparent 45%),
+    radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 18px 18px;
   border: none;
   padding: 12px 14px;
   display: flex;
@@ -4833,28 +4846,33 @@ select:disabled {
 .sc-bubble-me {
   align-self: flex-end;
   max-width: 78%;
-  background: #2b5278;
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.72), rgba(37, 99, 235, 0.62));
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(147, 197, 253, 0.28);
   color: #ffffff;
   padding: 8px 12px 6px;
   border-radius: 14px 14px 4px 14px;
   font-size: 0.86rem;
   line-height: 1.38;
   word-break: break-word;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 
 .sc-bubble-peer {
   align-self: flex-start;
   max-width: 78%;
-  background: #182533;
-  color: #e2e8f0;
-  border: 1px solid #22303f;
+  background: rgba(30, 41, 59, 0.68);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f1f5f9;
+  border: 1px solid rgba(255, 255, 255, 0.12);
   padding: 8px 12px 6px;
   border-radius: 14px 14px 14px 4px;
   font-size: 0.86rem;
   line-height: 1.38;
   word-break: break-word;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
 }
 
 .sc-bubble-time {
