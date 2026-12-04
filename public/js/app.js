@@ -4475,7 +4475,7 @@ function closeSecretChatModal() {
   const modal = document.getElementById('secretChatModal');
   const box = document.getElementById('secretChatMessages');
   if (box) {
-    box.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:0.82rem;padding:40px 10px;">Select a person above to start a private 1-to-1 chat.</div>';
+    box.innerHTML = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div><div style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start a Telegram-style secret chat.</div>';
   }
   if (modal) modal.style.display = 'none';
 }
@@ -4525,27 +4525,31 @@ async function loadSecretChatMessages() {
   if (!sel || !box) return;
   const peer = sel.value;
   if (!peer) {
-    box.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:0.82rem;padding:40px 10px;">Select a person above to start a private 1-to-1 chat.</div>';
+    box.innerHTML = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div><div style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">Select a person above to start a Telegram-style secret chat.</div>';
     return;
   }
   try {
     const res = await apiCall(`/api/secret-chat/messages?peer=${encodeURIComponent(peer)}`);
     if (!res || res.status !== 'success') {
-      box.innerHTML = '<div style="text-align:center;color:#dc2626;font-size:0.82rem;padding:20px;">Could not load messages.</div>';
+      box.innerHTML = '<div style="text-align:center;color:#f87171;font-size:0.82rem;padding:20px;">Could not load messages.</div>';
       return;
     }
     const msgs = Array.isArray(res.messages) ? res.messages : [];
+    const noticeHtml = '<div class="sc-tg-notice"><i class="fas fa-lock"></i> Messages are private and auto-delete after reply.</div>';
     if (msgs.length === 0) {
-      box.innerHTML = '<div style="text-align:center;color:#94a3b8;font-size:0.82rem;padding:40px 10px;">No messages yet. Say hello!</div>';
+      box.innerHTML = noticeHtml + '<div style="text-align:center;color:#7f91a4;font-size:0.82rem;padding:50px 10px;">No messages yet. Say hello!</div>';
       return;
     }
     const me = String(window._currentUsername || '').trim().toLowerCase();
-    box.innerHTML = msgs.map(m => {
+    box.innerHTML = noticeHtml + msgs.map(m => {
       const isMe = String(m.senderUsername || '').trim().toLowerCase() === me;
       return `
         <div class="${isMe ? 'sc-bubble-me' : 'sc-bubble-peer'}">
           <div>${escapeAlbumHtml(m.text)}</div>
-          <div class="sc-bubble-time">${escapeAlbumHtml(formatSecretChatTime(m.createdAt))}</div>
+          <div class="sc-bubble-time">
+            <span>${escapeAlbumHtml(formatSecretChatTime(m.createdAt))}</span>
+            ${isMe ? '<span style="color:#60a5fa;font-size:0.72rem;" title="Sent"><i class="fas fa-check-double"></i></span>' : ''}
+          </div>
         </div>
       `;
     }).join('');
