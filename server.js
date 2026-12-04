@@ -197,6 +197,7 @@ app.get('/api/live-sync', (req, res) => {
 app.get('/api/auth/status', async (req, res) => {
   const status = auth.checkAuthStatus(req);
   status.googleConfigured = googleService.isConfigured();
+  status.secretChatStorage = homeworkService.isSupabaseSecretChatConfigured() ? 'supabase' : 'gas';
   if (status.isAuthenticated && req.session && req.session.user) {
     status.secretChatAllowed = await homeworkService.hasSecretChatAccess(req.session.user).catch(() => false);
   } else {
@@ -1433,6 +1434,7 @@ const server = app.listen(config.port, () => {
   console.log(` Media Gallery Web App Server Running!`);
   console.log(` URL: http://localhost:${config.port}`);
   console.log(` Mode: ${googleService.isConfigured() ? 'Google Cloud Service Account' : 'Mock Service (Local Testing)'}`);
+  console.log(` Secret Chat: ${homeworkService.isSupabaseSecretChatConfigured() ? 'Supabase' : 'Google Apps Script / Fallback'}`);
   console.log(`=================================================`);
   pushService.startPushScheduler();
   setTimeout(() => {
