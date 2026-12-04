@@ -194,9 +194,14 @@ app.get('/api/live-sync', (req, res) => {
    AUTHENTICATION ROUTES
    ========================================================================== */
 
-app.get('/api/auth/status', (req, res) => {
+app.get('/api/auth/status', async (req, res) => {
   const status = auth.checkAuthStatus(req);
   status.googleConfigured = googleService.isConfigured();
+  if (status.authenticated && req.session && req.session.user) {
+    status.secretChatAllowed = await homeworkService.hasSecretChatAccess(req.session.user).catch(() => false);
+  } else {
+    status.secretChatAllowed = false;
+  }
   res.json(status);
 });
 
@@ -207,6 +212,7 @@ app.post('/api/auth/login', async (req, res) => {
   }
   const result = await auth.authenticateUser(req, password, username);
   if (result.status === 'success') {
+    result.secretChatAllowed = await homeworkService.hasSecretChatAccess(req.session.user).catch(() => false);
     auth.setSignedSessionCookie(res, req.session.user);
     return req.session.save((err) => {
       if (err) console.error('Session save error:', err);
@@ -1320,9 +1326,31 @@ app.post('/api/push/test', auth.requireAuth, async (req, res) => {
 // ==========================================
 // SECRET 1-TO-1 CHAT API (STRICTLY SCOPED TO SENDER & RECEIVER)
 // ==========================================
+app.get('/api/secret-chat/access', auth.requireSuperAdmin, async (req, res) => {
+  try {
+    const result = await homeworkService.getSecretChatAccessConfig(req.session.user);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/secret-chat/access', auth.requireSuperAdmin, async (req, res) => {
+  try {
+    const result = await homeworkService.saveSecretChatAccessConfig(req.session.user, req.body || {});
+    if (result.status === 'success') {
+      broadcastLiveSync('secretChatAccess', req.originalUrl || req.url, '');
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.get('/api/secret-chat/users', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.getSecretChatPeers(req.session.user);
+    if (result.status === 'error') return res.status(403).json(result);
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
@@ -1331,7 +1359,16 @@ app.get('/api/secret-chat/users', auth.requireAuth, async (req, res) => {
 
 app.get('/api/secret-chat/messages', auth.requireAuth, async (req, res) => {
   try {
-    const result = await homeworkService.getSecretChatMessages(req.session.user, req.query.peer || '');
+    const peer = String(req.query.peer || '').trim();
+    const result = await homeworkService.getSecretChatMessages(req.session.user, peer);
+    if (result.status === 'error') return res.status(403).json(result);
+    if (result.deletedCount > 0 && liveSyncClients.size > 0) {
+      const me = String((req.session.user && req.session.user.username) || '').trim();
+      const payload = `data: ${JSON.stringify({ domain: 'secretChat', sender: me, target: peer, seenCleared: true, ts: Date.now() })}\n\n`;
+      for (const clientRes of liveSyncClients) {
+        try { clientRes.write(payload); } catch (e) { liveSyncClients.delete(clientRes); }
+      }
+    }
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
