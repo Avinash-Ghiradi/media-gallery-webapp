@@ -3851,13 +3851,14 @@ function sendSecretChatMessageGAS(p) {
     }
     var roomKey = buildSecretRoomKeyGAS(senderUsername, receiverUsername);
     var msgId = 'SC-' + new Date().getTime() + '-' + Math.floor(Math.random() * 1000);
-    var createdAt = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM HH:mm');
+    var createdAt = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'hh:mm a');
     var sheetsObj = ensureHomeworkSheetsGAS();
     var sheet = sheetsObj.secretChatSheet;
     sheet.appendRow([msgId, roomKey, senderUsername, senderName, receiverUsername, receiverName, text, createdAt]);
     var lr = sheet.getLastRow();
     sheet.getRange(lr, 3).setNumberFormat('@');
     sheet.getRange(lr, 5).setNumberFormat('@');
+    sheet.getRange(lr, 8).setNumberFormat('@');
     return {
       status: 'success',
       message: {
