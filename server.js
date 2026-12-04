@@ -1392,7 +1392,7 @@ app.post('/api/secret-chat/send', auth.requireAuth, async (req, res) => {
       const sender = String((req.session.user && req.session.user.username) || '').trim();
       const target = String((req.body && req.body.peer) || '').trim();
       if (liveSyncClients.size > 0) {
-        const payload = `data: ${JSON.stringify({ domain: 'secretChat', sender, target, ts: Date.now() })}\n\n`;
+        const payload = `data: ${JSON.stringify({ domain: 'secretChat', sender, target, message: result.message || null, repliedCleared: true, ts: Date.now() })}\n\n`;
         for (const clientRes of liveSyncClients) {
           try { clientRes.write(payload); } catch (e) { liveSyncClients.delete(clientRes); }
         }
