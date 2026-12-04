@@ -4548,25 +4548,128 @@ function triggerSecretChatBgImagePick() {
   }
 }
 
+let _scCropImg = null;
+let _scCropOffsetX = 0;
+let _scCropOffsetY = 0;
+let _scCropDragging = false;
+let _scCropStartX = 0;
+let _scCropStartY = 0;
+
+function initSecretChatCropEvents() {
+  const canvas = document.getElementById('secretChatCropCanvas');
+  if (!canvas || canvas._scWired) return;
+  canvas._scWired = true;
+  const startDrag = (cx, cy) => {
+    _scCropDragging = true;
+    _scCropStartX = cx;
+    _scCropStartY = cy;
+    canvas.style.cursor = 'grabbing';
+  };
+  const moveDrag = (cx, cy) => {
+    if (!_scCropDragging) return;
+    _scCropOffsetX += cx - _scCropStartX;
+    _scCropOffsetY += cy - _scCropStartY;
+    _scCropStartX = cx;
+    _scCropStartY = cy;
+    renderSecretChatCropCanvas();
+  };
+  const endDrag = () => {
+    _scCropDragging = false;
+    canvas.style.cursor = 'grab';
+  };
+  canvas.addEventListener('mousedown', e => startDrag(e.clientX, e.clientY));
+  window.addEventListener('mousemove', e => moveDrag(e.clientX, e.clientY));
+  window.addEventListener('mouseup', endDrag);
+  canvas.addEventListener('touchstart', e => {
+    if (e.touches && e.touches[0]) startDrag(e.touches[0].clientX, e.touches[0].clientY);
+  }, { passive: true });
+  canvas.addEventListener('touchmove', e => {
+    if (_scCropDragging && e.touches && e.touches[0]) {
+      e.preventDefault();
+      moveDrag(e.touches[0].clientX, e.touches[0].clientY);
+    }
+  }, { passive: false });
+  canvas.addEventListener('touchend', endDrag);
+}
+
+function renderSecretChatCropCanvas() {
+  const canvas = document.getElementById('secretChatCropCanvas');
+  const zoomEl = document.getElementById('secretChatCropZoom');
+  if (!canvas || !_scCropImg) return;
+  const ctx = canvas.getContext('2d');
+  const cw = canvas.width;
+  const ch = canvas.height;
+  ctx.clearRect(0, 0, cw, ch);
+
+  const zoom = (zoomEl ? Number(zoomEl.value) : 100) / 100;
+  const baseScale = Math.max(cw / _scCropImg.width, ch / _scCropImg.height);
+  const scale = baseScale * zoom;
+  const dw = _scCropImg.width * scale;
+  const dh = _scCropImg.height * scale;
+  const maxOx = Math.max(0, (dw - cw) / 2);
+  const maxOy = Math.max(0, (dh - ch) / 2);
+  _scCropOffsetX = Math.max(-maxOx, Math.min(maxOx, _scCropOffsetX));
+  _scCropOffsetY = Math.max(-maxOy, Math.min(maxOy, _scCropOffsetY));
+  const dx = (cw - dw) / 2 + _scCropOffsetX;
+  const dy = (ch - dh) / 2 + _scCropOffsetY;
+  ctx.drawImage(_scCropImg, dx, dy, dw, dh);
+}
+
+function cancelSecretChatBgCrop() {
+  _scCropImg = null;
+  const wrap = document.getElementById('secretChatCropWrap');
+  if (wrap) wrap.style.display = 'none';
+  const fileInp = document.getElementById('secretChatBgFileInput');
+  if (fileInp) fileInp.value = '';
+}
+
 async function handleSecretChatBgImageSelected(fileInp) {
   window._secretChatPickingFileUntil = 0;
   const file = fileInp && fileInp.files && fileInp.files[0];
   const sel = document.getElementById('secretChatPeerSelect');
   const peer = sel ? sel.value : '';
   if (!file || !peer) return;
+
+  initSecretChatCropEvents();
+  const img = new Image();
   const localUrl = URL.createObjectURL(file);
-  applySecretChatTheme({ bg: _scCurrentTheme.bg, opacity: _scCurrentTheme.opacity, bgImageUrl: localUrl });
+  img.onload = () => {
+    URL.revokeObjectURL(localUrl);
+    _scCropImg = img;
+    _scCropOffsetX = 0;
+    _scCropOffsetY = 0;
+    const zoomEl = document.getElementById('secretChatCropZoom');
+    if (zoomEl) zoomEl.value = '100';
+    const wrap = document.getElementById('secretChatCropWrap');
+    if (wrap) wrap.style.display = 'block';
+    renderSecretChatCropCanvas();
+  };
+  img.src = localUrl;
+}
+
+async function applySecretChatBgCrop() {
+  const canvas = document.getElementById('secretChatCropCanvas');
+  const btn = document.getElementById('secretChatCropApplyBtn');
+  const sel = document.getElementById('secretChatPeerSelect');
+  const peer = sel ? sel.value : '';
+  if (!canvas || !_scCropImg || !peer) return;
+  if (btn) btn.disabled = true;
   try {
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.88));
+    if (!blob) return;
+    const localPreview = URL.createObjectURL(blob);
+    applySecretChatTheme({ bg: _scCurrentTheme.bg, opacity: _scCurrentTheme.opacity, bgImageUrl: localPreview });
+    cancelSecretChatBgCrop();
     const fd = new FormData();
     fd.append('peer', peer);
-    fd.append('file', file);
+    fd.append('file', blob, `bg_${Date.now()}.jpg`);
     const resp = await fetch('/api/secret-chat/theme-image', { method: 'POST', body: fd });
     const res = await resp.json().catch(() => null);
     if (res && res.status === 'success' && res.theme) {
       applySecretChatTheme(res.theme);
     }
   } finally {
-    fileInp.value = '';
+    if (btn) btn.disabled = false;
   }
 }
 
