@@ -2647,6 +2647,139 @@ function formatSupabaseTimeIst(isoOrDate) {
   return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }).toUpperCase();
 }
 
+const SECRET_CHAT_BUCKET = 'secret-chat-media';
+let secretChatBucketReady = false;
+
+async function ensureSecretChatBucket() {
+  if (secretChatBucketReady || !isSupabaseSecretChatConfigured()) return;
+  const fetchFn = typeof fetch === 'function' ? fetch : require('undici').fetch;
+  const headers = {
+    apikey: config.supabaseServiceRoleKey,
+    Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
+    'Content-Type': 'application/json'
+  };
+  const listRes = await fetchFn(`${config.supabaseUrl}/storage/v1/bucket/${SECRET_CHAT_BUCKET}`, { headers });
+  if (listRes.ok) {
+    secretChatBucketReady = true;
+    return;
+  }
+  const createRes = await fetchFn(`${config.supabaseUrl}/storage/v1/bucket`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ id: SECRET_CHAT_BUCKET, name: SECRET_CHAT_BUCKET, public: false })
+  });
+  if (createRes.ok || createRes.status === 409) {
+    secretChatBucketReady = true;
+    return;
+  }
+  const errTxt = await createRes.text().catch(() => '');
+  throw new Error(`Supabase bucket setup failed (${createRes.status}): ${errTxt.slice(0, 160)}`);
+}
+
+async function uploadSecretChatMediaToSupabase(objectPath, buffer, mimeType) {
+  await ensureSecretChatBucket();
+  const fetchFn = typeof fetch === 'function' ? fetch : require('undici').fetch;
+  const safePath = objectPath.split('/').map(encodeURIComponent).join('/');
+  const res = await fetchFn(`${config.supabaseUrl}/storage/v1/object/${SECRET_CHAT_BUCKET}/${safePath}`, {
+    method: 'POST',
+    headers: {
+      apikey: config.supabaseServiceRoleKey,
+      Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
+      'Content-Type': mimeType || 'application/octet-stream',
+      'x-upsert': 'true'
+    },
+    body: buffer
+  });
+  if (!res.ok) {
+    const errTxt = await res.text().catch(() => '');
+    throw new Error(`Supabase media upload failed (${res.status}): ${errTxt.slice(0, 160)}`);
+  }
+  return objectPath;
+}
+
+async function deleteSecretChatMediaPaths(paths = []) {
+  if (!isSupabaseSecretChatConfigured() || !Array.isArray(paths) || paths.length === 0) return;
+  const fetchFn = typeof fetch === 'function' ? fetch : require('undici').fetch;
+  const cleanPaths = paths.map(p => String(p || '').trim()).filter(Boolean);
+  if (cleanPaths.length === 0) return;
+  await fetchFn(`${config.supabaseUrl}/storage/v1/object/${SECRET_CHAT_BUCKET}`, {
+    method: 'DELETE',
+    headers: {
+      apikey: config.supabaseServiceRoleKey,
+      Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ prefixes: cleanPaths })
+  }).catch(() => {});
+}
+
+function encodeSecretChatMediaText(caption, mediaType, mediaPath, fileName) {
+  return JSON.stringify({
+    __scMedia: 1,
+    text: String(caption || '').trim(),
+    mediaType: mediaType === 'video' ? 'video' : 'image',
+    mediaPath: String(mediaPath || ''),
+    fileName: String(fileName || '')
+  });
+}
+
+function decodeSecretChatTextPayload(rawText) {
+  const s = String(rawText || '');
+  if (s.startsWith('{"__scMedia":')) {
+    try {
+      const obj = JSON.parse(s);
+      if (obj && obj.__scMedia === 1 && obj.mediaPath) {
+        return {
+          text: String(obj.text || ''),
+          mediaType: obj.mediaType === 'video' ? 'video' : 'image',
+          mediaPath: String(obj.mediaPath),
+          mediaUrl: `/api/secret-chat/media?path=${encodeURIComponent(obj.mediaPath)}`,
+          fileName: String(obj.fileName || '')
+        };
+      }
+    } catch (e) {}
+  }
+  return { text: s, mediaType: '', mediaPath: '', mediaUrl: '', fileName: '' };
+}
+
+async function getSecretChatMediaSignedUrl(sessionUser, objectPath) {
+  if (!(await hasSecretChatAccess(sessionUser))) {
+    return { status: 'error', message: 'Secret Chat is not enabled for your account.' };
+  }
+  if (!isSupabaseSecretChatConfigured()) {
+    return { status: 'error', message: 'Supabase is not configured.' };
+  }
+  const cleanPath = String(objectPath || '').trim().replace(/^\/+/, '');
+  if (!cleanPath || cleanPath.includes('..')) {
+    return { status: 'error', message: 'Invalid media path.' };
+  }
+  const meLower = String((sessionUser && sessionUser.username) || '').trim().toLowerCase();
+  const roomPart = cleanPath.split('/')[0] || '';
+  const members = roomPart.toLowerCase().split('__');
+  if (!meLower || !members.includes(meLower)) {
+    return { status: 'error', message: 'Access denied to this media.' };
+  }
+  const fetchFn = typeof fetch === 'function' ? fetch : require('undici').fetch;
+  const safePath = cleanPath.split('/').map(encodeURIComponent).join('/');
+  const res = await fetchFn(`${config.supabaseUrl}/storage/v1/object/sign/${SECRET_CHAT_BUCKET}/${safePath}`, {
+    method: 'POST',
+    headers: {
+      apikey: config.supabaseServiceRoleKey,
+      Authorization: `Bearer ${config.supabaseServiceRoleKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ expiresIn: 300 })
+  });
+  if (!res.ok) {
+    return { status: 'error', message: 'Media not found or expired.' };
+  }
+  const data = await res.json();
+  const signedRel = data && (data.signedURL || data.signedUrl);
+  if (!signedRel) return { status: 'error', message: 'Could not generate media URL.' };
+  const signedUrl = signedRel.startsWith('http') ? signedRel : `${config.supabaseUrl}/storage/v1${signedRel}`;
+  return { status: 'success', signedUrl };
+}
+
 async function getSecretChatAllowedUsers() {
   if (secretChatAllowedCache && (Date.now() - secretChatAllowedCacheAt) < 60000) {
     return secretChatAllowedCache;
@@ -2868,13 +3001,17 @@ async function getSecretChatMessages(sessionUser, peerUsername) {
         if (String(r.receiver_username || '').trim().toLowerCase() === meLower && r.id) {
           seenIds.push(r.id);
         }
+        const decoded = decodeSecretChatTextPayload(r.text);
         return {
           id: r.id,
           senderUsername: r.sender_username,
           senderName: r.sender_name,
           receiverUsername: r.receiver_username,
           receiverName: r.receiver_name,
-          text: r.text,
+          text: decoded.text,
+          mediaType: decoded.mediaType,
+          mediaUrl: decoded.mediaUrl,
+          fileName: decoded.fileName,
           createdAt: formatSupabaseTimeIst(r.created_at)
         };
       });
@@ -2939,6 +3076,15 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
 
   if (isSupabaseSecretChatConfigured()) {
     try {
+      // Collect any media paths in messages I am replying to so they are also deleted from Supabase Storage
+      const toDelete = await supabaseSecretChatRequest(
+        'GET',
+        `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&receiver_username=ilike.${encodeURIComponent(meLower)}&select=text`
+      ).catch(() => []);
+      if (Array.isArray(toDelete) && toDelete.length > 0) {
+        const mediaPaths = toDelete.map(r => decodeSecretChatTextPayload(r.text).mediaPath).filter(Boolean);
+        if (mediaPaths.length > 0) await deleteSecretChatMediaPaths(mediaPaths);
+      }
       // Auto-delete previous messages sent to me (the messages I am replying to)
       await supabaseSecretChatRequest(
         'DELETE',
@@ -3019,6 +3165,86 @@ async function sendSecretChatMessage(sessionUser, payload = {}) {
   return { status: 'success', message: msgObj };
 }
 
+async function sendSecretChatMedia(sessionUser, payload = {}, file = null) {
+  if (!(await hasSecretChatAccess(sessionUser))) {
+    return { status: 'error', message: 'Secret Chat is not enabled for your account.' };
+  }
+  if (!isSupabaseSecretChatConfigured()) {
+    return { status: 'error', message: 'Supabase must be configured to send Secret Chat photos/videos (not saved in Google Sheets).' };
+  }
+  const me = String((sessionUser && sessionUser.username) || '').trim();
+  const myName = String((sessionUser && (sessionUser.fullName || sessionUser.username)) || me).trim();
+  const peer = String(payload.peer || '').trim();
+  const peerName = String(payload.peerName || peer).trim();
+  const caption = String(payload.caption || '').trim();
+  if (!me || !peer || me.toLowerCase() === peer.toLowerCase() || !file || !file.buffer) {
+    return { status: 'error', message: 'Recipient and photo/video file are required.' };
+  }
+  const mime = String(file.mimetype || '').toLowerCase();
+  const mediaType = mime.startsWith('video/') ? 'video' : (mime.startsWith('image/') ? 'image' : '');
+  if (!mediaType) {
+    return { status: 'error', message: 'Only image and video files are supported.' };
+  }
+  const roomKey = buildSecretRoomKey(me, peer);
+  const meLower = me.toLowerCase();
+  const extMatch = String(file.originalname || '').match(/\.([a-zA-Z0-9]{1,8})$/);
+  const ext = extMatch ? extMatch[1].toLowerCase() : (mediaType === 'video' ? 'mp4' : 'jpg');
+  const id = `SC-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
+  const objectPath = `${roomKey}/${id}.${ext}`;
+
+  try {
+    await uploadSecretChatMediaToSupabase(objectPath, file.buffer, mime);
+    const toDelete = await supabaseSecretChatRequest(
+      'GET',
+      `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&receiver_username=ilike.${encodeURIComponent(meLower)}&select=text`
+    ).catch(() => []);
+    if (Array.isArray(toDelete) && toDelete.length > 0) {
+      const mediaPaths = toDelete.map(r => decodeSecretChatTextPayload(r.text).mediaPath).filter(Boolean);
+      if (mediaPaths.length > 0) await deleteSecretChatMediaPaths(mediaPaths);
+    }
+    await supabaseSecretChatRequest(
+      'DELETE',
+      `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&receiver_username=ilike.${encodeURIComponent(meLower)}`
+    );
+    const encodedText = encodeSecretChatMediaText(caption, mediaType, objectPath, file.originalname || `${mediaType}.${ext}`);
+    const inserted = await supabaseSecretChatRequest(
+      'POST',
+      'secret_chat_messages',
+      {
+        id,
+        room_key: roomKey,
+        sender_username: me,
+        sender_name: myName,
+        receiver_username: peer,
+        receiver_name: peerName,
+        text: encodedText
+      },
+      { Prefer: 'return=representation' }
+    );
+    const row = Array.isArray(inserted) && inserted[0] ? inserted[0] : null;
+    clearSecretChatUnreadFor(me, peer);
+    markSecretChatUnread(me, peer);
+    return {
+      status: 'success',
+      message: {
+        id,
+        senderUsername: me,
+        senderName: myName,
+        receiverUsername: peer,
+        receiverName: peerName,
+        text: caption,
+        mediaType,
+        mediaUrl: `/api/secret-chat/media?path=${encodeURIComponent(objectPath)}`,
+        fileName: file.originalname || `${mediaType}.${ext}`,
+        createdAt: formatSupabaseTimeIst(row && row.created_at)
+      }
+    };
+  } catch (err) {
+    console.warn('Supabase sendSecretChatMedia error:', err.message);
+    return { status: 'error', message: 'Failed to send media via Supabase: ' + err.message };
+  }
+}
+
 async function clearSecretChat(sessionUser, peerUsername) {
   if (!(await hasSecretChatAccess(sessionUser))) {
     return { status: 'error', message: 'Secret Chat is not enabled for your account.' };
@@ -3038,6 +3264,14 @@ async function clearSecretChat(sessionUser, peerUsername) {
 
   if (isSupabaseSecretChatConfigured()) {
     try {
+      const toDelete = await supabaseSecretChatRequest(
+        'GET',
+        `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}&select=text`
+      ).catch(() => []);
+      if (Array.isArray(toDelete) && toDelete.length > 0) {
+        const mediaPaths = toDelete.map(r => decodeSecretChatTextPayload(r.text).mediaPath).filter(Boolean);
+        if (mediaPaths.length > 0) await deleteSecretChatMediaPaths(mediaPaths);
+      }
       await supabaseSecretChatRequest('DELETE', `secret_chat_messages?room_key=eq.${encodeURIComponent(roomKey)}`);
       return { status: 'success' };
     } catch (err) {
@@ -3089,6 +3323,8 @@ module.exports = {
   getSecretChatUnreadStatus,
   getSecretChatMessages,
   sendSecretChatMessage,
+  sendSecretChatMedia,
+  getSecretChatMediaSignedUrl,
   clearSecretChat,
   hasSecretChatAccess,
   getSecretChatAccessConfig,
