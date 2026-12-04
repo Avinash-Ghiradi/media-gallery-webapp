@@ -4014,6 +4014,10 @@ function initRealtimeLiveSync() {
           if (typeof handleSecretChatActivityEvent === 'function') {
             handleSecretChatActivityEvent(msg);
           }
+        } else if (msg && msg.domain === 'secretChatTheme') {
+          if (typeof handleSecretChatThemeEvent === 'function') {
+            handleSecretChatThemeEvent(msg);
+          }
         } else if (msg && msg.domain === 'secretChatAccess') {
           if (typeof refreshSecretChatAccessState === 'function') {
             refreshSecretChatAccessState();
@@ -4486,6 +4490,82 @@ function toggleSecretChatAutoDelete() {
   updateSecretChatAutoDelUi();
 }
 
+const SECRET_CHAT_BG_PRESETS = {
+  default: [10, 18, 30],
+  ocean: [12, 74, 110],
+  aurora: [49, 46, 129],
+  emerald: [6, 78, 59],
+  sunset: [124, 45, 18],
+  rose: [76, 5, 25],
+  midnight: [2, 6, 23]
+};
+let _scCurrentTheme = { bg: 'default', opacity: 0.76 };
+
+function applySecretChatTheme(theme) {
+  const t = theme || {};
+  const bgKey = SECRET_CHAT_BG_PRESETS[t.bg] ? t.bg : 'default';
+  const opacity = Math.min(0.96, Math.max(0.25, Number(t.opacity) || 0.76));
+  _scCurrentTheme = { bg: bgKey, opacity };
+
+  const rgb = SECRET_CHAT_BG_PRESETS[bgKey];
+  const modalCard = document.querySelector('#secretChatModal .sc-tg-modal');
+  const msgList = document.getElementById('secretChatMessages');
+  if (modalCard) {
+    modalCard.style.setProperty('background', `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${opacity})`, 'important');
+  }
+  if (msgList) {
+    const listAlpha = Math.max(0.18, Math.min(0.85, opacity - 0.14)).toFixed(2);
+    msgList.style.backgroundColor = `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${listAlpha})`;
+  }
+  const rangeEl = document.getElementById('secretChatOpacityRange');
+  const valEl = document.getElementById('secretChatOpacityVal');
+  const pct = Math.round(opacity * 100);
+  if (rangeEl) rangeEl.value = String(pct);
+  if (valEl) valEl.textContent = `${pct}%`;
+}
+
+function toggleSecretChatBgBox() {
+  const box = document.getElementById('secretChatBgBox');
+  if (!box) return;
+  const open = box.style.display === 'none';
+  box.style.display = open ? 'block' : 'none';
+}
+
+async function saveSecretChatThemeToServer() {
+  const sel = document.getElementById('secretChatPeerSelect');
+  const peer = sel ? sel.value : '';
+  if (!peer) return;
+  await apiCall('/api/secret-chat/theme', 'POST', {
+    peer,
+    bg: _scCurrentTheme.bg,
+    opacity: _scCurrentTheme.opacity
+  }).catch(() => {});
+}
+
+function selectSecretChatBg(bgKey) {
+  applySecretChatTheme({ bg: bgKey, opacity: _scCurrentTheme.opacity });
+  saveSecretChatThemeToServer();
+}
+
+function onSecretChatOpacityInput(val, shouldSave) {
+  const opacity = Math.min(0.96, Math.max(0.25, Number(val) / 100));
+  applySecretChatTheme({ bg: _scCurrentTheme.bg, opacity });
+  if (shouldSave) saveSecretChatThemeToServer();
+}
+
+function handleSecretChatThemeEvent(msg) {
+  const me = String(window._currentUsername || '').trim().toLowerCase();
+  if (!me || !msg || !msg.theme) return;
+  const sender = String(msg.sender || '').trim().toLowerCase();
+  const target = String(msg.target || '').trim().toLowerCase();
+  if (me !== sender && me !== target) return;
+  const sel = document.getElementById('secretChatPeerSelect');
+  const activePeer = sel ? String(sel.value || '').trim().toLowerCase() : '';
+  if (activePeer === sender || activePeer === target) {
+    applySecretChatTheme(msg.theme);
+  }
+}
+
 function toggleSecretChatOptionsBar() {
   const bar = document.getElementById('secretChatOptionsBar');
   if (!bar) return;
@@ -4494,8 +4574,10 @@ function toggleSecretChatOptionsBar() {
   if (!open) {
     const ab = document.getElementById('secretChatAccessBox');
     const ib = document.getElementById('secretChatIconPickerBox');
+    const bb = document.getElementById('secretChatBgBox');
     if (ab) ab.style.display = 'none';
     if (ib) ib.style.display = 'none';
+    if (bb) bb.style.display = 'none';
   }
 }
 
@@ -4763,6 +4845,9 @@ async function loadSecretChatMessages() {
     if (!res || res.status !== 'success') {
       box.innerHTML = '<div style="text-align:center;color:#f87171;font-size:0.82rem;padding:20px;">Could not load messages.</div>';
       return;
+    }
+    if (res.theme) {
+      applySecretChatTheme(res.theme);
     }
     const msgs = Array.isArray(res.messages) ? res.messages : [];
     if (msgs.length === 0) {
