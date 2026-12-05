@@ -12,6 +12,7 @@ let qpgPaper = {
   writtenMarks: '',
   oralMarks: '',
   fontSizePt: 12,
+  fontStyle: 'auto',
   instructions: 'Answer all questions. Neatness carries marks.',
   sections: []
 };
@@ -260,8 +261,27 @@ function syncQpgMetaInputs() {
   if (writEl) writEl.value = qpgPaper.writtenMarks || '';
   if (oralEl) oralEl.value = qpgPaper.oralMarks || '';
   if (instEl) instEl.value = qpgPaper.instructions || '';
+  const fSel = document.getElementById('qpgFontStyle');
+  if (fSel) fSel.value = qpgPaper.fontStyle || 'auto';
   const fLabel = document.getElementById('qpgFontSizeLabel');
   if (fLabel) fLabel.textContent = `${Number(qpgPaper.fontSizePt || 12)}pt`;
+}
+
+function changeQpgFontStyle(val) {
+  qpgPaper.fontStyle = val || 'auto';
+  scheduleQpgPreviewRefresh();
+}
+
+function getQpgResolvedFontFamily() {
+  const style = qpgPaper.fontStyle || 'auto';
+  const subLower = String(qpgPaper.subject || '').toLowerCase();
+  if (style === 'anek-kannada' || (style === 'auto' && subLower.includes('kannada'))) {
+    return "'Anek Kannada', 'Noto Sans Kannada', sans-serif";
+  }
+  if (style === 'poppins' || (style === 'auto' && subLower.includes('hindi'))) {
+    return "'Poppins', 'Noto Sans Devanagari', sans-serif";
+  }
+  return "'Cambria', Georgia, 'Times New Roman', serif";
 }
 
 function changeQpgFontSize(delta) {
@@ -1237,9 +1257,10 @@ function buildQpgPaperContentHtml() {
 
   const pt = Math.max(8, Math.min(18, Number(qpgPaper.fontSizePt || 12)));
   const subPt = Math.max(8, pt - 1);
+  const fontFam = getQpgResolvedFontFamily();
 
   const css = `
-    .qpg-paper-sheet { font-family: 'Cambria', Georgia, 'Times New Roman', serif; color: #0f172a; font-size: ${pt}pt; line-height: 1.46; }
+    .qpg-paper-sheet { font-family: ${fontFam}; color: #0f172a; font-size: ${pt}pt; line-height: 1.46; }
     .qpg-paper-sheet .page-frame { border: 2.2px solid #0f172a; outline: 1px solid #334155; outline-offset: -5px; padding: 5px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
     .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 8px 16px; border-bottom: 1.5px solid #0f172a; background: #ffffff; }
     .qpg-paper-sheet .school-hdr img { max-width: 100%; max-height: 94px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
@@ -1376,6 +1397,7 @@ if (!window._qpgResizeWired) {
 function printGeneratedQuestionPaper() {
   const { css, bodyHtml } = buildQpgPaperContentHtml();
   const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(qpgPaper.className)} - ${qpgEscape(qpgPaper.subject)}</title>
+    <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
       @page { size: A4; margin: 5mm; }
       body { margin: 0; }
