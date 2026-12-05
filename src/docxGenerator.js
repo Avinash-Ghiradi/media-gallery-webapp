@@ -208,7 +208,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                   spacing: { before: 40, after: 40 },
                   children: [
                     new TextRun({
-                      text: "C.T.,Sign   :                    Parent' Sign   :                    HM.Sign   :",
+                      text: "C.T. Sign   :                    Parent's Sign   :                    H.M. Sign   :",
                       bold: true,
                       size: normSz,
                       color: '0F172A'
