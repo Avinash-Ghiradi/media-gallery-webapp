@@ -1857,7 +1857,7 @@ function buildQpgPaperContentHtml() {
       <div class="sec-block">
         ${qStartOffset === 0 ? `
           <div class="sec-hdr">
-            <span class="sec-title"><span class="sec-roman">${roman[sIdx] || (sIdx + 1)}.</span><span class="sec-heading-txt">${qpgEscape(sec.heading || sec.questionType)}</span></span>
+            <span class="sec-title"><span class="sec-roman">${roman[sIdx] || (sIdx + 1)}.</span><span>${qpgEscape(sec.heading || sec.questionType)}</span></span>
             <span class="sec-marks">${markFormula}</span>
           </div>
           ${sec.passage ? `<div class="sec-passage">${qpgEscape(sec.passage)}</div>` : ''}
@@ -1911,14 +1911,13 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 6px 10px; margin: 6px 4px 6px; font-weight: 700; font-size: ${pt}pt; border: 1.2px solid #000000; background: #ffffff; white-space: nowrap; color: #000000; }
     .qpg-paper-sheet .hdr-end-rule { border-bottom: 1.5px solid #000000; margin: 0 0 6px; }
     .qpg-paper-sheet .m-box { display: inline-block; width: 25px; height: 15px; border: 1.2px solid #0f172a; border-radius: 3px; vertical-align: middle; margin: 0 2px; background: #fff; }
-    .qpg-paper-sheet .body-area { padding: 8px 10px; flex: 1; }
-    .qpg-paper-sheet .note-bar { font-style: italic; font-size: ${pt}pt; margin-bottom: 8px; color: #000000; padding: 2px 4px; }
+    .qpg-paper-sheet .body-area { padding: 10px 14px; flex: 1; }
+    .qpg-paper-sheet .note-bar { font-style: italic; font-size: ${pt}pt; margin-bottom: 10px; color: #0f172a; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; }
     .qpg-paper-sheet .sec-block { margin-bottom: 14px; }
-    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: ${boldPt}pt; padding: 2px 0; background: transparent; border: none; margin-bottom: 6px; page-break-after: avoid; break-after: avoid; }
-    .qpg-paper-sheet .sec-title { display: inline-flex; align-items: baseline; }
-    .qpg-paper-sheet .sec-roman { background: transparent; color: #000000; padding: 0; min-width: 34px; display: inline-block; font-weight: 700; font-size: ${boldPt}pt; flex-shrink: 0; }
-    .qpg-paper-sheet .sec-heading-txt { text-decoration: underline; font-weight: 700; font-size: ${boldPt}pt; color: #000000; }
-    .qpg-paper-sheet .sec-marks { background: transparent; border: none; padding: 0; font-weight: 700; font-size: ${boldPt}pt; white-space: nowrap; color: #000000; margin-left: 12px; }
+    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: ${boldPt}pt; padding: 4px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 8px; page-break-after: avoid; break-after: avoid; }
+    .qpg-paper-sheet .sec-title { display: inline-flex; align-items: center; gap: 8px; }
+    .qpg-paper-sheet .sec-roman { background: #0f172a; color: #ffffff; padding: 1px 8px; border-radius: 3px; font-weight: 700; font-size: ${boldPt}pt; }
+    .qpg-paper-sheet .sec-marks { background: #ffffff; border: 1.2px solid #475569; padding: 1px 9px; border-radius: 4px; font-weight: 700; font-size: ${boldPt}pt; white-space: nowrap; color: #0f172a; }
     .qpg-paper-sheet .sec-passage { padding: 6px 10px; margin: 4px 0 8px 34px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid #000000; font-size: ${pt}pt; white-space: pre-wrap; }
     .qpg-paper-sheet .q-row { padding: 3px 4px 7px 34px; page-break-inside: avoid; break-inside: avoid; font-size: ${pt}pt; }
     .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 400; font-size: ${pt}pt; }
