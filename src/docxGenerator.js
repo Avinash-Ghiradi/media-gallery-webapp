@@ -1079,6 +1079,27 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           children.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 80, after: 80 }, children: [new TextRun({ text: '______________________', size: normSz })] }));
         }
       });
+    } else if (sec.mode === 'drawdiagram') {
+      const dashB = { style: BorderStyle.DASHED, size: 6, color: '475569' };
+      qs.forEach((q) => {
+        const boxH = Math.max(2, Math.min(22, Number(q.boxHeightCm) || 5));
+        const kids = [];
+        if (q.text) kids.push(new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: String(q.text), size: normSz })] }));
+        const imgP = makeImageParagraph(q.image, 120);
+        if (imgP) kids.push(imgP);
+        const padAfter = Math.max(300, Math.round(boxH * 280));
+        kids.push(new Paragraph({ spacing: { after: padAfter }, children: [] }));
+        children.push(new Table({
+          width: { size: 94, type: WidthType.PERCENTAGE },
+          indent: { size: 420, type: WidthType.DXA },
+          rows: [new TableRow({ children: [new TableCell({ borders: { top: dashB, bottom: dashB, left: dashB, right: dashB }, children: kids })] })]
+        }));
+      });
+    } else if (sec.mode === 'fullpageimage') {
+      qs.forEach((q) => {
+        const imgP = makeImageParagraph(q.image, 0);
+        if (imgP) children.push(imgP);
+      });
     } else if (sec.mode === 'standard' && (sec.sideBySide || (qs.length >= 2 && !sec.passage && ansStyle !== 'ans-line' && qs.every(q => String(q.text || '').trim().length <= 36 && !(q.image && q.image.dataUrl) && !(q.subQuestions && q.subQuestions.length > 0))))) {
       const sRows = [];
       for (let i = 0; i < qs.length; i += 2) {
@@ -1160,6 +1181,9 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         if (sec.mcqLayout === 'inline') {
           const cells = [0, 1, 2, 3].map(idx => makeOptCell(q.options[idx], idx, 25));
           children.push(new Table({ width: { size: 95, type: WidthType.PERCENTAGE }, indent: { size: 300, type: WidthType.DXA }, rows: [new TableRow({ children: cells })] }));
+        } else if (sec.mcqLayout === 'vertical') {
+          const optRows = q.options.map((opt, idx) => new TableRow({ children: [makeOptCell(opt, idx, 100)] }));
+          children.push(new Table({ width: { size: 95, type: WidthType.PERCENTAGE }, indent: { size: 300, type: WidthType.DXA }, rows: optRows }));
         } else {
           const optRows = [];
           for (let i = 0; i < q.options.length; i += 2) {
