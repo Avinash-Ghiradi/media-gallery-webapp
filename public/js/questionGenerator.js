@@ -1140,11 +1140,17 @@ function buildQpgPaperContentHtml() {
     if (sec.mode === 'wordgrid') {
       const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
       const sym = sec.gridSymbol || '–';
+      const isRearrange = /re-?arrange|jumbled/i.test(`${sec.questionType || ''} ${sec.heading || ''}`);
+      const formatWord = (raw) => {
+        const s = String(raw || '').trim();
+        if (!isRearrange || !s) return s;
+        return s.replace(/\s+/g, '').toUpperCase().split('').join(' ');
+      };
       qsHtml = `<div class="qpg-word-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
         qs.map((q, qIdx) => `
           <div class="qpg-word-item">
             <span class="q-num">${qIdx + 1}.</span>
-            <span class="qpg-word-txt">${qpgEscape(q.text || '')}</span>
+            <span class="qpg-word-txt">${qpgEscape(formatWord(q.text))}</span>
             <span class="qpg-word-sym">${qpgEscape(sym)}</span>
             <span class="qpg-word-line"></span>
           </div>
