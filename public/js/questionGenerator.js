@@ -2138,8 +2138,8 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-compare-item { display: flex; align-items: flex-end; gap: 8px; }
     .qpg-paper-sheet .qpg-compare-num { font-weight: 600; min-width: 20px; text-align: center; }
     .qpg-paper-sheet .qpg-compare-line { flex: 1; max-width: 72px; border-bottom: 1.3px solid #000000; height: 15px; }
-    .qpg-paper-sheet .qpg-longdiv-grid { display: grid; gap: 44px 22px; padding: 8px 8px 46px 34px; font-size: ${pt}pt; }
-    .qpg-paper-sheet .qpg-longdiv-item { display: flex; align-items: flex-start; gap: 6px; break-inside: avoid; page-break-inside: avoid; }
+    .qpg-paper-sheet .qpg-longdiv-grid { display: grid; gap: 18px 22px; padding: 16px 8px 18px 34px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-longdiv-item { display: flex; align-items: flex-start; gap: 6px; min-height: 3.6cm; padding-top: 16px; box-sizing: border-box; break-inside: avoid; page-break-inside: avoid; }
     .qpg-paper-sheet .qpg-longdiv-wrap { display: inline-flex; align-items: baseline; }
     .qpg-paper-sheet .qpg-longdiv-div { padding-right: 4px; font-weight: 600; }
     .qpg-paper-sheet .qpg-longdiv-box { border-top: 1.5px solid #000000; border-left: 1.5px solid #000000; border-top-left-radius: 6px; padding: 1px 12px 0 7px; font-weight: 600; letter-spacing: 1px; }
