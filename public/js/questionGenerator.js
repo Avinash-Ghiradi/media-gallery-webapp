@@ -48,6 +48,8 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('long division')) return 'mathlongdiv';
   if (t.includes('horizontal')) return 'mathhorizontal';
   if (t.includes('addition') || t.includes('subtraction') || t.includes('multiplication') || t.includes('vertical')) return 'mathvertical';
+  if (t.includes('odd one')) return 'oddoneout';
+  if (t.includes('re-arrange sentence') || t.includes('rearrange sentence')) return 'standard';
   if (t.includes('after number') || t.includes('number name') || t.includes('given name') || t.includes('opposite') || t.includes('plural') || t.includes('re-arrange') || t.includes('rearrange') || t.includes('jumbled') || t.includes('own sentence') || t.includes('make sentence') || t.includes('word grid')) return 'wordgrid';
   if (t.includes('picture')) return 'pictures';
   return 'standard';
@@ -77,6 +79,8 @@ function qpgDefaultHeading(qType) {
   if (l.includes('subtraction') || l.includes('subtract')) return 'Subtract the following.';
   if (l.includes('opposite')) return 'Write the opposite words';
   if (l.includes('plural')) return 'Write the plurals';
+  if (l.includes('odd one')) return 'Underline the odd one out.';
+  if (l.includes('re-arrange sentence') || l.includes('rearrange sentence')) return 'Re-arrange into meaningful sentences.';
   if (l.includes('re-arrange') || l.includes('rearrange') || l.includes('jumbled')) return 'Re-arrange the letters to make meaningful word.';
   if (l.includes('own sentence') || l.includes('make sentence')) return 'Make own sentence.';
   if (l.includes('picture')) return 'Name the given pictures';
@@ -150,7 +154,7 @@ function populateQpgSectionTypePicker() {
     'Between Numbers', 'Ascending / Descending Order', 'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)',
     'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table',
     'Missing Numbers', 'After Number', 'Greater / Less / Equal (<, >, =)', 'Number Names',
-    'Division (Horizontal)', 'Long Division'
+    'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences'
   ];
   const types = [...baseTypes];
   extraTypes.forEach(et => {
@@ -276,11 +280,12 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
   const isAdd = qTypeLow.includes('addition') || qTypeLow.includes('add');
   const isSub = qTypeLow.includes('subtraction') || qTypeLow.includes('subtract');
   const isMul = qTypeLow.includes('multiplication') || qTypeLow.includes('multiply');
+  const isRearrSent = qTypeLow.includes('re-arrange sentence') || qTypeLow.includes('rearrange sentence');
   return {
     questionType: qType,
     heading: qpgDefaultHeading(qType),
     passage: '',
-    answerStyle: mode === 'standard' ? 'ans-line' : 'none',
+    answerStyle: isRearrSent ? 'inline-blank' : (mode === 'standard' ? 'ans-line' : 'none'),
     gridCols: mode === 'pictures' || mode === 'mathvertical' || mode === 'mathcompare' || mode === 'mathlongdiv' ? 3 : (isAfterNum ? 4 : (isSentence ? 1 : 2)),
     gridSymbol: isOpposite ? '×' : ((isSentence || isAfterNum || isNumName) ? ':' : '–'),
     mathOp: isSub ? '–' : (isMul ? '×' : '+'),
@@ -1142,6 +1147,24 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+              if (sec.mode === 'oddoneout') {
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
+                      <input type="text" value="${qpgEscape(q.text)}" placeholder="Enter words (e.g. River, Canal, Hill, Lake, Pond)"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
+                        style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 1}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
               return `
                 <div class="qpg-question-box">
                   <div style="display:flex;gap:6px;align-items:flex-start;">
@@ -1456,6 +1479,24 @@ function initQpgCropCanvasEvents() {
           `;
         }).join('') +
         `</div>`;
+    } else if (sec.mode === 'oddoneout') {
+      qsHtml = `<div class="qpg-odd-list">` +
+        qs.map((q, qIdx) => {
+          const raw = String(q.text || '').trim();
+          const words = raw.includes(',')
+            ? raw.split(',').map(s => s.trim()).filter(Boolean)
+            : raw.split(/\s+/).filter(Boolean);
+          const colCount = Math.max(1, words.length);
+          return `
+            <div class="qpg-odd-row">
+              <span class="q-num">${qStartOffset + qIdx + 1}.</span>
+              <div class="qpg-odd-words" style="grid-template-columns: repeat(${colCount}, minmax(0, 1fr));">
+                ${words.map(w => `<span>${qpgEscape(w)}</span>`).join('')}
+              </div>
+            </div>
+          `;
+        }).join('') +
+        `</div>`;
     } else {
       qpgCropDragMode = 'new';
       qpgCropDragStart = { x: pt.x, y: pt.y, rectX: pt.x, rectY: pt.y };
@@ -1545,6 +1586,24 @@ function initQpgCropCanvasEvents() {
               <div class="qpg-longdiv-wrap">
                 <span class="qpg-longdiv-div">${qpgEscape(q.leftText || '')}</span>
                 <span class="qpg-longdiv-box">${qpgEscape(q.text || '')}</span>
+              </div>
+            </div>
+          `;
+        }).join('') +
+        `</div>`;
+    } else if (sec.mode === 'oddoneout') {
+      qsHtml = `<div class="qpg-odd-list">` +
+        qs.map((q, qIdx) => {
+          const raw = String(q.text || '').trim();
+          const words = raw.includes(',')
+            ? raw.split(',').map(s => s.trim()).filter(Boolean)
+            : raw.split(/\s+/).filter(Boolean);
+          const colCount = Math.max(1, words.length);
+          return `
+            <div class="qpg-odd-row">
+              <span class="q-num">${qStartOffset + qIdx + 1}.</span>
+              <div class="qpg-odd-words" style="grid-template-columns: repeat(${colCount}, minmax(0, 1fr));">
+                ${words.map(w => `<span>${qpgEscape(w)}</span>`).join('')}
               </div>
             </div>
           `;
@@ -2027,6 +2086,24 @@ function buildQpgPaperContentHtml() {
           `;
         }).join('') +
         `</div>`;
+    } else if (sec.mode === 'oddoneout') {
+      qsHtml = `<div class="qpg-odd-list">` +
+        qs.map((q, qIdx) => {
+          const raw = String(q.text || '').trim();
+          const words = raw.includes(',')
+            ? raw.split(',').map(s => s.trim()).filter(Boolean)
+            : raw.split(/\s+/).filter(Boolean);
+          const colCount = Math.max(1, words.length);
+          return `
+            <div class="qpg-odd-row">
+              <span class="q-num">${qStartOffset + qIdx + 1}.</span>
+              <div class="qpg-odd-words" style="grid-template-columns: repeat(${colCount}, minmax(0, 1fr));">
+                ${words.map(w => `<span>${qpgEscape(w)}</span>`).join('')}
+              </div>
+            </div>
+          `;
+        }).join('') +
+        `</div>`;
     } else {
       qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
@@ -2250,6 +2327,9 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-longdiv-box { border-top: 1.5px solid #000000; border-left: 1.5px solid #000000; border-top-left-radius: 6px; padding: 1px 12px 0 7px; font-weight: 600; letter-spacing: 1px; }
     .qpg-paper-sheet .qpg-std-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; }
     .qpg-paper-sheet .qpg-sec-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+    .qpg-paper-sheet .qpg-odd-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 8px 8px 34px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-odd-row { display: flex; align-items: baseline; gap: 10px; }
+    .qpg-paper-sheet .qpg-odd-words { flex: 1; display: grid; gap: 8px; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
