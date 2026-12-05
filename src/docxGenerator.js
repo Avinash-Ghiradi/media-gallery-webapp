@@ -458,7 +458,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                   spacing: { before: 70, after: 70 },
                   children: [
                     new TextRun({ text: `${lbl}.   `, bold: true, size: 21 }),
-                    new TextRun({ text: `${lTxt ? lTxt + '  ' : ''}[       ]${rTxt ? '  ' + rTxt : ''}`, size: 21 })
+                    new TextRun({ text: `${lTxt ? lTxt + '  ' : ''}[               ]${rTxt ? '  ' + rTxt : ''}`, size: normSz })
                   ]
                 })
               ]
