@@ -117,9 +117,19 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
   // 2. Exam & Student Details Table (borderless rows + boxed Sign Strip matching reference screenshot)
   const wMarks = paper.writtenMarks ? Number(paper.writtenMarks) : '';
   const oMarks = paper.oralMarks ? Number(paper.oralMarks) : '';
-  const marksText = (wMarks !== '' && oMarks !== '')
-    ? `Written : ____/${wMarks}   +   Oral : ____/${oMarks}   =   Total : ____/${paper.maxMarks || (wMarks + oMarks)}`
-    : `Marks Obtained : ____ / ${paper.maxMarks || 25}`;
+  const marksRuns = (wMarks !== '' && oMarks !== '')
+    ? [
+        new TextRun({ text: 'Written : ', bold: true, size: boldSz }),
+        new TextRun({ text: `____/${wMarks}   +   `, size: 32 }),
+        new TextRun({ text: 'Oral : ', bold: true, size: boldSz }),
+        new TextRun({ text: `____/${oMarks}   =   `, size: 32 }),
+        new TextRun({ text: 'Total : ', bold: true, size: boldSz }),
+        new TextRun({ text: `____/${paper.maxMarks || (wMarks + oMarks)}`, size: 32 })
+      ]
+    : [
+        new TextRun({ text: 'Marks Obtained : ', bold: true, size: boldSz }),
+        new TextRun({ text: `____ / ${paper.maxMarks || 25}`, size: 32 })
+      ];
 
   const gridBorder = { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' };
   const cellBorders = { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder };
@@ -177,7 +187,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
               rowSpan: 2,
               verticalAlign: VerticalAlign.CENTER,
               borders: cellBorders,
-              children: [new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 20, after: 20 }, children: [new TextRun({ text: marksText, size: 32 })] })]
+              children: [new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 20, after: 20 }, children: marksRuns })]
             })
           ]
         }),
