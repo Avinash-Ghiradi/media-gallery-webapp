@@ -20,7 +20,8 @@ const {
   UnderlineType,
   Footer,
   PageNumber,
-  ShadingType
+  ShadingType,
+  TabStopType
 } = require('docx');
 
 function parseDataUrlToBuffer(dataUrl) {
@@ -163,7 +164,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
             new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Class', size: normSz })] })] }),
             new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': ', size: boldSz, bold: true }), new TextRun({ text: String(paper.className || ''), bold: true, size: boldSz, underline: { type: UnderlineType.SINGLE } })] })] }),
             new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Roll No', size: normSz })] })] }),
-            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': _____   ', bold: true, size: boldSz }), new TextRun({ text: 'Invg Sign : ', size: normSz }), new TextRun({ text: '_______', bold: true, size: boldSz })] })] })
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, tabStops: [{ type: TabStopType.RIGHT, position: 4350 }], children: [new TextRun({ text: ': _____', bold: true, size: boldSz }), new TextRun({ text: '\tInvg. Sign : ', size: normSz }), new TextRun({ text: '_________', bold: true, size: boldSz })] })] })
           ]
         }),
         new TableRow({
@@ -175,7 +176,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
               rowSpan: 2,
               verticalAlign: VerticalAlign.CENTER,
               borders: cellBorders,
-              children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: marksText, size: normSz })] })]
+              children: [new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 20, after: 20 }, children: [new TextRun({ text: marksText, size: 32 })] })]
             })
           ]
         }),
