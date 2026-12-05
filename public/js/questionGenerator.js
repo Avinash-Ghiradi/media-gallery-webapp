@@ -1062,7 +1062,7 @@ function buildQpgPaperContentHtml() {
         const cls = sec.mcqLayout === 'inline' ? 'mcq-inline' : 'mcq-grid';
         const tickHtml = sec.mcqTickBox ? '<span class="mcq-tick-box"></span>' : '';
         bodyHtml += `<div class="${cls}">` +
-          q.options.map((opt, oIdx) => `<div class="mcq-opt">${tickHtml}<strong>(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong> <span>${qpgEscape(opt.text || '')}</span>${imgHtml(opt.image)}</div>`).join('') +
+          q.options.map((opt, oIdx) => `<div class="mcq-opt">${tickHtml}<strong style="flex-shrink:0;">(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong><span class="mcq-opt-text">${qpgEscape(opt.text || '')}${imgHtml(opt.image)}</span></div>`).join('') +
           `</div>`;
       }
 
@@ -1140,10 +1140,11 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .q-row { padding: 4px 4px 8px 14px; page-break-inside: avoid; font-size: ${pt}pt; }
     .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 600; }
     .qpg-paper-sheet .q-num { font-weight: 800; min-width: 19px; color: #0f172a; }
-    .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 24px; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
-    .qpg-paper-sheet .mcq-inline { display: flex; flex-wrap: wrap; gap: 5px 20px; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
-    .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
-    .qpg-paper-sheet .mcq-tick-box { display: inline-block; width: 11px; height: 11px; border: 1.3px solid #0f172a; border-radius: 2px; margin-top: 3px; flex-shrink: 0; }
+    .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
+    .qpg-paper-sheet .mcq-opt-text { flex: 1; min-width: 0; word-break: break-word; }
+    .qpg-paper-sheet .mcq-tick-box { display: inline-block; width: 11px; height: 11px; border: 1.3px solid #0f172a; border-radius: 2px; margin-top: 2px; flex-shrink: 0; }
     .qpg-paper-sheet .subq-wrap { margin: 5px 0 2px 26px; }
     .qpg-paper-sheet .subq-row { margin-bottom: 4px; }
     .qpg-paper-sheet .ans-line-row { margin-top: 6px; display: flex; align-items: flex-end; gap: 6px; padding-left: 24px; }
