@@ -209,6 +209,7 @@ function getBrandingFromSheet() {
     var data = sheet.getDataRange().getValues();
     var appLogoUrl = '';
     var photoLogoUrl = '';
+    var examLogoUrl = '';
     var logoBg = '';
     var liveViewBg = '';
     var liveViewBgOpacity = '20';
@@ -217,6 +218,7 @@ function getBrandingFromSheet() {
       var u = data[i][1] ? data[i][1].toString().trim() : '';
       if (k === 'app_logo' && u) appLogoUrl = u;
       if (k === 'photo_logo' && u) photoLogoUrl = u;
+      if (k === 'exam_logo' && u) examLogoUrl = u;
       if (k === 'logo_bg' && u) logoBg = u;
       if (k === 'live_view_bg' && u !== '') liveViewBg = u;
       if (k === 'live_view_bg_opacity' && u !== '') liveViewBgOpacity = u;
@@ -225,6 +227,7 @@ function getBrandingFromSheet() {
       status: 'success',
       appLogoUrl: appLogoUrl,
       photoLogoUrl: photoLogoUrl,
+      examLogoUrl: examLogoUrl,
       logoBg: logoBg,
       liveViewBg: liveViewBg,
       liveViewBgOpacity: liveViewBgOpacity
@@ -238,6 +241,7 @@ function saveBrandingToSheet(kind, url) {
   try {
     var key = 'app_logo';
     if (kind === 'photo') key = 'photo_logo';
+    else if (kind === 'exam') key = 'exam_logo';
     else if (kind === 'logo_bg') key = 'logo_bg';
     else if (kind === 'live_view_bg') key = 'live_view_bg';
     else if (kind === 'live_view_bg_opacity') key = 'live_view_bg_opacity';
