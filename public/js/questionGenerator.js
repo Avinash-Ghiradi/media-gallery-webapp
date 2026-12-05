@@ -670,6 +670,99 @@ function qpgMoveQuestion(secIdx, fromIdx, toIdx) {
   scheduleQpgPreviewRefresh();
 }
 
+let qpgTouchDragState = null;
+
+function qpgStartSecTouchDrag(e, secIdx) {
+  if (qpgIsReadOnly()) return;
+  if (!e.touches || !e.touches[0]) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const card = e.currentTarget.closest('.qpg-section-card');
+  if (card) card.classList.add('qpg-dragging');
+  qpgTouchDragState = {
+    type: 'section',
+    fromSecIdx: secIdx,
+    targetSecIdx: secIdx,
+    sourceEl: card,
+    overEl: null
+  };
+}
+
+function qpgStartQTouchDrag(e, secIdx, qIdx) {
+  if (qpgIsReadOnly()) return;
+  if (!e.touches || !e.touches[0]) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const wrap = e.currentTarget.closest('.qpg-q-drag-wrap');
+  if (wrap) wrap.classList.add('qpg-dragging');
+  qpgTouchDragState = {
+    type: 'question',
+    secIdx,
+    fromQIdx: qIdx,
+    targetQIdx: qIdx,
+    sourceEl: wrap,
+    overEl: null
+  };
+}
+
+if (typeof document !== 'undefined' && !window.__qpgTouchDragBound) {
+  window.__qpgTouchDragBound = true;
+  document.addEventListener('touchmove', (e) => {
+    if (!qpgTouchDragState || !e.touches || !e.touches[0]) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    if (t.clientY < 80) window.scrollBy(0, -12);
+    else if (t.clientY > window.innerHeight - 80) window.scrollBy(0, 12);
+
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    if (!el) return;
+    if (qpgTouchDragState.type === 'question') {
+      const targetWrap = el.closest('.qpg-q-drag-wrap');
+      if (targetWrap && Number(targetWrap.dataset.secIdx) === qpgTouchDragState.secIdx) {
+        if (qpgTouchDragState.overEl && qpgTouchDragState.overEl !== targetWrap) {
+          qpgTouchDragState.overEl.classList.remove('qpg-drag-over');
+        }
+        if (targetWrap !== qpgTouchDragState.sourceEl) {
+          targetWrap.classList.add('qpg-drag-over');
+          qpgTouchDragState.overEl = targetWrap;
+        } else {
+          qpgTouchDragState.overEl = null;
+        }
+        qpgTouchDragState.targetQIdx = Number(targetWrap.dataset.qIdx);
+      }
+    } else if (qpgTouchDragState.type === 'section') {
+      const targetCard = el.closest('.qpg-section-card');
+      if (targetCard && targetCard.dataset.secIdx !== undefined) {
+        if (qpgTouchDragState.overEl && qpgTouchDragState.overEl !== targetCard) {
+          qpgTouchDragState.overEl.classList.remove('qpg-drag-over');
+        }
+        if (targetCard !== qpgTouchDragState.sourceEl) {
+          targetCard.classList.add('qpg-drag-over');
+          qpgTouchDragState.overEl = targetCard;
+        } else {
+          qpgTouchDragState.overEl = null;
+        }
+        qpgTouchDragState.targetSecIdx = Number(targetCard.dataset.secIdx);
+      }
+    }
+  }, { passive: false });
+
+  const finishTouchDrag = () => {
+    if (!qpgTouchDragState) return;
+    const st = qpgTouchDragState;
+    qpgTouchDragState = null;
+    if (st.sourceEl) st.sourceEl.classList.remove('qpg-dragging');
+    if (st.overEl) st.overEl.classList.remove('qpg-drag-over');
+    if (st.type === 'question' && st.targetQIdx !== st.fromQIdx) {
+      qpgMoveQuestion(st.secIdx, st.fromQIdx, st.targetQIdx);
+    } else if (st.type === 'section' && st.targetSecIdx !== st.fromSecIdx) {
+      qpgMoveSection(st.fromSecIdx, st.targetSecIdx);
+    }
+  };
+  document.addEventListener('touchend', finishTouchDrag);
+  document.addEventListener('touchcancel', finishTouchDrag);
+}
+
 function downloadQpgSampleExcel() {
   const rows = [
     ['Section_Type', 'Heading', 'Question_Text', 'Left_or_Divisor', 'Right_or_Dividend', 'Options_or_Parts', 'Marks', 'Extra_Config'],
@@ -1156,12 +1249,12 @@ function renderQpgSections() {
     const secMarks = (sec.questions || []).reduce((s, q) => s + (Number(q.marks) || 0), 0);
     const qCount = (sec.questions || []).length;
     return `
-      <div class="qpg-section-card ${sec.collapsed ? 'is-collapsed' : ''}" ondragstart="qpgOnSecDragStart(event, ${secIdx})" ondragover="event.preventDefault()" ondrop="qpgOnSecDrop(event, ${secIdx})" ondragend="this.draggable=false">
+      <div class="qpg-section-card ${sec.collapsed ? 'is-collapsed' : ''}" data-sec-idx="${secIdx}" ondragstart="qpgOnSecDragStart(event, ${secIdx})" ondragover="event.preventDefault()" ondrop="qpgOnSecDrop(event, ${secIdx})" ondragend="this.draggable=false">
         <div class="qpg-section-head" ${sec.collapsed ? `onclick="toggleQpgSectionCollapse(${secIdx})" style="cursor:pointer;"` : ''}>
           <div style="display:flex;align-items:center;gap:6px;flex:1;flex-wrap:wrap;min-width:0;">
-            <span onmousedown="this.closest('.qpg-section-card').draggable=true" onclick="event.stopPropagation()" title="Drag to reorder section" style="cursor:grab;color:#94a3b8;padding:2px 4px;font-size:0.8rem;"><i class="fas fa-grip-vertical"></i></span>
-            <button type="button" class="qpg-mini-btn" onclick="event.stopPropagation(); qpgMoveSection(${secIdx}, ${secIdx - 1})" ${secIdx === 0 ? 'disabled' : ''} title="Move section up" style="padding:2px 5px;font-size:0.68rem;">↑</button>
-            <button type="button" class="qpg-mini-btn" onclick="event.stopPropagation(); qpgMoveSection(${secIdx}, ${secIdx + 1})" ${secIdx === qpgPaper.sections.length - 1 ? 'disabled' : ''} title="Move section down" style="padding:2px 5px;font-size:0.68rem;">↓</button>
+            <span class="qpg-sec-grip" onmousedown="this.closest('.qpg-section-card').draggable=true" ontouchstart="qpgStartSecTouchDrag(event, ${secIdx})" onclick="event.stopPropagation()" title="Drag to reorder section" style="color:#94a3b8;font-size:0.85rem;"><i class="fas fa-grip-vertical"></i></span>
+            <button type="button" class="qpg-mini-btn" onclick="event.stopPropagation(); qpgMoveSection(${secIdx}, ${secIdx - 1})" ${secIdx === 0 ? 'disabled' : ''} title="Move section up" style="padding:3px 7px;font-size:0.75rem;">↑</button>
+            <button type="button" class="qpg-mini-btn" onclick="event.stopPropagation(); qpgMoveSection(${secIdx}, ${secIdx + 1})" ${secIdx === qpgPaper.sections.length - 1 ? 'disabled' : ''} title="Move section down" style="padding:3px 7px;font-size:0.75rem;">↓</button>
             <button type="button" class="qpg-mini-btn" onclick="event.stopPropagation(); toggleQpgSectionCollapse(${secIdx})" title="${sec.collapsed ? 'Expand section' : 'Hide section'}" style="padding:2px 6px;font-size:0.7rem;">
               <i class="fas ${sec.collapsed ? 'fa-chevron-right' : 'fa-chevron-down'}"></i>
             </button>
@@ -1335,11 +1428,11 @@ function renderQpgSections() {
               const qTarget = `{secIdx:${secIdx},qIdx:${qIdx}}`;
               const qTotal = (sec.questions || []).length;
               const wrapQ = (innerHtml) => `
-                <div class="qpg-q-drag-wrap" ondragstart="event.stopPropagation(); qpgOnQDragStart(event, ${secIdx}, ${qIdx})" ondragover="event.preventDefault(); event.stopPropagation();" ondrop="event.stopPropagation(); qpgOnQDrop(event, ${secIdx}, ${qIdx})" ondragend="this.draggable=false" style="display:flex;align-items:stretch;gap:4px;">
-                  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;flex-shrink:0;">
-                    <span onmousedown="this.closest('.qpg-q-drag-wrap').draggable=true" title="Drag to reorder question" style="cursor:grab;color:#64748b;font-size:0.75rem;padding:2px 3px;"><i class="fas fa-grip-vertical"></i></span>
-                    <button type="button" onclick="event.stopPropagation(); qpgMoveQuestion(${secIdx}, ${qIdx}, ${qIdx - 1})" ${qIdx === 0 ? 'disabled' : ''} title="Move up" style="border:none;background:transparent;color:#475569;cursor:pointer;font-size:0.65rem;padding:0 3px;line-height:1;">▲</button>
-                    <button type="button" onclick="event.stopPropagation(); qpgMoveQuestion(${secIdx}, ${qIdx}, ${qIdx + 1})" ${qIdx === qTotal - 1 ? 'disabled' : ''} title="Move down" style="border:none;background:transparent;color:#475569;cursor:pointer;font-size:0.65rem;padding:0 3px;line-height:1;">▼</button>
+                <div class="qpg-q-drag-wrap" data-sec-idx="${secIdx}" data-q-idx="${qIdx}" ondragstart="event.stopPropagation(); qpgOnQDragStart(event, ${secIdx}, ${qIdx})" ondragover="event.preventDefault(); event.stopPropagation();" ondrop="event.stopPropagation(); qpgOnQDrop(event, ${secIdx}, ${qIdx})" ondragend="this.draggable=false" style="display:flex;align-items:stretch;gap:4px;">
+                  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:3px 2px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;flex-shrink:0;">
+                    <span class="qpg-q-grip" onmousedown="this.closest('.qpg-q-drag-wrap').draggable=true" ontouchstart="qpgStartQTouchDrag(event, ${secIdx}, ${qIdx})" title="Drag to reorder question" style="color:#64748b;font-size:0.85rem;"><i class="fas fa-grip-vertical"></i></span>
+                    <button type="button" onclick="event.stopPropagation(); qpgMoveQuestion(${secIdx}, ${qIdx}, ${qIdx - 1})" ${qIdx === 0 ? 'disabled' : ''} title="Move up" style="border:none;background:transparent;color:#475569;cursor:pointer;font-size:0.75rem;padding:2px 5px;line-height:1;min-width:24px;min-height:22px;">▲</button>
+                    <button type="button" onclick="event.stopPropagation(); qpgMoveQuestion(${secIdx}, ${qIdx}, ${qIdx + 1})" ${qIdx === qTotal - 1 ? 'disabled' : ''} title="Move down" style="border:none;background:transparent;color:#475569;cursor:pointer;font-size:0.75rem;padding:2px 5px;line-height:1;min-width:24px;min-height:22px;">▼</button>
                   </div>
                   <div style="flex:1;min-width:0;">${innerHtml}</div>
                 </div>
@@ -2957,7 +3050,7 @@ function buildQpgPaperContentHtml() {
     }).join('');
       const canAutoSideBySide = sec.mode === 'standard' && qs.length >= 2 && !sec.passage && ansStyle !== 'ans-line' &&
         qs.every(q => String(q.text || '').trim().length <= 36 && !(q.image && q.image.dataUrl) && !(q.subQuestions && q.subQuestions.length > 0));
-      if (sec.mode === 'standard' && (sec.sideBySide || canAutoSideBySide)) {
+      if ((sec.mode === 'standard' || sec.mode === 'mcq') && (sec.sideBySide || canAutoSideBySide)) {
         qsHtml = `<div class="qpg-std-grid2">${qsHtml}</div>`;
       }
     }
