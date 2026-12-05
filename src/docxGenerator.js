@@ -507,21 +507,54 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           } else {
             const letter = String.fromCharCode(97 + (qIdx % 26));
             const rows = String(q.text || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
-            const maxLen = Math.max(2, ...rows.map(r => r.replace(/\s+/g, '').length));
+            const cleanRows = rows.map(r => r.replace(/\s+/g, ''));
+            const hasDecimal = cleanRows.some(r => r.includes('.'));
+            let colGridRows = [];
+            let totalCols = 2;
+            if (hasDecimal) {
+              const splitRows = cleanRows.map(r => {
+                const dotPos = r.indexOf('.');
+                return dotPos >= 0
+                  ? { intPart: r.slice(0, dotPos), decPart: r.slice(dotPos + 1) }
+                  : { intPart: r, decPart: '' };
+              });
+              const maxInt = Math.max(1, ...splitRows.map(sr => sr.intPart.length));
+              const maxDec = Math.max(1, ...splitRows.map(sr => sr.decPart.length));
+              totalCols = maxInt + 1 + maxDec;
+              colGridRows = splitRows.map(sr => {
+                const leftPad = Array(Math.max(0, maxInt - sr.intPart.length)).fill(' ').concat(sr.intPart.split(''));
+                const rightPad = sr.decPart.split('').concat(Array(Math.max(0, maxDec - sr.decPart.length)).fill(' '));
+                return leftPad.concat(['.'], rightPad);
+              });
+            } else {
+              totalCols = Math.max(2, ...cleanRows.map(r => r.length));
+              colGridRows = cleanRows.map(r => {
+                const digits = r.split('');
+                return Array(Math.max(0, totalCols - digits.length)).fill(' ').concat(digits);
+              });
+            }
             const opRowIdx = rows.length >= 3 ? 1 : (rows.length === 2 ? 1 : 0);
             const kids = [];
-            if (showCarry) kids.push(new Paragraph({ children: [new TextRun({ text: `${letter}.    [  ]`, bold: true, size: 20 })] }));
-            if (showPv) {
-              const pvSlice = pvLabels.slice(pvLabels.length - maxLen).join('  ');
+            if (showCarry) {
+              const carryBoxes = Array.from({ length: totalCols }).map((_, cIdx) => {
+                if (hasDecimal && colGridRows[0] && colGridRows[0][cIdx] === '.') return ' ';
+                if (cIdx === totalCols - 1 && totalCols > 1) return '  ';
+                return '[ ]';
+              }).join(' ');
+              kids.push(new Paragraph({ children: [new TextRun({ text: `${letter}.   ${carryBoxes}`, bold: true, size: 18 })] }));
+            }
+            if (showPv && !hasDecimal) {
+              const pvSlice = pvLabels.slice(Math.max(0, pvLabels.length - totalCols)).join('  ');
               kids.push(new Paragraph({ children: [new TextRun({ text: `${showCarry ? '      ' : letter + '.   '}${pvSlice}`, bold: true, size: 20 })] }));
             }
-            rows.forEach((r, rIdx) => {
-              const prefix = (!showCarry && !showPv && rIdx === 0) ? `${letter}.  ` : '     ';
+            colGridRows.forEach((colsArr, rIdx) => {
+              const prefix = (!showCarry && (!showPv || hasDecimal) && rIdx === 0) ? `${letter}.  ` : '     ';
               const opStr = rIdx === opRowIdx ? `${op} ` : '  ';
-              const spaced = r.replace(/\s+/g, '').split('').join('  ');
+              const spaced = colsArr.join('  ');
               kids.push(new Paragraph({ children: [new TextRun({ text: `${prefix}${opStr}${spaced}`, size: 21 })] }));
             });
-            kids.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: '     [          ]', size: 21 })] }));
+            const ansDashes = ' '.repeat(Math.max(6, totalCols * 3 - 2));
+            kids.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: `     [${ansDashes}]`, size: 21 })] }));
             cells.push(new TableCell({
               width: { size: pct, type: WidthType.PERCENTAGE },
               borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
