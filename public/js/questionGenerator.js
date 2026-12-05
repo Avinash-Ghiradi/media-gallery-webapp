@@ -162,6 +162,53 @@ function initQuestionPaperGenerator() {
   }
 }
 
+function qpgNormSubjAlias(s) {
+  const v = String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  return (v === 'maths' || v === 'math') ? 'mathematics' : v;
+}
+
+function qpgCanEditClassSubject(className, subject) {
+  if (!exData || exData.isAdmin) return true;
+  const clsKey = String(className || '').trim().toLowerCase();
+  const subNorm = qpgNormSubjAlias(subject);
+  if (!clsKey || !subNorm) return false;
+  const map = exData.mySubjectsByClass || {};
+  const list = map[clsKey];
+  if (!Array.isArray(list)) return false;
+  return list.some(s => qpgNormSubjAlias(s) === subNorm);
+}
+
+function qpgIsReadOnly() {
+  const cls = qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || '';
+  const sub = qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '';
+  if (!cls || !sub) return false;
+  return !qpgCanEditClassSubject(cls, sub);
+}
+
+function applyQpgPermissionState() {
+  const ro = qpgIsReadOnly();
+  const banner = document.getElementById('qpgReadOnlyBanner');
+  if (banner) {
+    if (ro) {
+      banner.style.display = 'block';
+      banner.innerHTML = '<i class="fas fa-eye"></i> <strong>Class Teacher View-Only Mode:</strong> You can view, print, and download this question paper, but only the assigned subject teacher can generate, edit, update, or delete it.';
+    } else {
+      banner.style.display = 'none';
+      banner.innerHTML = '';
+    }
+  }
+  const container = document.getElementById('qpgSectionsContainer');
+  if (container) container.classList.toggle('qpg-readonly', ro);
+  const addBar = document.getElementById('qpgAddSectionBar');
+  if (addBar) addBar.style.display = ro ? 'none' : '';
+  const saveBtn = document.getElementById('qpgSaveBtn');
+  if (saveBtn) {
+    saveBtn.style.display = ro ? 'none' : '';
+    saveBtn.disabled = ro;
+  }
+  updateQpgSaveButtonLabel();
+}
+
 function populateQpgSubjects(keepVal = '') {
   const clsSel = document.getElementById('qpgClassName');
   const subSel = document.getElementById('qpgSubject');
@@ -174,9 +221,18 @@ function populateQpgSubjects(keepVal = '') {
 
   const current = keepVal || subSel.value;
   subSel.innerHTML = '<option value="">Select Subject</option>' +
-    classSubs.map(s => `<option value="${qpgEscape(s)}">${qpgEscape(s)}</option>`).join('');
-  if (current && classSubs.includes(current)) subSel.value = current;
-  else if (classSubs.length > 0) subSel.value = classSubs[0];
+    classSubs.map(s => {
+      const canEdit = qpgCanEditClassSubject(selectedClass, s);
+      const label = (!exData.isAdmin && !canEdit) ? `${s} (View Only)` : s;
+      return `<option value="${qpgEscape(s)}">${qpgEscape(label)}</option>`;
+    }).join('');
+  if (current && classSubs.includes(current)) {
+    subSel.value = current;
+  } else {
+    const firstEditable = classSubs.find(s => qpgCanEditClassSubject(selectedClass, s));
+    if (firstEditable) subSel.value = firstEditable;
+    else if (classSubs.length > 0) subSel.value = classSubs[0];
+  }
 }
 
 function populateQpgSectionTypePicker() {
@@ -1073,6 +1129,7 @@ function renderQpgSections() {
       </div>
     `;
     updateQpgTotalBadge();
+    applyQpgPermissionState();
     return;
   }
 
@@ -1895,6 +1952,7 @@ function renderQpgSections() {
   }).join('');
 
   updateQpgTotalBadge();
+  applyQpgPermissionState();
   renderQpgLivePreview();
 }
 
@@ -2172,6 +2230,10 @@ async function saveGeneratedQuestionPaper() {
     showStatus('Please select Exam Name, Class, and Subject first.', 'error');
     return;
   }
+  if (!qpgCanEditClassSubject(qpgPaper.className, qpgPaper.subject)) {
+    showStatus('Permission denied: You can only generate, edit, or update question papers for your assigned classes and subjects.', 'error');
+    return;
+  }
   const isUpdate = Boolean(qpgEditingPaperMeta && (qpgEditingPaperMeta.paperId || qpgEditingPaperMeta.fileId));
   const btn = document.getElementById('qpgSaveBtn');
   if (btn) {
@@ -2278,6 +2340,10 @@ async function deleteSavedQuestionPaper(idx) {
   const list = (exData && Array.isArray(exData.savedQuestionPapers)) ? exData.savedQuestionPapers : [];
   const s = list[idx];
   if (!s) return;
+  if (!qpgCanEditClassSubject(s.className, s.subject)) {
+    showStatus('Permission denied: You can only delete question papers for your assigned classes and subjects.', 'error');
+    return;
+  }
   if (!confirm(`Delete saved question paper "${s.className} • ${s.subject} (${s.examName})"?`)) return;
   try {
     const res = await apiCall('/api/examination/generator/delete', 'POST', {
@@ -2316,6 +2382,7 @@ function renderQpgSavedList() {
     return;
   }
   el.innerHTML = list.map((s, idx) => {
+    const canEdit = (typeof s.canEdit === 'boolean') ? s.canEdit : qpgCanEditClassSubject(s.className, s.subject);
     const isActive = Boolean(qpgEditingPaperMeta && (
       (s.paperId && qpgEditingPaperMeta.paperId === s.paperId) ||
       (s.fileId && qpgEditingPaperMeta.fileId === s.fileId) ||
@@ -2328,12 +2395,16 @@ function renderQpgSavedList() {
         <button type="button" class="qpg-saved-chip" onclick="loadSavedQuestionPaperByMeta('${qpgEscape(s.examName)}','${qpgEscape(s.className)}','${qpgEscape(s.subject)}','${qpgEscape(s.fileId || '')}', false, '${qpgEscape(s.paperId || '')}')">
           <i class="fas fa-file-alt"></i> ${qpgEscape(s.className)} • ${qpgEscape(s.subject)} <span style="opacity:0.7;">(${qpgEscape(s.examName)})</span>
         </button>
-        <button type="button" class="qpg-saved-action-btn edit" title="Load & Update" onclick="editSavedQuestionPaper(${idx})">
-          <i class="fas fa-edit"></i>
-        </button>
-        <button type="button" class="qpg-saved-action-btn del" title="Delete Saved Paper" onclick="deleteSavedQuestionPaper(${idx})">
-          <i class="fas fa-trash-alt"></i>
-        </button>
+        ${canEdit ? `
+          <button type="button" class="qpg-saved-action-btn edit" title="Load & Update" onclick="editSavedQuestionPaper(${idx})">
+            <i class="fas fa-edit"></i>
+          </button>
+          <button type="button" class="qpg-saved-action-btn del" title="Delete Saved Paper" onclick="deleteSavedQuestionPaper(${idx})">
+            <i class="fas fa-trash-alt"></i>
+          </button>
+        ` : `
+          <span class="qpg-saved-badge-ro" title="Class Teacher View Only"><i class="fas fa-eye"></i> View Only</span>
+        `}
       </div>
     `;
   }).join('');
