@@ -110,6 +110,17 @@ app.get('/custom-photo-logo.png', async (req, res, next) => {
   next();
 });
 
+app.get('/custom-exam-logo.png', async (req, res, next) => {
+  await ensurePersistentAppLogoLoaded();
+  if (fs.existsSync(CUSTOM_EXAM_LOGO)) {
+    return res.sendFile(CUSTOM_EXAM_LOGO);
+  }
+  if (fs.existsSync(CUSTOM_PHOTO_LOGO)) {
+    return res.sendFile(CUSTOM_PHOTO_LOGO);
+  }
+  next();
+});
+
 // Serve static frontend files
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -919,6 +930,38 @@ app.post('/api/examination/generator/delete', auth.requireAuth, async (req, res)
   }
 });
 
+app.post('/api/examination/generator/logo', auth.requireAuth, async (req, res) => {
+  try {
+    const { logoDataUrl, clear } = req.body || {};
+    if (clear) {
+      if (fs.existsSync(CUSTOM_EXAM_LOGO)) fs.unlinkSync(CUSTOM_EXAM_LOGO);
+      persistedBrandingUrls.examLogoUrl = '';
+      return res.json({ status: 'success', cleared: true, message: 'Examination logo reset to default.' });
+    }
+    if (!logoDataUrl || typeof logoDataUrl !== 'string' || !logoDataUrl.startsWith('data:image/')) {
+      return res.status(400).json({ status: 'error', message: 'Valid image data is required.' });
+    }
+    const base64 = logoDataUrl.split(',')[1];
+    if (!base64) {
+      return res.status(400).json({ status: 'error', message: 'Invalid image data.' });
+    }
+    const buf = Buffer.from(base64, 'base64');
+    fs.writeFileSync(CUSTOM_EXAM_LOGO, buf);
+    const savedLink = await googleService.saveAppLogoToDrive(buf, 'exam').catch(() => null);
+    if (typeof savedLink === 'string' && savedLink.startsWith('http')) {
+      persistedBrandingUrls.examLogoUrl = savedLink;
+    }
+    logoRestorePromise = Promise.resolve(true);
+    return res.json({
+      status: 'success',
+      message: 'Examination logo saved permanently!',
+      examLogoUrl: `/custom-exam-logo.png?v=${Date.now()}`
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: 'Failed to save examination logo: ' + err.message });
+  }
+});
+
 app.post('/api/examination/generator/docx', auth.requireAuth, async (req, res) => {
   try {
     const paper = req.body || {};
@@ -1018,20 +1061,22 @@ app.post('/api/users/apply-default-password', auth.requireSuperAdmin, async (req
 
 const DEFAULT_LOGO_URL = 'https://lh3.googleusercontent.com/d/1stbNALlpjg5CCGlXXX84l29UoolnvrbN';
 const CUSTOM_PHOTO_LOGO = path.join(__dirname, 'public', 'custom-photo-logo.png');
+const CUSTOM_EXAM_LOGO = path.join(__dirname, 'public', 'custom-exam-logo.png');
 const SERVER_WATERMARK_LOGO = path.join(__dirname, 'src', 'school_logo.png');
 let logoRestorePromise = null;
 
-let persistedBrandingUrls = { appLogoUrl: '', photoLogoUrl: '' };
+let persistedBrandingUrls = { appLogoUrl: '', photoLogoUrl: '', examLogoUrl: '' };
 
 async function ensurePersistentAppLogoLoaded() {
-  if (fs.existsSync(CUSTOM_PUBLIC_LOGO) && fs.existsSync(CUSTOM_PHOTO_LOGO)) return true;
+  if (fs.existsSync(CUSTOM_PUBLIC_LOGO) && fs.existsSync(CUSTOM_PHOTO_LOGO) && fs.existsSync(CUSTOM_EXAM_LOGO)) return true;
   if (!logoRestorePromise) {
     logoRestorePromise = (async () => {
       try {
         persistedBrandingUrls = await googleService.getPersistedBrandingUrls();
-        const [appBuf, photoBuf] = await Promise.all([
+        const [appBuf, photoBuf, examBuf] = await Promise.all([
           fs.existsSync(CUSTOM_PUBLIC_LOGO) ? Promise.resolve(null) : googleService.loadAppLogoFromDrive('app'),
-          fs.existsSync(CUSTOM_PHOTO_LOGO) ? Promise.resolve(null) : googleService.loadAppLogoFromDrive('photo')
+          fs.existsSync(CUSTOM_PHOTO_LOGO) ? Promise.resolve(null) : googleService.loadAppLogoFromDrive('photo'),
+          fs.existsSync(CUSTOM_EXAM_LOGO) ? Promise.resolve(null) : googleService.loadAppLogoFromDrive('exam')
         ]);
         if (appBuf && appBuf.length > 0) {
           fs.writeFileSync(CUSTOM_PUBLIC_LOGO, appBuf);
@@ -1041,6 +1086,9 @@ async function ensurePersistentAppLogoLoaded() {
           fs.writeFileSync(CUSTOM_PHOTO_LOGO, photoBuf);
           fs.writeFileSync(SERVER_WATERMARK_LOGO, photoBuf);
           videoWatermark.reloadLogo();
+        }
+        if (examBuf && examBuf.length > 0) {
+          fs.writeFileSync(CUSTOM_EXAM_LOGO, examBuf);
         }
         return true;
       } catch (e) {
@@ -1069,6 +1117,12 @@ app.get('/api/branding', async (req, res) => {
     const pStat = fs.statSync(CUSTOM_PHOTO_LOGO);
     photoLogoUrl = `/custom-photo-logo.png?v=${Math.floor(pStat.mtimeMs)}`;
   }
+  const validExamLogo = /^https?:\/\/|^\//i.test(String(persistedBrandingUrls.examLogoUrl || '')) ? persistedBrandingUrls.examLogoUrl : '';
+  let examLogoUrl = validExamLogo || photoLogoUrl;
+  if (fs.existsSync(CUSTOM_EXAM_LOGO)) {
+    const eStat = fs.statSync(CUSTOM_EXAM_LOGO);
+    examLogoUrl = `/custom-exam-logo.png?v=${Math.floor(eStat.mtimeMs)}`;
+  }
   let liveViewBg = persistedBrandingUrls.liveViewBg || '';
   if (fs.existsSync(CUSTOM_LIVE_VIEW_BG)) {
     const lvStat = fs.statSync(CUSTOM_LIVE_VIEW_BG);
@@ -1082,6 +1136,8 @@ app.get('/api/branding', async (req, res) => {
     appName: 'MySuccess',
     logoUrl,
     photoLogoUrl,
+    examLogoUrl,
+    hasCustomExamLogo: fs.existsSync(CUSTOM_EXAM_LOGO),
     logoBg: persistedBrandingUrls.logoBg || '',
     liveViewBg,
     liveViewBgOpacity,
