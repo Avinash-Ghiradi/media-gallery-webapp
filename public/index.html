@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=235">
+  <link rel="stylesheet" href="/css/styles.css?v=236">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -253,13 +253,13 @@
         <i class="fas fa-calendar-alt"></i>
         <span>Timetable</span>
       </button>
+      <button type="button" class="tab-button ex-tab-button" id="exBtnGenerator" data-ex-tab="generator" onclick="switchExaminationView('generator')">
+        <i class="fas fa-magic"></i>
+        <span>Prepare Question Paper</span>
+      </button>
       <button type="button" class="tab-button ex-tab-button" id="exBtnPapers" data-ex-tab="papers" onclick="switchExaminationView('papers')">
         <i class="fas fa-file-pdf"></i>
         <span>Question Papers</span>
-      </button>
-      <button type="button" class="tab-button ex-tab-button" id="exBtnGenerator" data-ex-tab="generator" onclick="switchExaminationView('generator')">
-        <i class="fas fa-magic"></i>
-        <span>Generator</span>
       </button>
       <button type="button" class="tab-button ex-tab-button" id="exClassTeacherNavBtn" data-ex-tab="send" onclick="switchExaminationView('send')" style="display: none;">
         <i class="fab fa-whatsapp"></i>
@@ -1719,11 +1719,11 @@
             </div>
           </div>
 
-          <!-- View 6: Question Paper Generator -->
+          <!-- View 6: Prepare Question Paper -->
           <div id="exViewGenerator" style="display: none;">
             <div class="card" style="margin-bottom: 14px;">
               <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                <span><i class="fas fa-magic" style="color:#6d28d9;"></i> Question Paper Generator</span>
+                <span><i class="fas fa-magic" style="color:#6d28d9;"></i> Prepare Question Paper</span>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
                   <select id="qpgNumPages" onchange="changeQpgNumPages(this.value)" title="Number of Pages"
                     style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.75rem;font-weight:700;background:#fff;color:#1e293b;">
