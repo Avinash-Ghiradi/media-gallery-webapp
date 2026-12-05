@@ -154,6 +154,7 @@ function initQuestionPaperGenerator() {
   populateQpgSubjects(prevSub);
   populateQpgSectionTypePicker();
   renderQpgSavedList();
+  initQpgSavedExamLogo();
 
   if (qpgPaper.sections.length === 0) {
     onQpgContextChanged(true);
@@ -504,26 +505,58 @@ function changeQpgFontStyle(val) {
   scheduleQpgPreviewRefresh();
 }
 
+let qpgSavedExamLogoUrl = '';
+
+async function initQpgSavedExamLogo() {
+  try {
+    const res = await fetch('/api/branding');
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data && data.examLogoUrl) {
+      qpgSavedExamLogoUrl = data.examLogoUrl;
+      const clr = document.getElementById('qpgLogoClearBtn');
+      if (clr && data.hasCustomExamLogo) clr.style.display = 'inline-flex';
+      scheduleQpgPreviewRefresh();
+    }
+  } catch (e) {}
+}
+
 function handleQpgLogoUpload(input) {
   const file = input && input.files && input.files[0];
   if (!file) return;
   const reader = new FileReader();
-  reader.onload = (e) => {
-    qpgPaper.logoDataUrl = e.target.result;
+  reader.onload = async (e) => {
+    const dataUrl = e.target.result;
+    qpgPaper.logoDataUrl = dataUrl;
     const clr = document.getElementById('qpgLogoClearBtn');
     if (clr) clr.style.display = 'inline-flex';
     scheduleQpgPreviewRefresh();
-    if (typeof showStatus === 'function') showStatus('Question paper logo uploaded (2 × 18.5 cm).', 'success');
+    try {
+      const res = await apiCall('/api/examination/generator/logo', 'POST', { logoDataUrl: dataUrl });
+      if (res && res.status === 'success' && res.examLogoUrl) {
+        qpgSavedExamLogoUrl = res.examLogoUrl;
+        delete qpgPaper.logoDataUrl;
+        scheduleQpgPreviewRefresh();
+        if (typeof showStatus === 'function') showStatus('Examination logo saved permanently!', 'success');
+        return;
+      }
+    } catch (err) {}
+    if (typeof showStatus === 'function') showStatus('Question paper logo applied (2 × 18.5 cm).', 'success');
   };
   reader.readAsDataURL(file);
   input.value = '';
 }
 
-function clearQpgLogo() {
+async function clearQpgLogo() {
   delete qpgPaper.logoDataUrl;
+  qpgSavedExamLogoUrl = '';
   const clr = document.getElementById('qpgLogoClearBtn');
   if (clr) clr.style.display = 'none';
+  try {
+    await apiCall('/api/examination/generator/logo', 'POST', { clear: true });
+  } catch (e) {}
   scheduleQpgPreviewRefresh();
+  if (typeof showStatus === 'function') showStatus('Examination logo reset to default.', 'info');
 }
 
 function getQpgResolvedFontFamily() {
@@ -3090,6 +3123,7 @@ function buildQpgPaperContentHtml() {
   const sectionsHtml = renderSectionsFlow(sections.map((sec, sIdx) => ({ sec, sIdx, qStartOffset: 0, qsSlice: null })));
 
   const dateText = qpgPaper.examDate && typeof formatExDateDMY === 'function' ? formatExDateDMY(qpgPaper.examDate) : (qpgPaper.examDate || '');
+  const examLogoSrc = qpgSavedExamLogoUrl || `${window.location.origin}/custom-exam-logo.png`;
   const photoLogoSrc = `${window.location.origin}/custom-photo-logo.png`;
   const publicLogoSrc = `${window.location.origin}/custom-logo.png`;
   const fallbackLogo = `${window.location.origin}/icon-192.png`;
@@ -3255,7 +3289,7 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 2px 12px; border-top: 1px solid #0f172a; font-size: 7.5pt; line-height: 1.15; font-weight: 700; background: #f8fafc; color: #1e293b; }
   `;
 
-  const logoSrc = qpgPaper.logoDataUrl || photoLogoSrc;
+  const logoSrc = qpgPaper.logoDataUrl || examLogoSrc || photoLogoSrc;
   const page1HeaderHtml = `
         <div class="school-hdr">
           <img src="${logoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
