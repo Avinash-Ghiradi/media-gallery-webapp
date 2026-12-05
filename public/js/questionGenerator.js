@@ -39,13 +39,15 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('match')) return 'match';
   if (t.includes('number line') || t.includes('numberline')) return 'mathnumberline';
   if (t.includes('division table') || t.includes('operation table')) return 'mathdivtable';
-  if (t.includes('between') || t.includes('before') || t.includes('after number')) return 'mathbetween';
+  if (t.includes('missing number')) return 'mathmissing';
+  if (t.includes('greater') || t.includes('less than') || t.includes('compare')) return 'mathcompare';
+  if (t.includes('between') || t.includes('before')) return 'mathbetween';
   if (t.includes('ascending') || t.includes('descending')) return 'mathorder';
   if (t.includes('expand')) return 'mathexpand';
   if (t.includes('abacus')) return 'mathabacus';
   if (t.includes('horizontal')) return 'mathhorizontal';
   if (t.includes('addition') || t.includes('subtraction') || t.includes('multiplication') || t.includes('vertical')) return 'mathvertical';
-  if (t.includes('opposite') || t.includes('plural') || t.includes('re-arrange') || t.includes('rearrange') || t.includes('jumbled') || t.includes('own sentence') || t.includes('make sentence') || t.includes('word grid')) return 'wordgrid';
+  if (t.includes('after number') || t.includes('number name') || t.includes('given name') || t.includes('opposite') || t.includes('plural') || t.includes('re-arrange') || t.includes('rearrange') || t.includes('jumbled') || t.includes('own sentence') || t.includes('make sentence') || t.includes('word grid')) return 'wordgrid';
   if (t.includes('picture')) return 'pictures';
   return 'standard';
 }
@@ -59,6 +61,10 @@ function qpgDefaultHeading(qType) {
   if (l.includes('match')) return 'Match the following:';
   if (l.includes('number line') || l.includes('numberline')) return 'Add using a number line.';
   if (l.includes('division table') || l.includes('operation table')) return 'Complete the division tables.';
+  if (l.includes('missing number')) return 'Write missing number';
+  if (l.includes('after number')) return 'Write after number';
+  if (l.includes('greater') || l.includes('less than') || l.includes('compare')) return 'Write greater than (>), Less than (<) or Equal (=) sign.';
+  if (l.includes('number name') || l.includes('given name')) return 'Write the number of given names';
   if (l.includes('between')) return 'Write between the numbers.';
   if (l.includes('ascending')) return 'Write numbers in ascending order.';
   if (l.includes('descending')) return 'Write numbers in descending order.';
@@ -140,7 +146,8 @@ function populateQpgSectionTypePicker() {
   const extraTypes = [
     'Opposite Words', 'Plurals', 'Re-arrange Letters', 'Make Own Sentence', 'Name the Pictures',
     'Between Numbers', 'Ascending / Descending Order', 'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)',
-    'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table'
+    'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table',
+    'Missing Numbers', 'After Number', 'Greater / Less / Equal (<, >, =)', 'Number Names'
   ];
   const types = [...baseTypes];
   extraTypes.forEach(et => {
@@ -261,6 +268,8 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
   const qTypeLow = String(qType || '').toLowerCase();
   const isOpposite = qTypeLow.includes('opposite');
   const isSentence = qTypeLow.includes('own sentence') || qTypeLow.includes('make sentence');
+  const isAfterNum = qTypeLow.includes('after number');
+  const isNumName = qTypeLow.includes('number name') || qTypeLow.includes('given name');
   const isAdd = qTypeLow.includes('addition') || qTypeLow.includes('add');
   const isSub = qTypeLow.includes('subtraction') || qTypeLow.includes('subtract');
   const isMul = qTypeLow.includes('multiplication') || qTypeLow.includes('multiply');
@@ -269,8 +278,8 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
     heading: qpgDefaultHeading(qType),
     passage: '',
     answerStyle: mode === 'standard' ? 'ans-line' : 'none',
-    gridCols: mode === 'pictures' ? 3 : (mode === 'mathvertical' ? 3 : (isSentence ? 1 : 2)),
-    gridSymbol: isOpposite ? '×' : (isSentence ? ':' : '–'),
+    gridCols: mode === 'pictures' || mode === 'mathvertical' || mode === 'mathcompare' ? 3 : (isAfterNum ? 4 : (isSentence ? 1 : 2)),
+    gridSymbol: isOpposite ? '×' : ((isSentence || isAfterNum || isNumName) ? ':' : '–'),
     mathOp: isSub ? '–' : (isMul ? '×' : '+'),
     mathCarryBox: isAdd,
     mathPlaceValue: isSub,
@@ -660,13 +669,13 @@ function renderQpgSections() {
                 Tick Box &#9744;
               </label>
             ` : ''}
-            ${!sec.collapsed && (sec.mode === 'wordgrid' || sec.mode === 'pictures' || sec.mode === 'mathbetween' || sec.mode === 'mathvertical' || sec.mode === 'mathabacus' || sec.mode === 'mathhorizontal') ? `
+            ${!sec.collapsed && (sec.mode === 'wordgrid' || sec.mode === 'pictures' || sec.mode === 'mathbetween' || sec.mode === 'mathcompare' || sec.mode === 'mathvertical' || sec.mode === 'mathabacus' || sec.mode === 'mathhorizontal') ? `
               <select onchange="qpgPaper.sections[${secIdx}].gridCols = Number(this.value) || 2; scheduleQpgPreviewRefresh();" title="Columns per row"
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
                 ${sec.mode === 'wordgrid' ? `<option value="1" ${Number(sec.gridCols || 2) === 1 ? 'selected' : ''}>1 Option / Row</option>` : ''}
-                <option value="2" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' ? 3 : 2)) === 2 ? 'selected' : ''}>2 Options / Row</option>
-                <option value="3" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' ? 3 : 2)) === 3 ? 'selected' : ''}>3 Options / Row</option>
-                <option value="4" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' ? 3 : 2)) === 4 ? 'selected' : ''}>4 Options / Row</option>
+                <option value="2" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' || sec.mode === 'mathcompare' ? 3 : 2)) === 2 ? 'selected' : ''}>2 Options / Row</option>
+                <option value="3" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' || sec.mode === 'mathcompare' ? 3 : 2)) === 3 ? 'selected' : ''}>3 Options / Row</option>
+                <option value="4" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' || sec.mode === 'mathcompare' ? 3 : 2)) === 4 ? 'selected' : ''}>4 Options / Row</option>
               </select>
               ${sec.mode === 'wordgrid' ? `
                 <select onchange="qpgPaper.sections[${secIdx}].gridSymbol = this.value; scheduleQpgPreviewRefresh();" title="Separator symbol"
@@ -974,6 +983,47 @@ function renderQpgSections() {
                         oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
                         style="flex:1;min-width:160px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
                       <input type="number" min="0" step="0.25" value="${q.marks ?? 1}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
+              if (sec.mode === 'mathmissing') {
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
+                      <input type="text" value="${qpgEscape(q.text)}" placeholder="Use _ for blanks (e.g. 51 _ _ 54 _ _ 57 _ _ 60)"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
+                        style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 0.5}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
+              if (sec.mode === 'mathcompare') {
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <span style="font-weight:800;color:#1e293b;">${String.fromCharCode(97 + (qIdx % 26))}.</span>
+                      <input type="text" value="${qpgEscape(q.leftText || '')}" placeholder="Left (e.g. 3)"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].leftText = this.value; scheduleQpgPreviewRefresh();"
+                        style="width:90px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;text-align:center;">
+                      <span style="color:#64748b;font-weight:700;">________</span>
+                      <input type="text" value="${qpgEscape(q.rightText || '')}" placeholder="Right (e.g. 9)"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].rightText = this.value; scheduleQpgPreviewRefresh();"
+                        style="width:90px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;text-align:center;">
+                      <span style="flex:1;"></span>
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 0.5}" title="Marks"
                         oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
                         style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
                       <span style="font-size:0.7rem;color:#64748b;">M</span>
@@ -1791,6 +1841,33 @@ function buildQpgPaperContentHtml() {
           `;
         }).join('') +
         `</div>`;
+    } else if (sec.mode === 'mathmissing') {
+      qsHtml = `<div class="qpg-missing-list">` +
+        qs.map((q) => {
+          const tokens = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
+          return `<div class="qpg-missing-row">` +
+            tokens.map(tok => /^[_?]+$/.test(tok)
+              ? `<span class="qpg-missing-blank"></span>`
+              : `<span class="qpg-missing-num">${qpgEscape(tok)}</span>`
+            ).join('') +
+            `</div>`;
+        }).join('') +
+        `</div>`;
+    } else if (sec.mode === 'mathcompare') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
+      qsHtml = `<div class="qpg-compare-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
+        qs.map((q, qIdx) => {
+          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
+          return `
+            <div class="qpg-compare-item">
+              <span class="q-num">${letter}</span>
+              <span class="qpg-compare-num">${qpgEscape(q.leftText || '')}</span>
+              <span class="qpg-compare-line"></span>
+              <span class="qpg-compare-num">${qpgEscape(q.rightText || '')}</span>
+            </div>
+          `;
+        }).join('') +
+        `</div>`;
     } else {
       qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
@@ -1979,6 +2056,14 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-divtable th, .qpg-paper-sheet .qpg-divtable td { border: 1.3px solid #0f172a; text-align: center; vertical-align: middle; height: 26px; background: #fff; }
     .qpg-paper-sheet .qpg-divtable th { font-weight: 800; }
     .qpg-paper-sheet .qpg-divtable-op { width: 58px; background: #f1f5f9 !important; font-size: ${pt + 2}pt; font-weight: 900; }
+    .qpg-paper-sheet .qpg-missing-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 8px 8px 34px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-missing-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; }
+    .qpg-paper-sheet .qpg-missing-num { font-weight: 600; min-width: 24px; text-align: center; }
+    .qpg-paper-sheet .qpg-missing-blank { flex: 1; min-width: 34px; border-bottom: 1.3px solid #000000; height: 15px; }
+    .qpg-paper-sheet .qpg-compare-grid { display: grid; gap: 12px 26px; padding: 6px 8px 10px 34px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-compare-item { display: flex; align-items: flex-end; gap: 8px; }
+    .qpg-paper-sheet .qpg-compare-num { font-weight: 600; min-width: 20px; text-align: center; }
+    .qpg-paper-sheet .qpg-compare-line { flex: 1; max-width: 72px; border-bottom: 1.3px solid #000000; height: 15px; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
