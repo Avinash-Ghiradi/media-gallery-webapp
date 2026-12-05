@@ -85,6 +85,7 @@ function qpgDefaultHeading(qType) {
   if (l.includes('ascending')) return 'Write the numbers in ascending order:';
   if (l.includes('descending')) return 'Write the numbers in descending order:';
   if (l.includes('expand')) return 'Expand as shown in the example below:';
+  if (l.includes('square root') || l.includes('squares and square')) return 'Find the square / square root of the following:';
   if (l.includes('abacus')) return 'Count the abacus beads:';
   if (l.includes('long division') || l.includes('division') || l.includes('divide')) return 'Divide the following:';
   if (l.includes('addition') || l.includes('add')) return 'Add the following:';
@@ -265,7 +266,7 @@ function populateQpgSectionTypePicker() {
   const extraTypes = [
     'Opposite Words', 'Plurals', 'Re-arrange Letters', 'Make Own Sentence', 'Name the Pictures',
     'Between Numbers', 'Ascending / Descending Order', 'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)',
-    'Addition (Horizontal)', 'Subtraction (Horizontal)',
+    'Addition (Horizontal)', 'Subtraction (Horizontal)', 'Squares and Square Roots',
     'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table',
     'Missing Numbers', 'Greater / Less / Equal (<, >, =)', 'Number Names',
     'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences',
@@ -693,6 +694,35 @@ function qpgOnQDrop(e, targetSecIdx, targetQIdx) {
   }
   qpgMoveQuestion(targetSecIdx, qpgDragQ.qIdx, targetQIdx);
   qpgDragQ = null;
+}
+
+let qpgLastFocusedInput = null;
+if (typeof document !== 'undefined' && !window.__qpgFocusTrackBound) {
+  window.__qpgFocusTrackBound = true;
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') && t.closest('#qpgSectionsContainer')) {
+      if (t.type !== 'number' && t.type !== 'checkbox' && t.type !== 'file') {
+        qpgLastFocusedInput = t;
+      }
+    }
+  });
+}
+
+function qpgInsertMathSymbol(sym) {
+  const el = qpgLastFocusedInput;
+  if (!el || !document.body.contains(el)) {
+    if (typeof showStatus === 'function') showStatus('Tap a question box first, then tap a math symbol.', 'info');
+    return;
+  }
+  const start = typeof el.selectionStart === 'number' ? el.selectionStart : el.value.length;
+  const end = typeof el.selectionEnd === 'number' ? el.selectionEnd : el.value.length;
+  const val = el.value || '';
+  el.value = val.slice(0, start) + sym + val.slice(end);
+  const newPos = sym === '√()' ? start + 2 : start + sym.length;
+  el.focus();
+  if (typeof el.setSelectionRange === 'function') el.setSelectionRange(newPos, newPos);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 function qpgMoveQuestion(secIdx, fromIdx, toIdx) {
@@ -1453,6 +1483,25 @@ function renderQpgSections() {
           </button>
         </div>
         ${sec.collapsed ? '' : `
+          ${(String(qpgPaper.subject || '').toLowerCase().includes('math') || String(sec.mode || '').startsWith('math')) ? `
+            <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-bottom:8px;padding:5px 8px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;">
+              <span style="font-size:0.7rem;font-weight:700;color:#64748b;margin-right:2px;">Math:</span>
+              ${[
+                { lbl: 'x²', val: '^2', title: 'Square (^2)' },
+                { lbl: 'x³', val: '^3', title: 'Cube (^3)' },
+                { lbl: '√', val: '√', title: 'Square root (e.g. √25)' },
+                { lbl: '√( )', val: '√()', title: 'Square root of expression (e.g. √(3/4))' },
+                { lbl: '∛', val: '∛', title: 'Cube root (e.g. ∛27)' },
+                { lbl: 'a/b', val: '/', title: 'Rational number / fraction (e.g. 3/4)' },
+                { lbl: '×', val: '×', title: 'Multiply' },
+                { lbl: '÷', val: '÷', title: 'Divide' },
+                { lbl: '±', val: '±', title: 'Plus-minus' },
+                { lbl: '≤', val: '≤', title: 'Less than or equal' },
+                { lbl: '≥', val: '≥', title: 'Greater than or equal' },
+                { lbl: '≠', val: '≠', title: 'Not equal' }
+              ].map(b => `<button type="button" onmousedown="event.preventDefault()" onclick="qpgInsertMathSymbol('${b.val}')" title="${b.title}" style="padding:2px 7px;border:1px solid #cbd5e1;background:#fff;color:#1e293b;border-radius:5px;font-size:0.74rem;font-weight:700;cursor:pointer;width:auto!important;">${b.lbl}</button>`).join('')}
+            </div>
+          ` : ''}
           ${sec.mode === 'standard' ? `
             <div style="margin-bottom:8px;">
               <textarea rows="2" placeholder="Optional passage / paragraph before questions..."
@@ -2598,24 +2647,36 @@ function buildQpgPaperContentHtml() {
 
   const isMathPaper = String(qpgPaper.subject || '').toLowerCase().includes('math');
   const qpgFormatRationalHtml = (escapedText) => {
-    const s = String(escapedText || '');
-    if (!s.includes('/')) return s;
-    return s.replace(/(^|[\s(,=+\-×÷<>:\[])(-?\d+\s+)?(-?\d+)\s*\/\s*(\d+)(?=$|[\s).,;=+\-×÷<>?!:\]])/g, (full, prefix, whole, num, den, offset, str) => {
-      const afterIdx = offset + full.length;
-      if (str[afterIdx] === '/' || (prefix && prefix.endsWith('/'))) return full;
-      const wholeClean = whole ? String(whole).trim() : '';
-      let sign = '';
-      let wholeDisp = wholeClean;
-      let numDisp = String(num);
-      if (wholeDisp && wholeDisp.startsWith('-')) {
-        sign = '-';
-        wholeDisp = wholeDisp.slice(1);
-      } else if (!wholeDisp && numDisp.startsWith('-')) {
-        sign = '-';
-        numDisp = numDisp.slice(1);
-      }
-      return `${prefix}<span class="qpg-rfrac">${sign ? `<span class="qpg-rfrac-sign">${sign}</span>` : ''}${wholeDisp ? `<span class="qpg-rfrac-whole">${wholeDisp}</span>` : ''}<span class="qpg-rfrac-frac"><span class="qpg-rfrac-num">${numDisp}</span><span class="qpg-rfrac-den">${den}</span></span></span>`;
-    });
+    let s = String(escapedText || '');
+    if (s.includes('/')) {
+      s = s.replace(/(^|[\s(,=+\-×÷<>:\[])(-?\d+\s+)?(-?\d+)\s*\/\s*(\d+)(?=$|[\s).,;=+\-×÷<>?!:\]])/g, (full, prefix, whole, num, den, offset, str) => {
+        const afterIdx = offset + full.length;
+        if (str[afterIdx] === '/' || (prefix && prefix.endsWith('/'))) return full;
+        const wholeClean = whole ? String(whole).trim() : '';
+        let sign = '';
+        let wholeDisp = wholeClean;
+        let numDisp = String(num);
+        if (wholeDisp && wholeDisp.startsWith('-')) {
+          sign = '-';
+          wholeDisp = wholeDisp.slice(1);
+        } else if (!wholeDisp && numDisp.startsWith('-')) {
+          sign = '-';
+          numDisp = numDisp.slice(1);
+        }
+        return `${prefix}<span class="qpg-rfrac">${sign ? `<span class="qpg-rfrac-sign">${sign}</span>` : ''}${wholeDisp ? `<span class="qpg-rfrac-whole">${wholeDisp}</span>` : ''}<span class="qpg-rfrac-frac"><span class="qpg-rfrac-num">${numDisp}</span><span class="qpg-rfrac-den">${den}</span></span></span>`;
+      });
+    }
+    if (s.includes('√') || s.includes('sqrt(') || s.includes('∛') || s.includes('cbrt(')) {
+      s = s.replace(/(?:sqrt|√)\(([^()]+)\)/g, '<span class="qpg-sqrt"><span class="qpg-sqrt-rad">√</span><span class="qpg-sqrt-body">$1</span></span>');
+      s = s.replace(/(?:cbrt|∛)\(([^()]+)\)/g, '<span class="qpg-sqrt"><sup class="qpg-root-idx">3</sup><span class="qpg-sqrt-rad">√</span><span class="qpg-sqrt-body">$1</span></span>');
+      s = s.replace(/√(\d+(?:\.\d+)?|[A-Za-z])/g, '<span class="qpg-sqrt"><span class="qpg-sqrt-rad">√</span><span class="qpg-sqrt-body">$1</span></span>');
+      s = s.replace(/∛(\d+(?:\.\d+)?|[A-Za-z])/g, '<span class="qpg-sqrt"><sup class="qpg-root-idx">3</sup><span class="qpg-sqrt-rad">√</span><span class="qpg-sqrt-body">$1</span></span>');
+    }
+    if (s.includes('^')) {
+      s = s.replace(/\^\(([^()]+)\)/g, '<sup class="qpg-sup">$1</sup>');
+      s = s.replace(/\^(-?[A-Za-z0-9]+)/g, '<sup class="qpg-sup">$1</sup>');
+    }
+    return s;
   };
 
   const renderSectionBlock = (sec, sIdx, qStartOffset = 0, qsSlice = null) => {
@@ -3282,6 +3343,11 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-rfrac-frac { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.05; font-size: 0.88em; }
     .qpg-paper-sheet .qpg-rfrac-num { display: block; padding: 0 3px 1px; border-bottom: 1.2px solid currentColor; text-align: center; }
     .qpg-paper-sheet .qpg-rfrac-den { display: block; padding: 1px 3px 0; text-align: center; }
+    .qpg-paper-sheet .qpg-sqrt { display: inline-flex; align-items: stretch; vertical-align: middle; margin: 0 2px; }
+    .qpg-paper-sheet .qpg-sqrt-rad { font-weight: 700; line-height: 1.05; padding-top: 1px; }
+    .qpg-paper-sheet .qpg-sqrt-body { border-top: 1.2px solid currentColor; padding: 0 3px 0 1px; display: inline-flex; align-items: center; }
+    .qpg-paper-sheet .qpg-root-idx { font-size: 0.65em; line-height: 1; margin-right: -2px; align-self: flex-start; }
+    .qpg-paper-sheet .qpg-sup { font-size: 0.74em; line-height: 0; vertical-align: super; }
     .qpg-paper-sheet .qpg-expand-list { display: flex; flex-direction: column; gap: 10px; padding: 6px 8px 10px 18px; font-size: ${pt}pt; }
     .qpg-paper-sheet .qpg-expand-row { display: flex; align-items: center; gap: 12px; }
     .qpg-paper-sheet .qpg-expand-num { font-weight: 600; min-width: 48px; text-align: center; }
