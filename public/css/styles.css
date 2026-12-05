@@ -4442,6 +4442,23 @@ select:disabled {
   background: #fee2e2;
 }
 
+.qpg-saved-badge-ro {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 9px;
+  border-left: 1px solid #bae6fd;
+  background: #fefce8;
+  color: #a16207;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+#qpgSectionsContainer.qpg-readonly {
+  pointer-events: none;
+  opacity: 0.78;
+}
+
 .qpg-live-preview-wrap {
   background: #e2e8f0;
   padding: 8px;
