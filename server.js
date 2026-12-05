@@ -63,7 +63,8 @@ app.get('/manifest.json', async (req, res) => {
   await ensurePersistentAppLogoLoaded();
   let version = '1';
   if (fs.existsSync(CUSTOM_PUBLIC_LOGO)) {
-    version = String(Math.floor(fs.statSync(CUSTOM_PUBLIC_LOGO).mtimeMs));
+    const buf = fs.readFileSync(CUSTOM_PUBLIC_LOGO);
+    version = require('crypto').createHash('md5').update(buf).digest('hex').slice(0, 10);
   }
   res.json({
     name: 'MySuccess',
