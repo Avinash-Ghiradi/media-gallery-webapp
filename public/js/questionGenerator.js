@@ -35,6 +35,8 @@ function qpgDetectSectionMode(qType) {
   const t = String(qType || '').toLowerCase();
   if (t.includes('mcq') || t.includes('multiple choice')) return 'mcq';
   if (t.includes('match')) return 'match';
+  if (t.includes('opposite') || t.includes('plural') || t.includes('re-arrange') || t.includes('rearrange') || t.includes('jumbled') || t.includes('word grid')) return 'wordgrid';
+  if (t.includes('picture')) return 'pictures';
   return 'standard';
 }
 
@@ -45,6 +47,10 @@ function qpgDefaultHeading(qType) {
   if (l.includes('fill in the blank')) return 'Fill in the blanks:';
   if (l.includes('true / false') || l.includes('true/false')) return 'Write True or False:';
   if (l.includes('match')) return 'Match the following:';
+  if (l.includes('opposite')) return 'Write the opposite words';
+  if (l.includes('plural')) return 'Write the plurals';
+  if (l.includes('re-arrange') || l.includes('rearrange') || l.includes('jumbled')) return 'Re-arrange the letters to make meaningful word.';
+  if (l.includes('picture')) return 'Name the given pictures';
   if (l.includes('one word')) return 'Answer in one word / sentence:';
   if (l.includes('short answer')) return 'Answer the following in short:';
   if (l.includes('long answer')) return 'Answer the following in detail:';
@@ -107,9 +113,14 @@ function populateQpgSectionTypePicker() {
   const picker = document.getElementById('qpgAddSectionType');
   if (!picker) return;
   const subject = (document.getElementById('qpgSubject') || {}).value || '';
-  const types = (typeof getQuestionTypesForSubject === 'function')
+  const baseTypes = (typeof getQuestionTypesForSubject === 'function')
     ? getQuestionTypesForSubject(subject)
     : ['MCQ', 'Fill in the Blanks', 'True / False', 'Match the Following', 'Short Answer', 'Long Answer'];
+  const extraTypes = ['Opposite Words', 'Plurals', 'Re-arrange Letters', 'Name the Pictures'];
+  const types = [...baseTypes];
+  extraTypes.forEach(et => {
+    if (!types.some(x => x.toLowerCase() === et.toLowerCase())) types.push(et);
+  });
   picker.innerHTML = types.map(t => `<option value="${qpgEscape(t)}">${qpgEscape(t)}</option>`).join('');
 }
 
@@ -222,11 +233,14 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
       pairs: []
     });
   }
+  const isOpposite = String(qType || '').toLowerCase().includes('opposite');
   return {
     questionType: qType,
     heading: qpgDefaultHeading(qType),
     passage: '',
     answerStyle: mode === 'standard' ? 'ans-line' : 'none',
+    gridCols: mode === 'pictures' ? 3 : 2,
+    gridSymbol: isOpposite ? '×' : '–',
     mode,
     marksEach: mEach,
     questions
@@ -549,15 +563,7 @@ function renderQpgSections() {
                 <option value="right-box" ${sec.answerStyle === 'right-box' ? 'selected' : ''}>Right Box [  ]</option>
                 <option value="right-2cm-line" ${sec.answerStyle === 'right-2cm-line' ? 'selected' : ''}>Right Line (2cm)</option>
                 <option value="inline-blank" ${sec.answerStyle === 'inline-blank' ? 'selected' : ''}>Inline Blank [____]</option>
-                <option value="picture-box" ${sec.answerStyle === 'picture-box' ? 'selected' : ''}>Picture Box Grid</option>
                 <option value="none" ${sec.answerStyle === 'none' ? 'selected' : ''}>Question Only</option>
-              </select>
-              <select onchange="qpgPaper.sections[${secIdx}].columns = Number(this.value) || 1; scheduleQpgPreviewRefresh();" title="Number of columns (1, 2, 3, or 4)"
-                style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
-                <option value="1" ${(Number(sec.columns) || 1) === 1 ? 'selected' : ''}>1 Col</option>
-                <option value="2" ${Number(sec.columns) === 2 ? 'selected' : ''}>2 Cols</option>
-                <option value="3" ${Number(sec.columns) === 3 ? 'selected' : ''}>3 Cols</option>
-                <option value="4" ${Number(sec.columns) === 4 ? 'selected' : ''}>4 Cols</option>
               </select>
             ` : ''}
             ${!sec.collapsed && sec.mode === 'mcq' ? `
@@ -570,6 +576,22 @@ function renderQpgSections() {
                 <input type="checkbox" ${sec.mcqTickBox ? 'checked' : ''} onchange="qpgPaper.sections[${secIdx}].mcqTickBox = this.checked; scheduleQpgPreviewRefresh();" style="width:auto!important;height:auto!important;margin:0!important;padding:0!important;">
                 Tick Box &#9744;
               </label>
+            ` : ''}
+            ${!sec.collapsed && (sec.mode === 'wordgrid' || sec.mode === 'pictures') ? `
+              <select onchange="qpgPaper.sections[${secIdx}].gridCols = Number(this.value) || 2; scheduleQpgPreviewRefresh();" title="Columns per row"
+                style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                <option value="2" ${Number(sec.gridCols || (sec.mode === 'pictures' ? 3 : 2)) === 2 ? 'selected' : ''}>2 Options / Row</option>
+                <option value="3" ${Number(sec.gridCols || (sec.mode === 'pictures' ? 3 : 2)) === 3 ? 'selected' : ''}>3 Options / Row</option>
+                <option value="4" ${Number(sec.gridCols || (sec.mode === 'pictures' ? 3 : 2)) === 4 ? 'selected' : ''}>4 Options / Row</option>
+              </select>
+              ${sec.mode === 'wordgrid' ? `
+                <select onchange="qpgPaper.sections[${secIdx}].gridSymbol = this.value; scheduleQpgPreviewRefresh();" title="Separator symbol"
+                  style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                  <option value="×" ${(sec.gridSymbol || '–') === '×' ? 'selected' : ''}>× (Opposite)</option>
+                  <option value="–" ${(sec.gridSymbol || '–') === '–' ? 'selected' : ''}>– (Dash)</option>
+                  <option value="=" ${sec.gridSymbol === '=' ? 'selected' : ''}>= (Equals)</option>
+                </select>
+              ` : ''}
             ` : ''}
             <span class="qpg-type-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${qpgEscape(sec.questionType)} (${qCount})</span>
             <span class="qpg-marks-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${secMarks}M</span>
@@ -602,6 +624,47 @@ function renderQpgSections() {
                     <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
                       <span style="font-size:0.72rem;font-weight:700;color:#15803d;background:#dcfce7;padding:2px 7px;border-radius:999px;">${q.marks ?? 1}M</span>
                       <span style="font-size:0.72rem;font-weight:700;color:#2563eb;"><i class="fas fa-edit"></i> Edit</span>
+                    </div>
+                  </div>
+                `;
+              }
+              if (sec.mode === 'pictures') {
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;">
+                      <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:180px;">
+                        <span style="font-weight:800;color:#1e293b;">Picture ${qIdx + 1}.</span>
+                        ${qpgRenderImageWidget(q.image, qTarget)}
+                      </div>
+                      <div style="display:flex;align-items:center;gap:6px;">
+                        <input type="number" min="0" step="0.25" value="${q.marks ?? 1}" title="Marks"
+                          oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                          style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                        <span style="font-size:0.7rem;color:#64748b;">M</span>
+                        <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete Picture"
+                          style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                      </div>
+                    </div>
+                  </div>
+                `;
+              }
+              if (sec.mode === 'wordgrid') {
+                const sym = sec.gridSymbol || '–';
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
+                      <input type="text" value="${qpgEscape(q.text)}" placeholder="Enter word / letters (e.g. Up, Boy, L B L A)..."
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
+                        style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
+                      <span style="font-weight:800;color:#475569;font-size:0.9rem;">${qpgEscape(sym)}</span>
+                      <span style="color:#94a3b8;font-size:0.82rem;">________</span>
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 1}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
                     </div>
                   </div>
                 `;
@@ -1049,88 +1112,104 @@ function buildQpgPaperContentHtml() {
     }
 
     const ansStyle = sec.answerStyle || 'ans-line';
-    const cols = Math.min(4, Math.max(1, Number(sec.columns) || (ansStyle === 'picture-box' ? 3 : 1)));
     const formatQText = (raw) => {
       const escaped = qpgEscape(raw || '');
       return escaped.replace(/(^|\s)(_+)(?=\s|$|[.,;:!?])/g, '$1<span class="qpg-blank-6cm"></span>');
     };
-    let sectionBodyHtml = '';
-    if (sec.mode === 'standard' && ansStyle === 'picture-box') {
-      const picCols = Math.min(4, Math.max(2, Number(sec.columns) || 3));
-      const cellsHtml = qs.map((q, qIdx) => {
-        const w = Number((q.image && q.image.widthCm) || 3.2);
-        const h = Number((q.image && q.image.heightCm) || 2.8);
-        const picHtml = (q.image && q.image.dataUrl)
-          ? `<img src="${q.image.dataUrl}" style="max-width:100%;width:${w}cm;height:${h}cm;object-fit:contain;display:block;margin:0 auto;">`
-          : `<div style="height:2.4cm;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:8.5pt;">(${qIdx + 1})</div>`;
-        const lblHtml = (q.text || '').trim() ? `<div style="font-size:9pt;font-weight:700;margin-top:4px;text-align:center;">${qpgEscape(q.text)}</div>` : '';
-        return `<div class="qpg-pic-cell">
-          <div class="qpg-pic-top">${picHtml}${lblHtml}</div>
-          <div class="qpg-pic-ans"></div>
-        </div>`;
-      }).join('');
-      sectionBodyHtml = `<div class="qpg-pic-grid" style="grid-template-columns: repeat(${picCols}, minmax(0, 1fr));">${cellsHtml}</div>`;
+    let qsHtml = '';
+    if (sec.mode === 'wordgrid') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
+      const sym = sec.gridSymbol || '–';
+      qsHtml = `<div class="qpg-word-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
+        qs.map((q, qIdx) => `
+          <div class="qpg-word-item">
+            <span class="q-num">${qIdx + 1}.</span>
+            <span class="qpg-word-txt">${qpgEscape(q.text || '')}</span>
+            <span class="qpg-word-sym">${qpgEscape(sym)}</span>
+            <span class="qpg-word-line"></span>
+          </div>
+        `).join('') +
+        `</div>`;
+    } else if (sec.mode === 'pictures') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
+      const chunks = [];
+      for (let i = 0; i < qs.length; i += cols) {
+        chunks.push(qs.slice(i, i + cols));
+      }
+      const pct = (100 / cols).toFixed(2);
+      qsHtml = `<table class="qpg-pic-table"><tbody>` +
+        chunks.map(chunk => {
+          const padded = [...chunk];
+          while (padded.length < cols) padded.push(null);
+          const imgRow = `<tr>` + padded.map(q => {
+            if (!q) return `<td style="width:${pct}%;"></td>`;
+            const pic = (q.image && q.image.dataUrl)
+              ? `<img src="${q.image.dataUrl}" class="qpg-pic-img" style="${q.image.widthCm ? `width:${q.image.widthCm}cm;` : ''}${q.image.heightCm ? `height:${q.image.heightCm}cm;` : ''}">`
+              : `<div style="height:2.2cm;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:9pt;">No Image</div>`;
+            return `<td class="qpg-pic-cell" style="width:${pct}%;">${pic}</td>`;
+          }).join('') + `</tr>`;
+          const ansRow = `<tr>` + padded.map(() => `<td class="qpg-pic-ans"></td>`).join('') + `</tr>`;
+          return imgRow + ansRow;
+        }).join('') +
+        `</tbody></table>`;
     } else {
-      const qsHtml = qs.map((q, qIdx) => {
-        let bodyHtml = '';
-        if (sec.mode === 'standard' && ansStyle === 'right-box') {
-          bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;">
-            <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
-            <div style="width:60px;height:25px;border:1.3px solid #0f172a;border-radius:3px;flex-shrink:0;margin-top:0;"></div>
-          </div>`;
-        } else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') {
-          bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
-            <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
-            <div style="width:2cm;border-bottom:1.4px solid #0f172a;height:19px;flex-shrink:0;"></div>
-          </div>`;
-        } else if (sec.mode === 'standard' && ansStyle === 'inline-blank') {
-          bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
-            <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
-            <div style="flex:1;min-width:1.8cm;max-width:${cols > 1 ? '65%' : '46%'};border-bottom:1.2px solid #0f172a;height:18px;"></div>
-          </div>`;
-        } else {
-          bodyHtml += `<div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>`;
-        }
+      qsHtml = qs.map((q, qIdx) => {
+      let bodyHtml = '';
+      if (sec.mode === 'standard' && ansStyle === 'right-box') {
+        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;">
+          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+          <div style="width:60px;height:25px;border:1.3px solid #0f172a;border-radius:3px;flex-shrink:0;margin-top:0;"></div>
+        </div>`;
+      } else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') {
+        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;">
+          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+          <div style="width:2cm;border-bottom:1.4px solid #0f172a;height:19px;flex-shrink:0;"></div>
+        </div>`;
+      } else if (sec.mode === 'standard' && ansStyle === 'inline-blank') {
+        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
+          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+          <div style="flex:1;max-width:46%;border-bottom:1.2px solid #0f172a;height:18px;"></div>
+        </div>`;
+      } else {
+        bodyHtml += `<div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>`;
+      }
 
-        bodyHtml += imgHtml(q.image);
+      bodyHtml += imgHtml(q.image);
 
-        if (sec.mode === 'mcq' && Array.isArray(q.options)) {
-          const cls = sec.mcqLayout === 'inline' ? 'mcq-inline' : 'mcq-grid';
-          const tickHtml = sec.mcqTickBox ? '<span class="mcq-tick-box"></span>' : '';
-          bodyHtml += `<div class="${cls}">` +
-            q.options.map((opt, oIdx) => `<div class="mcq-opt">${tickHtml}<strong style="flex-shrink:0;">(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong><span class="mcq-opt-text">${qpgEscape(opt.text || '')}${imgHtml(opt.image)}</span></div>`).join('') +
-            `</div>`;
-        }
+      if (sec.mode === 'mcq' && Array.isArray(q.options)) {
+        const cls = sec.mcqLayout === 'inline' ? 'mcq-inline' : 'mcq-grid';
+        const tickHtml = sec.mcqTickBox ? '<span class="mcq-tick-box"></span>' : '';
+        bodyHtml += `<div class="${cls}">` +
+          q.options.map((opt, oIdx) => `<div class="mcq-opt">${tickHtml}<strong style="flex-shrink:0;">(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong><span class="mcq-opt-text">${qpgEscape(opt.text || '')}${imgHtml(opt.image)}</span></div>`).join('') +
+          `</div>`;
+      }
 
-        if (sec.mode === 'match' && Array.isArray(q.pairs)) {
-          bodyHtml += `<table class="match-tbl"><tbody>` +
-            q.pairs.map((p, pIdx) => `<tr>
-              <td style="width:5%;font-weight:700;">${pIdx + 1}.</td>
-              <td style="width:36%;">${qpgEscape(p.leftText || '')}${imgHtml(p.leftImage)}</td>
-              <td style="width:18%;text-align:center;color:#475569;font-size:10pt;letter-spacing:14px;">• &nbsp; •</td>
-              <td style="width:41%;">${qpgEscape(p.rightText || '')}${imgHtml(p.rightImage)}</td>
-            </tr>`).join('') +
-            `</tbody></table>`;
-        }
+      if (sec.mode === 'match' && Array.isArray(q.pairs)) {
+        bodyHtml += `<table class="match-tbl"><tbody>` +
+          q.pairs.map((p, pIdx) => `<tr>
+            <td style="width:5%;font-weight:700;">${pIdx + 1}.</td>
+            <td style="width:36%;">${qpgEscape(p.leftText || '')}${imgHtml(p.leftImage)}</td>
+            <td style="width:18%;text-align:center;color:#475569;font-size:10pt;letter-spacing:14px;">• &nbsp; •</td>
+            <td style="width:41%;">${qpgEscape(p.rightText || '')}${imgHtml(p.rightImage)}</td>
+          </tr>`).join('') +
+          `</tbody></table>`;
+      }
 
-        if (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) {
-          bodyHtml += `<div class="subq-wrap">` +
-            q.subQuestions.map((sq, subIdx) => `<div class="subq-row"><strong>${subLetters[subIdx] || (subIdx + 1)})</strong> <span>${qpgEscape(sq.text || '')}</span>${imgHtml(sq.image)}</div>`).join('') +
-            `</div>`;
-        }
+      if (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) {
+        bodyHtml += `<div class="subq-wrap">` +
+          q.subQuestions.map((sq, subIdx) => `<div class="subq-row"><strong>${subLetters[subIdx] || (subIdx + 1)})</strong> <span>${qpgEscape(sq.text || '')}</span>${imgHtml(sq.image)}</div>`).join('') +
+          `</div>`;
+      }
 
-        if (sec.mode === 'standard' && ansStyle === 'ans-line' && cols === 1) {
-          bodyHtml += `<div class="ans-line-row">
-            <span class="ans-lbl">Ans.:</span>
-            <span class="ans-rule"></span>
-          </div>`;
-        }
+      if (sec.mode === 'standard' && ansStyle === 'ans-line') {
+        bodyHtml += `<div class="ans-line-row">
+          <span class="ans-lbl">Ans.:</span>
+          <span class="ans-rule"></span>
+        </div>`;
+      }
 
-        return `<div class="q-row">${bodyHtml}</div>`;
-      }).join('');
-      sectionBodyHtml = (sec.mode === 'standard' && cols > 1)
-        ? `<div class="qpg-cols-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">${qsHtml}</div>`
-        : qsHtml;
+      return `<div class="q-row">${bodyHtml}</div>`;
+    }).join('');
     }
 
     return `
@@ -1140,7 +1219,7 @@ function buildQpgPaperContentHtml() {
           <span class="sec-marks">${markFormula}</span>
         </div>
         ${sec.passage ? `<div class="sec-passage">${qpgEscape(sec.passage)}</div>` : ''}
-        ${sectionBodyHtml}
+        ${qsHtml}
       </div>
     `;
   }).join('');
@@ -1181,12 +1260,15 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 600; }
     .qpg-paper-sheet .q-num { font-weight: 800; min-width: 19px; color: #0f172a; }
     .qpg-paper-sheet .qpg-blank-6cm { display: inline-block; width: 6cm; max-width: 100%; border-bottom: 1.4px solid #0f172a; vertical-align: baseline; margin: 0 3px; height: 0.95em; }
-    .qpg-paper-sheet .qpg-cols-grid { display: grid; gap: 6px 24px; padding-left: 14px; align-items: end; }
-    .qpg-paper-sheet .qpg-cols-grid .q-row { padding: 3px 0 6px 0; }
-    .qpg-paper-sheet .qpg-pic-grid { display: grid; margin: 6px 0 6px 14px; border-top: 1.3px solid #0f172a; border-left: 1.3px solid #0f172a; }
-    .qpg-paper-sheet .qpg-pic-cell { border-right: 1.3px solid #0f172a; border-bottom: 1.3px solid #0f172a; display: flex; flex-direction: column; justify-content: space-between; page-break-inside: avoid; }
-    .qpg-paper-sheet .qpg-pic-top { padding: 8px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-    .qpg-paper-sheet .qpg-pic-ans { height: 28px; border-top: 1.2px solid #0f172a; }
+    .qpg-paper-sheet .qpg-word-grid { display: grid; gap: 10px 26px; padding: 4px 6px 8px 14px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-word-item { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
+    .qpg-paper-sheet .qpg-word-txt { font-weight: 600; white-space: nowrap; }
+    .qpg-paper-sheet .qpg-word-sym { font-weight: 700; color: #0f172a; }
+    .qpg-paper-sheet .qpg-word-line { flex: 1; min-width: 36px; border-bottom: 1.3px solid #0f172a; height: 15px; }
+    .qpg-paper-sheet .qpg-pic-table { width: calc(100% - 14px); margin: 4px 0 8px 14px; border-collapse: collapse; table-layout: fixed; }
+    .qpg-paper-sheet .qpg-pic-cell { border: 1.2px solid #0f172a; padding: 6px; text-align: center; vertical-align: middle; background: #fff; }
+    .qpg-paper-sheet .qpg-pic-img { max-width: 100%; max-height: 2.8cm; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
+    .qpg-paper-sheet .qpg-pic-ans { border: 1.2px solid #0f172a; height: 28px; background: #fff; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
