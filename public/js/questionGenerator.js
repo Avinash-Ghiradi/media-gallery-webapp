@@ -1498,7 +1498,15 @@ function renderQpgSections() {
                 { lbl: '±', val: '±', title: 'Plus-minus' },
                 { lbl: '≤', val: '≤', title: 'Less than or equal' },
                 { lbl: '≥', val: '≥', title: 'Greater than or equal' },
-                { lbl: '≠', val: '≠', title: 'Not equal' }
+                { lbl: '≠', val: '≠', title: 'Not equal' },
+                { lbl: '∠', val: '∠', title: 'Angle (e.g. ∠ABC)' },
+                { lbl: '△', val: '△', title: 'Triangle (e.g. △ABC)' },
+                { lbl: '°', val: '°', title: 'Degree (e.g. 90°)' },
+                { lbl: '⊥', val: '⊥', title: 'Perpendicular (AB ⊥ CD)' },
+                { lbl: '∥', val: '∥', title: 'Parallel (AB ∥ CD)' },
+                { lbl: '≅', val: '≅', title: 'Congruent (△ABC ≅ △DEF)' },
+                { lbl: '∼', val: '∼', title: 'Similar (△ABC ∼ △DEF)' },
+                { lbl: 'π', val: 'π', title: 'Pi (π)' }
               ].map(b => `<button type="button" onmousedown="event.preventDefault()" onclick="qpgInsertMathSymbol('${b.val}')" title="${b.title}" style="padding:2px 7px;border:1px solid #cbd5e1;background:#fff;color:#1e293b;border-radius:5px;font-size:0.74rem;font-weight:700;cursor:pointer;width:auto!important;">${b.lbl}</button>`).join('')}
             </div>
           ` : ''}
@@ -2676,6 +2684,8 @@ function buildQpgPaperContentHtml() {
       s = s.replace(/\^\(([^()]+)\)/g, '<sup class="qpg-sup">$1</sup>');
       s = s.replace(/\^(-?[A-Za-z0-9]+)/g, '<sup class="qpg-sup">$1</sup>');
     }
+    s = s.replace(/\b[Aa]ngle\s+([A-Z]{1,4}\d*)\b/g, '∠$1');
+    s = s.replace(/\b[Tt]riangle\s+([A-Z]{1,4}\d*)\b/g, '△$1');
     return s;
   };
 
