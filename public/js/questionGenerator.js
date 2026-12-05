@@ -41,7 +41,7 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('division table') || t.includes('operation table')) return 'mathdivtable';
   if (t.includes('missing number')) return 'mathmissing';
   if (t.includes('greater') || t.includes('less than') || t.includes('compare')) return 'mathcompare';
-  if (t.includes('between') || t.includes('before')) return 'mathbetween';
+  if (t.includes('between') || t.includes('before number') || t.includes('after number') || t.includes('before / after')) return 'mathbetween';
   if (t.includes('ascending') || t.includes('descending')) return 'mathorder';
   if (t.includes('expand')) return 'mathexpand';
   if (t.includes('abacus')) return 'mathabacus';
@@ -53,7 +53,7 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('before / after letter') || t.includes('before and after letter')) return 'letterbeforeafter';
   if (t.includes('odd one')) return 'oddoneout';
   if (t.includes('re-arrange sentence') || t.includes('rearrange sentence')) return 'standard';
-  if (t.includes('after number') || t.includes('number name') || t.includes('given name') || t.includes('opposite') || t.includes('plural') || t.includes('re-arrange') || t.includes('rearrange') || t.includes('jumbled') || t.includes('own sentence') || t.includes('make sentence') || t.includes('word grid')) return 'wordgrid';
+  if (t.includes('number name') || t.includes('given name') || t.includes('opposite') || t.includes('plural') || t.includes('re-arrange') || t.includes('rearrange') || t.includes('jumbled') || t.includes('own sentence') || t.includes('make sentence') || t.includes('word grid')) return 'wordgrid';
   if (t.includes('picture')) return 'pictures';
   return 'standard';
 }
@@ -68,7 +68,9 @@ function qpgDefaultHeading(qType) {
   if (l.includes('number line') || l.includes('numberline')) return 'Add using a number line:';
   if (l.includes('division table') || l.includes('operation table')) return 'Complete the division tables:';
   if (l.includes('missing number')) return 'Write the missing numbers:';
+  if (l.includes('before') && l.includes('after')) return 'Write the before or after numbers:';
   if (l.includes('after number')) return 'Write the after numbers:';
+  if (l.includes('before number')) return 'Write the before numbers:';
   if (l.includes('greater') || l.includes('less than') || l.includes('compare')) return 'Put the greater than (>), less than (<), or equal (=) sign:';
   if (l.includes('number name') || l.includes('given name')) return 'Write the number names for the given numbers:';
   if (l.includes('between')) return 'Write the between numbers:';
@@ -170,7 +172,7 @@ function populateQpgSectionTypePicker() {
     'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table',
     'Missing Numbers', 'After Number', 'Greater / Less / Equal (<, >, =)', 'Number Names',
     'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences',
-    'Alphabet / Varnamala Grid', 'Before / After Letters', 'Complete the Tables'
+    'Alphabet / Varnamala Grid', 'Before / After Letters', 'Complete the Tables', 'Before / After Numbers'
   ];
   const types = [...baseTypes];
   extraTypes.forEach(et => {
@@ -302,7 +304,7 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
     heading: qpgDefaultHeading(qType),
     passage: '',
     answerStyle: isRearrSent ? 'inline-blank' : (mode === 'standard' ? 'ans-line' : 'none'),
-    gridCols: mode === 'pictures' || mode === 'mathvertical' || mode === 'mathcompare' || mode === 'mathlongdiv' || mode === 'letterbeforeafter' || mode === 'mathtables' ? 3 : (mode === 'lettergrid' ? 13 : (isAfterNum ? 4 : (isSentence ? 1 : 2))),
+    gridCols: mode === 'pictures' || mode === 'mathvertical' || mode === 'mathcompare' || mode === 'mathlongdiv' || mode === 'letterbeforeafter' || mode === 'mathtables' ? 3 : (mode === 'lettergrid' ? 13 : (isAfterNum || (qTypeLow.includes('before') && qTypeLow.includes('after')) ? 4 : (isSentence ? 1 : 2))),
     gridRows: mode === 'lettergrid' ? 2 : undefined,
     showFirstRow: mode === 'mathtables' ? true : undefined,
     gridSymbol: isOpposite ? '×' : ((isSentence || isAfterNum || isNumName) ? ':' : '–'),
@@ -807,6 +809,13 @@ function renderQpgSections() {
                   oninput="qpgPaper.sections[${secIdx}].nlMax = Math.max(5, Math.min(30, parseInt(this.value,10)||17)); scheduleQpgPreviewRefresh();"
                   style="width:44px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-weight:700;font-size:0.74rem;">
               </label>
+            ` : ''}
+            ${!sec.collapsed && sec.mode === 'mathorder' ? `
+              <select onchange="const s=qpgPaper.sections[${secIdx}]; s.heading=this.value; renderQpgSections(); scheduleQpgPreviewRefresh();" title="Order type"
+                style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                <option value="Write the numbers in ascending order (Small to Big):" ${(sec.heading || '').toLowerCase().includes('ascending') ? 'selected' : ''}>Ascending (Small → Big)</option>
+                <option value="Write the numbers in descending order (Big to Small):" ${(sec.heading || '').toLowerCase().includes('descending') ? 'selected' : ''}>Descending (Big → Small)</option>
+              </select>
             ` : ''}
             ${!sec.collapsed && sec.mode === 'lettergrid' ? `
               <select onchange="const v=this.value.split(','); const s=qpgPaper.sections[${secIdx}]; s.gridRows=Number(v[0]); s.gridCols=Number(v[1]); if(v[2]) s.heading=v[2]; renderQpgSections(); scheduleQpgPreviewRefresh();" title="Grid Preset"
@@ -1505,32 +1514,34 @@ function initQpgCropCanvasEvents() {
     } else if (sec.mode === 'mathbetween') {
       const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
       const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
+      const isBeforeAfterOnly = qs.every(q => !(String(q.leftText || '').trim() && String(q.rightText || '').trim()));
       qsHtml = `<div class="qpg-between-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
         qs.map((q, qIdx) => {
-          const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
+          const lbl = isBeforeAfterOnly ? (qStartOffset + qIdx + 1) : (romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1));
           const lTxt = String(q.leftText || '').trim();
           const rTxt = String(q.rightText || '').trim();
+          const isAfter = lTxt && !rTxt;
+          const isBefore = !lTxt && rTxt;
           return `
             <div class="qpg-between-item">
               <span class="q-num">${lbl}.</span>
-              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}</span>` : ''}
+              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}${isAfter ? ' =' : ''}</span>` : ''}
               <span class="qpg-between-box"></span>
-              ${rTxt ? `<span class="qpg-between-num">${qpgEscape(rTxt)}</span>` : ''}
+              ${rTxt ? `<span class="qpg-between-num">${isBefore ? '= ' : ''}${qpgEscape(rTxt)}</span>` : ''}
             </div>
           `;
         }).join('') +
         `</div>`;
     } else if (sec.mode === 'mathorder') {
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
       qsHtml = qs.map((q, qIdx) => {
-        const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
         const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
         const boxCount = Math.max(2, nums.length || 5);
+        const boxesHtml = Array.from({ length: boxCount }).map(() => `<span class="qpg-order-box"></span>`).join('<span class="qpg-order-comma">,</span>');
         return `
           <div class="qpg-order-row">
-            <span class="q-num">${lbl}.</span>
-            <span class="qpg-order-nums">${nums.map(n => `<span>${qpgEscape(n)}</span>`).join('')}</span>
-            <table class="qpg-order-boxes"><tr>${Array.from({ length: boxCount }).map(() => '<td></td>').join('')}</tr></table>
+            <span class="q-num">${qStartOffset + qIdx + 1}.</span>
+            <span class="qpg-order-nums">${qpgEscape(nums.join(', '))}</span>
+            <div class="qpg-order-boxes-wrap">${boxesHtml}</div>
           </div>
         `;
       }).join('');
@@ -1662,32 +1673,34 @@ function initQpgCropCanvasEvents() {
     } else if (sec.mode === 'mathbetween') {
       const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
       const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
+      const isBeforeAfterOnly = qs.every(q => !(String(q.leftText || '').trim() && String(q.rightText || '').trim()));
       qsHtml = `<div class="qpg-between-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
         qs.map((q, qIdx) => {
-          const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
+          const lbl = isBeforeAfterOnly ? (qStartOffset + qIdx + 1) : (romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1));
           const lTxt = String(q.leftText || '').trim();
           const rTxt = String(q.rightText || '').trim();
+          const isAfter = lTxt && !rTxt;
+          const isBefore = !lTxt && rTxt;
           return `
             <div class="qpg-between-item">
               <span class="q-num">${lbl}.</span>
-              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}</span>` : ''}
+              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}${isAfter ? ' =' : ''}</span>` : ''}
               <span class="qpg-between-box"></span>
-              ${rTxt ? `<span class="qpg-between-num">${qpgEscape(rTxt)}</span>` : ''}
+              ${rTxt ? `<span class="qpg-between-num">${isBefore ? '= ' : ''}${qpgEscape(rTxt)}</span>` : ''}
             </div>
           `;
         }).join('') +
         `</div>`;
     } else if (sec.mode === 'mathorder') {
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
       qsHtml = qs.map((q, qIdx) => {
-        const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
         const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
         const boxCount = Math.max(2, nums.length || 5);
+        const boxesHtml = Array.from({ length: boxCount }).map(() => `<span class="qpg-order-box"></span>`).join('<span class="qpg-order-comma">,</span>');
         return `
           <div class="qpg-order-row">
-            <span class="q-num">${lbl}.</span>
-            <span class="qpg-order-nums">${nums.map(n => `<span>${qpgEscape(n)}</span>`).join('')}</span>
-            <table class="qpg-order-boxes"><tr>${Array.from({ length: boxCount }).map(() => '<td></td>').join('')}</tr></table>
+            <span class="q-num">${qStartOffset + qIdx + 1}.</span>
+            <span class="qpg-order-nums">${qpgEscape(nums.join(', '))}</span>
+            <div class="qpg-order-boxes-wrap">${boxesHtml}</div>
           </div>
         `;
       }).join('');
@@ -2045,32 +2058,34 @@ function buildQpgPaperContentHtml() {
     } else if (sec.mode === 'mathbetween') {
       const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
       const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
+      const isBeforeAfterOnly = qs.every(q => !(String(q.leftText || '').trim() && String(q.rightText || '').trim()));
       qsHtml = `<div class="qpg-between-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
         qs.map((q, qIdx) => {
-          const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
+          const lbl = isBeforeAfterOnly ? (qStartOffset + qIdx + 1) : (romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1));
           const lTxt = String(q.leftText || '').trim();
           const rTxt = String(q.rightText || '').trim();
+          const isAfter = lTxt && !rTxt;
+          const isBefore = !lTxt && rTxt;
           return `
             <div class="qpg-between-item">
               <span class="q-num">${lbl}.</span>
-              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}</span>` : ''}
+              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}${isAfter ? ' =' : ''}</span>` : ''}
               <span class="qpg-between-box"></span>
-              ${rTxt ? `<span class="qpg-between-num">${qpgEscape(rTxt)}</span>` : ''}
+              ${rTxt ? `<span class="qpg-between-num">${isBefore ? '= ' : ''}${qpgEscape(rTxt)}</span>` : ''}
             </div>
           `;
         }).join('') +
         `</div>`;
     } else if (sec.mode === 'mathorder') {
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
       qsHtml = qs.map((q, qIdx) => {
-        const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
         const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
         const boxCount = Math.max(2, nums.length || 5);
+        const boxesHtml = Array.from({ length: boxCount }).map(() => `<span class="qpg-order-box"></span>`).join('<span class="qpg-order-comma">,</span>');
         return `
           <div class="qpg-order-row">
-            <span class="q-num">${lbl}.</span>
-            <span class="qpg-order-nums">${nums.map(n => `<span>${qpgEscape(n)}</span>`).join('')}</span>
-            <table class="qpg-order-boxes"><tr>${Array.from({ length: boxCount }).map(() => '<td></td>').join('')}</tr></table>
+            <span class="q-num">${qStartOffset + qIdx + 1}.</span>
+            <span class="qpg-order-nums">${qpgEscape(nums.join(', '))}</span>
+            <div class="qpg-order-boxes-wrap">${boxesHtml}</div>
           </div>
         `;
       }).join('');
@@ -2505,10 +2520,11 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-between-item { display: flex; align-items: center; gap: 10px; }
     .qpg-paper-sheet .qpg-between-num { font-weight: 600; min-width: 28px; text-align: center; }
     .qpg-paper-sheet .qpg-between-box { display: inline-block; flex: 1; min-width: 78px; max-width: 140px; height: 30px; border: 1.3px solid #0f172a; background: #fff; }
-    .qpg-paper-sheet .qpg-order-row { display: flex; align-items: center; gap: 12px; padding: 5px 8px 8px 18px; flex-wrap: wrap; }
-    .qpg-paper-sheet .qpg-order-nums { display: inline-flex; gap: 14px; font-weight: 600; }
-    .qpg-paper-sheet .qpg-order-boxes { border-collapse: collapse; margin-left: auto; }
-    .qpg-paper-sheet .qpg-order-boxes td { width: 42px; height: 28px; border: 1.3px solid #0f172a; background: #fff; }
+    .qpg-paper-sheet .qpg-order-row { display: flex; align-items: center; gap: 10px; padding: 5px 8px 8px 34px; flex-wrap: wrap; }
+    .qpg-paper-sheet .qpg-order-nums { font-weight: 600; min-width: 140px; }
+    .qpg-paper-sheet .qpg-order-boxes-wrap { display: inline-flex; align-items: flex-end; gap: 4px; margin-left: auto; }
+    .qpg-paper-sheet .qpg-order-box { display: inline-block; width: 42px; height: 26px; border: 1.3px solid #0f172a; border-radius: 3px; background: #fff; }
+    .qpg-paper-sheet .qpg-order-comma { font-weight: 700; padding: 0 2px; }
     .qpg-paper-sheet .qpg-vert-grid { display: grid; gap: 16px 20px; padding: 6px 8px 10px 18px; font-size: ${pt}pt; }
     .qpg-paper-sheet .qpg-vert-item { display: flex; align-items: flex-start; gap: 10px; break-inside: avoid; page-break-inside: avoid; }
     .qpg-paper-sheet .qpg-vert-stack { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
