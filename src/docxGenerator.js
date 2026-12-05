@@ -323,7 +323,8 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
 
     qs.forEach((q, qIdx) => {
       let suffix = '';
-      if (sec.mode === 'standard' && ansStyle === 'right-box') suffix = '          [     ]';
+      if (sec.mode === 'standard' && ansStyle === 'right-box') suffix = '          [          ]';
+      else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') suffix = '          ____________';
       else if (sec.mode === 'standard' && ansStyle === 'inline-blank') suffix = '   ____________________';
 
       children.push(
