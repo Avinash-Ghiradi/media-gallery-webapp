@@ -119,16 +119,16 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
   const oMarks = paper.oralMarks ? Number(paper.oralMarks) : '';
   const marksRuns = (wMarks !== '' && oMarks !== '')
     ? [
-        new TextRun({ text: 'Written : ', bold: true, size: boldSz }),
-        new TextRun({ text: `____/${wMarks}   +   `, size: 32 }),
-        new TextRun({ text: 'Oral : ', bold: true, size: boldSz }),
-        new TextRun({ text: `____/${oMarks}   =   `, size: 32 }),
-        new TextRun({ text: 'Total : ', bold: true, size: boldSz }),
-        new TextRun({ text: `____/${paper.maxMarks || (wMarks + oMarks)}`, size: 32 })
+        new TextRun({ text: 'Written : ', bold: true, size: boldSz, font: 'Cambria' }),
+        new TextRun({ text: `____/${wMarks}   +   `, size: 32, font: 'Cambria' }),
+        new TextRun({ text: 'Oral : ', bold: true, size: boldSz, font: 'Cambria' }),
+        new TextRun({ text: `____/${oMarks}   =   `, size: 32, font: 'Cambria' }),
+        new TextRun({ text: 'Total : ', bold: true, size: boldSz, font: 'Cambria' }),
+        new TextRun({ text: `____/${paper.maxMarks || (wMarks + oMarks)}`, size: 32, font: 'Cambria' })
       ]
     : [
-        new TextRun({ text: 'Marks Obtained : ', bold: true, size: boldSz }),
-        new TextRun({ text: `____ / ${paper.maxMarks || 25}`, size: 32 })
+        new TextRun({ text: 'Marks Obtained : ', bold: true, size: boldSz, font: 'Cambria' }),
+        new TextRun({ text: `____ / ${paper.maxMarks || 25}`, size: 32, font: 'Cambria' })
       ];
 
   const gridBorder = { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' };
@@ -153,6 +153,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                       text: String(paper.examName || 'Examination'),
                       bold: true,
                       size: boldSz,
+                      font: 'Cambria',
                       underline: { type: UnderlineType.SINGLE },
                       color: '0F172A'
                     })
@@ -164,24 +165,24 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         }),
         new TableRow({
           children: [
-            new TableCell({ width: { size: 12, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Subject', size: normSz })] })] }),
-            new TableCell({ width: { size: 33, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': ', size: boldSz, bold: true }), new TextRun({ text: String(paper.subject || ''), bold: true, size: boldSz, underline: { type: UnderlineType.SINGLE } })] })] }),
-            new TableCell({ width: { size: 13, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Name', size: normSz })] })] }),
-            new TableCell({ width: { size: 42, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': _______________________', bold: true, size: boldSz })] })] })
+            new TableCell({ width: { size: 12, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Subject', size: normSz, font: 'Cambria' })] })] }),
+            new TableCell({ width: { size: 33, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': ', size: boldSz, bold: true, font: 'Cambria' }), new TextRun({ text: String(paper.subject || ''), bold: true, size: boldSz, font: 'Cambria', underline: { type: UnderlineType.SINGLE } })] })] }),
+            new TableCell({ width: { size: 13, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Name', size: normSz, font: 'Cambria' })] })] }),
+            new TableCell({ width: { size: 42, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': _______________________', bold: true, size: boldSz, font: 'Cambria' })] })] })
           ]
         }),
         new TableRow({
           children: [
-            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Class', size: normSz })] })] }),
-            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': ', size: boldSz, bold: true }), new TextRun({ text: String(paper.className || ''), bold: true, size: boldSz, underline: { type: UnderlineType.SINGLE } })] })] }),
-            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Roll No', size: normSz })] })] }),
-            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, tabStops: [{ type: TabStopType.RIGHT, position: 4350 }], children: [new TextRun({ text: ': _____', bold: true, size: boldSz }), new TextRun({ text: '\tInvg. Sign : ', size: normSz }), new TextRun({ text: '_________', bold: true, size: boldSz })] })] })
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Class', size: normSz, font: 'Cambria' })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': ', size: boldSz, bold: true, font: 'Cambria' }), new TextRun({ text: String(paper.className || ''), bold: true, size: boldSz, font: 'Cambria', underline: { type: UnderlineType.SINGLE } })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Roll No', size: normSz, font: 'Cambria' })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, tabStops: [{ type: TabStopType.RIGHT, position: 4350 }], children: [new TextRun({ text: ': _____', bold: true, size: boldSz, font: 'Cambria' }), new TextRun({ text: '\tInvg. Sign : ', size: normSz, font: 'Cambria' }), new TextRun({ text: '_________', bold: true, size: boldSz, font: 'Cambria' })] })] })
           ]
         }),
         new TableRow({
           children: [
-            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Date', size: normSz })] })] }),
-            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': ', size: boldSz, bold: true }), new TextRun({ text: formatDateDMY(paper.examDate) || '__________', bold: true, size: boldSz, underline: { type: UnderlineType.SINGLE } })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Date', size: normSz, font: 'Cambria' })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': ', size: boldSz, bold: true, font: 'Cambria' }), new TextRun({ text: formatDateDMY(paper.examDate) || '__________', bold: true, size: boldSz, font: 'Cambria', underline: { type: UnderlineType.SINGLE } })] })] }),
             new TableCell({
               columnSpan: 2,
               rowSpan: 2,
@@ -193,8 +194,8 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         }),
         new TableRow({
           children: [
-            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Timing', size: normSz })] })] }),
-            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': ', size: boldSz, bold: true }), new TextRun({ text: String(paper.duration || '1 Hour'), bold: true, size: boldSz, underline: { type: UnderlineType.SINGLE } })] })] })
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: 'Timing', size: normSz, font: 'Cambria' })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: ': ', size: boldSz, bold: true, font: 'Cambria' }), new TextRun({ text: String(paper.duration || '1 Hour'), bold: true, size: boldSz, font: 'Cambria', underline: { type: UnderlineType.SINGLE } })] })] })
           ]
         }),
         new TableRow({
@@ -211,6 +212,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                       text: "C.T. Sign   :                    Parent's Sign   :                    H.M. Sign   :",
                       bold: true,
                       size: normSz,
+                      font: 'Cambria',
                       color: '0F172A'
                     })
                   ]
