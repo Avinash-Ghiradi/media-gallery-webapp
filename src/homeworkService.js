@@ -97,7 +97,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleCache || gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'saveCustomQuestionType', 'saveGeneratedQuestionPaper', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'saveCustomQuestionType', 'saveGeneratedQuestionPaper', 'deleteGeneratedQuestionPaper', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -2538,6 +2538,8 @@ async function saveGeneratedQuestionPaper(sessionUser, payload = {}) {
     return { status: 'error', message: 'GAS WebApp URL is required.' };
   }
   const gasRes = await callGasBridge('saveGeneratedQuestionPaper', {
+    paperId: String(payload.paperId || '').trim(),
+    fileId: String(payload.fileId || '').trim(),
     examName,
     className,
     subject,
@@ -2561,6 +2563,22 @@ async function getGeneratedQuestionPaper(sessionUser, query = {}) {
     subject: String(query.subject || '').trim()
   });
   return gasRes || { status: 'not_found' };
+}
+
+async function deleteGeneratedQuestionPaper(sessionUser, payload = {}) {
+  await resolveTeacherProfile(sessionUser);
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'GAS WebApp URL is required.' };
+  }
+  const gasRes = await callGasBridge('deleteGeneratedQuestionPaper', {
+    paperId: String(payload.paperId || '').trim(),
+    fileId: String(payload.fileId || '').trim(),
+    examName: String(payload.examName || '').trim(),
+    className: normalizeExamClass(payload.className || ''),
+    subject: String(payload.subject || '').trim()
+  });
+  if (gasRes && gasRes.status === 'success') return gasRes;
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to delete question paper.' };
 }
 
 let secretChatAllowedCache = null;
@@ -3621,6 +3639,7 @@ module.exports = {
   saveCustomQuestionType,
   saveGeneratedQuestionPaper,
   getGeneratedQuestionPaper,
+  deleteGeneratedQuestionPaper,
   getSecretChatPeers,
   getSecretChatUnreadStatus,
   getSecretChatMessages,
