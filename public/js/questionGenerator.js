@@ -11,7 +11,7 @@ let qpgPaper = {
   maxMarks: 25,
   writtenMarks: '',
   oralMarks: '',
-  fontSizePt: 12,
+  fontSizePt: 10,
   fontStyle: 'auto',
   numPages: 0,
   instructions: 'Answer all questions. Neatness carries marks.',
@@ -312,7 +312,7 @@ function syncQpgMetaInputs() {
   const pSel = document.getElementById('qpgNumPages');
   if (pSel) pSel.value = String(Number(qpgPaper.numPages || 0));
   const fLabel = document.getElementById('qpgFontSizeLabel');
-  if (fLabel) fLabel.textContent = `${Number(qpgPaper.fontSizePt || 12)}pt`;
+  if (fLabel) fLabel.textContent = `${Number(qpgPaper.fontSizePt || 10)}pt`;
 }
 
 function changeQpgNumPages(val) {
@@ -360,7 +360,7 @@ function getQpgResolvedFontFamily() {
 }
 
 function changeQpgFontSize(delta) {
-  const curr = Number(qpgPaper.fontSizePt || 12);
+  const curr = Number(qpgPaper.fontSizePt || 10);
   const next = Math.max(8, Math.min(18, Math.round((curr + delta) * 2) / 2));
   qpgPaper.fontSizePt = next;
   const fLabel = document.getElementById('qpgFontSizeLabel');
@@ -2132,7 +2132,7 @@ function buildQpgPaperContentHtml() {
   const publicLogoSrc = `${window.location.origin}/custom-logo.png`;
   const fallbackLogo = `${window.location.origin}/icon-192.png`;
 
-  const pt = Math.max(8, Math.min(18, Number(qpgPaper.fontSizePt || 12)));
+  const pt = Math.max(8, Math.min(18, Number(qpgPaper.fontSizePt || 10)));
   const boldPt = pt + 2;
   const subPt = Math.max(8, pt - 1);
   const wMarks = qpgPaper.writtenMarks ? Number(qpgPaper.writtenMarks) : '';
