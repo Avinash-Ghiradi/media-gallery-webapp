@@ -79,7 +79,7 @@ function qpgDefaultHeading(qType) {
   if (l.includes('subtraction') || l.includes('subtract')) return 'Subtract the following.';
   if (l.includes('opposite')) return 'Write the opposite words';
   if (l.includes('plural')) return 'Write the plurals';
-  if (l.includes('odd one')) return 'Underline the odd one out.';
+  if (l.includes('odd one')) return 'Circle the odd one out.';
   if (l.includes('re-arrange sentence') || l.includes('rearrange sentence')) return 'Re-arrange into meaningful sentences.';
   if (l.includes('re-arrange') || l.includes('rearrange') || l.includes('jumbled')) return 'Re-arrange the letters to make meaningful word.';
   if (l.includes('own sentence') || l.includes('make sentence')) return 'Make own sentence.';
@@ -1491,7 +1491,7 @@ function initQpgCropCanvasEvents() {
             <div class="qpg-odd-row">
               <span class="q-num">${qStartOffset + qIdx + 1}.</span>
               <div class="qpg-odd-words" style="grid-template-columns: repeat(${colCount}, minmax(0, 1fr));">
-                ${words.map(w => `<span>${qpgEscape(w)}</span>`).join('')}
+                ${words.map(w => `<span><span class="qpg-odd-word-pill">${qpgEscape(w)}</span></span>`).join('')}
               </div>
             </div>
           `;
@@ -1603,7 +1603,7 @@ function initQpgCropCanvasEvents() {
             <div class="qpg-odd-row">
               <span class="q-num">${qStartOffset + qIdx + 1}.</span>
               <div class="qpg-odd-words" style="grid-template-columns: repeat(${colCount}, minmax(0, 1fr));">
-                ${words.map(w => `<span>${qpgEscape(w)}</span>`).join('')}
+                ${words.map(w => `<span><span class="qpg-odd-word-pill">${qpgEscape(w)}</span></span>`).join('')}
               </div>
             </div>
           `;
@@ -2098,7 +2098,7 @@ function buildQpgPaperContentHtml() {
             <div class="qpg-odd-row">
               <span class="q-num">${qStartOffset + qIdx + 1}.</span>
               <div class="qpg-odd-words" style="grid-template-columns: repeat(${colCount}, minmax(0, 1fr));">
-                ${words.map(w => `<span>${qpgEscape(w)}</span>`).join('')}
+                ${words.map(w => `<span><span class="qpg-odd-word-pill">${qpgEscape(w)}</span></span>`).join('')}
               </div>
             </div>
           `;
@@ -2330,6 +2330,7 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-odd-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 8px 8px 34px; font-size: ${pt}pt; }
     .qpg-paper-sheet .qpg-odd-row { display: flex; align-items: baseline; gap: 10px; }
     .qpg-paper-sheet .qpg-odd-words { flex: 1; display: grid; gap: 8px; }
+    .qpg-paper-sheet .qpg-odd-word-pill { display: inline-block; border: 1.2px dashed #475569; border-radius: 999px; padding: 1px 10px; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
