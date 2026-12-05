@@ -780,6 +780,59 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         }));
         children.push(new Paragraph({ spacing: { after: 60 }, children: [] }));
       });
+    } else if (sec.mode === 'mathmissing') {
+      qs.forEach((q) => {
+        const tokens = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
+        const runs = [];
+        tokens.forEach((tok, idx) => {
+          if (idx > 0) runs.push(new TextRun({ text: '   ', size: normSz }));
+          if (/^[_?]+$/.test(tok)) {
+            runs.push(new TextRun({ text: '          ', underline: { type: UnderlineType.SINGLE }, size: normSz }));
+          } else {
+            runs.push(new TextRun({ text: tok, size: normSz }));
+          }
+        });
+        children.push(new Paragraph({
+          indent: { left: 420 },
+          spacing: { before: 70, after: 70 },
+          children: runs
+        }));
+      });
+    } else if (sec.mode === 'mathcompare') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
+      const pct = Math.floor(100 / cols);
+      const cRows = [];
+      for (let i = 0; i < qs.length; i += cols) {
+        const cells = [];
+        for (let c = 0; c < cols; c++) {
+          const qIdx = i + c;
+          const q = qs[qIdx];
+          if (!q) {
+            cells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
+          } else {
+            const letter = String.fromCharCode(97 + (qIdx % 26));
+            cells.push(new TableCell({
+              width: { size: pct, type: WidthType.PERCENTAGE },
+              borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+              children: [
+                new Paragraph({
+                  spacing: { before: 70, after: 70 },
+                  children: [
+                    new TextRun({ text: `${letter}   `, bold: true, size: boldSz }),
+                    new TextRun({ text: `${String(q.leftText || '').trim()}   `, size: normSz }),
+                    new TextRun({ text: '            ', underline: { type: UnderlineType.SINGLE }, size: normSz }),
+                    new TextRun({ text: `   ${String(q.rightText || '').trim()}`, size: normSz })
+                  ]
+                })
+              ]
+            }));
+          }
+        }
+        cRows.push(new TableRow({ children: cells }));
+      }
+      if (cRows.length > 0) {
+        children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: cRows }));
+      }
     } else {
       qs.forEach((q, qIdx) => {
       let suffix = '';
