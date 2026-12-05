@@ -155,6 +155,8 @@ function doPost(e) {
       res = saveGeneratedQuestionPaperInDrive(contents);
     } else if (action === 'getGeneratedQuestionPaper') {
       res = getGeneratedQuestionPaperFromDrive(contents);
+    } else if (action === 'deleteGeneratedQuestionPaper') {
+      res = deleteGeneratedQuestionPaperInDrive(contents);
     } else if (action === 'getSecretChatMessages') {
       res = getSecretChatMessagesGAS(contents);
     } else if (action === 'sendSecretChatMessage') {
@@ -3717,18 +3719,25 @@ function saveGeneratedQuestionPaperInDrive(p) {
       return { status: 'error', message: 'Exam Name, Class, and Subject are required.' };
     }
 
+    var reqPaperId = (p.paperId || '').toString().trim();
+    var reqFileId = (p.fileId || '').toString().trim();
     var data = sheet.getDataRange().getValues();
     var matchRow = -1;
     var existingFileId = '';
     var paperId = '';
     for (var i = 1; i < data.length; i++) {
       var r = data[i];
-      if (String(r[1] || '').trim().toLowerCase() === examName.toLowerCase() &&
-          String(r[2] || '').trim().toLowerCase() === className.toLowerCase() &&
-          String(r[3] || '').trim().toLowerCase() === subject.toLowerCase()) {
+      var rowPid = String(r[0] || '').trim();
+      var rowFid = String(r[5] || '').trim();
+      var isIdMatch = (reqPaperId && rowPid === reqPaperId) || (reqFileId && rowFid === reqFileId);
+      var isMetaMatch = !reqPaperId && !reqFileId &&
+        String(r[1] || '').trim().toLowerCase() === examName.toLowerCase() &&
+        String(r[2] || '').trim().toLowerCase() === className.toLowerCase() &&
+        String(r[3] || '').trim().toLowerCase() === subject.toLowerCase();
+      if (isIdMatch || isMetaMatch) {
         matchRow = i + 1;
-        paperId = String(r[0] || '').trim();
-        existingFileId = String(r[5] || '').trim();
+        paperId = rowPid;
+        existingFileId = rowFid;
         break;
       }
     }
@@ -3789,6 +3798,40 @@ function getGeneratedQuestionPaperFromDrive(p) {
     var file = DriveApp.getFileById(fileId);
     var parsed = JSON.parse(file.getBlob().getDataAsString());
     return { status: 'success', fileId: fileId, paperData: parsed };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function deleteGeneratedQuestionPaperInDrive(p) {
+  try {
+    var reqPaperId = (p.paperId || '').toString().trim();
+    var reqFileId = (p.fileId || '').toString().trim();
+    var examName = (p.examName || '').toString().trim().toLowerCase();
+    var className = (p.className || '').toString().trim().toLowerCase();
+    var subject = (p.subject || '').toString().trim().toLowerCase();
+
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.savedQpSheet;
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      var rowPid = String(r[0] || '').trim();
+      var rowFid = String(r[5] || '').trim();
+      var isIdMatch = (reqPaperId && rowPid === reqPaperId) || (reqFileId && rowFid === reqFileId);
+      var isMetaMatch = examName && className && subject &&
+        String(r[1] || '').trim().toLowerCase() === examName &&
+        String(r[2] || '').trim().toLowerCase() === className &&
+        String(r[3] || '').trim().toLowerCase() === subject;
+      if (isIdMatch || isMetaMatch) {
+        if (rowFid) {
+          try { DriveApp.getFileById(rowFid).setTrashed(true); } catch (e) {}
+        }
+        sheet.deleteRow(i + 1);
+        return { status: 'success', message: 'Saved question paper deleted.' };
+      }
+    }
+    return { status: 'error', message: 'Saved question paper not found.' };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
