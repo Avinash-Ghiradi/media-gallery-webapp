@@ -34,6 +34,7 @@ function parseDataUrlToBuffer(dataUrl) {
 
 function getPhotoLogoBuffer() {
   const candidates = [
+    path.join(__dirname, '..', 'public', 'custom-exam-logo.png'),
     path.join(__dirname, '..', 'public', 'custom-photo-logo.png'),
     path.join(__dirname, '..', 'public', 'custom-logo.png'),
     path.join(__dirname, '..', 'public', 'icon-192.png')
