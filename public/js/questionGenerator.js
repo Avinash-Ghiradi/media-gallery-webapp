@@ -37,6 +37,7 @@ function qpgDetectSectionMode(qType) {
   const t = String(qType || '').toLowerCase();
   if (t.includes('mcq') || t.includes('multiple choice')) return 'mcq';
   if (t.includes('match')) return 'match';
+  if (t.includes('number line') || t.includes('numberline')) return 'mathnumberline';
   if (t.includes('between') || t.includes('before') || t.includes('after number')) return 'mathbetween';
   if (t.includes('ascending') || t.includes('descending')) return 'mathorder';
   if (t.includes('expand')) return 'mathexpand';
@@ -55,6 +56,7 @@ function qpgDefaultHeading(qType) {
   if (l.includes('fill in the blank')) return 'Fill in the blanks:';
   if (l.includes('true / false') || l.includes('true/false')) return 'Write True or False:';
   if (l.includes('match')) return 'Match the following:';
+  if (l.includes('number line') || l.includes('numberline')) return 'Add using a number line.';
   if (l.includes('between')) return 'Write between the numbers.';
   if (l.includes('ascending')) return 'Write numbers in ascending order.';
   if (l.includes('descending')) return 'Write numbers in descending order.';
@@ -136,7 +138,7 @@ function populateQpgSectionTypePicker() {
   const extraTypes = [
     'Opposite Words', 'Plurals', 'Re-arrange Letters', 'Make Own Sentence', 'Name the Pictures',
     'Between Numbers', 'Ascending / Descending Order', 'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)',
-    'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)'
+    'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)'
   ];
   const types = [...baseTypes];
   extraTypes.forEach(et => {
@@ -271,6 +273,7 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
     mathCarryBox: isAdd,
     mathPlaceValue: isSub,
     expandBoxes: 3,
+    nlMax: 17,
     mode,
     marksEach: mEach,
     questions
@@ -667,6 +670,21 @@ function renderQpgSections() {
                 </label>
               ` : ''}
             ` : ''}
+            ${!sec.collapsed && sec.mode === 'mathnumberline' ? `
+              <select onchange="const s=qpgPaper.sections[${secIdx}]; const oldH=s.heading||''; s.mathOp=this.value; const map={'+':'Add using a number line.','–':'Subtract using a number line.','×':'Multiply using a number line.','÷':'Divide using a number line.'}; if(!oldH||Object.values(map).includes(oldH)||oldH.includes('number line')) s.heading=map[this.value]||s.heading; renderQpgSections(); scheduleQpgPreviewRefresh();" title="Operation"
+                style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                <option value="+" ${(sec.mathOp || '+') === '+' ? 'selected' : ''}>+ Addition</option>
+                <option value="–" ${sec.mathOp === '–' ? 'selected' : ''}>– Subtraction</option>
+                <option value="×" ${sec.mathOp === '×' ? 'selected' : ''}>× Multiplication</option>
+                <option value="÷" ${sec.mathOp === '÷' ? 'selected' : ''}>÷ Division</option>
+              </select>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;">
+                0 to
+                <input type="number" min="5" max="30" value="${Number(sec.nlMax) || 17}"
+                  oninput="qpgPaper.sections[${secIdx}].nlMax = Math.max(5, Math.min(30, parseInt(this.value,10)||17)); scheduleQpgPreviewRefresh();"
+                  style="width:44px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-weight:700;font-size:0.74rem;">
+              </label>
+            ` : ''}
             ${!sec.collapsed && sec.mode === 'mathexpand' ? `
               <select onchange="qpgPaper.sections[${secIdx}].expandBoxes = Number(this.value) || 3; renderQpgSections(); scheduleQpgPreviewRefresh();" title="Number of expand boxes"
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
@@ -886,6 +904,31 @@ function renderQpgSections() {
                       <span style="font-weight:800;color:#475569;">=</span>
                       <span style="color:#94a3b8;font-size:0.82rem;">________</span>
                       <input type="number" min="0" step="0.25" value="${q.marks ?? 0.5}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
+              if (sec.mode === 'mathnumberline') {
+                const opSym = sec.mathOp || '+';
+                const ph = opSym === '+' ? 'e.g. 5 + 4' : (opSym === '–' ? 'e.g. 9 – 3' : (opSym === '×' ? 'e.g. 2 × 4' : 'e.g. 12 ÷ 3'));
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                      <span style="font-weight:800;color:#1e293b;">${String.fromCharCode(97 + (qIdx % 26))})</span>
+                      <input type="text" value="${qpgEscape(q.text)}" placeholder="${ph}"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
+                        style="flex:1;min-width:120px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;font-weight:700;">
+                      <span style="font-weight:800;color:#475569;">=</span>
+                      <span style="display:inline-block;width:44px;height:24px;border:1.5px solid #6d28d9;border-radius:5px;background:#fff;"></span>
+                      <input type="number" min="5" max="30" value="${q.maxNum ?? ''}" placeholder="0-${Number(sec.nlMax) || 17}" title="Optional custom max number for this line"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].maxNum = this.value ? Math.max(5, Math.min(30, parseInt(this.value,10)||17)) : ''; scheduleQpgPreviewRefresh();"
+                        style="width:68px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-size:0.76rem;">
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 1}" title="Marks"
                         oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
                         style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
                       <span style="font-size:0.7rem;color:#64748b;">M</span>
@@ -1641,6 +1684,49 @@ function buildQpgPaperContentHtml() {
           </div>
         `).join('') +
         `</div>`;
+    } else if (sec.mode === 'mathnumberline') {
+      const defMax = Math.max(5, Math.min(30, Number(sec.nlMax) || 17));
+      const makeNumberLineSvg = (maxN) => {
+        const w = 640;
+        const h = 42;
+        const padX = 24;
+        const yLine = 16;
+        const step = (w - padX * 2) / maxN;
+        const ticks = Array.from({ length: maxN + 1 }).map((_, n) => {
+          const x = (padX + n * step).toFixed(1);
+          return `
+            <line x1="${x}" y1="${yLine - 4}" x2="${x}" y2="${yLine + 4}" stroke="#0f172a" stroke-width="1.3"/>
+            <text x="${x}" y="${yLine + 19}" text-anchor="middle" font-size="11.5" font-weight="700" fill="#0f172a">${n}</text>
+          `;
+        }).join('');
+        return `
+          <svg viewBox="0 0 ${w} ${h}" style="width:100%;height:auto;display:block;overflow:visible;">
+            <line x1="8" y1="${yLine}" x2="${w - 8}" y2="${yLine}" stroke="#1e1b4b" stroke-width="1.6"/>
+            <polygon points="4,${yLine} 12,${yLine - 4.5} 12,${yLine + 4.5}" fill="#1e1b4b"/>
+            <polygon points="${w - 4},${yLine} ${w - 12},${yLine - 4.5} ${w - 12},${yLine + 4.5}" fill="#1e1b4b"/>
+            ${ticks}
+          </svg>
+        `;
+      };
+      qsHtml = `<div class="qpg-nl-list">` +
+        qs.map((q, qIdx) => {
+          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
+          const maxN = Math.max(5, Math.min(30, Number(q.maxNum) || defMax));
+          return `
+            <div class="qpg-nl-item">
+              <div class="qpg-nl-top">
+                <span class="q-num">${letter})</span>
+                <div class="qpg-nl-expr-pill">
+                  <span>${qpgEscape(q.text || '')}</span>
+                  <span>=</span>
+                  <span class="qpg-nl-ans-box"></span>
+                </div>
+              </div>
+              <div class="qpg-nl-line-wrap">${makeNumberLineSvg(maxN)}</div>
+            </div>
+          `;
+        }).join('') +
+        `</div>`;
     } else {
       qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
@@ -1810,6 +1896,13 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-horiz-expr { font-weight: 600; min-width: 48px; }
     .qpg-paper-sheet .qpg-horiz-eq { font-weight: 700; }
     .qpg-paper-sheet .qpg-horiz-line { flex: 1; max-width: 105px; border-bottom: 1.3px solid #0f172a; height: 15px; }
+    .qpg-paper-sheet .qpg-nl-list { display: flex; flex-direction: column; gap: 10px; padding: 6px 8px 10px 16px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-nl-item { padding-bottom: 8px; border-bottom: 1px solid #e2e8f0; break-inside: avoid; page-break-inside: avoid; }
+    .qpg-paper-sheet .qpg-nl-item:last-child { border-bottom: none; padding-bottom: 0; }
+    .qpg-paper-sheet .qpg-nl-top { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+    .qpg-paper-sheet .qpg-nl-expr-pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1.2px solid #7dd3fc; background: #f0f9ff; border-radius: 6px; font-weight: 700; }
+    .qpg-paper-sheet .qpg-nl-ans-box { display: inline-block; width: 52px; height: 22px; border: 1.5px solid #6d28d9; border-radius: 5px; background: #fff; }
+    .qpg-paper-sheet .qpg-nl-line-wrap { width: 100%; padding-left: 16px; box-sizing: border-box; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
