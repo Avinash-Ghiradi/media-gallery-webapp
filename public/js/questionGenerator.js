@@ -213,21 +213,48 @@ async function onQpgContextChanged(silent = false) {
 
   if (!examName || !className || !subject) return;
 
-  // Auto-fill timetable date & blueprint metadata if available
+  // Auto-fill timetable date, duration, marks & split metadata from Examination data
+  const clsKey = (typeof normalizeExClassKey === 'function') ? normalizeExClassKey(className) : className.trim().toLowerCase();
+  const subjKey = (typeof normalizeExSubjectKey === 'function') ? normalizeExSubjectKey(subject) : subject.trim().toLowerCase();
+
+  const ttMatch = (exData && Array.isArray(exData.examTimetable))
+    ? exData.examTimetable.find(t =>
+        String(t.examName || '').toLowerCase() === examName.toLowerCase() &&
+        ((typeof normalizeExClassKey === 'function' ? normalizeExClassKey(t.className) : String(t.className || '').trim().toLowerCase()) === clsKey)
+      )
+    : null;
+  const ttSlot = ttMatch && Array.isArray(ttMatch.slots)
+    ? ttMatch.slots.find(s => (typeof normalizeExSubjectKey === 'function' ? normalizeExSubjectKey(s.subject) : String(s.subject || '').trim().toLowerCase()) === subjKey)
+    : null;
+
   const matchingPattern = (exData && Array.isArray(exData.examPatterns))
     ? exData.examPatterns.find(p =>
         p.examName.toLowerCase() === examName.toLowerCase() &&
-        p.className.toLowerCase() === className.toLowerCase() &&
-        p.subject.toLowerCase() === subject.toLowerCase()
+        ((typeof normalizeExClassKey === 'function' ? normalizeExClassKey(p.className) : p.className.toLowerCase()) === clsKey) &&
+        ((typeof normalizeExSubjectKey === 'function' ? normalizeExSubjectKey(p.subject) : p.subject.toLowerCase()) === subjKey)
       )
     : null;
 
-  if (matchingPattern) {
-    qpgPaper.examDate = matchingPattern.examDate || '';
-    qpgPaper.duration = matchingPattern.duration || '1 Hour';
-    qpgPaper.maxMarks = Number(matchingPattern.maxMarks || 25);
-    if (matchingPattern.instructions) qpgPaper.instructions = matchingPattern.instructions;
+  const isFA = examName.toLowerCase().includes('formative') || /\bfa\b/i.test(examName);
+  const isSA = examName.toLowerCase().includes('summative') || /\bsa\b/i.test(examName);
+  const isPre = (typeof isPrePrimaryClass === 'function')
+    ? isPrePrimaryClass(className)
+    : /nursery|lkg|ukg|pre/i.test(className);
+
+  qpgPaper.examDate = (ttSlot && ttSlot.date) || (matchingPattern && matchingPattern.examDate) || '';
+  qpgPaper.duration = (matchingPattern && matchingPattern.duration) || (ttSlot && (ttSlot.time || ttSlot.timing)) || (isSA ? '2 Hours' : '1 Hour');
+  qpgPaper.maxMarks = Number((matchingPattern && matchingPattern.maxMarks) || (isFA ? 25 : (isSA ? 50 : 25)));
+  if (matchingPattern && matchingPattern.writtenMarks != null && matchingPattern.writtenMarks !== '') {
+    qpgPaper.writtenMarks = String(matchingPattern.writtenMarks);
+    qpgPaper.oralMarks = String(matchingPattern.oralMarks ?? '');
+  } else if (isFA && Number(qpgPaper.maxMarks) === 25) {
+    qpgPaper.writtenMarks = isPre ? '15' : '20';
+    qpgPaper.oralMarks = isPre ? '10' : '5';
+  } else {
+    qpgPaper.writtenMarks = '';
+    qpgPaper.oralMarks = '';
   }
+  qpgPaper.instructions = (matchingPattern && matchingPattern.instructions) || 'Answer all questions. Neatness carries marks.';
 
   // Check if a saved question paper already exists for this Exam + Class + Subject
   const savedIdx = (exData && Array.isArray(exData.savedQuestionPapers))
@@ -240,6 +267,11 @@ async function onQpgContextChanged(silent = false) {
 
   if (savedIdx) {
     await loadSavedQuestionPaperByMeta(examName, className, subject, savedIdx.fileId, silent);
+    if (!qpgPaper.examDate && ttSlot && ttSlot.date) {
+      qpgPaper.examDate = ttSlot.date;
+      syncQpgMetaInputs();
+      renderQpgLivePreview();
+    }
     return;
   }
 
