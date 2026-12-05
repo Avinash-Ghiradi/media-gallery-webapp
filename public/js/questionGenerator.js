@@ -1866,11 +1866,11 @@ function buildQpgPaperContentHtml() {
 
   const css = `
     .qpg-paper-sheet { font-family: ${fontFam}; color: #0f172a; font-size: ${pt}pt; line-height: 1.46; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .qpg-paper-sheet .page-frame { border: 2.2px solid #0f172a; outline: 1px solid #334155; outline-offset: -5px; padding: 5px; min-height: 285mm; display: flex; flex-direction: column; box-sizing: border-box; background: #fff; }
+    .qpg-paper-sheet .page-frame { border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; min-height: 270mm; display: flex; flex-direction: column; box-sizing: border-box; background: #fff; }
     .qpg-paper-sheet .qpg-page-break { page-break-before: always; break-before: page; border-top: 2px dashed #94a3b8; margin: 14px 0; text-align: center; position: relative; height: 10px; }
     .qpg-paper-sheet .qpg-page-break span { position: relative; top: -10px; background: #fff; padding: 0 10px; font-size: 8.5pt; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
     @media print {
-      .qpg-paper-sheet .page-frame { min-height: 285mm; border: 2.2px solid #0f172a; outline: 1px solid #334155; outline-offset: -5px; padding: 5px; display: flex; flex-direction: column; box-sizing: border-box; }
+      .qpg-paper-sheet .page-frame { min-height: 270mm; border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; display: flex; flex-direction: column; box-sizing: border-box; }
       .qpg-paper-sheet .qpg-page-break { border: none; margin: 0; height: 0; }
       .qpg-paper-sheet .qpg-page-break span { display: none; }
     }
@@ -2088,7 +2088,7 @@ function renderQpgLivePreview() {
   el.innerHTML = `
     <style>${css}</style>
     <div id="qpgA4Outer" style="margin:0 auto;overflow:hidden;">
-      <div id="qpgA4Frame" style="width:210mm;min-height:297mm;padding:5mm;background:#ffffff;box-sizing:border-box;box-shadow:0 4px 16px rgba(15,23,42,0.18);transform-origin:top left;">
+      <div id="qpgA4Frame" style="width:210mm;min-height:297mm;padding:0.5in;background:#ffffff;box-sizing:border-box;box-shadow:0 4px 16px rgba(15,23,42,0.18);transform-origin:top left;">
         ${bodyHtml}
       </div>
     </div>
@@ -2117,7 +2117,7 @@ function printGeneratedQuestionPaper() {
   const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(qpgPaper.className)} - ${qpgEscape(qpgPaper.subject)}</title>
     <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-      @page { size: A4; margin: 5mm; }
+      @page { size: A4; margin: 0.5in; }
       html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       ${css}
     </style>
