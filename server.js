@@ -910,6 +910,15 @@ app.get('/api/examination/generator/load', auth.requireAuth, async (req, res) =>
   }
 });
 
+app.post('/api/examination/generator/delete', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.deleteGeneratedQuestionPaper(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.post('/api/examination/generator/docx', auth.requireAuth, async (req, res) => {
   try {
     const paper = req.body || {};
