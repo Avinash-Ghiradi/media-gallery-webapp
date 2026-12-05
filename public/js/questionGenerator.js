@@ -1879,8 +1879,8 @@ function buildQpgPaperContentHtml() {
   const wMarks = qpgPaper.writtenMarks ? Number(qpgPaper.writtenMarks) : '';
   const oMarks = qpgPaper.oralMarks ? Number(qpgPaper.oralMarks) : '';
   const marksHtml = (wMarks !== '' && oMarks !== '')
-    ? `Written : <span class="m-box"></span>/${wMarks} + Oral : <span class="m-box"></span>/${oMarks} = Total : <span class="m-box"></span>/${qpgPaper.maxMarks || (wMarks + oMarks)}`
-    : `Marks Obtained : <span class="m-box"></span> / ${qpgPaper.maxMarks || 25}`;
+    ? `Written : <span class="qpg-frac"><span class="top"></span><span class="bot">${wMarks}</span></span> + Oral : <span class="qpg-frac"><span class="top"></span><span class="bot">${oMarks}</span></span> = Total : <span class="qpg-frac"><span class="top"></span><span class="bot">${qpgPaper.maxMarks || (wMarks + oMarks)}</span></span>`
+    : `Marks Obtained : <span class="qpg-frac"><span class="top"></span><span class="bot">${qpgPaper.maxMarks || 25}</span></span>`;
 
   const pt = Math.max(8, Math.min(18, Number(qpgPaper.fontSizePt || 12)));
   const boldPt = pt + 2;
@@ -1898,13 +1898,17 @@ function buildQpgPaperContentHtml() {
       .qpg-paper-sheet .qpg-page-break { border: none; margin: 0; height: 0; }
       .qpg-paper-sheet .qpg-page-break span { display: none; }
     }
-    .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 4px 4px; border-bottom: 1.5px solid #000000; background: #ffffff; }
+    .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 2px 4px 4px; border-bottom: none; background: #ffffff; }
     .qpg-paper-sheet .school-hdr img { width: 18.5cm; height: 2cm; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
-    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${pt}pt; border-bottom: 1.5px solid #000000; }
-    .qpg-paper-sheet .exam-grid td { padding: 3px 8px; border: 1px dotted #94a3b8; vertical-align: middle; white-space: nowrap; }
-    .qpg-paper-sheet .exam-grid td.val-bold { font-size: ${boldPt}pt; font-weight: 700; }
-    .qpg-paper-sheet .exam-banner { background: #ffffff; font-weight: 700; font-size: ${boldPt}pt; text-align: left; color: #000000; border-top: 1.2px solid #000000 !important; border-bottom: 1.2px solid #000000 !important; padding: 4px 8px !important; }
-    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 4px 8px; font-weight: 700; font-size: ${boldPt}pt; border-bottom: 1.8px solid #000000; background: #ffffff; white-space: nowrap; color: #000000; }
+    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${pt}pt; border: none; }
+    .qpg-paper-sheet .exam-grid td { padding: 2px 6px; border: none; vertical-align: middle; white-space: nowrap; }
+    .qpg-paper-sheet .exam-grid td.val-bold { font-size: ${boldPt}pt; font-weight: 700; text-decoration: underline; }
+    .qpg-paper-sheet .exam-banner { background: #ffffff; font-weight: 700; font-size: ${boldPt}pt; text-align: left; text-decoration: underline; color: #000000; border: none !important; padding: 2px 6px 4px !important; }
+    .qpg-paper-sheet .qpg-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.05; margin: 0 3px; font-weight: 700; }
+    .qpg-paper-sheet .qpg-frac .top { display: block; width: 26px; border-bottom: 1.3px solid #000000; height: 14px; }
+    .qpg-paper-sheet .qpg-frac .bot { display: block; font-size: ${pt}pt; padding-top: 1px; }
+    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 6px 10px; margin: 6px 4px 6px; font-weight: 700; font-size: ${pt}pt; border: 1.2px solid #000000; background: #ffffff; white-space: nowrap; color: #000000; }
+    .qpg-paper-sheet .hdr-end-rule { border-bottom: 1.5px solid #000000; margin: 0 0 6px; }
     .qpg-paper-sheet .m-box { display: inline-block; width: 25px; height: 15px; border: 1.2px solid #0f172a; border-radius: 3px; vertical-align: middle; margin: 0 2px; background: #fff; }
     .qpg-paper-sheet .body-area { padding: 10px 14px; flex: 1; }
     .qpg-paper-sheet .note-bar { font-style: italic; font-size: ${pt}pt; margin-bottom: 10px; color: #0f172a; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; }
@@ -2025,10 +2029,11 @@ function buildQpgPaperContentHtml() {
         </table>
 
         <div class="sign-strip">
-          <span>C.T. Sign : _____________</span>
-          <span>Parent' Sign : _____________</span>
-          <span>H.M. Sign : _____________</span>
+          <span>C.T.,Sign &nbsp;&nbsp;&nbsp;:</span>
+          <span>Parent' Sign &nbsp;&nbsp;&nbsp;:</span>
+          <span>HM.Sign &nbsp;&nbsp;&nbsp;: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
         </div>
+        <div class="hdr-end-rule"></div>
 
         <div class="body-area">
           ${qpgPaper.instructions ? `<div class="note-bar"><strong>Note:</strong> ${qpgEscape(qpgPaper.instructions)}</div>` : ''}
