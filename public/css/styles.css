@@ -4381,14 +4381,27 @@ select:disabled {
 .qpg-img-h.sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
 .qpg-img-h.w  { top: calc(50% - 5px); left: -5px; cursor: ew-resize; }
 
+.qpg-saved-item {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #bae6fd;
+  border-radius: 999px;
+  background: #f0f9ff;
+  overflow: hidden;
+}
+
+.qpg-saved-item.active {
+  border-color: #0284c7;
+  box-shadow: 0 0 0 2px rgba(2, 132, 199, 0.2);
+}
+
 .qpg-saved-chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
   padding: 5px 10px;
-  border: 1px solid #bae6fd;
-  border-radius: 999px;
-  background: #f0f9ff;
+  border: none;
+  background: transparent;
   color: #0369a1;
   font-size: 0.76rem;
   font-weight: 700;
@@ -4398,6 +4411,35 @@ select:disabled {
 
 .qpg-saved-chip:hover {
   background: #e0f2fe;
+}
+
+.qpg-saved-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px 8px;
+  border: none;
+  border-left: 1px solid #bae6fd;
+  background: transparent;
+  font-size: 0.75rem;
+  cursor: pointer;
+  width: auto !important;
+}
+
+.qpg-saved-action-btn.edit {
+  color: #0284c7;
+}
+
+.qpg-saved-action-btn.edit:hover {
+  background: #e0f2fe;
+}
+
+.qpg-saved-action-btn.del {
+  color: #dc2626;
+}
+
+.qpg-saved-action-btn.del:hover {
+  background: #fee2e2;
 }
 
 .qpg-live-preview-wrap {
