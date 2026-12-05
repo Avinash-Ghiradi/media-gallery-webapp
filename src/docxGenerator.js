@@ -447,9 +447,12 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           if (!q) {
             cells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
           } else {
-            const lbl = romanNum[qIdx] || (qIdx + 1);
+            const isBeforeAfterOnly = qs.every(qq => !(String(qq.leftText || '').trim() && String(qq.rightText || '').trim()));
+            const lbl = isBeforeAfterOnly ? (qIdx + 1) : (romanNum[qIdx] || (qIdx + 1));
             const lTxt = String(q.leftText || '').trim();
             const rTxt = String(q.rightText || '').trim();
+            const isAfter = lTxt && !rTxt;
+            const isBefore = !lTxt && rTxt;
             cells.push(new TableCell({
               width: { size: pct, type: WidthType.PERCENTAGE },
               borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
@@ -457,8 +460,8 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                 new Paragraph({
                   spacing: { before: 70, after: 70 },
                   children: [
-                    new TextRun({ text: `${lbl}.   `, bold: true, size: 21 }),
-                    new TextRun({ text: `${lTxt ? lTxt + '  ' : ''}[               ]${rTxt ? '  ' + rTxt : ''}`, size: normSz })
+                    new TextRun({ text: `${lbl}.   `, bold: true, size: boldSz }),
+                    new TextRun({ text: `${lTxt ? lTxt + (isAfter ? ' = ' : '  ') : ''}[       ]${rTxt ? (isBefore ? ' = ' : '  ') + rTxt : ''}`, size: normSz })
                   ]
                 })
               ]
@@ -471,17 +474,15 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         children.push(new Table({ width: { size: 96, type: WidthType.PERCENTAGE }, indent: { size: 160, type: WidthType.DXA }, rows: bRows }));
       }
     } else if (sec.mode === 'mathorder') {
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
       qs.forEach((q, qIdx) => {
-        const lbl = romanNum[qIdx] || (qIdx + 1);
         const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
-        const boxStr = Array.from({ length: Math.max(2, nums.length || 5) }).map(() => '[     ]').join(' ');
+        const boxStr = Array.from({ length: Math.max(2, nums.length || 5) }).map(() => '[     ]').join(' , ');
         children.push(new Paragraph({
-          indent: { left: 160 },
+          indent: { left: 420 },
           spacing: { before: 70, after: 70 },
           children: [
-            new TextRun({ text: `${lbl}.   `, bold: true, size: 21 }),
-            new TextRun({ text: `${nums.join('   ')}     ${boxStr}`, size: 21 })
+            new TextRun({ text: `${qIdx + 1}.   `, bold: true, size: boldSz }),
+            new TextRun({ text: `${nums.join(', ')}     ${boxStr}`, size: normSz })
           ]
         }));
       });
