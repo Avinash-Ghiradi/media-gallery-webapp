@@ -295,6 +295,32 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
 
     const ansStyle = sec.answerStyle || 'ans-line';
 
+    const buildQuestionTextRuns = (rawText, suffixText) => {
+      const runs = [];
+      const s = String(rawText || '');
+      const re = /(^|\s)(_+)(?=\s|$|[.,;:!?])/g;
+      let lastIdx = 0;
+      let m;
+      while ((m = re.exec(s)) !== null) {
+        if (m.index > lastIdx) {
+          runs.push(new TextRun({ text: s.slice(lastIdx, m.index), bold: true, size: 21 }));
+        }
+        if (m[1]) {
+          runs.push(new TextRun({ text: m[1], bold: true, size: 21 }));
+        }
+        runs.push(new TextRun({ text: ' \u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0\u00A0 ', underline: { type: 'single' }, bold: true, size: 21 }));
+        lastIdx = m.index + m[0].length;
+      }
+      if (lastIdx < s.length) {
+        runs.push(new TextRun({ text: s.slice(lastIdx), bold: true, size: 21 }));
+      }
+      if (suffixText) {
+        runs.push(new TextRun({ text: suffixText, bold: true, size: 21 }));
+      }
+      if (runs.length === 0) runs.push(new TextRun({ text: '', bold: true, size: 21 }));
+      return runs;
+    };
+
     qs.forEach((q, qIdx) => {
       let suffix = '';
       if (sec.mode === 'standard' && ansStyle === 'right-box') suffix = '          [     ]';
@@ -306,7 +332,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           spacing: { before: 80, after: 40 },
           children: [
             new TextRun({ text: `${qIdx + 1}. `, bold: true, size: 21 }),
-            new TextRun({ text: `${q.text || ''}${suffix}`, bold: true, size: 21 })
+            ...buildQuestionTextRuns(q.text || '', suffix)
           ]
         })
       );
