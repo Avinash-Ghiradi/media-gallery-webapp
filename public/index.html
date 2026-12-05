@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=232">
+  <link rel="stylesheet" href="/css/styles.css?v=233">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1845,11 +1845,14 @@
               <div id="qpgLivePreview" class="qpg-live-preview-wrap" style="max-height:540px;overflow-y:auto;"></div>
             </div>
 
+            <!-- View-Only Banner for Class Teachers -->
+            <div id="qpgReadOnlyBanner" class="card" style="display:none;margin-bottom:12px;padding:10px 14px;background:#fffbeb;border:1px solid #fde68a;color:#92400e;font-size:0.84rem;font-weight:600;"></div>
+
             <!-- Sections & Questions Builder (Below Preview) -->
             <div id="qpgSectionsContainer"></div>
 
             <!-- Add Section Bar right here above Save/Download/Print -->
-            <div class="card" style="margin-top: 10px; margin-bottom: 14px; padding: 12px;">
+            <div id="qpgAddSectionBar" class="card" style="margin-top: 10px; margin-bottom: 14px; padding: 12px;">
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
                 <select id="qpgAddSectionType" style="flex:1;min-width:180px;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;"></select>
                 <button type="button" class="btn-secondary lc-inline-btn" onclick="qpgAddSection()" style="background:#f5f3ff;border-color:#ddd6fe;color:#5b21b6;font-weight:700;">
