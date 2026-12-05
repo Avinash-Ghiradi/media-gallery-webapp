@@ -537,11 +537,13 @@ function handleQpgLogoUpload(input) {
         qpgSavedExamLogoUrl = res.examLogoUrl;
         delete qpgPaper.logoDataUrl;
         scheduleQpgPreviewRefresh();
-        if (typeof showStatus === 'function') showStatus('Examination logo saved permanently!', 'success');
+        if (typeof showStatus === 'function') showStatus('Examination logo uploaded & saved in branding sheet!', 'success');
         return;
       }
-    } catch (err) {}
-    if (typeof showStatus === 'function') showStatus('Question paper logo applied (2 × 18.5 cm).', 'success');
+      if (typeof showStatus === 'function') showStatus((res && res.message) || 'Could not save examination logo to server.', 'warning');
+    } catch (err) {
+      if (typeof showStatus === 'function') showStatus('Logo applied locally, but failed to save to server: ' + err.message, 'warning');
+    }
   };
   reader.readAsDataURL(file);
   input.value = '';
