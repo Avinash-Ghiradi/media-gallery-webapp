@@ -868,7 +868,11 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
             cells.push(new TableCell({
               width: { size: pct, type: WidthType.PERCENTAGE },
               borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
-              children: [innerTbl, new Paragraph({ spacing: { before: 120, after: 180 }, children: [] })]
+              children: [
+                new Paragraph({ spacing: { before: 120, after: 40 }, children: [] }),
+                innerTbl,
+                new Paragraph({ spacing: { before: 720, after: 720 }, children: [] })
+              ]
             }));
           }
         }
