@@ -23,6 +23,7 @@ let qpgCropImageObj = null;
 let qpgCropRect = { x: 0, y: 0, w: 0, h: 0 };
 let qpgCropDragMode = null; // 'new' | 'move'
 let qpgCropDragStart = { x: 0, y: 0, rectX: 0, rectY: 0 };
+let qpgEditingPaperMeta = null; // { paperId, fileId, examName, className, subject }
 
 function qpgEscape(str) {
   return String(str == null ? '' : str)
@@ -300,7 +301,7 @@ async function onQpgContextChanged(silent = false) {
     : null;
 
   if (savedIdx) {
-    await loadSavedQuestionPaperByMeta(examName, className, subject, savedIdx.fileId, silent);
+    await loadSavedQuestionPaperByMeta(examName, className, subject, savedIdx.fileId, silent, savedIdx.paperId || '');
     if (!qpgPaper.examDate && ttSlot && ttSlot.date) {
       qpgPaper.examDate = ttSlot.date;
       syncQpgMetaInputs();
@@ -308,6 +309,10 @@ async function onQpgContextChanged(silent = false) {
     }
     return;
   }
+
+  qpgEditingPaperMeta = null;
+  updateQpgSaveButtonLabel();
+  renderQpgSavedList();
 
   // Otherwise build starter sections from matching exam pattern (if any)
   if (matchingPattern && Array.isArray(matchingPattern.questionStructure) && matchingPattern.questionStructure.length > 0) {
@@ -2151,19 +2156,34 @@ function applyQpgCroppedImage(useFull = false) {
    SAVE, LOAD & PRINT GENERATED QUESTION PAPER
    ========================================================================== */
 
+function updateQpgSaveButtonLabel() {
+  const btn = document.getElementById('qpgSaveBtn');
+  if (!btn) return;
+  if (qpgEditingPaperMeta) {
+    btn.innerHTML = '<i class="fas fa-sync-alt"></i> Update Saved Paper';
+  } else {
+    btn.innerHTML = '<i class="fas fa-save"></i> Save All Questions';
+  }
+}
+
 async function saveGeneratedQuestionPaper() {
   readQpgMetaInputs();
   if (!qpgPaper.examName || !qpgPaper.className || !qpgPaper.subject) {
     showStatus('Please select Exam Name, Class, and Subject first.', 'error');
     return;
   }
+  const isUpdate = Boolean(qpgEditingPaperMeta && (qpgEditingPaperMeta.paperId || qpgEditingPaperMeta.fileId));
   const btn = document.getElementById('qpgSaveBtn');
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    btn.innerHTML = isUpdate
+      ? '<i class="fas fa-spinner fa-spin"></i> Updating...'
+      : '<i class="fas fa-spinner fa-spin"></i> Saving...';
   }
   try {
     const res = await apiCall('/api/examination/generator/save', 'POST', {
+      paperId: qpgEditingPaperMeta ? (qpgEditingPaperMeta.paperId || '') : '',
+      fileId: qpgEditingPaperMeta ? (qpgEditingPaperMeta.fileId || '') : '',
       examName: qpgPaper.examName,
       className: qpgPaper.className,
       subject: qpgPaper.subject,
@@ -2174,9 +2194,11 @@ async function saveGeneratedQuestionPaper() {
       if (exData) {
         if (!Array.isArray(exData.savedQuestionPapers)) exData.savedQuestionPapers = [];
         const idx = exData.savedQuestionPapers.findIndex(s =>
-          s.examName.toLowerCase() === qpgPaper.examName.toLowerCase() &&
-          s.className.toLowerCase() === qpgPaper.className.toLowerCase() &&
-          s.subject.toLowerCase() === qpgPaper.subject.toLowerCase()
+          (qpgEditingPaperMeta && qpgEditingPaperMeta.paperId && s.paperId === qpgEditingPaperMeta.paperId) ||
+          (qpgEditingPaperMeta && qpgEditingPaperMeta.fileId && s.fileId === qpgEditingPaperMeta.fileId) ||
+          (s.examName.toLowerCase() === qpgPaper.examName.toLowerCase() &&
+           s.className.toLowerCase() === qpgPaper.className.toLowerCase() &&
+           s.subject.toLowerCase() === qpgPaper.subject.toLowerCase())
         );
         const meta = {
           paperId: res.paperId,
@@ -2190,8 +2212,15 @@ async function saveGeneratedQuestionPaper() {
         if (idx >= 0) exData.savedQuestionPapers[idx] = meta;
         else exData.savedQuestionPapers.unshift(meta);
       }
+      qpgEditingPaperMeta = {
+        paperId: res.paperId || '',
+        fileId: res.fileId || '',
+        examName: qpgPaper.examName,
+        className: qpgPaper.className,
+        subject: qpgPaper.subject
+      };
       renderQpgSavedList();
-      showStatus(`Saved all questions for ${qpgPaper.className} ${qpgPaper.subject}!`, 'success');
+      showStatus(`${isUpdate ? 'Updated' : 'Saved'} question paper for ${qpgPaper.className} ${qpgPaper.subject}!`, 'success');
     } else {
       showStatus((res && res.message) || 'Failed to save question paper.', 'error');
     }
@@ -2200,17 +2229,24 @@ async function saveGeneratedQuestionPaper() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-save"></i> Save All Questions';
+      updateQpgSaveButtonLabel();
     }
   }
 }
 
-async function loadSavedQuestionPaperByMeta(examName, className, subject, fileId = '', silent = false) {
+async function loadSavedQuestionPaperByMeta(examName, className, subject, fileId = '', silent = false, paperId = '') {
   try {
     const q = new URLSearchParams({ examName, className, subject, fileId });
     const res = await apiCall(`/api/examination/generator/load?${q.toString()}`);
     if (res && res.status === 'success' && res.paperData) {
       qpgPaper = res.paperData;
+      qpgEditingPaperMeta = {
+        paperId: paperId || '',
+        fileId: res.fileId || fileId || '',
+        examName: qpgPaper.examName || examName,
+        className: qpgPaper.className || className,
+        subject: qpgPaper.subject || subject
+      };
       const examSel = document.getElementById('qpgExamName');
       const clsSel = document.getElementById('qpgClassName');
       const subSel = document.getElementById('qpgSubject');
@@ -2220,10 +2256,54 @@ async function loadSavedQuestionPaperByMeta(examName, className, subject, fileId
       if (subSel) subSel.value = qpgPaper.subject || subject;
       syncQpgMetaInputs();
       renderQpgSections();
+      updateQpgSaveButtonLabel();
+      renderQpgSavedList();
       if (!silent) showStatus(`Loaded saved paper for ${className} ${subject}.`, 'success');
     }
   } catch (err) {
     if (!silent) showStatus('Could not load saved question paper.', 'error');
+  }
+}
+
+async function editSavedQuestionPaper(idx) {
+  const list = (exData && Array.isArray(exData.savedQuestionPapers)) ? exData.savedQuestionPapers : [];
+  const s = list[idx];
+  if (!s) return;
+  await loadSavedQuestionPaperByMeta(s.examName, s.className, s.subject, s.fileId || '', false, s.paperId || '');
+  const container = document.getElementById('qpgSectionsContainer');
+  if (container) container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function deleteSavedQuestionPaper(idx) {
+  const list = (exData && Array.isArray(exData.savedQuestionPapers)) ? exData.savedQuestionPapers : [];
+  const s = list[idx];
+  if (!s) return;
+  if (!confirm(`Delete saved question paper "${s.className} • ${s.subject} (${s.examName})"?`)) return;
+  try {
+    const res = await apiCall('/api/examination/generator/delete', 'POST', {
+      paperId: s.paperId || '',
+      fileId: s.fileId || '',
+      examName: s.examName || '',
+      className: s.className || '',
+      subject: s.subject || ''
+    });
+    if (res && res.status === 'success') {
+      list.splice(idx, 1);
+      if (qpgEditingPaperMeta && (
+        (s.paperId && qpgEditingPaperMeta.paperId === s.paperId) ||
+        (s.fileId && qpgEditingPaperMeta.fileId === s.fileId) ||
+        (qpgEditingPaperMeta.examName === s.examName && qpgEditingPaperMeta.className === s.className && qpgEditingPaperMeta.subject === s.subject)
+      )) {
+        qpgEditingPaperMeta = null;
+        updateQpgSaveButtonLabel();
+      }
+      renderQpgSavedList();
+      showStatus('Saved question paper deleted.', 'success');
+    } else {
+      showStatus((res && res.message) || 'Failed to delete saved question paper.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error deleting saved question paper: ' + err.message, 'error');
   }
 }
 
@@ -2235,11 +2315,28 @@ function renderQpgSavedList() {
     el.innerHTML = '<span style="font-size:0.78rem;color:#64748b;">No saved question papers yet.</span>';
     return;
   }
-  el.innerHTML = list.map(s => `
-    <button type="button" class="qpg-saved-chip" onclick="loadSavedQuestionPaperByMeta('${qpgEscape(s.examName)}','${qpgEscape(s.className)}','${qpgEscape(s.subject)}','${qpgEscape(s.fileId)}', false)">
-      <i class="fas fa-file-alt"></i> ${qpgEscape(s.className)} • ${qpgEscape(s.subject)} <span style="opacity:0.7;">(${qpgEscape(s.examName)})</span>
-    </button>
-  `).join('');
+  el.innerHTML = list.map((s, idx) => {
+    const isActive = Boolean(qpgEditingPaperMeta && (
+      (s.paperId && qpgEditingPaperMeta.paperId === s.paperId) ||
+      (s.fileId && qpgEditingPaperMeta.fileId === s.fileId) ||
+      (String(qpgEditingPaperMeta.examName || '').toLowerCase() === String(s.examName || '').toLowerCase() &&
+       String(qpgEditingPaperMeta.className || '').toLowerCase() === String(s.className || '').toLowerCase() &&
+       String(qpgEditingPaperMeta.subject || '').toLowerCase() === String(s.subject || '').toLowerCase())
+    ));
+    return `
+      <div class="qpg-saved-item${isActive ? ' active' : ''}">
+        <button type="button" class="qpg-saved-chip" onclick="loadSavedQuestionPaperByMeta('${qpgEscape(s.examName)}','${qpgEscape(s.className)}','${qpgEscape(s.subject)}','${qpgEscape(s.fileId || '')}', false, '${qpgEscape(s.paperId || '')}')">
+          <i class="fas fa-file-alt"></i> ${qpgEscape(s.className)} • ${qpgEscape(s.subject)} <span style="opacity:0.7;">(${qpgEscape(s.examName)})</span>
+        </button>
+        <button type="button" class="qpg-saved-action-btn edit" title="Load & Update" onclick="editSavedQuestionPaper(${idx})">
+          <i class="fas fa-edit"></i>
+        </button>
+        <button type="button" class="qpg-saved-action-btn del" title="Delete Saved Paper" onclick="deleteSavedQuestionPaper(${idx})">
+          <i class="fas fa-trash-alt"></i>
+        </button>
+      </div>
+    `;
+  }).join('');
 }
 
 function qpgFormatMarkFrac(val) {
