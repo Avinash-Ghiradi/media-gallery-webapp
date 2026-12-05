@@ -87,9 +87,9 @@ function qpgDefaultHeading(qType) {
   if (l.includes('expand')) return 'Expand as shown in the example below:';
   if (l.includes('abacus')) return 'Count the abacus beads:';
   if (l.includes('long division') || l.includes('division') || l.includes('divide')) return 'Divide the following:';
-  if (l.includes('horizontal') || l.includes('multiplication') || l.includes('multiply')) return 'Multiply the following:';
   if (l.includes('addition') || l.includes('add')) return 'Add the following:';
   if (l.includes('subtraction') || l.includes('subtract')) return 'Subtract the following:';
+  if (l.includes('horizontal') || l.includes('multiplication') || l.includes('multiply')) return 'Multiply the following:';
   if (l.includes('opposite')) return 'Write the opposite words:';
   if (l.includes('plural')) return 'Write the plurals:';
   const subLow = String((typeof qpgPaper !== 'undefined' && qpgPaper.subject) || (typeof document !== 'undefined' && (document.getElementById('qpgSubject') || {}).value) || '').toLowerCase();
@@ -265,6 +265,7 @@ function populateQpgSectionTypePicker() {
   const extraTypes = [
     'Opposite Words', 'Plurals', 'Re-arrange Letters', 'Make Own Sentence', 'Name the Pictures',
     'Between Numbers', 'Ascending / Descending Order', 'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)',
+    'Addition (Horizontal)', 'Subtraction (Horizontal)',
     'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table',
     'Missing Numbers', 'Greater / Less / Equal (<, >, =)', 'Number Names',
     'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences',
@@ -826,6 +827,8 @@ function downloadQpgSampleExcel() {
     ['Addition (Vertical)', 'Add the following:', '42, 36, 15', '', '', '', '1', 'cols=3,carry=1'],
     ['Subtraction (Vertical)', 'Subtract the following:', '285, 142', '', '', '', '1', 'cols=3,hto=1'],
     ['Multiplication (Vertical)', 'Multiply the following:', '22, 4', '', '', '', '1', 'cols=3'],
+    ['Addition (Horizontal)', 'Add the following:', '24 + 15', '', '', '', '0.5', 'cols=2'],
+    ['Subtraction (Horizontal)', 'Subtract the following:', '48 - 19', '', '', '', '0.5', 'cols=2'],
     ['Multiply (Horizontal)', 'Multiply the following:', '3 × 1', '', '', '', '0.5', 'cols=2'],
     ['Division (Horizontal)', 'Divide the following:', '9 ÷ 3', '', '', '', '0.5', 'cols=2'],
     ['Long Division', 'Divide the following:', '', '9', '864', '', '1', 'cols=3'],
@@ -1655,8 +1658,14 @@ function renderQpgSections() {
               }
 
               if (sec.mode === 'mathhorizontal') {
-                const isDivH = /division|divide/i.test(sec.questionType || '');
-                const horizPh = isDivH ? 'e.g. 9 ÷ 3' : 'e.g. 3 × 1';
+                const qtLow = (sec.questionType || '').toLowerCase();
+                const horizPh = qtLow.includes('division') || qtLow.includes('divide')
+                  ? 'e.g. 9 ÷ 3'
+                  : (qtLow.includes('addition') || qtLow.includes('add')
+                    ? 'e.g. 24 + 15'
+                    : (qtLow.includes('subtraction') || qtLow.includes('subtract')
+                      ? 'e.g. 48 - 19'
+                      : 'e.g. 3 × 1'));
                 return `
                   <div class="qpg-question-box">
                     <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
@@ -2837,7 +2846,7 @@ function buildQpgPaperContentHtml() {
         qs.map((q, qIdx) => `
           <div class="qpg-horiz-item">
             <span class="q-num">${qStartOffset + qIdx + 1}.</span>
-            <span class="qpg-horiz-expr">${qpgEscape(q.text || '')}</span>
+            <span class="qpg-horiz-expr">${qpgFormatRationalHtml(qpgEscape(q.text || ''))}</span>
             <span class="qpg-horiz-eq">=</span>
             <span class="qpg-horiz-line"></span>
           </div>
