@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=227">
+  <link rel="stylesheet" href="/css/styles.css?v=228">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1817,6 +1817,13 @@
               <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
                 <button type="button" class="btn-secondary lc-inline-btn" onclick="qpgImportFromBlueprint()" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700;">
                   <i class="fas fa-download"></i> Import Blueprint
+                </button>
+                <button type="button" class="btn-secondary lc-inline-btn" onclick="downloadQpgSampleExcel()" style="background:#f0fdf4;border-color:#bbf7d0;color:#15803d;font-weight:700;">
+                  <i class="fas fa-file-excel"></i> Sample Excel (.csv)
+                </button>
+                <input type="file" id="qpgExcelFile" accept=".csv" style="display:none;" onchange="handleQpgExcelUpload(this)">
+                <button type="button" class="btn-secondary lc-inline-btn" onclick="document.getElementById('qpgExcelFile').click()" style="background:#fefce8;border-color:#fde68a;color:#a16207;font-weight:700;">
+                  <i class="fas fa-file-upload"></i> Upload Excel (.csv)
                 </button>
               </div>
             </div>
