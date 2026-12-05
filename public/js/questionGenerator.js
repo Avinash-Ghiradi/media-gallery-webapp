@@ -549,7 +549,15 @@ function renderQpgSections() {
                 <option value="right-box" ${sec.answerStyle === 'right-box' ? 'selected' : ''}>Right Box [  ]</option>
                 <option value="right-2cm-line" ${sec.answerStyle === 'right-2cm-line' ? 'selected' : ''}>Right Line (2cm)</option>
                 <option value="inline-blank" ${sec.answerStyle === 'inline-blank' ? 'selected' : ''}>Inline Blank [____]</option>
+                <option value="picture-box" ${sec.answerStyle === 'picture-box' ? 'selected' : ''}>Picture Box Grid</option>
                 <option value="none" ${sec.answerStyle === 'none' ? 'selected' : ''}>Question Only</option>
+              </select>
+              <select onchange="qpgPaper.sections[${secIdx}].columns = Number(this.value) || 1; scheduleQpgPreviewRefresh();" title="Number of columns (1, 2, 3, or 4)"
+                style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                <option value="1" ${(Number(sec.columns) || 1) === 1 ? 'selected' : ''}>1 Col</option>
+                <option value="2" ${Number(sec.columns) === 2 ? 'selected' : ''}>2 Cols</option>
+                <option value="3" ${Number(sec.columns) === 3 ? 'selected' : ''}>3 Cols</option>
+                <option value="4" ${Number(sec.columns) === 4 ? 'selected' : ''}>4 Cols</option>
               </select>
             ` : ''}
             ${!sec.collapsed && sec.mode === 'mcq' ? `
@@ -1041,67 +1049,89 @@ function buildQpgPaperContentHtml() {
     }
 
     const ansStyle = sec.answerStyle || 'ans-line';
+    const cols = Math.min(4, Math.max(1, Number(sec.columns) || (ansStyle === 'picture-box' ? 3 : 1)));
     const formatQText = (raw) => {
       const escaped = qpgEscape(raw || '');
       return escaped.replace(/(^|\s)(_+)(?=\s|$|[.,;:!?])/g, '$1<span class="qpg-blank-6cm"></span>');
     };
-    const qsHtml = qs.map((q, qIdx) => {
-      let bodyHtml = '';
-      if (sec.mode === 'standard' && ansStyle === 'right-box') {
-        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;">
-          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
-          <div style="width:60px;height:25px;border:1.3px solid #0f172a;border-radius:3px;flex-shrink:0;margin-top:0;"></div>
+    let sectionBodyHtml = '';
+    if (sec.mode === 'standard' && ansStyle === 'picture-box') {
+      const picCols = Math.min(4, Math.max(2, Number(sec.columns) || 3));
+      const cellsHtml = qs.map((q, qIdx) => {
+        const w = Number((q.image && q.image.widthCm) || 3.2);
+        const h = Number((q.image && q.image.heightCm) || 2.8);
+        const picHtml = (q.image && q.image.dataUrl)
+          ? `<img src="${q.image.dataUrl}" style="max-width:100%;width:${w}cm;height:${h}cm;object-fit:contain;display:block;margin:0 auto;">`
+          : `<div style="height:2.4cm;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:8.5pt;">(${qIdx + 1})</div>`;
+        const lblHtml = (q.text || '').trim() ? `<div style="font-size:9pt;font-weight:700;margin-top:4px;text-align:center;">${qpgEscape(q.text)}</div>` : '';
+        return `<div class="qpg-pic-cell">
+          <div class="qpg-pic-top">${picHtml}${lblHtml}</div>
+          <div class="qpg-pic-ans"></div>
         </div>`;
-      } else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') {
-        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;">
-          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
-          <div style="width:2cm;border-bottom:1.4px solid #0f172a;height:19px;flex-shrink:0;"></div>
-        </div>`;
-      } else if (sec.mode === 'standard' && ansStyle === 'inline-blank') {
-        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
-          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
-          <div style="flex:1;max-width:46%;border-bottom:1.2px solid #0f172a;height:18px;"></div>
-        </div>`;
-      } else {
-        bodyHtml += `<div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>`;
-      }
+      }).join('');
+      sectionBodyHtml = `<div class="qpg-pic-grid" style="grid-template-columns: repeat(${picCols}, minmax(0, 1fr));">${cellsHtml}</div>`;
+    } else {
+      const qsHtml = qs.map((q, qIdx) => {
+        let bodyHtml = '';
+        if (sec.mode === 'standard' && ansStyle === 'right-box') {
+          bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;">
+            <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+            <div style="width:60px;height:25px;border:1.3px solid #0f172a;border-radius:3px;flex-shrink:0;margin-top:0;"></div>
+          </div>`;
+        } else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') {
+          bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
+            <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+            <div style="width:2cm;border-bottom:1.4px solid #0f172a;height:19px;flex-shrink:0;"></div>
+          </div>`;
+        } else if (sec.mode === 'standard' && ansStyle === 'inline-blank') {
+          bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
+            <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+            <div style="flex:1;min-width:1.8cm;max-width:${cols > 1 ? '65%' : '46%'};border-bottom:1.2px solid #0f172a;height:18px;"></div>
+          </div>`;
+        } else {
+          bodyHtml += `<div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>`;
+        }
 
-      bodyHtml += imgHtml(q.image);
+        bodyHtml += imgHtml(q.image);
 
-      if (sec.mode === 'mcq' && Array.isArray(q.options)) {
-        const cls = sec.mcqLayout === 'inline' ? 'mcq-inline' : 'mcq-grid';
-        const tickHtml = sec.mcqTickBox ? '<span class="mcq-tick-box"></span>' : '';
-        bodyHtml += `<div class="${cls}">` +
-          q.options.map((opt, oIdx) => `<div class="mcq-opt">${tickHtml}<strong style="flex-shrink:0;">(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong><span class="mcq-opt-text">${qpgEscape(opt.text || '')}${imgHtml(opt.image)}</span></div>`).join('') +
-          `</div>`;
-      }
+        if (sec.mode === 'mcq' && Array.isArray(q.options)) {
+          const cls = sec.mcqLayout === 'inline' ? 'mcq-inline' : 'mcq-grid';
+          const tickHtml = sec.mcqTickBox ? '<span class="mcq-tick-box"></span>' : '';
+          bodyHtml += `<div class="${cls}">` +
+            q.options.map((opt, oIdx) => `<div class="mcq-opt">${tickHtml}<strong style="flex-shrink:0;">(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong><span class="mcq-opt-text">${qpgEscape(opt.text || '')}${imgHtml(opt.image)}</span></div>`).join('') +
+            `</div>`;
+        }
 
-      if (sec.mode === 'match' && Array.isArray(q.pairs)) {
-        bodyHtml += `<table class="match-tbl"><tbody>` +
-          q.pairs.map((p, pIdx) => `<tr>
-            <td style="width:5%;font-weight:700;">${pIdx + 1}.</td>
-            <td style="width:36%;">${qpgEscape(p.leftText || '')}${imgHtml(p.leftImage)}</td>
-            <td style="width:18%;text-align:center;color:#475569;font-size:10pt;letter-spacing:14px;">• &nbsp; •</td>
-            <td style="width:41%;">${qpgEscape(p.rightText || '')}${imgHtml(p.rightImage)}</td>
-          </tr>`).join('') +
-          `</tbody></table>`;
-      }
+        if (sec.mode === 'match' && Array.isArray(q.pairs)) {
+          bodyHtml += `<table class="match-tbl"><tbody>` +
+            q.pairs.map((p, pIdx) => `<tr>
+              <td style="width:5%;font-weight:700;">${pIdx + 1}.</td>
+              <td style="width:36%;">${qpgEscape(p.leftText || '')}${imgHtml(p.leftImage)}</td>
+              <td style="width:18%;text-align:center;color:#475569;font-size:10pt;letter-spacing:14px;">• &nbsp; •</td>
+              <td style="width:41%;">${qpgEscape(p.rightText || '')}${imgHtml(p.rightImage)}</td>
+            </tr>`).join('') +
+            `</tbody></table>`;
+        }
 
-      if (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) {
-        bodyHtml += `<div class="subq-wrap">` +
-          q.subQuestions.map((sq, subIdx) => `<div class="subq-row"><strong>${subLetters[subIdx] || (subIdx + 1)})</strong> <span>${qpgEscape(sq.text || '')}</span>${imgHtml(sq.image)}</div>`).join('') +
-          `</div>`;
-      }
+        if (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) {
+          bodyHtml += `<div class="subq-wrap">` +
+            q.subQuestions.map((sq, subIdx) => `<div class="subq-row"><strong>${subLetters[subIdx] || (subIdx + 1)})</strong> <span>${qpgEscape(sq.text || '')}</span>${imgHtml(sq.image)}</div>`).join('') +
+            `</div>`;
+        }
 
-      if (sec.mode === 'standard' && ansStyle === 'ans-line') {
-        bodyHtml += `<div class="ans-line-row">
-          <span class="ans-lbl">Ans.:</span>
-          <span class="ans-rule"></span>
-        </div>`;
-      }
+        if (sec.mode === 'standard' && ansStyle === 'ans-line' && cols === 1) {
+          bodyHtml += `<div class="ans-line-row">
+            <span class="ans-lbl">Ans.:</span>
+            <span class="ans-rule"></span>
+          </div>`;
+        }
 
-      return `<div class="q-row">${bodyHtml}</div>`;
-    }).join('');
+        return `<div class="q-row">${bodyHtml}</div>`;
+      }).join('');
+      sectionBodyHtml = (sec.mode === 'standard' && cols > 1)
+        ? `<div class="qpg-cols-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">${qsHtml}</div>`
+        : qsHtml;
+    }
 
     return `
       <div class="sec-block">
@@ -1110,7 +1140,7 @@ function buildQpgPaperContentHtml() {
           <span class="sec-marks">${markFormula}</span>
         </div>
         ${sec.passage ? `<div class="sec-passage">${qpgEscape(sec.passage)}</div>` : ''}
-        ${qsHtml}
+        ${sectionBodyHtml}
       </div>
     `;
   }).join('');
@@ -1151,6 +1181,12 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 600; }
     .qpg-paper-sheet .q-num { font-weight: 800; min-width: 19px; color: #0f172a; }
     .qpg-paper-sheet .qpg-blank-6cm { display: inline-block; width: 6cm; max-width: 100%; border-bottom: 1.4px solid #0f172a; vertical-align: baseline; margin: 0 3px; height: 0.95em; }
+    .qpg-paper-sheet .qpg-cols-grid { display: grid; gap: 6px 24px; padding-left: 14px; align-items: end; }
+    .qpg-paper-sheet .qpg-cols-grid .q-row { padding: 3px 0 6px 0; }
+    .qpg-paper-sheet .qpg-pic-grid { display: grid; margin: 6px 0 6px 14px; border-top: 1.3px solid #0f172a; border-left: 1.3px solid #0f172a; }
+    .qpg-paper-sheet .qpg-pic-cell { border-right: 1.3px solid #0f172a; border-bottom: 1.3px solid #0f172a; display: flex; flex-direction: column; justify-content: space-between; page-break-inside: avoid; }
+    .qpg-paper-sheet .qpg-pic-top { padding: 8px; flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+    .qpg-paper-sheet .qpg-pic-ans { height: 28px; border-top: 1.2px solid #0f172a; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
