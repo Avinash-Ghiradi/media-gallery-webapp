@@ -1866,11 +1866,11 @@ function buildQpgPaperContentHtml() {
 
   const css = `
     .qpg-paper-sheet { font-family: ${fontFam}; color: #0f172a; font-size: ${pt}pt; line-height: 1.46; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .qpg-paper-sheet .page-frame { border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; min-height: 279mm; display: flex; flex-direction: column; box-sizing: border-box; background: #fff; }
+    .qpg-paper-sheet .page-frame { border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; min-height: 281mm; display: flex; flex-direction: column; box-sizing: border-box; background: #fff; }
     .qpg-paper-sheet .qpg-page-break { page-break-before: always; break-before: page; border-top: 2px dashed #94a3b8; margin: 14px 0; text-align: center; position: relative; height: 10px; }
     .qpg-paper-sheet .qpg-page-break span { position: relative; top: -10px; background: #fff; padding: 0 10px; font-size: 8.5pt; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
     @media print {
-      .qpg-paper-sheet .page-frame { min-height: 279mm; border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; display: flex; flex-direction: column; box-sizing: border-box; }
+      .qpg-paper-sheet .page-frame { min-height: 281mm; border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; display: flex; flex-direction: column; box-sizing: border-box; }
       .qpg-paper-sheet .qpg-page-break { border: none; margin: 0; height: 0; }
       .qpg-paper-sheet .qpg-page-break span { display: none; }
     }
@@ -1963,7 +1963,7 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .match-tbl { width: calc(100% - 22px); border-collapse: collapse; margin: 5px 0 4px 22px; font-size: ${pt}pt; }
     .qpg-paper-sheet .match-tbl td { border: 1px solid #e2e8f0; padding: 4px 8px; vertical-align: middle; }
     .qpg-paper-sheet .match-tbl td:nth-child(3) { border: none; }
-    .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 5px 16px; border-top: 1.5px solid #0f172a; font-size: ${subPt}pt; font-weight: 700; background: #f8fafc; color: #1e293b; }
+    .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 2px 12px; border-top: 1px solid #0f172a; font-size: 7.5pt; line-height: 1.15; font-weight: 700; background: #f8fafc; color: #1e293b; }
   `;
 
   const page1HeaderHtml = `
