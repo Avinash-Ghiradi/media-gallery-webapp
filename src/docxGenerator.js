@@ -96,7 +96,7 @@ function getPngDimensions(buf) {
 
 async function buildQuestionPaperDocxBuffer(paper = {}) {
   const children = [];
-  const basePt = Math.max(8, Math.min(18, Number(paper.fontSizePt || 12)));
+  const basePt = Math.max(8, Math.min(18, Number(paper.fontSizePt || 10)));
   const normSz = Math.round(basePt * 2); // 12pt -> 24 half-pt
   const boldSz = Math.round((basePt + 2) * 2); // 14pt -> 28 half-pt
   const customLogo = parseDataUrlToBuffer(paper.logoDataUrl);
