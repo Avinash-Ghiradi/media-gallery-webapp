@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=201">
+  <link rel="stylesheet" href="/css/styles.css?v=202">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1746,6 +1746,9 @@
                     <span id="qpgFontSizeLabel">12pt</span>
                     <button type="button" onclick="changeQpgFontSize(0.5)">A+</button>
                   </div>
+                  <input type="file" id="qpgLogoFile" accept="image/*" style="display:none;" onchange="handleQpgLogoUpload(this)">
+                  <button type="button" class="qpg-mini-btn" onclick="document.getElementById('qpgLogoFile').click()" title="Upload Question Paper Header Logo (2 × 18.5 cm)"><i class="fas fa-image"></i> Upload Logo</button>
+                  <button type="button" id="qpgLogoClearBtn" class="qpg-mini-btn" onclick="clearQpgLogo()" style="display:none;color:#dc2626;" title="Reset to default school logo"><i class="fas fa-times"></i></button>
                   <button type="button" class="qpg-mini-btn" onclick="qpgToggleAllSections(true)" title="Collapse all sections"><i class="fas fa-compress-alt"></i> Hide All</button>
                   <button type="button" class="qpg-mini-btn" onclick="qpgToggleAllSections(false)" title="Expand all sections"><i class="fas fa-expand-alt"></i> Show All</button>
                   <span id="qpgTotalMarksBadge" style="background:#ede9fe;color:#5b21b6;padding:4px 10px;border-radius:999px;font-size:0.78rem;font-weight:800;">Total Marks: 0</span>
