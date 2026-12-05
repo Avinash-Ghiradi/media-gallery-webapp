@@ -215,9 +215,28 @@ function populateQpgSubjects(keepVal = '') {
   if (!subSel || !exData) return;
 
   const selectedClass = clsSel ? clsSel.value : '';
-  const classSubs = (exData.classSubjectsMap && selectedClass && exData.classSubjectsMap[selectedClass])
-    ? exData.classSubjectsMap[selectedClass]
-    : (exData.subjects || []);
+  const clsKey = String(selectedClass || '').trim().toLowerCase();
+  const mapSubs = (exData.classSubjectsMap && clsKey)
+    ? (exData.classSubjectsMap[selectedClass] || exData.classSubjectsMap[clsKey] || null)
+    : null;
+  let classSubs = (Array.isArray(mapSubs) && mapSubs.length > 0)
+    ? [...mapSubs]
+    : [...(exData.subjects || [])];
+
+  if (!exData.isAdmin && clsKey) {
+    const isCtClass = (exData.classTeacherOf || []).some(c => String(c || '').trim().toLowerCase() === clsKey);
+    const myClsSubs = (exData.mySubjectsByClass && exData.mySubjectsByClass[clsKey]) || [];
+    if (isCtClass) {
+      myClsSubs.forEach(ms => {
+        if (!classSubs.some(s => qpgNormSubjAlias(s) === qpgNormSubjAlias(ms))) {
+          classSubs.push(ms);
+        }
+      });
+    } else {
+      const editableOnly = classSubs.filter(s => qpgCanEditClassSubject(selectedClass, s));
+      classSubs = editableOnly.length > 0 ? editableOnly : [...myClsSubs];
+    }
+  }
 
   const current = keepVal || subSel.value;
   subSel.innerHTML = '<option value="">Select Subject</option>' +
