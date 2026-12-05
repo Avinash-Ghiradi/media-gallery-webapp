@@ -582,6 +582,216 @@ function qpgMoveQuestion(secIdx, fromIdx, toIdx) {
   scheduleQpgPreviewRefresh();
 }
 
+function downloadQpgSampleExcel() {
+  const rows = [
+    ['Section_Type', 'Heading', 'Question_Text', 'Left_or_Divisor', 'Right_or_Dividend', 'Options_or_Parts', 'Marks', 'Extra_Config'],
+    ['# GUIDE: Leave Heading blank to auto-fill. Group rows with same Section_Type + Heading into one section. Delete # rows or keep them (ignored on upload).', '', '', '', '', '', '', ''],
+    ['MCQ', 'Choose the correct answer:', 'Which planet is known as the Red Planet?', '', '', 'Venus|Mars|Jupiter|Saturn', '1', 'grid'],
+    ['Fill in the Blanks', 'Fill in the blanks:', 'The sun rises in the ____.', '', '', '', '1', 'inline-blank'],
+    ['True / False', 'Write True or False:', 'Water boils at 100 degrees Celsius.', '', '', '', '1', 'right-box'],
+    ['Match the Following', 'Match the following:', '', 'Dog', 'Bark', '', '0.5', ''],
+    ['Match the Following', 'Match the following:', '', 'Cat', 'Meow', '', '0.5', ''],
+    ['Very Short / One Word', 'Answer in one word or a sentence:', 'What is the capital of India?', '', '', '', '1', 'inline-ans'],
+    ['Short Answer', 'Answer the following in brief:', 'Why do plants need sunlight?', '', '', '', '2', 'lines=1'],
+    ['2 or 3 Sentence Answer', 'Answer the following in 2 or 3 sentences:', 'Describe the water cycle.', '', '', '', '3', 'lines=3'],
+    ['Long Answer', 'Answer the following in detail:', 'Explain photosynthesis with an example.', '', '', '', '5', 'lines=5'],
+    ['Essay', 'Write an essay on the following:', 'My School', '', '', '', '5', 'lines=8'],
+    ['Letter Writing', 'Write a letter on the following:', 'Write a letter to your class teacher requesting two days leave.', '', '', '', '5', 'lines=6'],
+    ['Poem Writing (Complete the Poem)', 'Complete the poem:', '', 'Twinkle twinkle', 'in the sky.', '', '2', 'lines=4'],
+    ['Alphabet / Varnamala Grid', 'Write the A - Z capital letters:', '', '', '', '', '2', 'rows=2,cols=13'],
+    ['Before / After Letters', 'Write the correct letters before and after:', 'B', '', '', '', '0.5', 'pos=before,cols=3'],
+    ['Before / After Letters', 'Write the correct letters before and after:', 'C', '', '', '', '0.5', 'pos=after,cols=3'],
+    ['Odd One Out', 'Circle the odd one out:', 'River, Canal, Hill, Lake, Pond', '', '', '', '1', ''],
+    ['Re-arrange Sentences', 'Rearrange the words to make meaningful sentences:', 'Kites / Boys / flying / are', '', '', '', '1', ''],
+    ['Re-arrange Letters', 'Rearrange the letters to make meaningful words:', 'LBLA', '', '', '', '1', 'cols=2'],
+    ['Opposite Words', 'Write the opposite words:', 'Up', '', '', '', '1', 'cols=2'],
+    ['Plurals', 'Write the plurals:', 'Mango', '', '', '', '1', 'cols=2'],
+    ['Make Own Sentence', 'Make your own sentences:', 'Village', '', '', '', '1', 'cols=1'],
+    ['Addition (Vertical)', 'Add the following:', '42, 36, 15', '', '', '', '1', 'cols=3,carry=1'],
+    ['Subtraction (Vertical)', 'Subtract the following:', '285, 142', '', '', '', '1', 'cols=3,hto=1'],
+    ['Multiplication (Vertical)', 'Multiply the following:', '22, 4', '', '', '', '1', 'cols=3'],
+    ['Multiply (Horizontal)', 'Multiply the following:', '3 × 1', '', '', '', '0.5', 'cols=2'],
+    ['Division (Horizontal)', 'Divide the following:', '9 ÷ 3', '', '', '', '0.5', 'cols=2'],
+    ['Long Division', 'Divide the following:', '', '9', '864', '', '1', 'cols=3'],
+    ['Complete the Tables', 'Complete the tables:', '3', '', '', '', '1', 'cols=3,first=1'],
+    ['Division / Operation Table', 'Complete the division tables:', '6 0 8 10 14 4 2 12 16 18', '÷ 2', '', '', '1', ''],
+    ['Between Numbers', 'Write the between numbers:', '', '281', '283', '', '0.5', 'cols=2'],
+    ['Before / After Numbers', 'Write the after numbers:', '', '16', '', '', '1', 'cols=4'],
+    ['Ascending / Descending Order', 'Write the numbers in ascending order (Small to Big):', '241 341 141 441 541', '', '', '', '1', ''],
+    ['Expand Numbers', 'Expand as shown in the example below:', '125', '', '', '100|20|5', '1', 'boxes=3'],
+    ['Expand Numbers', 'Expand as shown in the example below:', '235', '', '', '||', '1', 'boxes=3'],
+    ['Count the Abacus Beads', 'Count the abacus beads:', '', '', '', 'H=6,T=3,O=7', '0.5', 'cols=2'],
+    ['Number Line (Add / Sub / Mul / Div)', 'Add using a number line:', '5 + 4', '', '', '', '1', 'op=+,max=17'],
+    ['Missing Numbers', 'Write the missing numbers:', '51 _ _ 54 _ _ 57 _ _ 60', '', '', '', '0.5', ''],
+    ['Greater / Less / Equal (<, >, =)', 'Put the greater than (>), less than (<), or equal (=) sign:', '', '3', '9', '', '0.5', 'cols=3'],
+    ['Number Names', 'Write the number names for the given numbers:', '1', '', '', '', '0.5', 'cols=2']
+  ];
+  const escCsv = (v) => {
+    const s = String(v == null ? '' : v);
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = '\uFEFF' + rows.map(r => r.map(escCsv).join(',')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'Question_Paper_Sample_Guide.csv';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  if (typeof showStatus === 'function') showStatus('Downloaded Question_Paper_Sample_Guide.csv!', 'success');
+}
+
+function qpgParseCsvLines(text) {
+  const clean = String(text || '').replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < clean.length; i++) {
+    const ch = clean[i];
+    if (inQuotes) {
+      if (ch === '"' && clean[i + 1] === '"') {
+        cur += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cur += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(cur);
+      cur = '';
+    } else if (ch === '\r' || ch === '\n') {
+      if (ch === '\r' && clean[i + 1] === '\n') i++;
+      row.push(cur);
+      if (row.some(c => c.trim() !== '')) rows.push(row);
+      row = [];
+      cur = '';
+    } else {
+      cur += ch;
+    }
+  }
+  row.push(cur);
+  if (row.some(c => c.trim() !== '')) rows.push(row);
+  return rows;
+}
+
+function handleQpgExcelUpload(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const parsed = qpgParseCsvLines(e.target.result);
+      if (parsed.length < 2) {
+        if (typeof showStatus === 'function') showStatus('Excel/CSV file has no question rows.', 'warning');
+        return;
+      }
+      const header = parsed[0].map(h => h.trim().toLowerCase());
+      const idxOf = (names) => header.findIndex(h => names.some(n => h.includes(n)));
+      const cType = idxOf(['section_type', 'type']);
+      const cHead = idxOf(['heading']);
+      const cText = idxOf(['question_text', 'question', 'text']);
+      const cLeft = idxOf(['left_or_divisor', 'left', 'divisor']);
+      const cRight = idxOf(['right_or_dividend', 'right', 'dividend']);
+      const cOpts = idxOf(['options_or_parts', 'options', 'parts']);
+      const cMarks = idxOf(['marks']);
+      const cExtra = idxOf(['extra_config', 'extra', 'config']);
+
+      const newSections = [];
+      let totalQ = 0;
+      for (let r = 1; r < parsed.length; r++) {
+        const cols = parsed[r];
+        const qType = String(cols[cType >= 0 ? cType : 0] || '').trim();
+        if (!qType || qType.startsWith('#')) continue;
+
+        const heading = String(cols[cHead >= 0 ? cHead : 1] || '').trim() || qpgDefaultHeading(qType);
+        const qText = String(cols[cText >= 0 ? cText : 2] || '').trim();
+        const leftVal = String(cols[cLeft >= 0 ? cLeft : 3] || '').trim();
+        const rightVal = String(cols[cRight >= 0 ? cRight : 4] || '').trim();
+        const optsVal = String(cols[cOpts >= 0 ? cOpts : 5] || '').trim();
+        const marksVal = parseFloat(cols[cMarks >= 0 ? cMarks : 6]);
+        const marks = isNaN(marksVal) ? 1 : marksVal;
+        const extra = String(cols[cExtra >= 0 ? cExtra : 7] || '').trim();
+
+        const cfg = {};
+        extra.split(',').forEach(kv => {
+          const p = kv.split('=').map(x => x.trim());
+          if (p[0]) cfg[p[0].toLowerCase()] = p[1] !== undefined ? p[1] : '1';
+        });
+
+        let sec = newSections.length > 0 ? newSections[newSections.length - 1] : null;
+        if (!sec || sec.questionType.toLowerCase() !== qType.toLowerCase() || sec.heading.toLowerCase() !== heading.toLowerCase()) {
+          sec = qpgCreateSectionFromBlueprint(qType, 1, marks);
+          sec.heading = heading;
+          sec.questions = [];
+          if (cfg.cols) sec.gridCols = Number(cfg.cols) || sec.gridCols;
+          if (cfg.rows) sec.gridRows = Number(cfg.rows) || sec.gridRows;
+          if (cfg.lines) sec.ansLines = Number(cfg.lines) || sec.ansLines;
+          if (cfg.boxes) sec.expandBoxes = Number(cfg.boxes) || sec.expandBoxes;
+          if (cfg.op) sec.mathOp = cfg.op;
+          if (cfg.max) sec.nlMax = Number(cfg.max) || sec.nlMax;
+          if (cfg.carry) sec.mathCarryBox = cfg.carry === '1' || cfg.carry === 'true';
+          if (cfg.hto) sec.mathPlaceValue = cfg.hto === '1' || cfg.hto === 'true';
+          if (cfg.first) sec.showFirstRow = cfg.first !== '0' && cfg.first !== 'false';
+          if (extra && !extra.includes('=')) {
+            if (sec.mode === 'mcq') sec.mcqLayout = extra.toLowerCase();
+            else if (sec.mode === 'standard') sec.answerStyle = extra.toLowerCase();
+          }
+          newSections.push(sec);
+        }
+
+        if (sec.mode === 'match') {
+          if (!sec.questions[0]) {
+            sec.questions.push({ text: 'Match Column A with Column B:', marks: 0, image: null, pairs: [], subQuestions: [], options: [] });
+          }
+          sec.questions[0].pairs.push({ leftText: leftVal, leftImage: null, rightText: rightVal, rightImage: null });
+          sec.questions[0].marks = Math.round(((sec.questions[0].marks || 0) + marks) * 100) / 100;
+          totalQ++;
+        } else {
+          const qObj = { text: qText, marks, image: null, subQuestions: [], options: [], pairs: [] };
+          if (leftVal) qObj.leftText = leftVal;
+          if (rightVal) qObj.rightText = rightVal;
+          if (cfg.pos) qObj.pos = cfg.pos.toLowerCase();
+          if (cfg.lines && (sec.mode === 'poem' || sec.mode === 'letterwriting')) qObj.lines = Number(cfg.lines) || 4;
+          if (cfg.max && sec.mode === 'mathnumberline') qObj.maxNum = Number(cfg.max) || '';
+          if (sec.mode === 'mcq') {
+            const optParts = optsVal ? optsVal.split('|') : ['', '', '', ''];
+            qObj.options = optParts.slice(0, 4).map((t, idx) => ({ label: String.fromCharCode(65 + idx), text: t.trim(), image: null }));
+          } else if (sec.mode === 'mathexpand') {
+            qObj.parts = optsVal ? optsVal.split('|').map(s => s.trim()) : [];
+          } else if (sec.mode === 'mathabacus') {
+            const hm = optsVal.match(/h\s*=\s*(\d)/i);
+            const tm = optsVal.match(/t\s*=\s*(\d)/i);
+            const om = optsVal.match(/o\s*=\s*(\d)/i);
+            qObj.h = hm ? Number(hm[1]) : 0;
+            qObj.t = tm ? Number(tm[1]) : 0;
+            qObj.o = om ? Number(om[1]) : 0;
+          }
+          sec.questions.push(qObj);
+          totalQ++;
+        }
+      }
+
+      if (newSections.length === 0) {
+        if (typeof showStatus === 'function') showStatus('No valid question rows found in the uploaded file.', 'warning');
+        return;
+      }
+      qpgPaper.sections = newSections;
+      renderQpgSections();
+      if (typeof showStatus === 'function') showStatus(`Imported ${newSections.length} sections (${totalQ} questions) from Excel/CSV!`, 'success');
+    } catch (err) {
+      if (typeof showStatus === 'function') showStatus('Error reading Excel/CSV: ' + err.message, 'error');
+    }
+  };
+  reader.readAsText(file, 'UTF-8');
+  input.value = '';
+}
+
 function qpgRemoveSection(secIdx) {
   qpgPaper.sections.splice(secIdx, 1);
   renderQpgSections();
