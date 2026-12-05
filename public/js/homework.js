@@ -798,13 +798,13 @@ function updateSendWhatsAppLockUI(alreadySent, sentInfo) {
 }
 
 function unlockResendHomework() {
-  const pin = window.prompt('This class homework was already sent. Enter PIN to unlock and re-send:');
+  const pin = window.prompt('This class homework was already sent. Type UNLOCK to unlock and re-send:');
   if (pin === null) return;
-  if (pin.trim() === 'Success@123') {
+  if (pin.trim().toUpperCase() === 'UNLOCK') {
     updateSendWhatsAppLockUI(false, null);
     showStatus('Send to WhatsApp unlocked. You can send again now.', 'success');
   } else {
-    showStatus('Incorrect PIN. Send to WhatsApp remains locked.', 'error');
+    showStatus('Incorrect password. Type UNLOCK to unlock.', 'error');
   }
 }
 
