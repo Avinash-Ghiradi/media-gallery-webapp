@@ -2587,6 +2587,28 @@ function buildQpgPaperContentHtml() {
     return `<div style="margin:4px 0;"><img src="${imgObj.dataUrl}" style="width:${w}cm;height:${h}cm;object-fit:contain;display:inline-block;"></div>`;
   };
 
+  const isMathPaper = String(qpgPaper.subject || '').toLowerCase().includes('math');
+  const qpgFormatRationalHtml = (escapedText) => {
+    const s = String(escapedText || '');
+    if (!s.includes('/')) return s;
+    return s.replace(/(^|[\s(,=+\-×÷<>:\[])(-?\d+\s+)?(-?\d+)\s*\/\s*(\d+)(?=$|[\s).,;=+\-×÷<>?!:\]])/g, (full, prefix, whole, num, den, offset, str) => {
+      const afterIdx = offset + full.length;
+      if (str[afterIdx] === '/' || (prefix && prefix.endsWith('/'))) return full;
+      const wholeClean = whole ? String(whole).trim() : '';
+      let sign = '';
+      let wholeDisp = wholeClean;
+      let numDisp = String(num);
+      if (wholeDisp && wholeDisp.startsWith('-')) {
+        sign = '-';
+        wholeDisp = wholeDisp.slice(1);
+      } else if (!wholeDisp && numDisp.startsWith('-')) {
+        sign = '-';
+        numDisp = numDisp.slice(1);
+      }
+      return `${prefix}<span class="qpg-rfrac">${sign ? `<span class="qpg-rfrac-sign">${sign}</span>` : ''}${wholeDisp ? `<span class="qpg-rfrac-whole">${wholeDisp}</span>` : ''}<span class="qpg-rfrac-frac"><span class="qpg-rfrac-num">${numDisp}</span><span class="qpg-rfrac-den">${den}</span></span></span>`;
+    });
+  };
+
   const renderSectionBlock = (sec, sIdx, qStartOffset = 0, qsSlice = null) => {
     const qs = qsSlice || sec.questions || [];
     const allQs = sec.questions || [];
@@ -2602,9 +2624,14 @@ function buildQpgPaperContentHtml() {
     }
 
     const ansStyle = sec.answerStyle || 'ans-line';
+    const useRational = isMathPaper || String(sec.mode || '').startsWith('math');
+    const formatMathEscaped = (raw) => {
+      const esc = qpgEscape(raw || '');
+      return useRational ? qpgFormatRationalHtml(esc) : esc;
+    };
     const formatQText = (raw) => {
-      const escaped = qpgEscape(raw || '');
-      return escaped.replace(/(^|\s)(_+)(?=\s|$|[.,;:!?])/g, '$1<span class="qpg-blank-6cm"></span>');
+      const out = formatMathEscaped(raw);
+      return out.replace(/(^|\s)(_+)(?=\s|$|[.,;:!?])/g, '$1<span class="qpg-blank-6cm"></span>');
     };
     let qsHtml = '';
     if (sec.mode === 'wordgrid') {
@@ -2664,9 +2691,9 @@ function buildQpgPaperContentHtml() {
           return `
             <div class="qpg-between-item">
               <span class="q-num">${lbl}.</span>
-              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}${isAfter ? ' =' : ''}</span>` : ''}
+              ${lTxt ? `<span class="qpg-between-num">${qpgFormatRationalHtml(qpgEscape(lTxt))}${isAfter ? ' =' : ''}</span>` : ''}
               <span class="qpg-between-box"></span>
-              ${rTxt ? `<span class="qpg-between-num">${isBefore ? '= ' : ''}${qpgEscape(rTxt)}</span>` : ''}
+              ${rTxt ? `<span class="qpg-between-num">${isBefore ? '= ' : ''}${qpgFormatRationalHtml(qpgEscape(rTxt))}</span>` : ''}
             </div>
           `;
         }).join('') +
@@ -2679,7 +2706,7 @@ function buildQpgPaperContentHtml() {
         return `
           <div class="qpg-order-row">
             <span class="q-num">${qStartOffset + qIdx + 1}.</span>
-            <span class="qpg-order-nums">${qpgEscape(nums.join(', '))}</span>
+            <span class="qpg-order-nums">${nums.map(n => qpgFormatRationalHtml(qpgEscape(n))).join(', ')}</span>
             <div class="qpg-order-boxes-wrap">${boxesHtml}</div>
           </div>
         `;
@@ -2694,21 +2721,55 @@ function buildQpgPaperContentHtml() {
         qs.map((q, qIdx) => {
           const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
           const rows = String(q.text || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
-          const maxLen = Math.max(2, ...rows.map(r => r.replace(/\s+/g, '').length));
+          const cleanRows = rows.map(r => r.replace(/\s+/g, ''));
+          const hasDecimal = cleanRows.some(r => r.includes('.'));
           const opRowIdx = rows.length >= 3 ? 1 : (rows.length === 2 ? 1 : 0);
-          const pvSlice = pvLabels.slice(pvLabels.length - maxLen);
+
+          let colGridRows = [];
+          let dotColIdx = -1;
+          let totalCols = 2;
+
+          if (hasDecimal) {
+            const splitRows = cleanRows.map(r => {
+              const dotPos = r.indexOf('.');
+              return dotPos >= 0
+                ? { intPart: r.slice(0, dotPos), decPart: r.slice(dotPos + 1) }
+                : { intPart: r, decPart: '' };
+            });
+            const maxInt = Math.max(1, ...splitRows.map(sr => sr.intPart.length));
+            const maxDec = Math.max(1, ...splitRows.map(sr => sr.decPart.length));
+            dotColIdx = maxInt;
+            totalCols = maxInt + 1 + maxDec;
+            colGridRows = splitRows.map(sr => {
+              const leftPad = Array(Math.max(0, maxInt - sr.intPart.length)).fill('').concat(sr.intPart.split(''));
+              const rightPad = sr.decPart.split('').concat(Array(Math.max(0, maxDec - sr.decPart.length)).fill(''));
+              return leftPad.concat(['.'], rightPad);
+            });
+          } else {
+            totalCols = Math.max(2, ...cleanRows.map(r => r.length));
+            colGridRows = cleanRows.map(r => {
+              const digits = r.split('');
+              return Array(Math.max(0, totalCols - digits.length)).fill('').concat(digits);
+            });
+          }
+
+          const pvSlice = !hasDecimal ? pvLabels.slice(Math.max(0, pvLabels.length - totalCols)) : [];
+          const carryRowHtml = showCarry ? `<div class="qpg-vert-row qpg-vert-carry-row"><span class="qpg-vert-op"></span>${Array.from({ length: totalCols }).map((_, cIdx) => {
+            if (cIdx === dotColIdx) return `<span class="qpg-vert-d is-dot"></span>`;
+            if (cIdx === totalCols - 1 && totalCols > 1) return `<span class="qpg-vert-d"></span>`;
+            return `<span class="qpg-vert-d"><span class="qpg-vert-carry-box"></span></span>`;
+          }).join('')}</div>` : '';
+
           return `
             <div class="qpg-vert-item">
               <span class="q-num" style="margin-top:2px;">${letter}.</span>
               <div class="qpg-vert-stack">
-                ${showCarry ? `<div class="qpg-vert-carry"><span></span></div>` : ''}
-                ${showPv ? `<div class="qpg-vert-row qpg-vert-pv"><span class="qpg-vert-op"></span>${pvSlice.map(l => `<span class="qpg-vert-d">${l}</span>`).join('')}</div>` : ''}
-                ${rows.map((r, rIdx) => {
-                  const digits = r.replace(/\s+/g, '').split('');
-                  const padded = Array(Math.max(0, maxLen - digits.length)).fill('').concat(digits);
-                  return `<div class="qpg-vert-row"><span class="qpg-vert-op">${rIdx === opRowIdx ? qpgEscape(op) : ''}</span>${padded.map(d => `<span class="qpg-vert-d">${qpgEscape(d)}</span>`).join('')}</div>`;
-                }).join('')}
-                <div class="qpg-vert-ans"></div>
+                ${carryRowHtml}
+                ${showPv && pvSlice.length > 0 ? `<div class="qpg-vert-row qpg-vert-pv"><span class="qpg-vert-op"></span>${Array(Math.max(0, totalCols - pvSlice.length)).fill('<span class="qpg-vert-d"></span>').join('')}${pvSlice.map(l => `<span class="qpg-vert-d">${l}</span>`).join('')}</div>` : ''}
+                ${colGridRows.map((colsArr, rIdx) => `
+                  <div class="qpg-vert-row"><span class="qpg-vert-op">${rIdx === opRowIdx ? qpgEscape(op) : ''}</span>${colsArr.map((d, cIdx) => `<span class="qpg-vert-d${cIdx === dotColIdx ? ' is-dot' : ''}">${qpgEscape(d)}</span>`).join('')}</div>
+                `).join('')}
+                <div class="qpg-vert-row" style="width:100%;margin-top:2px;"><span class="qpg-vert-op"></span><div class="qpg-vert-ans"></div></div>
               </div>
             </div>
           `;
@@ -2864,9 +2925,9 @@ function buildQpgPaperContentHtml() {
           return `
             <div class="qpg-compare-item">
               <span class="q-num">${letter}</span>
-              <span class="qpg-compare-num">${qpgEscape(q.leftText || '')}</span>
+              <span class="qpg-compare-num">${qpgFormatRationalHtml(qpgEscape(q.leftText || ''))}</span>
               <span class="qpg-compare-line"></span>
-              <span class="qpg-compare-num">${qpgEscape(q.rightText || '')}</span>
+              <span class="qpg-compare-num">${qpgFormatRationalHtml(qpgEscape(q.rightText || ''))}</span>
             </div>
           `;
         }).join('') +
@@ -3049,7 +3110,7 @@ function buildQpgPaperContentHtml() {
         const cls = sec.mcqLayout === 'inline' ? 'mcq-inline' : (sec.mcqLayout === 'vertical' ? 'mcq-vertical' : 'mcq-grid');
         const tickHtml = sec.mcqTickBox ? '<span class="mcq-tick-box"></span>' : '';
         bodyHtml += `<div class="${cls}">` +
-          q.options.map((opt, oIdx) => `<div class="mcq-opt">${tickHtml}<strong style="flex-shrink:0;">(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong><span class="mcq-opt-text">${qpgEscape(opt.text || '')}${imgHtml(opt.image)}</span></div>`).join('') +
+          q.options.map((opt, oIdx) => `<div class="mcq-opt">${tickHtml}<strong style="flex-shrink:0;">(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong><span class="mcq-opt-text">${formatMathEscaped(opt.text || '')}${imgHtml(opt.image)}</span></div>`).join('') +
           `</div>`;
       }
 
@@ -3057,9 +3118,9 @@ function buildQpgPaperContentHtml() {
         bodyHtml += `<table class="match-tbl"><tbody>` +
           q.pairs.map((p, pIdx) => `<tr>
             <td style="width:5%;font-weight:700;">${pIdx + 1}.</td>
-            <td style="width:36%;">${qpgEscape(p.leftText || '')}${imgHtml(p.leftImage)}</td>
+            <td style="width:36%;">${formatMathEscaped(p.leftText || '')}${imgHtml(p.leftImage)}</td>
             <td style="width:18%;text-align:center;color:#475569;font-size:10pt;letter-spacing:14px;">• &nbsp; •</td>
-            <td style="width:41%;">${qpgEscape(p.rightText || '')}${imgHtml(p.rightImage)}</td>
+            <td style="width:41%;">${formatMathEscaped(p.rightText || '')}${imgHtml(p.rightImage)}</td>
           </tr>`).join('') +
           `</tbody></table>`;
       }
@@ -3197,14 +3258,21 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-order-comma { font-weight: 700; padding: 0 2px; }
     .qpg-paper-sheet .qpg-vert-grid { display: grid; gap: 16px 20px; padding: 6px 8px 10px 18px; font-size: ${pt}pt; }
     .qpg-paper-sheet .qpg-vert-item { display: flex; align-items: flex-start; gap: 10px; break-inside: avoid; page-break-inside: avoid; }
-    .qpg-paper-sheet .qpg-vert-stack { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 3px; }
-    .qpg-paper-sheet .qpg-vert-carry { width: 100%; display: flex; justify-content: center; padding-left: 16px; margin-bottom: 2px; }
-    .qpg-paper-sheet .qpg-vert-carry span { display: inline-block; width: 22px; height: 22px; border: 1.2px solid #0f172a; background: #fff; }
-    .qpg-paper-sheet .qpg-vert-row { display: flex; align-items: center; gap: 6px; font-weight: 600; }
+    .qpg-paper-sheet .qpg-vert-stack { display: inline-flex; flex-direction: column; align-items: stretch; gap: 3px; }
+    .qpg-paper-sheet .qpg-vert-carry-row { margin-bottom: 2px; }
+    .qpg-paper-sheet .qpg-vert-carry-box { display: inline-block; width: 17px; height: 17px; border: 1.2px solid #0f172a; background: #fff; }
+    .qpg-paper-sheet .qpg-vert-row { display: flex; align-items: center; gap: 5px; font-weight: 600; }
     .qpg-paper-sheet .qpg-vert-pv { font-weight: 700; color: #0f172a; }
-    .qpg-paper-sheet .qpg-vert-op { width: 16px; text-align: center; font-weight: 900; color: #6d28d9; font-size: ${pt + 2}pt; }
-    .qpg-paper-sheet .qpg-vert-d { width: 18px; text-align: center; display: inline-block; }
-    .qpg-paper-sheet .qpg-vert-ans { width: 88px; height: 24px; border: 1.3px solid #0f172a; margin-top: 4px; background: #fff; }
+    .qpg-paper-sheet .qpg-vert-op { width: 16px; text-align: center; font-weight: 900; color: #6d28d9; font-size: ${pt + 2}pt; flex-shrink: 0; }
+    .qpg-paper-sheet .qpg-vert-d { width: 18px; text-align: center; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+    .qpg-paper-sheet .qpg-vert-d.is-dot { width: 8px; font-weight: 800; }
+    .qpg-paper-sheet .qpg-vert-ans { flex: 1; min-width: 64px; height: 24px; border: 1.3px solid #0f172a; background: #fff; }
+    .qpg-paper-sheet .qpg-rfrac { display: inline-flex; align-items: center; gap: 2px; vertical-align: middle; margin: 0 2px; }
+    .qpg-paper-sheet .qpg-rfrac-sign { font-weight: 700; }
+    .qpg-paper-sheet .qpg-rfrac-whole { font-weight: 600; }
+    .qpg-paper-sheet .qpg-rfrac-frac { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.05; font-size: 0.88em; }
+    .qpg-paper-sheet .qpg-rfrac-num { display: block; padding: 0 3px 1px; border-bottom: 1.2px solid currentColor; text-align: center; }
+    .qpg-paper-sheet .qpg-rfrac-den { display: block; padding: 1px 3px 0; text-align: center; }
     .qpg-paper-sheet .qpg-expand-list { display: flex; flex-direction: column; gap: 10px; padding: 6px 8px 10px 18px; font-size: ${pt}pt; }
     .qpg-paper-sheet .qpg-expand-row { display: flex; align-items: center; gap: 12px; }
     .qpg-paper-sheet .qpg-expand-num { font-weight: 600; min-width: 48px; text-align: center; }
