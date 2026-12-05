@@ -431,9 +431,64 @@ function qpgImportFromBlueprint() {
 function qpgAddSection() {
   const picker = document.getElementById('qpgAddSectionType');
   const qType = (picker && picker.value) || 'Short Answer';
+  (qpgPaper.sections || []).forEach(s => { s.collapsed = true; });
   const sec = qpgCreateSectionFromBlueprint(qType, qpgDetectSectionMode(qType) === 'match' ? 4 : 1, 1);
+  sec.collapsed = false;
   qpgPaper.sections.push(sec);
   renderQpgSections();
+}
+
+let qpgDragSecIdx = null;
+let qpgDragQ = null;
+
+function qpgOnSecDragStart(e, secIdx) {
+  qpgDragSecIdx = secIdx;
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+}
+
+function qpgOnSecDrop(e, targetSecIdx) {
+  e.preventDefault();
+  if (qpgDragSecIdx === null || qpgDragSecIdx === targetSecIdx) {
+    qpgDragSecIdx = null;
+    return;
+  }
+  qpgMoveSection(qpgDragSecIdx, targetSecIdx);
+  qpgDragSecIdx = null;
+}
+
+function qpgMoveSection(fromIdx, toIdx) {
+  const list = qpgPaper.sections || [];
+  if (fromIdx < 0 || toIdx < 0 || fromIdx >= list.length || toIdx >= list.length || fromIdx === toIdx) return;
+  const [moved] = list.splice(fromIdx, 1);
+  list.splice(toIdx, 0, moved);
+  renderQpgSections();
+  scheduleQpgPreviewRefresh();
+}
+
+function qpgOnQDragStart(e, secIdx, qIdx) {
+  qpgDragQ = { secIdx, qIdx };
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+}
+
+function qpgOnQDrop(e, targetSecIdx, targetQIdx) {
+  e.preventDefault();
+  if (!qpgDragQ || qpgDragQ.secIdx !== targetSecIdx || qpgDragQ.qIdx === targetQIdx) {
+    qpgDragQ = null;
+    return;
+  }
+  qpgMoveQuestion(targetSecIdx, qpgDragQ.qIdx, targetQIdx);
+  qpgDragQ = null;
+}
+
+function qpgMoveQuestion(secIdx, fromIdx, toIdx) {
+  const sec = qpgPaper.sections && qpgPaper.sections[secIdx];
+  if (!sec || !Array.isArray(sec.questions)) return;
+  const list = sec.questions;
+  if (fromIdx < 0 || toIdx < 0 || fromIdx >= list.length || toIdx >= list.length || fromIdx === toIdx) return;
+  const [moved] = list.splice(fromIdx, 1);
+  list.splice(toIdx, 0, moved);
+  renderQpgSections();
+  scheduleQpgPreviewRefresh();
 }
 
 function qpgRemoveSection(secIdx) {
@@ -637,9 +692,12 @@ function renderQpgSections() {
     const secMarks = (sec.questions || []).reduce((s, q) => s + (Number(q.marks) || 0), 0);
     const qCount = (sec.questions || []).length;
     return `
-      <div class="qpg-section-card ${sec.collapsed ? 'is-collapsed' : ''}">
+      <div class="qpg-section-card ${sec.collapsed ? 'is-collapsed' : ''}" ondragstart="qpgOnSecDragStart(event, ${secIdx})" ondragover="event.preventDefault()" ondrop="qpgOnSecDrop(event, ${secIdx})" ondragend="this.draggable=false">
         <div class="qpg-section-head" ${sec.collapsed ? `onclick="toggleQpgSectionCollapse(${secIdx})" style="cursor:pointer;"` : ''}>
           <div style="display:flex;align-items:center;gap:6px;flex:1;flex-wrap:wrap;min-width:0;">
+            <span onmousedown="this.closest('.qpg-section-card').draggable=true" onclick="event.stopPropagation()" title="Drag to reorder section" style="cursor:grab;color:#94a3b8;padding:2px 4px;font-size:0.8rem;"><i class="fas fa-grip-vertical"></i></span>
+            <button type="button" class="qpg-mini-btn" onclick="event.stopPropagation(); qpgMoveSection(${secIdx}, ${secIdx - 1})" ${secIdx === 0 ? 'disabled' : ''} title="Move section up" style="padding:2px 5px;font-size:0.68rem;">↑</button>
+            <button type="button" class="qpg-mini-btn" onclick="event.stopPropagation(); qpgMoveSection(${secIdx}, ${secIdx + 1})" ${secIdx === qpgPaper.sections.length - 1 ? 'disabled' : ''} title="Move section down" style="padding:2px 5px;font-size:0.68rem;">↓</button>
             <button type="button" class="qpg-mini-btn" onclick="event.stopPropagation(); toggleQpgSectionCollapse(${secIdx})" title="${sec.collapsed ? 'Expand section' : 'Hide section'}" style="padding:2px 6px;font-size:0.7rem;">
               <i class="fas ${sec.collapsed ? 'fa-chevron-right' : 'fa-chevron-down'}"></i>
             </button>
@@ -730,6 +788,12 @@ function renderQpgSections() {
               </select>
             ` : ''}
             <span class="qpg-type-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${qpgEscape(sec.questionType)} (${qCount})</span>
+            ${!sec.collapsed ? `
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#475569;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;cursor:pointer;" title="Arrange questions / consecutive sections side-by-side when space allows">
+                <input type="checkbox" ${sec.sideBySide ? 'checked' : ''} onchange="qpgPaper.sections[${secIdx}].sideBySide = this.checked; scheduleQpgPreviewRefresh();" style="width:auto!important;height:auto!important;margin:0!important;padding:0!important;">
+                Side-by-Side
+              </label>
+            ` : ''}
             ${!sec.collapsed && secIdx > 0 ? `
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#475569;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;cursor:pointer;" title="Start this section on a new page">
                 <input type="checkbox" ${sec.pageBreakBefore ? 'checked' : ''} onchange="qpgPaper.sections[${secIdx}].pageBreakBefore = this.checked; scheduleQpgPreviewRefresh();" style="width:auto!important;height:auto!important;margin:0!important;padding:0!important;">
@@ -754,6 +818,18 @@ function renderQpgSections() {
           <div class="qpg-questions-list">
             ${(sec.questions || []).map((q, qIdx) => {
               const qTarget = `{secIdx:${secIdx},qIdx:${qIdx}}`;
+              const qTotal = (sec.questions || []).length;
+              const wrapQ = (innerHtml) => `
+                <div class="qpg-q-drag-wrap" ondragstart="event.stopPropagation(); qpgOnQDragStart(event, ${secIdx}, ${qIdx})" ondragover="event.preventDefault(); event.stopPropagation();" ondrop="event.stopPropagation(); qpgOnQDrop(event, ${secIdx}, ${qIdx})" ondragend="this.draggable=false" style="display:flex;align-items:stretch;gap:4px;">
+                  <div style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:2px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:6px;flex-shrink:0;">
+                    <span onmousedown="this.closest('.qpg-q-drag-wrap').draggable=true" title="Drag to reorder question" style="cursor:grab;color:#64748b;font-size:0.75rem;padding:2px 3px;"><i class="fas fa-grip-vertical"></i></span>
+                    <button type="button" onclick="event.stopPropagation(); qpgMoveQuestion(${secIdx}, ${qIdx}, ${qIdx - 1})" ${qIdx === 0 ? 'disabled' : ''} title="Move up" style="border:none;background:transparent;color:#475569;cursor:pointer;font-size:0.65rem;padding:0 3px;line-height:1;">▲</button>
+                    <button type="button" onclick="event.stopPropagation(); qpgMoveQuestion(${secIdx}, ${qIdx}, ${qIdx + 1})" ${qIdx === qTotal - 1 ? 'disabled' : ''} title="Move down" style="border:none;background:transparent;color:#475569;cursor:pointer;font-size:0.65rem;padding:0 3px;line-height:1;">▼</button>
+                  </div>
+                  <div style="flex:1;min-width:0;">${innerHtml}</div>
+                </div>
+              `;
+              const renderSingleQ = () => {
               if (q.collapsed) {
                 const previewTxt = String(q.text || '').trim() || (sec.mode === 'match' ? `${(q.pairs || []).length} match pairs` : '(No text yet)');
                 return `
@@ -1157,6 +1233,8 @@ function renderQpgSections() {
                 ` : ''}
               </div>
             `;
+              };
+              return wrapQ(renderSingleQ());
           }).join('')}
         </div>
 
@@ -2001,6 +2079,11 @@ function buildQpgPaperContentHtml() {
 
       return `<div class="q-row">${bodyHtml}</div>`;
     }).join('');
+      const canAutoSideBySide = sec.mode === 'standard' && qs.length >= 2 && !sec.passage && ansStyle !== 'ans-line' &&
+        qs.every(q => String(q.text || '').trim().length <= 36 && !(q.image && q.image.dataUrl) && !(q.subQuestions && q.subQuestions.length > 0));
+      if (sec.mode === 'standard' && (sec.sideBySide || canAutoSideBySide)) {
+        qsHtml = `<div class="qpg-std-grid2">${qsHtml}</div>`;
+      }
     }
 
     return `
@@ -2018,9 +2101,24 @@ function buildQpgPaperContentHtml() {
     `;
   };
 
+  const renderSectionsFlow = (items) => {
+    let out = '';
+    for (let i = 0; i < items.length; i++) {
+      const cur = items[i];
+      const next = items[i + 1];
+      if (cur.sec.sideBySide && next && next.sec.sideBySide && !next.sec.pageBreakBefore) {
+        out += `<div class="qpg-sec-pair">${renderSectionBlock(cur.sec, cur.sIdx, cur.qStartOffset, cur.qsSlice)}${renderSectionBlock(next.sec, next.sIdx, next.qStartOffset, next.qsSlice)}</div>`;
+        i++;
+      } else {
+        out += renderSectionBlock(cur.sec, cur.sIdx, cur.qStartOffset, cur.qsSlice);
+      }
+    }
+    return out;
+  };
+
   const sections = qpgPaper.sections || [];
   const requestedPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
-  const sectionsHtml = sections.map((sec, sIdx) => renderSectionBlock(sec, sIdx)).join('');
+  const sectionsHtml = renderSectionsFlow(sections.map((sec, sIdx) => ({ sec, sIdx, qStartOffset: 0, qsSlice: null })));
 
   const dateText = qpgPaper.examDate && typeof formatExDateDMY === 'function' ? formatExDateDMY(qpgPaper.examDate) : (qpgPaper.examDate || '');
   const photoLogoSrc = `${window.location.origin}/custom-photo-logo.png`;
@@ -2143,6 +2241,8 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-longdiv-wrap { display: inline-flex; align-items: baseline; }
     .qpg-paper-sheet .qpg-longdiv-div { padding-right: 4px; font-weight: 600; }
     .qpg-paper-sheet .qpg-longdiv-box { border-top: 1.5px solid #000000; border-left: 1.5px solid #000000; border-top-left-radius: 6px; padding: 1px 12px 0 7px; font-weight: 600; letter-spacing: 1px; }
+    .qpg-paper-sheet .qpg-std-grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 20px; }
+    .qpg-paper-sheet .qpg-sec-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
@@ -2231,7 +2331,7 @@ function buildQpgPaperContentHtml() {
     const pagesHtml = pageBuckets.map((items, pIdx) => {
       const isFirst = pIdx === 0;
       const isLast = pIdx === requestedPages - 1;
-      const secHtml = items.map(it => renderSectionBlock(it.sec, it.sIdx, it.qStartOffset, it.qsSlice)).join('');
+      const secHtml = renderSectionsFlow(items);
       const hdrHtml = isFirst
         ? page1HeaderHtml
         : `
