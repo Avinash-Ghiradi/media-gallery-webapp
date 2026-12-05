@@ -614,6 +614,12 @@ function renderQpgSections() {
               ` : ''}
             ` : ''}
             <span class="qpg-type-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${qpgEscape(sec.questionType)} (${qCount})</span>
+            ${!sec.collapsed && secIdx > 0 ? `
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#475569;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;cursor:pointer;" title="Start this section on a new page">
+                <input type="checkbox" ${sec.pageBreakBefore ? 'checked' : ''} onchange="qpgPaper.sections[${secIdx}].pageBreakBefore = this.checked; scheduleQpgPreviewRefresh();" style="width:auto!important;height:auto!important;margin:0!important;padding:0!important;">
+                New Page
+              </label>
+            ` : ''}
             <span class="qpg-marks-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${secMarks}M</span>
           </div>
           <button type="button" class="lc-inline-btn" onclick="event.stopPropagation(); qpgRemoveSection(${secIdx})" style="padding:${sec.collapsed ? '2px 6px' : '4px 8px'};border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;font-size:0.72rem;font-weight:700;">
@@ -1240,6 +1246,7 @@ function buildQpgPaperContentHtml() {
     }
 
     return `
+      ${sec.pageBreakBefore ? '<div class="qpg-page-break"><span>Page Break</span></div>' : ''}
       <div class="sec-block">
         <div class="sec-hdr">
           <span class="sec-title"><span class="sec-roman">${roman[sIdx] || (sIdx + 1)}.</span><span>${qpgEscape(sec.heading || sec.questionType)}</span></span>
@@ -1268,7 +1275,14 @@ function buildQpgPaperContentHtml() {
 
   const css = `
     .qpg-paper-sheet { font-family: ${fontFam}; color: #0f172a; font-size: ${pt}pt; line-height: 1.46; }
-    .qpg-paper-sheet .page-frame { border: 2.2px solid #0f172a; outline: 1px solid #334155; outline-offset: -5px; padding: 5px; min-height: 285mm; display: flex; flex-direction: column; background: #fff; }
+    .qpg-paper-sheet .page-frame { border: 2.2px solid #0f172a; outline: 1px solid #334155; outline-offset: -5px; padding: 5px; min-height: 280mm; display: block; background: #fff; }
+    .qpg-paper-sheet .qpg-page-break { page-break-before: always; break-before: page; border-top: 2px dashed #94a3b8; margin: 14px 0; text-align: center; position: relative; height: 10px; }
+    .qpg-paper-sheet .qpg-page-break span { position: relative; top: -10px; background: #fff; padding: 0 10px; font-size: 8.5pt; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
+    @media print {
+      .qpg-paper-sheet .page-frame { min-height: auto; border: none; outline: none; padding: 0; }
+      .qpg-paper-sheet .qpg-page-break { border: none; margin: 0; height: 0; }
+      .qpg-paper-sheet .qpg-page-break span { display: none; }
+    }
     .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 8px 16px; border-bottom: 1.5px solid #0f172a; background: #ffffff; }
     .qpg-paper-sheet .school-hdr img { max-width: 100%; max-height: 94px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
     .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${subPt}pt; border-bottom: 1.5px solid #0f172a; }
@@ -1279,12 +1293,12 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .body-area { padding: 12px 18px; flex: 1; }
     .qpg-paper-sheet .note-bar { font-style: italic; font-size: ${subPt}pt; margin-bottom: 10px; color: #334155; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; }
     .qpg-paper-sheet .sec-block { margin-bottom: 16px; }
-    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: ${pt}pt; padding: 4px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 8px; }
+    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: ${pt}pt; padding: 4px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 8px; page-break-after: avoid; break-after: avoid; }
     .qpg-paper-sheet .sec-title { display: inline-flex; align-items: center; gap: 8px; }
     .qpg-paper-sheet .sec-roman { background: #0f172a; color: #ffffff; padding: 1px 8px; border-radius: 3px; font-weight: 800; font-size: ${subPt}pt; }
     .qpg-paper-sheet .sec-marks { background: #ffffff; border: 1.2px solid #475569; padding: 1px 9px; border-radius: 4px; font-weight: 800; font-size: ${subPt}pt; white-space: nowrap; color: #0f172a; }
     .qpg-paper-sheet .sec-passage { padding: 8px 12px; margin: 4px 0 10px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #334155; border-radius: 4px; font-size: ${pt}pt; white-space: pre-wrap; }
-    .qpg-paper-sheet .q-row { padding: 4px 4px 8px 14px; page-break-inside: avoid; font-size: ${pt}pt; }
+    .qpg-paper-sheet .q-row { padding: 4px 4px 8px 14px; page-break-inside: avoid; break-inside: avoid; font-size: ${pt}pt; }
     .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 600; }
     .qpg-paper-sheet .q-num { font-weight: 800; min-width: 19px; color: #0f172a; }
     .qpg-paper-sheet .qpg-blank-6cm { display: inline-block; width: 6cm; max-width: 100%; border-bottom: 1.4px solid #0f172a; vertical-align: baseline; margin: 0 3px; height: 0.95em; }
