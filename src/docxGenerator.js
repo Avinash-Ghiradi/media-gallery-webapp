@@ -267,33 +267,43 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           new TableRow({
             children: [
               new TableCell({
-                width: { size: 78, type: WidthType.PERCENTAGE },
-                shading: { fill: 'F8FAFC' },
-                borders: { top: secCardBorder, bottom: secCardBorder, left: secCardBorder, right: noBorder },
+                width: { size: 6, type: WidthType.PERCENTAGE },
+                borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
                 children: [
                   new Paragraph({
-                    spacing: { before: 50, after: 50 },
+                    spacing: { before: 60, after: 40 },
                     children: [
-                      new TextRun({ text: ` ${roman[sIdx] || (sIdx + 1)}. `, bold: true, size: boldSz, color: 'FFFFFF', shading: { type: ShadingType.CLEAR, fill: '0F172A' } }),
+                      new TextRun({ text: `${roman[sIdx] || (sIdx + 1)}.`, bold: true, size: boldSz, color: '000000' })
+                    ]
+                  })
+                ]
+              }),
+              new TableCell({
+                width: { size: 74, type: WidthType.PERCENTAGE },
+                borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                children: [
+                  new Paragraph({
+                    spacing: { before: 60, after: 40 },
+                    children: [
                       new TextRun({
-                        text: `  ${String(sec.heading || sec.questionType || '')}`,
+                        text: String(sec.heading || sec.questionType || ''),
                         bold: true,
                         size: boldSz,
-                        color: '0F172A'
+                        underline: { type: UnderlineType.SINGLE },
+                        color: '000000'
                       })
                     ]
                   })
                 ]
               }),
               new TableCell({
-                width: { size: 22, type: WidthType.PERCENTAGE },
-                shading: { fill: 'F8FAFC' },
-                borders: { top: secCardBorder, bottom: secCardBorder, left: noBorder, right: secCardBorder },
+                width: { size: 20, type: WidthType.PERCENTAGE },
+                borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.RIGHT,
-                    spacing: { before: 50, after: 50 },
-                    children: [new TextRun({ text: formula, bold: true, size: boldSz, color: '0F172A' })]
+                    spacing: { before: 60, after: 40 },
+                    children: [new TextRun({ text: formula, bold: true, size: boldSz, color: '000000' })]
                   })
                 ]
               })
@@ -776,10 +786,10 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
 
       children.push(
         new Paragraph({
-          indent: { left: 160 },
-          spacing: { before: 80, after: 40 },
+          indent: { left: 420 },
+          spacing: { before: 60, after: 40 },
           children: [
-            new TextRun({ text: `${qIdx + 1}. `, bold: true, size: 21 }),
+            new TextRun({ text: `${qIdx + 1}. `, bold: true, size: boldSz }),
             ...buildQuestionTextRuns(q.text || '', suffix)
           ]
         })
