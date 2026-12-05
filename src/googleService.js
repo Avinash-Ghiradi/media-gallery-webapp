@@ -1542,6 +1542,7 @@ async function applyDefaultPasswordToNamedUsers() {
 
 const APP_BRANDING_LOGO_NAME = 'app_branding_logo.png';
 const PHOTO_BRANDING_LOGO_NAME = 'photo_watermark_logo.png';
+const EXAM_BRANDING_LOGO_NAME = 'exam_header_logo.png';
 
 function extractDriveDirectImageUrl(url) {
   if (!url) return '';
@@ -1560,7 +1561,9 @@ async function saveBrandingUrlToSheet(kind = 'app', directUrl = '') {
       if (bRes && bRes.status === 'success') return directUrl;
     } catch (e) {}
   }
-  const sheetKey = kind === 'photo' ? '__BRANDING_PHOTO_LOGO__' : '__BRANDING_APP_LOGO__';
+  const sheetKey = kind === 'photo'
+    ? '__BRANDING_PHOTO_LOGO__'
+    : (kind === 'exam' ? '__BRANDING_EXAM_LOGO__' : '__BRANDING_APP_LOGO__');
   try {
     await addOrUpdateUser({
       username: sheetKey,
@@ -1580,6 +1583,7 @@ async function saveBrandingUrlToSheet(kind = 'app', directUrl = '') {
 async function getPersistedBrandingUrls() {
   let appLogoUrl = '';
   let photoLogoUrl = '';
+  let examLogoUrl = '';
   let logoBg = '';
   let liveViewBg = '';
   let liveViewBgOpacity = '20';
@@ -1589,10 +1593,11 @@ async function getPersistedBrandingUrls() {
       if (bRes && bRes.status === 'success') {
         appLogoUrl = /^https?:\/\/|^\//i.test(String(bRes.appLogoUrl || '')) ? bRes.appLogoUrl : '';
         photoLogoUrl = /^https?:\/\/|^\//i.test(String(bRes.photoLogoUrl || '')) ? bRes.photoLogoUrl : '';
+        examLogoUrl = /^https?:\/\/|^\//i.test(String(bRes.examLogoUrl || '')) ? bRes.examLogoUrl : '';
         logoBg = bRes.logoBg || '';
         liveViewBg = bRes.liveViewBg || '';
         liveViewBgOpacity = bRes.liveViewBgOpacity !== undefined && bRes.liveViewBgOpacity !== '' ? String(bRes.liveViewBgOpacity) : '20';
-        if (appLogoUrl && photoLogoUrl) return { appLogoUrl, photoLogoUrl, logoBg, liveViewBg, liveViewBgOpacity };
+        if (appLogoUrl && photoLogoUrl && examLogoUrl) return { appLogoUrl, photoLogoUrl, examLogoUrl, logoBg, liveViewBg, liveViewBgOpacity };
       }
     } catch (e) {}
   }
@@ -1600,23 +1605,27 @@ async function getPersistedBrandingUrls() {
     const users = await getUsersFromSheet();
     const appEntry = users && users['__BRANDING_APP_LOGO__'];
     const photoEntry = users && users['__BRANDING_PHOTO_LOGO__'];
+    const examEntry = users && users['__BRANDING_EXAM_LOGO__'];
     if (!appLogoUrl) appLogoUrl = (appEntry && typeof appEntry === 'object' ? appEntry.photoUrl : '') || '';
     if (!photoLogoUrl) photoLogoUrl = (photoEntry && typeof photoEntry === 'object' ? photoEntry.photoUrl : '') || '';
+    if (!examLogoUrl) examLogoUrl = (examEntry && typeof examEntry === 'object' ? examEntry.photoUrl : '') || '';
   } catch (e) {}
 
-  if ((!appLogoUrl || !photoLogoUrl) && config.gasWebAppUrl) {
+  if ((!appLogoUrl || !photoLogoUrl || !examLogoUrl) && config.gasWebAppUrl) {
     try {
       const adminRes = await callGasBridge('getUsersListForAdmin');
       if (adminRes && Array.isArray(adminRes.data)) {
         const appRow = adminRes.data.find((u) => u && u.username === '__BRANDING_APP_LOGO__');
         const photoRow = adminRes.data.find((u) => u && u.username === '__BRANDING_PHOTO_LOGO__');
+        const examRow = adminRes.data.find((u) => u && u.username === '__BRANDING_EXAM_LOGO__');
         if (!appLogoUrl && appRow && appRow.photoUrl) appLogoUrl = appRow.photoUrl;
         if (!photoLogoUrl && photoRow && photoRow.photoUrl) photoLogoUrl = photoRow.photoUrl;
+        if (!examLogoUrl && examRow && examRow.photoUrl) examLogoUrl = examRow.photoUrl;
       }
     } catch (e) {}
   }
 
-  return { appLogoUrl, photoLogoUrl, logoBg, liveViewBg, liveViewBgOpacity };
+  return { appLogoUrl, photoLogoUrl, examLogoUrl, logoBg, liveViewBg, liveViewBgOpacity };
 }
 
 async function savePersistedLogoBg(logoBg) {
@@ -1664,8 +1673,9 @@ async function saveLiveViewCardBgOpacity(opacity) {
 
 async function saveAppLogoToDrive(buffer, kind = 'app') {
   if (!buffer) return null;
-  const filename = kind === 'photo' ? PHOTO_BRANDING_LOGO_NAME : APP_BRANDING_LOGO_NAME;
-  const sheetKey = kind === 'photo' ? '__BRANDING_PHOTO_LOGO__' : '__BRANDING_APP_LOGO__';
+  const filename = kind === 'photo'
+    ? PHOTO_BRANDING_LOGO_NAME
+    : (kind === 'exam' ? EXAM_BRANDING_LOGO_NAME : APP_BRANDING_LOGO_NAME);
 
   if (config.gasWebAppUrl) {
     try {
@@ -1732,11 +1742,15 @@ async function saveAppLogoToDrive(buffer, kind = 'app') {
 }
 
 async function loadAppLogoFromDrive(kind = 'app') {
-  const filename = kind === 'photo' ? PHOTO_BRANDING_LOGO_NAME : APP_BRANDING_LOGO_NAME;
+  const filename = kind === 'photo'
+    ? PHOTO_BRANDING_LOGO_NAME
+    : (kind === 'exam' ? EXAM_BRANDING_LOGO_NAME : APP_BRANDING_LOGO_NAME);
 
   try {
     const urls = await getPersistedBrandingUrls();
-    const url = kind === 'photo' ? urls.photoLogoUrl : urls.appLogoUrl;
+    const url = kind === 'photo'
+      ? urls.photoLogoUrl
+      : (kind === 'exam' ? urls.examLogoUrl : urls.appLogoUrl);
     if (url) {
       const resp = await fetch(url);
       if (resp.ok) {
