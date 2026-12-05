@@ -12,9 +12,9 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=185">
+  <link rel="stylesheet" href="/css/styles.css?v=186">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1725,6 +1725,13 @@
               <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                 <span><i class="fas fa-magic" style="color:#6d28d9;"></i> Question Paper Generator</span>
                 <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                  <select id="qpgFontStyle" onchange="changeQpgFontStyle(this.value)" title="Question Paper Font Style"
+                    style="padding:4px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.75rem;font-weight:700;background:#fff;color:#1e293b;">
+                    <option value="auto">Font: Auto (Subject)</option>
+                    <option value="cambria">Cambria (Default)</option>
+                    <option value="anek-kannada">Anek Kannada (ಕನ್ನಡ)</option>
+                    <option value="poppins">Poppins (हिन्दी)</option>
+                  </select>
                   <div class="qpg-font-ctrl" title="Adjust Question Paper Font Size">
                     <button type="button" onclick="changeQpgFontSize(-0.5)">A-</button>
                     <span id="qpgFontSizeLabel">12pt</span>
