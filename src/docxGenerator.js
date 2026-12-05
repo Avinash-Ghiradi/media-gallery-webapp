@@ -1047,6 +1047,38 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           ]
         }));
       });
+    } else if (sec.mode === 'letterwriting') {
+      const bodyLines = Math.max(2, Math.min(16, Number(sec.ansLines) || 6));
+      const showFmt = sec.showLetterFormat !== false;
+      qs.forEach((q, qIdx) => {
+        children.push(
+          new Paragraph({
+            indent: { left: 420 },
+            spacing: { before: 60, after: 60 },
+            children: [
+              new TextRun({ text: `${qIdx + 1}. `, bold: true, size: boldSz }),
+              ...buildQuestionTextRuns(q.text || '', '')
+            ]
+          })
+        );
+        if (showFmt) {
+          children.push(new Paragraph({ indent: { left: 540 }, tabStops: [{ type: TabStopType.RIGHT, position: 9500 }], children: [new TextRun({ text: 'From,', bold: true, size: normSz }), new TextRun({ text: '\tDate : ____________', bold: true, size: normSz })] }));
+          children.push(new Paragraph({ indent: { left: 680 }, spacing: { before: 40, after: 40 }, children: [new TextRun({ text: '____________________________', size: normSz, color: '475569' })] }));
+          children.push(new Paragraph({ indent: { left: 680 }, spacing: { before: 40, after: 60 }, children: [new TextRun({ text: '____________________________', size: normSz, color: '475569' })] }));
+          children.push(new Paragraph({ indent: { left: 540 }, children: [new TextRun({ text: 'To,', bold: true, size: normSz })] }));
+          children.push(new Paragraph({ indent: { left: 680 }, spacing: { before: 40, after: 40 }, children: [new TextRun({ text: '____________________________', size: normSz, color: '475569' })] }));
+          children.push(new Paragraph({ indent: { left: 680 }, spacing: { before: 40, after: 60 }, children: [new TextRun({ text: '____________________________', size: normSz, color: '475569' })] }));
+          children.push(new Paragraph({ indent: { left: 540 }, spacing: { before: 40, after: 60 }, children: [new TextRun({ text: 'Subject : ', bold: true, size: normSz }), new TextRun({ text: '_________________________________________________________', size: normSz, color: '475569' })] }));
+          children.push(new Paragraph({ indent: { left: 540 }, spacing: { before: 40, after: 60 }, children: [new TextRun({ text: 'Respected Sir / Madam,', bold: true, size: normSz })] }));
+        }
+        for (let m = 0; m < bodyLines; m++) {
+          children.push(new Paragraph({ indent: { left: 540 }, spacing: { before: 60, after: 60 }, children: [new TextRun({ text: '_______________________________________________________________________', size: normSz, color: '475569' })] }));
+        }
+        if (showFmt) {
+          children.push(new Paragraph({ indent: { left: 540 }, spacing: { before: 60, after: 80 }, tabStops: [{ type: TabStopType.RIGHT, position: 9500 }], children: [new TextRun({ text: 'Thanking you,', bold: true, size: normSz }), new TextRun({ text: '\tYours obediently,', bold: true, size: normSz })] }));
+          children.push(new Paragraph({ alignment: AlignmentType.RIGHT, spacing: { before: 80, after: 80 }, children: [new TextRun({ text: '______________________', size: normSz })] }));
+        }
+      });
     } else if (sec.mode === 'standard' && (sec.sideBySide || (qs.length >= 2 && !sec.passage && ansStyle !== 'ans-line' && qs.every(q => String(q.text || '').trim().length <= 36 && !(q.image && q.image.dataUrl) && !(q.subQuestions && q.subQuestions.length > 0))))) {
       const sRows = [];
       for (let i = 0; i < qs.length; i += 2) {
@@ -1060,6 +1092,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           if (ansStyle === 'right-box') suffix = '     [       ]';
           else if (ansStyle === 'right-2cm-line') suffix = '     __________';
           else if (ansStyle === 'inline-blank') suffix = '   ____________';
+          else if (ansStyle === 'inline-ans') suffix = '   Ans.: ____________';
           return new TableCell({
             width: { size: 50, type: WidthType.PERCENTAGE },
             borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
@@ -1085,6 +1118,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       if (sec.mode === 'standard' && ansStyle === 'right-box') suffix = '          [          ]';
       else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') suffix = '          ____________';
       else if (sec.mode === 'standard' && ansStyle === 'inline-blank') suffix = '   ____________________';
+      else if (sec.mode === 'standard' && ansStyle === 'inline-ans') suffix = '   Ans.: ___________________';
 
       children.push(
         new Paragraph({
@@ -1174,16 +1208,28 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       }
 
       if (sec.mode === 'standard' && ansStyle === 'ans-line') {
+        const lineCnt = Math.max(1, Math.min(20, Number(sec.ansLines) || 1));
         children.push(
           new Paragraph({
-            indent: { left: 260 },
-            spacing: { before: 40, after: 80 },
+            indent: { left: 420 },
+            spacing: { before: 40, after: lineCnt > 1 ? 60 : 80 },
             children: [
-              new TextRun({ text: 'Ans.:  ', bold: true, color: '1E293B', size: 20 }),
-              new TextRun({ text: '_____________________________________________________________________', size: 20, color: '475569' })
+              new TextRun({ text: 'Ans.:  ', bold: true, color: '1E293B', size: normSz }),
+              new TextRun({ text: '_____________________________________________________________________', size: normSz, color: '475569' })
             ]
           })
         );
+        for (let l = 1; l < lineCnt; l++) {
+          children.push(
+            new Paragraph({
+              indent: { left: 420 },
+              spacing: { before: 40, after: l === lineCnt - 1 ? 80 : 60 },
+              children: [
+                new TextRun({ text: '___________________________________________________________________________', size: normSz, color: '475569' })
+              ]
+            })
+          );
+        }
       }
     });
     }
