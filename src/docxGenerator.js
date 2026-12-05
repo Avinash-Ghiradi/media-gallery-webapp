@@ -881,6 +881,38 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       if (lRows.length > 0) {
         children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: lRows }));
       }
+    } else if (sec.mode === 'standard' && (sec.sideBySide || (qs.length >= 2 && !sec.passage && ansStyle !== 'ans-line' && qs.every(q => String(q.text || '').trim().length <= 36 && !(q.image && q.image.dataUrl) && !(q.subQuestions && q.subQuestions.length > 0))))) {
+      const sRows = [];
+      for (let i = 0; i < qs.length; i += 2) {
+        const cells = [0, 1].map(c => {
+          const qIdx = i + c;
+          const q = qs[qIdx];
+          if (!q) {
+            return new TableCell({ width: { size: 50, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] });
+          }
+          let suffix = '';
+          if (ansStyle === 'right-box') suffix = '     [       ]';
+          else if (ansStyle === 'right-2cm-line') suffix = '     __________';
+          else if (ansStyle === 'inline-blank') suffix = '   ____________';
+          return new TableCell({
+            width: { size: 50, type: WidthType.PERCENTAGE },
+            borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+            children: [
+              new Paragraph({
+                spacing: { before: 60, after: 60 },
+                children: [
+                  new TextRun({ text: `${qIdx + 1}. `, bold: true, size: boldSz }),
+                  ...buildQuestionTextRuns(q.text || '', suffix)
+                ]
+              })
+            ]
+          });
+        });
+        sRows.push(new TableRow({ children: cells }));
+      }
+      if (sRows.length > 0) {
+        children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: sRows }));
+      }
     } else {
       qs.forEach((q, qIdx) => {
       let suffix = '';
