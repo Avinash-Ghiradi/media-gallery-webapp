@@ -132,18 +132,19 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           children: [
             new TableCell({
               columnSpan: 4,
-              borders: cellBorders,
+              shading: { fill: 'F8FAFC' },
+              borders: { top: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' }, bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' }, left: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' }, right: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' } },
               children: [
                 new Paragraph({
                   alignment: AlignmentType.LEFT,
-                  spacing: { before: 20, after: 40 },
+                  spacing: { before: 40, after: 40 },
                   children: [
                     new TextRun({
                       text: String(paper.examName || 'Examination'),
                       bold: true,
                       size: boldSz,
                       underline: { type: UnderlineType.SINGLE },
-                      color: '000000'
+                      color: '0F172A'
                     })
                   ]
                 })
@@ -190,7 +191,8 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           children: [
             new TableCell({
               columnSpan: 4,
-              borders: { top: thinBorder, bottom: thinBorder, left: thinBorder, right: thinBorder },
+              shading: { fill: 'F8FAFC' },
+              borders: { top: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' }, bottom: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' }, left: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' }, right: { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' } },
               children: [
                 new Paragraph({
                   spacing: { before: 40, after: 40 },
@@ -199,7 +201,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                       text: "C.T.,Sign   :                    Parent' Sign   :                    HM.Sign   :",
                       bold: true,
                       size: normSz,
-                      color: '000000'
+                      color: '0F172A'
                     })
                   ]
                 })
