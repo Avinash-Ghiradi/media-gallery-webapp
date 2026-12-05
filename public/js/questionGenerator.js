@@ -546,7 +546,8 @@ function renderQpgSections() {
               <select onchange="qpgPaper.sections[${secIdx}].answerStyle = this.value; scheduleQpgPreviewRefresh();" title="Answer line / box style"
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
                 <option value="ans-line" ${(sec.answerStyle || 'ans-line') === 'ans-line' ? 'selected' : ''}>Ans. : _____</option>
-                <option value="right-box" ${sec.answerStyle === 'right-box' ? 'selected' : ''}>Right Box [ ]</option>
+                <option value="right-box" ${sec.answerStyle === 'right-box' ? 'selected' : ''}>Right Box [  ]</option>
+                <option value="right-2cm-line" ${sec.answerStyle === 'right-2cm-line' ? 'selected' : ''}>Right Line (2cm)</option>
                 <option value="inline-blank" ${sec.answerStyle === 'inline-blank' ? 'selected' : ''}>Inline Blank [____]</option>
                 <option value="none" ${sec.answerStyle === 'none' ? 'selected' : ''}>Question Only</option>
               </select>
@@ -1049,7 +1050,12 @@ function buildQpgPaperContentHtml() {
       if (sec.mode === 'standard' && ansStyle === 'right-box') {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;">
           <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
-          <div style="width:32px;height:19px;border:1.2px solid #0f172a;border-radius:2px;flex-shrink:0;margin-top:1px;"></div>
+          <div style="width:60px;height:25px;border:1.3px solid #0f172a;border-radius:3px;flex-shrink:0;margin-top:0;"></div>
+        </div>`;
+      } else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') {
+        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;">
+          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+          <div style="width:2cm;border-bottom:1.4px solid #0f172a;height:19px;flex-shrink:0;"></div>
         </div>`;
       } else if (sec.mode === 'standard' && ansStyle === 'inline-blank') {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
