@@ -1,5 +1,9 @@
 const fs = require('fs');
 const path = require('path');
+let createCanvas = null;
+try {
+  ({ createCanvas } = require('canvas'));
+} catch (e) {}
 const {
   Document,
   Packer,
@@ -500,6 +504,145 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       }
       if (vRows.length > 0) {
         children.push(new Table({ width: { size: 96, type: WidthType.PERCENTAGE }, indent: { size: 160, type: WidthType.DXA }, rows: vRows }));
+      }
+    } else if (sec.mode === 'mathexpand') {
+      const boxCnt = Math.min(4, Math.max(2, Number(sec.expandBoxes) || 3));
+      qs.forEach((q, qIdx) => {
+        const letter = String.fromCharCode(97 + (qIdx % 26));
+        const parts = Array.isArray(q.parts) ? q.parts : [];
+        const boxesStr = Array.from({ length: boxCnt })
+          .map((_, bIdx) => {
+            const val = String(parts[bIdx] || '').trim();
+            return val ? `[  ${val}  ]` : '[       ]';
+          })
+          .join('  +  ');
+        children.push(new Paragraph({
+          indent: { left: 160 },
+          spacing: { before: 70, after: 70 },
+          children: [
+            new TextRun({ text: `${letter}.   `, bold: true, size: 21 }),
+            new TextRun({ text: `${String(q.text || '').trim()}   =   ${boxesStr}`, size: 21 })
+          ]
+        }));
+      });
+    } else if (sec.mode === 'mathabacus') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
+      const pct = Math.floor(100 / cols);
+      const abacusPngBuffer = (hVal, tVal, oVal) => {
+        if (!createCanvas) return null;
+        const w = 160;
+        const h = 110;
+        const c = createCanvas(w, h);
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        const rodXs = [28, 80, 132];
+        const counts = [Math.min(9, Math.max(0, Number(hVal) || 0)), Math.min(9, Math.max(0, Number(tVal) || 0)), Math.min(9, Math.max(0, Number(oVal) || 0))];
+        const r = 5.5;
+        counts.forEach((cnt, idx) => {
+          const x = rodXs[idx];
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(x, 6);
+          ctx.lineTo(x, h);
+          ctx.stroke();
+          for (let b = 0; b < cnt; b++) {
+            const cy = h - r - b * (r * 2 - 0.4);
+            ctx.fillStyle = '#5b84b1';
+            ctx.beginPath();
+            ctx.arc(x, cy, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 1.1;
+            ctx.stroke();
+          }
+        });
+        return c.toBuffer('image/png');
+      };
+      const cellBorder = { style: BorderStyle.SINGLE, size: 6, color: '0F172A' };
+      const abRows = [];
+      for (let i = 0; i < qs.length; i += cols) {
+        const cells = [];
+        for (let c = 0; c < cols; c++) {
+          const qIdx = i + c;
+          const q = qs[qIdx];
+          if (!q) {
+            cells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
+          } else {
+            const letter = String.fromCharCode(97 + (qIdx % 26));
+            const kids = [new Paragraph({ children: [new TextRun({ text: `${letter}.`, bold: true, size: 21 })] })];
+            const png = abacusPngBuffer(q.h, q.t, q.o);
+            if (png) {
+              kids.push(new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [new ImageRun({ data: png, transformation: { width: 130, height: 90 }, type: 'png' })]
+              }));
+            }
+            kids.push(new Table({
+              width: { size: 75, type: WidthType.PERCENTAGE },
+              alignment: AlignmentType.CENTER,
+              rows: [
+                new TableRow({
+                  children: ['H', 'T', 'O'].map(lbl => new TableCell({
+                    width: { size: 33, type: WidthType.PERCENTAGE },
+                    borders: { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder },
+                    children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: lbl, bold: true, size: 20 })] })]
+                  }))
+                }),
+                new TableRow({
+                  children: [0, 1, 2].map(() => new TableCell({
+                    width: { size: 33, type: WidthType.PERCENTAGE },
+                    borders: { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder },
+                    children: [new Paragraph({ children: [new TextRun({ text: ' ', size: 20 })] })]
+                  }))
+                })
+              ]
+            }));
+            cells.push(new TableCell({
+              width: { size: pct, type: WidthType.PERCENTAGE },
+              borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+              children: kids
+            }));
+          }
+        }
+        abRows.push(new TableRow({ children: cells }));
+      }
+      if (abRows.length > 0) {
+        children.push(new Table({ width: { size: 96, type: WidthType.PERCENTAGE }, indent: { size: 160, type: WidthType.DXA }, rows: abRows }));
+      }
+    } else if (sec.mode === 'mathhorizontal') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
+      const pct = Math.floor(100 / cols);
+      const rowsPerCol = Math.max(1, Math.ceil(qs.length / cols));
+      const hRows = [];
+      for (let r = 0; r < rowsPerCol; r++) {
+        const cells = [];
+        for (let c = 0; c < cols; c++) {
+          const qIdx = c * rowsPerCol + r;
+          const q = qs[qIdx];
+          if (!q) {
+            cells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
+          } else {
+            cells.push(new TableCell({
+              width: { size: pct, type: WidthType.PERCENTAGE },
+              borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+              children: [
+                new Paragraph({
+                  spacing: { before: 70, after: 70 },
+                  children: [
+                    new TextRun({ text: `${qIdx + 1}.   `, bold: true, size: 21 }),
+                    new TextRun({ text: `${String(q.text || '').trim()}   =   `, size: 21 }),
+                    new TextRun({ text: '                ', underline: { type: 'single' }, size: 21 })
+                  ]
+                })
+              ]
+            }));
+          }
+        }
+        hRows.push(new TableRow({ children: cells }));
+      }
+      if (hRows.length > 0) {
+        children.push(new Table({ width: { size: 96, type: WidthType.PERCENTAGE }, indent: { size: 160, type: WidthType.DXA }, rows: hRows }));
       }
     } else {
       qs.forEach((q, qIdx) => {
