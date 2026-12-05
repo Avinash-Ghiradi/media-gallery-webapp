@@ -626,21 +626,30 @@ function downloadQpgSampleExcel() {
     ['Greater / Less / Equal (<, >, =)', 'Put the greater than (>), less than (<), or equal (=) sign:', '', '3', '9', '', '0.5', 'cols=3'],
     ['Number Names', 'Write the number names for the given numbers:', '1', '', '', '', '0.5', 'cols=2']
   ];
-  const escCsv = (v) => {
-    const s = String(v == null ? '' : v);
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  const csv = '\uFEFF' + rows.map(r => r.map(escCsv).join(',')).join('\r\n');
-  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'Question_Paper_Sample_Guide.csv';
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
-  if (typeof showStatus === 'function') showStatus('Downloaded Question_Paper_Sample_Guide.csv!', 'success');
+  if (typeof XLSX === 'undefined') {
+    if (typeof showStatus === 'function') showStatus('Excel library is still loading. Please try again in a moment.', 'error');
+    return;
+  }
+  const guideRows = [
+    ['Column Name', 'What to Enter', 'Example'],
+    ['Section_Type', 'Exact Question Type name from the dropdown (e.g., MCQ, Short Answer, Long Division)', 'MCQ'],
+    ['Heading', 'Section heading (leave blank to auto-fill in English/Kannada/Hindi)', 'Choose the correct answer:'],
+    ['Question_Text', 'Main question text, comma-separated numbers (Vertical/Order), or space-separated (Missing/DivTable)', 'Which planet is known as the Red Planet?'],
+    ['Left_or_Divisor', 'Match Left, Long Division Divisor, Division Table Op (÷ 2), Poem Start, Between/Compare Left', 'Dog / 9 / ÷ 2 / 281'],
+    ['Right_or_Dividend', 'Match Right, Long Division Dividend, Poem End, Between/Compare Right', 'Bark / 864 / 283'],
+    ['Options_or_Parts', 'MCQ options separated by | (A|B|C|D), Expand parts (100|20|5), or Abacus (H=6,T=3,O=7)', 'Venus|Mars|Jupiter|Saturn'],
+    ['Marks', 'Marks per question (supports decimals like 0.5, 1, 2, 5)', '1'],
+    ['Extra_Config', 'Optional: cols=2/3/4, rows=2, lines=3/5/8, boxes=3, op=+/-/×/÷, max=17, carry=1, hto=1, first=1, pos=before/after', 'cols=3,carry=1']
+  ];
+  const wb = XLSX.utils.book_new();
+  const wsQ = XLSX.utils.aoa_to_sheet(rows);
+  wsQ['!cols'] = [{ wch: 30 }, { wch: 42 }, { wch: 44 }, { wch: 18 }, { wch: 18 }, { wch: 26 }, { wch: 8 }, { wch: 20 }];
+  const wsG = XLSX.utils.aoa_to_sheet(guideRows);
+  wsG['!cols'] = [{ wch: 22 }, { wch: 68 }, { wch: 30 }];
+  XLSX.utils.book_append_sheet(wb, wsQ, 'Questions');
+  XLSX.utils.book_append_sheet(wb, wsG, 'How_To_Guide');
+  XLSX.writeFile(wb, 'Question_Paper_Sample_Guide.xlsx');
+  if (typeof showStatus === 'function') showStatus('Downloaded Question_Paper_Sample_Guide.xlsx!', 'success');
 }
 
 function qpgParseCsvLines(text) {
@@ -683,15 +692,22 @@ function qpgParseCsvLines(text) {
 function handleQpgExcelUpload(input) {
   const file = input && input.files && input.files[0];
   if (!file) return;
+  if (typeof XLSX === 'undefined') {
+    if (typeof showStatus === 'function') showStatus('Excel library is still loading. Please try again in a moment.', 'error');
+    return;
+  }
   const reader = new FileReader();
   reader.onload = (e) => {
     try {
-      const parsed = qpgParseCsvLines(e.target.result);
+      const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+      const sheetName = wb.SheetNames.includes('Questions') ? 'Questions' : wb.SheetNames[0];
+      const ws = wb.Sheets[sheetName];
+      const parsed = ws ? XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) : [];
       if (parsed.length < 2) {
-        if (typeof showStatus === 'function') showStatus('Excel/CSV file has no question rows.', 'warning');
+        if (typeof showStatus === 'function') showStatus('Excel (.xlsx) file has no question rows.', 'warning');
         return;
       }
-      const header = parsed[0].map(h => h.trim().toLowerCase());
+      const header = parsed[0].map(h => String(h || '').trim().toLowerCase());
       const idxOf = (names) => header.findIndex(h => names.some(n => h.includes(n)));
       const cType = idxOf(['section_type', 'type']);
       const cHead = idxOf(['heading']);
@@ -783,12 +799,12 @@ function handleQpgExcelUpload(input) {
       }
       qpgPaper.sections = newSections;
       renderQpgSections();
-      if (typeof showStatus === 'function') showStatus(`Imported ${newSections.length} sections (${totalQ} questions) from Excel/CSV!`, 'success');
+      if (typeof showStatus === 'function') showStatus(`Imported ${newSections.length} sections (${totalQ} questions) from Excel (.xlsx)!`, 'success');
     } catch (err) {
-      if (typeof showStatus === 'function') showStatus('Error reading Excel/CSV: ' + err.message, 'error');
+      if (typeof showStatus === 'function') showStatus('Error reading Excel (.xlsx): ' + err.message, 'error');
     }
   };
-  reader.readAsText(file, 'UTF-8');
+  reader.readAsArrayBuffer(file);
   input.value = '';
 }
 
