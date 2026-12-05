@@ -919,7 +919,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         properties: {
           page: {
             size: { width: 11906, height: 16838 },
-            margin: { top: 283, right: 283, bottom: 283, left: 283, footer: 142 },
+            margin: { top: 454, right: 454, bottom: 454, left: 454, footer: 227 },
             borders: {
               pageBorderTop: doublePageBorder,
               pageBorderBottom: doublePageBorder,
