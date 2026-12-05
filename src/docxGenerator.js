@@ -267,43 +267,33 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           new TableRow({
             children: [
               new TableCell({
-                width: { size: 6, type: WidthType.PERCENTAGE },
-                borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                width: { size: 78, type: WidthType.PERCENTAGE },
+                shading: { fill: 'F8FAFC' },
+                borders: { top: secCardBorder, bottom: secCardBorder, left: secCardBorder, right: noBorder },
                 children: [
                   new Paragraph({
-                    spacing: { before: 60, after: 40 },
+                    spacing: { before: 50, after: 50 },
                     children: [
-                      new TextRun({ text: `${roman[sIdx] || (sIdx + 1)}.`, bold: true, size: boldSz, color: '000000' })
-                    ]
-                  })
-                ]
-              }),
-              new TableCell({
-                width: { size: 74, type: WidthType.PERCENTAGE },
-                borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
-                children: [
-                  new Paragraph({
-                    spacing: { before: 60, after: 40 },
-                    children: [
+                      new TextRun({ text: ` ${roman[sIdx] || (sIdx + 1)}. `, bold: true, size: boldSz, color: 'FFFFFF', shading: { type: ShadingType.CLEAR, fill: '0F172A' } }),
                       new TextRun({
-                        text: String(sec.heading || sec.questionType || ''),
+                        text: `  ${String(sec.heading || sec.questionType || '')}`,
                         bold: true,
                         size: boldSz,
-                        underline: { type: UnderlineType.SINGLE },
-                        color: '000000'
+                        color: '0F172A'
                       })
                     ]
                   })
                 ]
               }),
               new TableCell({
-                width: { size: 20, type: WidthType.PERCENTAGE },
-                borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                width: { size: 22, type: WidthType.PERCENTAGE },
+                shading: { fill: 'F8FAFC' },
+                borders: { top: secCardBorder, bottom: secCardBorder, left: noBorder, right: secCardBorder },
                 children: [
                   new Paragraph({
                     alignment: AlignmentType.RIGHT,
-                    spacing: { before: 60, after: 40 },
-                    children: [new TextRun({ text: formula, bold: true, size: boldSz, color: '000000' })]
+                    spacing: { before: 50, after: 50 },
+                    children: [new TextRun({ text: formula, bold: true, size: boldSz, color: '0F172A' })]
                   })
                 ]
               })
