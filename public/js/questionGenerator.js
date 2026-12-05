@@ -37,7 +37,7 @@ function qpgDetectSectionMode(qType) {
   const t = String(qType || '').toLowerCase();
   if (t.includes('mcq') || t.includes('multiple choice')) return 'mcq';
   if (t.includes('match')) return 'match';
-  if (t.includes('opposite') || t.includes('plural') || t.includes('re-arrange') || t.includes('rearrange') || t.includes('jumbled') || t.includes('word grid')) return 'wordgrid';
+  if (t.includes('opposite') || t.includes('plural') || t.includes('re-arrange') || t.includes('rearrange') || t.includes('jumbled') || t.includes('own sentence') || t.includes('make sentence') || t.includes('word grid')) return 'wordgrid';
   if (t.includes('picture')) return 'pictures';
   return 'standard';
 }
@@ -52,6 +52,7 @@ function qpgDefaultHeading(qType) {
   if (l.includes('opposite')) return 'Write the opposite words';
   if (l.includes('plural')) return 'Write the plurals';
   if (l.includes('re-arrange') || l.includes('rearrange') || l.includes('jumbled')) return 'Re-arrange the letters to make meaningful word.';
+  if (l.includes('own sentence') || l.includes('make sentence')) return 'Make own sentence.';
   if (l.includes('picture')) return 'Name the given pictures';
   if (l.includes('one word')) return 'Answer in one word / sentence:';
   if (l.includes('short answer')) return 'Answer the following in short:';
@@ -118,7 +119,7 @@ function populateQpgSectionTypePicker() {
   const baseTypes = (typeof getQuestionTypesForSubject === 'function')
     ? getQuestionTypesForSubject(subject)
     : ['MCQ', 'Fill in the Blanks', 'True / False', 'Match the Following', 'Short Answer', 'Long Answer'];
-  const extraTypes = ['Opposite Words', 'Plurals', 'Re-arrange Letters', 'Name the Pictures'];
+  const extraTypes = ['Opposite Words', 'Plurals', 'Re-arrange Letters', 'Make Own Sentence', 'Name the Pictures'];
   const types = [...baseTypes];
   extraTypes.forEach(et => {
     if (!types.some(x => x.toLowerCase() === et.toLowerCase())) types.push(et);
@@ -235,14 +236,16 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
       pairs: []
     });
   }
-  const isOpposite = String(qType || '').toLowerCase().includes('opposite');
+  const qTypeLow = String(qType || '').toLowerCase();
+  const isOpposite = qTypeLow.includes('opposite');
+  const isSentence = qTypeLow.includes('own sentence') || qTypeLow.includes('make sentence');
   return {
     questionType: qType,
     heading: qpgDefaultHeading(qType),
     passage: '',
     answerStyle: mode === 'standard' ? 'ans-line' : 'none',
-    gridCols: mode === 'pictures' ? 3 : 2,
-    gridSymbol: isOpposite ? '×' : '–',
+    gridCols: mode === 'pictures' ? 3 : (isSentence ? 1 : 2),
+    gridSymbol: isOpposite ? '×' : (isSentence ? ':' : '–'),
     mode,
     marksEach: mEach,
     questions
@@ -608,6 +611,7 @@ function renderQpgSections() {
             ${!sec.collapsed && (sec.mode === 'wordgrid' || sec.mode === 'pictures') ? `
               <select onchange="qpgPaper.sections[${secIdx}].gridCols = Number(this.value) || 2; scheduleQpgPreviewRefresh();" title="Columns per row"
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                ${sec.mode === 'wordgrid' ? `<option value="1" ${Number(sec.gridCols || 2) === 1 ? 'selected' : ''}>1 Option / Row</option>` : ''}
                 <option value="2" ${Number(sec.gridCols || (sec.mode === 'pictures' ? 3 : 2)) === 2 ? 'selected' : ''}>2 Options / Row</option>
                 <option value="3" ${Number(sec.gridCols || (sec.mode === 'pictures' ? 3 : 2)) === 3 ? 'selected' : ''}>3 Options / Row</option>
                 <option value="4" ${Number(sec.gridCols || (sec.mode === 'pictures' ? 3 : 2)) === 4 ? 'selected' : ''}>4 Options / Row</option>
@@ -615,6 +619,7 @@ function renderQpgSections() {
               ${sec.mode === 'wordgrid' ? `
                 <select onchange="qpgPaper.sections[${secIdx}].gridSymbol = this.value; scheduleQpgPreviewRefresh();" title="Separator symbol"
                   style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                  <option value=":" ${(sec.gridSymbol || '–') === ':' ? 'selected' : ''}>: (Colon)</option>
                   <option value="×" ${(sec.gridSymbol || '–') === '×' ? 'selected' : ''}>× (Opposite)</option>
                   <option value="–" ${(sec.gridSymbol || '–') === '–' ? 'selected' : ''}>– (Dash)</option>
                   <option value="=" ${sec.gridSymbol === '=' ? 'selected' : ''}>= (Equals)</option>
@@ -1153,7 +1158,7 @@ function buildQpgPaperContentHtml() {
     };
     let qsHtml = '';
     if (sec.mode === 'wordgrid') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
+      const cols = Math.min(4, Math.max(1, Number(sec.gridCols) || 2));
       const sym = sec.gridSymbol || '–';
       const isRearrange = /re-?arrange|jumbled/i.test(`${sec.questionType || ''} ${sec.heading || ''}`);
       const formatWord = (raw) => {
@@ -1161,11 +1166,12 @@ function buildQpgPaperContentHtml() {
         if (!isRearrange || !s) return s;
         return s.replace(/\s+/g, '').toUpperCase().split('').join(' ');
       };
+      const txtStyle = cols === 1 ? 'min-width:105px;' : '';
       qsHtml = `<div class="qpg-word-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
         qs.map((q, qIdx) => `
           <div class="qpg-word-item">
             <span class="q-num">${qStartOffset + qIdx + 1}.</span>
-            <span class="qpg-word-txt">${qpgEscape(formatWord(q.text))}</span>
+            <span class="qpg-word-txt" style="${txtStyle}">${qpgEscape(formatWord(q.text))}</span>
             <span class="qpg-word-sym">${qpgEscape(sym)}</span>
             <span class="qpg-word-line"></span>
           </div>
