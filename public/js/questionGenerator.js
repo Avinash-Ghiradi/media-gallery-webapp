@@ -48,6 +48,7 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('long division')) return 'mathlongdiv';
   if (t.includes('horizontal')) return 'mathhorizontal';
   if (t.includes('addition') || t.includes('subtraction') || t.includes('multiplication') || t.includes('vertical')) return 'mathvertical';
+  if (t.includes('letter writing')) return 'letterwriting';
   if (t.includes('poem')) return 'poem';
   if (t.includes('complete the table') || t.includes('multiplication table')) return 'mathtables';
   if (t.includes('alphabet') || t.includes('varnamala') || t.includes('letter grid')) return 'lettergrid';
@@ -86,6 +87,13 @@ function qpgDefaultHeading(qType) {
   if (l.includes('opposite')) return 'Write the opposite words:';
   if (l.includes('plural')) return 'Write the plurals:';
   const subLow = String((typeof qpgPaper !== 'undefined' && qpgPaper.subject) || (typeof document !== 'undefined' && (document.getElementById('qpgSubject') || {}).value) || '').toLowerCase();
+  if (l.includes('letter writing')) {
+    if (subLow.includes('kannada')) return 'ಕೆಳಗಿನ ವಿಷಯದ ಕುರಿತು ಪತ್ರ ಬರೆಯಿರಿ:';
+    if (subLow.includes('hindi')) return 'निम्नलिखित विषय पर पत्र लिखिए:';
+    return 'Write a letter on the following:';
+  }
+  if (l.includes('2 or 3 sentence')) return 'Answer the following in 2 or 3 sentences:';
+  if (l.includes('essay')) return 'Write an essay on the following:';
   if (l.includes('poem')) {
     if (subLow.includes('kannada')) return 'ಪದ್ಯ ಭಾಗವನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ:';
     if (subLow.includes('hindi')) return 'कविता की पंक्तियाँ पूरी कीजिए:';
@@ -178,7 +186,8 @@ function populateQpgSectionTypePicker() {
     'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table',
     'Missing Numbers', 'After Number', 'Greater / Less / Equal (<, >, =)', 'Number Names',
     'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences',
-    'Alphabet / Varnamala Grid', 'Before / After Letters', 'Complete the Tables', 'Before / After Numbers', 'Poem Writing (Complete the Poem)'
+    'Alphabet / Varnamala Grid', 'Before / After Letters', 'Complete the Tables', 'Before / After Numbers', 'Poem Writing (Complete the Poem)',
+    'Very Short / One Word', '2 or 3 Sentence Answer', 'Essay', 'Letter Writing'
   ];
   const types = [...baseTypes];
   extraTypes.forEach(et => {
@@ -337,11 +346,17 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
   const isSub = qTypeLow.includes('subtraction') || qTypeLow.includes('subtract');
   const isMul = qTypeLow.includes('multiplication') || qTypeLow.includes('multiply');
   const isRearrSent = qTypeLow.includes('re-arrange sentence') || qTypeLow.includes('rearrange sentence');
+  const isVeryShort = qTypeLow.includes('very short') || qTypeLow.includes('one word');
+  const isTwoThree = qTypeLow.includes('2 or 3 sentence');
+  const isLongAns = qTypeLow.includes('long answer');
+  const isEssay = qTypeLow.includes('essay');
   return {
     questionType: qType,
     heading: qpgDefaultHeading(qType),
     passage: '',
-    answerStyle: isRearrSent ? 'inline-blank' : (mode === 'standard' ? 'ans-line' : 'none'),
+    answerStyle: isRearrSent ? 'inline-blank' : (isVeryShort ? 'inline-ans' : (mode === 'standard' ? 'ans-line' : 'none')),
+    ansLines: isEssay ? 8 : (isLongAns ? 5 : (isTwoThree ? 3 : (mode === 'letterwriting' ? 6 : 1))),
+    showLetterFormat: mode === 'letterwriting' ? true : undefined,
     gridCols: mode === 'pictures' || mode === 'mathvertical' || mode === 'mathcompare' || mode === 'mathlongdiv' || mode === 'letterbeforeafter' || mode === 'mathtables' ? 3 : (mode === 'lettergrid' ? 13 : (isAfterNum || (qTypeLow.includes('before') && qTypeLow.includes('after')) ? 4 : (isSentence ? 1 : 2))),
     gridRows: mode === 'lettergrid' ? 2 : undefined,
     showFirstRow: mode === 'mathtables' ? true : undefined,
@@ -773,14 +788,35 @@ function renderQpgSections() {
                 style="flex:1;min-width:140px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;font-size:0.84rem;">
             `}
             ${!sec.collapsed && sec.mode === 'standard' ? `
-              <select onchange="qpgPaper.sections[${secIdx}].answerStyle = this.value; scheduleQpgPreviewRefresh();" title="Answer line / box style"
+              <select onchange="qpgPaper.sections[${secIdx}].answerStyle = this.value; renderQpgSections(); scheduleQpgPreviewRefresh();" title="Answer line / box style"
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
                 <option value="ans-line" ${(sec.answerStyle || 'ans-line') === 'ans-line' ? 'selected' : ''}>Ans. : _____</option>
+                <option value="inline-ans" ${sec.answerStyle === 'inline-ans' ? 'selected' : ''}>Inline Ans.: _____</option>
                 <option value="right-box" ${sec.answerStyle === 'right-box' ? 'selected' : ''}>Right Box [  ]</option>
                 <option value="right-2cm-line" ${sec.answerStyle === 'right-2cm-line' ? 'selected' : ''}>Right Line (2cm)</option>
                 <option value="inline-blank" ${sec.answerStyle === 'inline-blank' ? 'selected' : ''}>Inline Blank [____]</option>
                 <option value="none" ${sec.answerStyle === 'none' ? 'selected' : ''}>Question Only</option>
               </select>
+              ${(sec.answerStyle || 'ans-line') === 'ans-line' ? `
+                <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;">
+                  Lines:
+                  <input type="number" min="1" max="20" value="${Number(sec.ansLines) || 1}"
+                    oninput="qpgPaper.sections[${secIdx}].ansLines = Math.max(1, Math.min(20, parseInt(this.value,10)||1)); scheduleQpgPreviewRefresh();"
+                    style="width:42px;padding:1px 4px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-weight:700;font-size:0.74rem;">
+                </label>
+              ` : ''}
+            ` : ''}
+            ${!sec.collapsed && sec.mode === 'letterwriting' ? `
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;">
+                Body Lines:
+                <input type="number" min="2" max="16" value="${Number(sec.ansLines) || 6}"
+                  oninput="qpgPaper.sections[${secIdx}].ansLines = Math.max(2, Math.min(16, parseInt(this.value,10)||6)); scheduleQpgPreviewRefresh();"
+                  style="width:42px;padding:1px 4px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-weight:700;font-size:0.74rem;">
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;cursor:pointer;">
+                <input type="checkbox" ${sec.showLetterFormat !== false ? 'checked' : ''} onchange="qpgPaper.sections[${secIdx}].showLetterFormat = this.checked; scheduleQpgPreviewRefresh();">
+                Letter Format
+              </label>
             ` : ''}
             ${!sec.collapsed && sec.mode === 'mcq' ? `
               <select onchange="qpgPaper.sections[${secIdx}].mcqLayout = this.value; scheduleQpgPreviewRefresh();" title="MCQ Option Layout"
@@ -1733,6 +1769,30 @@ function initQpgCropCanvasEvents() {
           </div>
         `;
       }).join('');
+    } else if (sec.mode === 'letterwriting') {
+      const bodyLines = Math.max(2, Math.min(16, Number(sec.ansLines) || 6));
+      const showFmt = sec.showLetterFormat !== false;
+      const linesHtml = Array.from({ length: bodyLines }).map(() => `<div class="qpg-letter-line"></div>`).join('');
+      qsHtml = qs.map((q, qIdx) => `
+        <div class="q-row">
+          <div class="q-text-line"><span class="q-num">${qStartOffset + qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+          ${showFmt ? `
+            <div class="qpg-letter-box">
+              <div style="display:flex;justify-content:space-between;"><span><strong>From,</strong></span><span><strong>Date :</strong> ______________</span></div>
+              <div class="qpg-letter-short-line"></div>
+              <div class="qpg-letter-short-line"></div>
+              <div style="margin-top:4px;"><strong>To,</strong></div>
+              <div class="qpg-letter-short-line"></div>
+              <div class="qpg-letter-short-line"></div>
+              <div style="margin-top:4px;display:flex;align-items:flex-end;gap:6px;"><strong>Subject :</strong><span class="qpg-letter-line" style="flex:1;"></span></div>
+              <div style="margin-top:6px;"><strong>Respected Sir / Madam,</strong></div>
+              ${linesHtml}
+              <div style="display:flex;justify-content:space-between;margin-top:6px;"><span><strong>Thanking you,</strong></span><span><strong>Yours obediently,</strong></span></div>
+              <div style="text-align:right;margin-top:12px;">______________________</div>
+            </div>
+          ` : `<div class="qpg-letter-box" style="border:none;padding-left:24px;">${linesHtml}</div>`}
+        </div>
+      `).join('');
     } else {
       qpgCropDragMode = 'new';
       qpgCropDragStart = { x: pt.x, y: pt.y, rectX: pt.x, rectY: pt.y };
@@ -1907,6 +1967,30 @@ function initQpgCropCanvasEvents() {
           </div>
         `;
       }).join('');
+    } else if (sec.mode === 'letterwriting') {
+      const bodyLines = Math.max(2, Math.min(16, Number(sec.ansLines) || 6));
+      const showFmt = sec.showLetterFormat !== false;
+      const linesHtml = Array.from({ length: bodyLines }).map(() => `<div class="qpg-letter-line"></div>`).join('');
+      qsHtml = qs.map((q, qIdx) => `
+        <div class="q-row">
+          <div class="q-text-line"><span class="q-num">${qStartOffset + qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+          ${showFmt ? `
+            <div class="qpg-letter-box">
+              <div style="display:flex;justify-content:space-between;"><span><strong>From,</strong></span><span><strong>Date :</strong> ______________</span></div>
+              <div class="qpg-letter-short-line"></div>
+              <div class="qpg-letter-short-line"></div>
+              <div style="margin-top:4px;"><strong>To,</strong></div>
+              <div class="qpg-letter-short-line"></div>
+              <div class="qpg-letter-short-line"></div>
+              <div style="margin-top:4px;display:flex;align-items:flex-end;gap:6px;"><strong>Subject :</strong><span class="qpg-letter-line" style="flex:1;"></span></div>
+              <div style="margin-top:6px;"><strong>Respected Sir / Madam,</strong></div>
+              ${linesHtml}
+              <div style="display:flex;justify-content:space-between;margin-top:6px;"><span><strong>Thanking you,</strong></span><span><strong>Yours obediently,</strong></span></div>
+              <div style="text-align:right;margin-top:12px;">______________________</div>
+            </div>
+          ` : `<div class="qpg-letter-box" style="border:none;padding-left:24px;">${linesHtml}</div>`}
+        </div>
+      `).join('');
     } else {
       const x = Math.min(qpgCropDragStart.x, pt.x);
       const y = Math.min(qpgCropDragStart.y, pt.y);
@@ -2464,6 +2548,30 @@ function buildQpgPaperContentHtml() {
           </div>
         `;
       }).join('');
+    } else if (sec.mode === 'letterwriting') {
+      const bodyLines = Math.max(2, Math.min(16, Number(sec.ansLines) || 6));
+      const showFmt = sec.showLetterFormat !== false;
+      const linesHtml = Array.from({ length: bodyLines }).map(() => `<div class="qpg-letter-line"></div>`).join('');
+      qsHtml = qs.map((q, qIdx) => `
+        <div class="q-row">
+          <div class="q-text-line"><span class="q-num">${qStartOffset + qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+          ${showFmt ? `
+            <div class="qpg-letter-box">
+              <div style="display:flex;justify-content:space-between;"><span><strong>From,</strong></span><span><strong>Date :</strong> ______________</span></div>
+              <div class="qpg-letter-short-line"></div>
+              <div class="qpg-letter-short-line"></div>
+              <div style="margin-top:4px;"><strong>To,</strong></div>
+              <div class="qpg-letter-short-line"></div>
+              <div class="qpg-letter-short-line"></div>
+              <div style="margin-top:4px;display:flex;align-items:flex-end;gap:6px;"><strong>Subject :</strong><span class="qpg-letter-line" style="flex:1;"></span></div>
+              <div style="margin-top:6px;"><strong>Respected Sir / Madam,</strong></div>
+              ${linesHtml}
+              <div style="display:flex;justify-content:space-between;margin-top:6px;"><span><strong>Thanking you,</strong></span><span><strong>Yours obediently,</strong></span></div>
+              <div style="text-align:right;margin-top:12px;">______________________</div>
+            </div>
+          ` : `<div class="qpg-letter-box" style="border:none;padding-left:24px;">${linesHtml}</div>`}
+        </div>
+      `).join('');
     } else {
       qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
@@ -2482,6 +2590,14 @@ function buildQpgPaperContentHtml() {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
           <div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>
           <div style="flex:1;max-width:46%;border-bottom:1.2px solid #0f172a;height:18px;"></div>
+        </div>`;
+      } else if (sec.mode === 'standard' && ansStyle === 'inline-ans') {
+        bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
+          <div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>
+          <div style="display:flex;align-items:flex-end;gap:6px;flex:1;max-width:44%;min-width:140px;">
+            <span class="ans-lbl" style="white-space:nowrap;">Ans.:</span>
+            <span class="ans-rule"></span>
+          </div>
         </div>`;
       } else {
         bodyHtml += `<div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>`;
@@ -2515,10 +2631,14 @@ function buildQpgPaperContentHtml() {
       }
 
       if (sec.mode === 'standard' && ansStyle === 'ans-line') {
+        const lineCnt = Math.max(1, Math.min(20, Number(sec.ansLines) || 1));
         bodyHtml += `<div class="ans-line-row">
           <span class="ans-lbl">Ans.:</span>
           <span class="ans-rule"></span>
         </div>`;
+        for (let l = 1; l < lineCnt; l++) {
+          bodyHtml += `<div class="ans-line-row" style="margin-top:8px;"><span class="ans-rule"></span></div>`;
+        }
       }
 
       return `<div class="q-row">${bodyHtml}</div>`;
@@ -2708,6 +2828,9 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-poem-row { display: flex; align-items: flex-end; gap: 8px; }
     .qpg-paper-sheet .qpg-poem-txt { font-weight: 600; white-space: nowrap; }
     .qpg-paper-sheet .qpg-poem-line { flex: 1; border-bottom: 1.3px solid #000000; height: 16px; }
+    .qpg-paper-sheet .qpg-letter-box { margin: 6px 0 4px 24px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-letter-short-line { width: 42%; border-bottom: 1.1px dotted #475569; height: 18px; margin-left: 16px; }
+    .qpg-paper-sheet .qpg-letter-line { width: 100%; border-bottom: 1.1px dotted #475569; height: 20px; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
