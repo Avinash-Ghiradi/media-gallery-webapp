@@ -719,6 +719,42 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           }));
         }
       });
+    } else if (sec.mode === 'mathdivtable') {
+      const cellBorder = { style: BorderStyle.SINGLE, size: 6, color: '0F172A' };
+      qs.forEach((q) => {
+        const opLbl = String(q.leftText ?? '÷ 2').trim() || '÷ 2';
+        const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
+        const colsList = nums.length > 0 ? nums : Array(10).fill('');
+        const opPct = 12;
+        const numPct = Math.floor((100 - opPct) / colsList.length);
+        const row1 = [
+          new TableCell({
+            rowSpan: 2,
+            verticalAlign: VerticalAlign.CENTER,
+            width: { size: opPct, type: WidthType.PERCENTAGE },
+            shading: { fill: 'F1F5F9' },
+            borders: { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: opLbl, bold: true, size: 22 })] })]
+          }),
+          ...colsList.map(n => new TableCell({
+            verticalAlign: VerticalAlign.CENTER,
+            width: { size: numPct, type: WidthType.PERCENTAGE },
+            borders: { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 40, after: 40 }, children: [new TextRun({ text: String(n), bold: true, size: 20 })] })]
+          }))
+        ];
+        const row2 = colsList.map(() => new TableCell({
+          width: { size: numPct, type: WidthType.PERCENTAGE },
+          borders: { top: cellBorder, bottom: cellBorder, left: cellBorder, right: cellBorder },
+          children: [new Paragraph({ spacing: { before: 80, after: 80 }, children: [new TextRun({ text: ' ', size: 20 })] })]
+        }));
+        children.push(new Table({
+          width: { size: 96, type: WidthType.PERCENTAGE },
+          indent: { size: 160, type: WidthType.DXA },
+          rows: [new TableRow({ children: row1 }), new TableRow({ children: row2 })]
+        }));
+        children.push(new Paragraph({ spacing: { after: 60 }, children: [] }));
+      });
     } else {
       qs.forEach((q, qIdx) => {
       let suffix = '';
