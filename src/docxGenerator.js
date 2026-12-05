@@ -316,46 +316,34 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
 
       if (sec.mode === 'mcq' && Array.isArray(q.options)) {
         const tickPrefix = sec.mcqTickBox ? '☐ ' : '';
+        const makeOptCell = (opt, idx, pctWidth) => {
+          if (!opt) {
+            return new TableCell({ width: { size: pctWidth, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] });
+          }
+          const lbl = (opt.label || String.fromCharCode(65 + idx)).toLowerCase();
+          const cellKids = [
+            new Paragraph({
+              children: [
+                new TextRun({ text: `${tickPrefix}(${lbl}) `, bold: true, size: 20 }),
+                new TextRun({ text: String(opt.text || ''), size: 20 })
+              ]
+            })
+          ];
+          const imgP = makeImageParagraph(opt.image, 0);
+          if (imgP) cellKids.push(imgP);
+          return new TableCell({
+            width: { size: pctWidth, type: WidthType.PERCENTAGE },
+            borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+            children: cellKids
+          });
+        };
         if (sec.mcqLayout === 'inline') {
-          const runs = [];
-          q.options.forEach((opt, idx) => {
-            if (idx > 0) runs.push(new TextRun({ text: '     ', size: 20 }));
-            const lbl = (opt.label || String.fromCharCode(65 + idx)).toLowerCase();
-            runs.push(new TextRun({ text: `${tickPrefix}(${lbl}) `, bold: true, size: 20 }));
-            runs.push(new TextRun({ text: String(opt.text || ''), size: 20 }));
-          });
-          children.push(new Paragraph({ indent: { left: 300 }, spacing: { before: 40, after: 40 }, children: runs }));
-          q.options.forEach(opt => {
-            const imgP = makeImageParagraph(opt.image, 300);
-            if (imgP) children.push(imgP);
-          });
+          const cells = [0, 1, 2, 3].map(idx => makeOptCell(q.options[idx], idx, 25));
+          children.push(new Table({ width: { size: 95, type: WidthType.PERCENTAGE }, indent: { size: 300, type: WidthType.DXA }, rows: [new TableRow({ children: cells })] }));
         } else {
           const optRows = [];
           for (let i = 0; i < q.options.length; i += 2) {
-            const o1 = q.options[i];
-            const o2 = q.options[i + 1];
-            const makeOptCell = (opt, idx) => {
-              if (!opt) {
-                return new TableCell({ borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] });
-              }
-              const lbl = (opt.label || String.fromCharCode(65 + idx)).toLowerCase();
-              const cellKids = [
-                new Paragraph({
-                  children: [
-                    new TextRun({ text: `${tickPrefix}(${lbl}) `, bold: true, size: 20 }),
-                    new TextRun({ text: String(opt.text || ''), size: 20 })
-                  ]
-                })
-              ];
-              const imgP = makeImageParagraph(opt.image, 0);
-              if (imgP) cellKids.push(imgP);
-              return new TableCell({
-                width: { size: 50, type: WidthType.PERCENTAGE },
-                borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
-                children: cellKids
-              });
-            };
-            optRows.push(new TableRow({ children: [makeOptCell(o1, i), makeOptCell(o2, i + 1)] }));
+            optRows.push(new TableRow({ children: [makeOptCell(q.options[i], i, 50), makeOptCell(q.options[i + 1], i + 1, 50)] }));
           }
           children.push(new Table({ width: { size: 95, type: WidthType.PERCENTAGE }, indent: { size: 300, type: WidthType.DXA }, rows: optRows }));
         }
