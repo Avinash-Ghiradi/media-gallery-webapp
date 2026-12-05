@@ -507,13 +507,21 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
 
   const basePt = Math.max(8, Math.min(18, Number(paper.fontSizePt || 12)));
   const baseHalfPt = Math.round(basePt * 2);
+  const subLower = String(paper.subject || '').toLowerCase();
+  const fStyle = String(paper.fontStyle || 'auto');
+  let docxFont = 'Cambria';
+  if (fStyle === 'anek-kannada' || (fStyle === 'auto' && subLower.includes('kannada'))) {
+    docxFont = 'Anek Kannada';
+  } else if (fStyle === 'poppins' || (fStyle === 'auto' && subLower.includes('hindi'))) {
+    docxFont = 'Poppins';
+  }
 
   const doc = new Document({
     styles: {
       default: {
         document: {
           run: {
-            font: 'Cambria',
+            font: docxFont,
             size: baseHalfPt
           }
         }
