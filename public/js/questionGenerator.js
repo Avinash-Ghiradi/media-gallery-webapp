@@ -184,15 +184,28 @@ function populateQpgSectionTypePicker() {
     'Opposite Words', 'Plurals', 'Re-arrange Letters', 'Make Own Sentence', 'Name the Pictures',
     'Between Numbers', 'Ascending / Descending Order', 'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)',
     'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table',
-    'Missing Numbers', 'After Number', 'Greater / Less / Equal (<, >, =)', 'Number Names',
+    'Missing Numbers', 'Greater / Less / Equal (<, >, =)', 'Number Names',
     'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences',
-    'Alphabet / Varnamala Grid', 'Before / After Letters', 'Complete the Tables', 'Before / After Numbers', 'Poem Writing (Complete the Poem)',
-    'Very Short / One Word', '2 or 3 Sentence Answer', 'Essay', 'Letter Writing'
+    'Alphabet / Varnamala Grid', 'Before / After Letters', 'Complete the Tables', 'Before / After Numbers',
+    'Poem Writing (Complete the Poem)', 'Very Short / One Word', '2 or 3 Sentence Answer', 'Essay', 'Letter Writing'
   ];
-  const types = [...baseTypes];
-  extraTypes.forEach(et => {
-    if (!types.some(x => x.toLowerCase() === et.toLowerCase())) types.push(et);
+  const aliasToSkip = new Set([
+    'addition', 'subtraction', 'multiplication', 'division',
+    'complete the table', 'write the tables', 'expand the number',
+    'fill in the boxes with correct symbol (<, =, >)', 'write the number name',
+    'one word answer', 'one word / sentence', 'very short answer',
+    'oral questions', 'essay / paragraph', 'after number', 'picture identification'
+  ]);
+  const seen = new Set();
+  const types = [];
+  [...baseTypes, ...extraTypes].forEach(raw => {
+    const t = String(raw || '').trim();
+    const low = t.toLowerCase();
+    if (!t || aliasToSkip.has(low) || seen.has(low)) return;
+    seen.add(low);
+    types.push(t);
   });
+  types.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
   picker.innerHTML = types.map(t => `<option value="${qpgEscape(t)}">${qpgEscape(t)}</option>`).join('');
 }
 
