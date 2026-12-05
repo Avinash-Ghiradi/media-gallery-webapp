@@ -919,7 +919,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         properties: {
           page: {
             size: { width: 11906, height: 16838 },
-            margin: { top: 454, right: 454, bottom: 454, left: 454, footer: 227 },
+            margin: { top: 454, right: 454, bottom: 454, left: 454, footer: 180 },
             borders: {
               pageBorderTop: doublePageBorder,
               pageBorderBottom: doublePageBorder,
@@ -942,10 +942,10 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                         borders: { top: thinBorder, bottom: noBorder, left: noBorder, right: noBorder },
                         children: [
                           new Paragraph({
-                            spacing: { before: 40, after: 20 },
+                            spacing: { before: 15, after: 10 },
                             children: [
-                              new TextRun({ text: 'Page ', bold: true, size: 19, color: '1E293B' }),
-                              new TextRun({ children: [PageNumber.CURRENT], bold: true, size: 19, color: '1E293B' })
+                              new TextRun({ text: 'Page ', bold: true, size: 15, color: '1E293B' }),
+                              new TextRun({ children: [PageNumber.CURRENT], bold: true, size: 15, color: '1E293B' })
                             ]
                           })
                         ]
@@ -957,8 +957,8 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                         children: [
                           new Paragraph({
                             alignment: AlignmentType.CENTER,
-                            spacing: { before: 40, after: 20 },
-                            children: [new TextRun({ text: '★ Best of Luck ★   |   P.T.O.', bold: true, size: 19, color: '1E293B' })]
+                            spacing: { before: 15, after: 10 },
+                            children: [new TextRun({ text: '★ Best of Luck ★   |   P.T.O.', bold: true, size: 15, color: '1E293B' })]
                           })
                         ]
                       }),
@@ -969,8 +969,8 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                         children: [
                           new Paragraph({
                             alignment: AlignmentType.RIGHT,
-                            spacing: { before: 40, after: 20 },
-                            children: [new TextRun({ text: 'Success School, Indi', bold: true, size: 19, color: '1E293B' })]
+                            spacing: { before: 15, after: 10 },
+                            children: [new TextRun({ text: 'Success School, Indi', bold: true, size: 15, color: '1E293B' })]
                           })
                         ]
                       })
