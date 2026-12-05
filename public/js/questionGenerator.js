@@ -48,6 +48,8 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('long division')) return 'mathlongdiv';
   if (t.includes('horizontal')) return 'mathhorizontal';
   if (t.includes('addition') || t.includes('subtraction') || t.includes('multiplication') || t.includes('vertical')) return 'mathvertical';
+  if (t.includes('draw and label') || t.includes('draw diagram')) return 'drawdiagram';
+  if (t.includes('full page image') || t.includes('worksheet')) return 'fullpageimage';
   if (t.includes('letter writing')) return 'letterwriting';
   if (t.includes('poem')) return 'poem';
   if (t.includes('complete the table') || t.includes('multiplication table')) return 'mathtables';
@@ -63,6 +65,9 @@ function qpgDetectSectionMode(qType) {
 function qpgDefaultHeading(qType) {
   const t = String(qType || '').trim();
   const l = t.toLowerCase();
+  if (l.includes('statement mcq')) return 'Read the statements and choose the correct option:';
+  if (l.includes('draw and label') || l.includes('draw diagram')) return 'Draw and label the following:';
+  if (l.includes('full page image') || l.includes('worksheet')) return 'Observe the picture and answer the following:';
   if (l === 'mcq') return 'Choose the correct answer:';
   if (l.includes('fill in the blank')) return 'Fill in the blanks:';
   if (l.includes('true / false') || l.includes('true/false')) return 'Write True or False:';
@@ -187,7 +192,8 @@ function populateQpgSectionTypePicker() {
     'Missing Numbers', 'Greater / Less / Equal (<, >, =)', 'Number Names',
     'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences',
     'Alphabet / Varnamala Grid', 'Before / After Letters', 'Complete the Tables', 'Before / After Numbers',
-    'Poem Writing (Complete the Poem)', 'Very Short / One Word', '2 or 3 Sentence Answer', 'Essay', 'Letter Writing'
+    'Poem Writing (Complete the Poem)', 'Very Short / One Word', '2 or 3 Sentence Answer', 'Essay', 'Letter Writing',
+    'Statement MCQ', 'Draw and Label', 'Full Page Image / Worksheet'
   ];
   const aliasToSkip = new Set([
     'addition', 'subtraction', 'multiplication', 'division',
@@ -332,10 +338,11 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
     };
   }
 
+  const isStmtMcq = String(qType || '').toLowerCase().includes('statement');
   const questions = [];
   for (let i = 0; i < cnt; i++) {
     questions.push({
-      text: '',
+      text: isStmtMcq ? 'Statement 1: \nStatement 2: ' : '',
       marks: mEach,
       image: null,
       subQuestions: [],
@@ -379,6 +386,7 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
     mathPlaceValue: isSub,
     expandBoxes: 3,
     nlMax: 17,
+    mcqLayout: isStmtMcq ? 'vertical' : 'grid',
     mode,
     marksEach: mEach,
     questions
@@ -943,6 +951,56 @@ function qpgRemoveImage(target) {
   renderQpgSections();
 }
 
+function startQpgFreeImgDrag(ev, secIdx, qIdx) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  const imgWrap = ev.currentTarget;
+  const box = imgWrap.closest('.qpg-free-drag-box');
+  const q = qpgPaper.sections[secIdx] && qpgPaper.sections[secIdx].questions[qIdx];
+  if (!box || !q) return;
+  const pt = ev.touches ? ev.touches[0] : ev;
+  const startX = pt.clientX;
+  const startY = pt.clientY;
+  const boxRect = box.getBoundingClientRect();
+  const initX = Number(q.imgX ?? 10);
+  const initY = Number(q.imgY ?? 15);
+  const onMove = (mEv) => {
+    const mPt = mEv.touches ? mEv.touches[0] : mEv;
+    const dxPct = ((mPt.clientX - startX) / Math.max(100, boxRect.width)) * 100;
+    const dyPct = ((mPt.clientY - startY) / Math.max(80, boxRect.height)) * 100;
+    q.imgX = Math.max(0, Math.min(85, Math.round((initX + dxPct) * 10) / 10));
+    q.imgY = Math.max(0, Math.min(85, Math.round((initY + dyPct) * 10) / 10));
+    imgWrap.style.left = `${q.imgX}%`;
+    imgWrap.style.top = `${q.imgY}%`;
+  };
+  const onEnd = () => {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onEnd);
+    document.removeEventListener('touchmove', onMove);
+    document.removeEventListener('touchend', onEnd);
+    scheduleQpgPreviewRefresh();
+  };
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onEnd);
+  document.addEventListener('touchmove', onMove, { passive: false });
+  document.addEventListener('touchend', onEnd);
+}
+
+function handleQpgDirectImgUpload(input, secIdx, qIdx, defW = 5, defH = 4) {
+  const file = input && input.files && input.files[0];
+  const q = qpgPaper.sections[secIdx] && qpgPaper.sections[secIdx].questions[qIdx];
+  if (!file || !q) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    q.image = { dataUrl: e.target.result, widthCm: defW, heightCm: defH };
+    if (q.imgX == null) q.imgX = 10;
+    if (q.imgY == null) q.imgY = 18;
+    renderQpgSections();
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
 function startQpgImageResize(ev, target) {
   ev.preventDefault();
   ev.stopPropagation();
@@ -1062,6 +1120,7 @@ function renderQpgSections() {
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
                 <option value="grid" ${(sec.mcqLayout || 'grid') === 'grid' ? 'selected' : ''}>(a) (b) / (c) (d) Grid</option>
                 <option value="inline" ${sec.mcqLayout === 'inline' ? 'selected' : ''}>(a) (b) (c) (d) Continue</option>
+                <option value="vertical" ${sec.mcqLayout === 'vertical' ? 'selected' : ''}>(a) / (b) / (c) / (d) List</option>
               </select>
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 8px;cursor:pointer;">
                 <input type="checkbox" ${sec.mcqTickBox ? 'checked' : ''} onchange="qpgPaper.sections[${secIdx}].mcqTickBox = this.checked; scheduleQpgPreviewRefresh();" style="width:auto!important;height:auto!important;margin:0!important;padding:0!important;">
@@ -1254,6 +1313,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathbetween') {
                 return `
                   <div class="qpg-question-box">
@@ -1277,6 +1337,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathorder') {
                 return `
                   <div class="qpg-question-box">
@@ -1295,6 +1356,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathvertical') {
                 return `
                   <div class="qpg-question-box">
@@ -1313,6 +1375,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathexpand') {
                 const boxCnt = Math.min(4, Math.max(2, Number(sec.expandBoxes) || 3));
                 if (!Array.isArray(q.parts)) q.parts = [];
@@ -1341,6 +1404,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathabacus') {
                 return `
                   <div class="qpg-question-box">
@@ -1372,6 +1436,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathhorizontal') {
                 const isDivH = /division|divide/i.test(sec.questionType || '');
                 const horizPh = isDivH ? 'e.g. 9 ÷ 3' : 'e.g. 3 × 1';
@@ -1399,6 +1464,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathnumberline') {
                 const opSym = sec.mathOp || '+';
                 const ph = opSym === '+' ? 'e.g. 5 + 4' : (opSym === '–' ? 'e.g. 9 – 3' : (opSym === '×' ? 'e.g. 2 × 4' : 'e.g. 12 ÷ 3'));
@@ -1424,6 +1490,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathdivtable') {
                 return `
                   <div class="qpg-question-box">
@@ -1445,6 +1512,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathmissing') {
                 return `
                   <div class="qpg-question-box">
@@ -1463,6 +1531,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathcompare') {
                 return `
                   <div class="qpg-question-box">
@@ -1486,6 +1555,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathlongdiv') {
                 return `
                   <div class="qpg-question-box">
@@ -1509,6 +1579,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'oddoneout') {
                 return `
                   <div class="qpg-question-box">
@@ -1527,6 +1598,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'lettergrid') {
                 const r = Math.max(1, Math.min(8, Number(sec.gridRows) || 2));
                 const c = Math.max(4, Math.min(15, Number(sec.gridCols) || 13));
@@ -1545,6 +1617,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'letterbeforeafter') {
                 return `
                   <div class="qpg-question-box">
@@ -1568,6 +1641,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'mathtables') {
                 return `
                   <div class="qpg-question-box">
@@ -1588,6 +1662,7 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
               if (sec.mode === 'poem') {
                 return `
                   <div class="qpg-question-box">
@@ -1614,6 +1689,87 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+
+              if (sec.mode === 'drawdiagram') {
+                const boxH = Math.max(2, Math.min(22, Number(q.boxHeightCm) || 5));
+                const hasImg = !!(q.image && q.image.dataUrl);
+                const wCm = hasImg ? Number(q.image.widthCm || 5) : 5;
+                const hCm = hasImg ? Number(q.image.heightCm || 4) : 4;
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px;">
+                      <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
+                      <input type="text" value="${qpgEscape(q.text)}" placeholder="Prompt (e.g. Space for Water Cycle Diagram:)"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
+                        style="flex:1;min-width:160px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
+                      <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.75rem;font-weight:700;color:#334155;">Box Height (cm):
+                        <input type="number" min="2" max="22" step="0.5" value="${boxH}"
+                          oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].boxHeightCm = Math.max(2, Math.min(22, parseFloat(this.value)||5)); renderQpgSections();"
+                          style="width:52px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
+                      </label>
+                      <label class="qpg-mini-btn" style="cursor:pointer;margin:0;background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;">
+                        <i class="fas fa-upload"></i> ${hasImg ? 'Change Image' : 'Upload Image'}
+                        <input type="file" accept="image/*" style="display:none;" onchange="handleQpgDirectImgUpload(this, ${secIdx}, ${qIdx}, 5, 3.8)">
+                      </label>
+                      ${hasImg ? `<button type="button" class="qpg-mini-btn" style="color:#dc2626;" onclick="qpgPaper.sections[${secIdx}].questions[${qIdx}].image=null; renderQpgSections();">Remove Img</button>` : ''}
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 2}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                    ${hasImg ? `
+                      <div style="font-size:0.72rem;color:#475569;margin-bottom:4px;"><i class="fas fa-arrows-alt"></i> Drag the image anywhere inside the box to leave space for labeling, and drag ↘ corner to resize:</div>
+                      <div class="qpg-free-drag-box" style="position:relative;width:100%;height:${boxH}cm;border:1.4px dashed #475569;background:#fff;overflow:hidden;border-radius:4px;">
+                        <div class="qpg-img-box" onmousedown="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})" ontouchstart="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})"
+                          style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 18)}%;width:${wCm}cm;height:${hCm}cm;cursor:move;">
+                          <img src="${q.image.dataUrl}" draggable="false" style="width:100%;height:100%;object-fit:contain;">
+                          <span class="qpg-img-size-badge">${wCm}×${hCm} cm</span>
+                          <div class="qpg-img-resize-handle" title="Drag to resize"
+                            onmousedown="startQpgImageResize(event, ${qTarget})" ontouchstart="startQpgImageResize(event, ${qTarget})">↘</div>
+                        </div>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }
+              if (sec.mode === 'fullpageimage') {
+                const hasImg = !!(q.image && q.image.dataUrl);
+                const wCm = hasImg ? Number(q.image.widthCm || 18) : 18;
+                const hCm = hasImg ? Number(q.image.heightCm || 21) : 21;
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                      <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
+                      <label class="qpg-mini-btn" style="cursor:pointer;margin:0;background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;">
+                        <i class="fas fa-upload"></i> ${hasImg ? 'Change Full-Page Image' : 'Upload Full-Page Image'}
+                        <input type="file" accept="image/*" style="display:none;" onchange="handleQpgDirectImgUpload(this, ${secIdx}, ${qIdx}, 18, 21)">
+                      </label>
+                      ${hasImg ? `
+                        <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;color:#334155;">W (cm):
+                          <input type="number" min="4" max="18.5" step="0.5" value="${wCm}"
+                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].image.widthCm = Math.max(4, Math.min(18.5, parseFloat(this.value)||18)); scheduleQpgPreviewRefresh();"
+                            style="width:52px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
+                        </label>
+                        <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;color:#334155;">H (cm):
+                          <input type="number" min="4" max="24" step="0.5" value="${hCm}"
+                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].image.heightCm = Math.max(4, Math.min(24, parseFloat(this.value)||21)); scheduleQpgPreviewRefresh();"
+                            style="width:52px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
+                        </label>
+                      ` : ''}
+                      <span style="flex:1;"></span>
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 5}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
+
               return `
                 <div class="qpg-question-box">
                   <div style="display:flex;gap:6px;align-items:flex-start;">
@@ -2032,6 +2188,29 @@ function initQpgCropCanvasEvents() {
           ` : `<div class="qpg-letter-box" style="border:none;padding-left:24px;">${linesHtml}</div>`}
         </div>
       `).join('');
+    } else if (sec.mode === 'drawdiagram') {
+      qsHtml = qs.map((q) => {
+        const boxH = Math.max(2, Math.min(22, Number(q.boxHeightCm) || 5));
+        const hasImg = !!(q.image && q.image.dataUrl);
+        const imgTag = hasImg
+          ? `<img src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 18)}%;width:${Number(q.image.widthCm || 5)}cm;height:${Number(q.image.heightCm || 3.8)}cm;object-fit:contain;">`
+          : '';
+        return `
+          <div class="qpg-draw-box" style="height:${boxH}cm;">
+            ${q.text ? `<div class="qpg-draw-prompt">${qpgEscape(q.text)}</div>` : ''}
+            ${imgTag}
+          </div>
+        `;
+      }).join('');
+    } else if (sec.mode === 'fullpageimage') {
+      qsHtml = qs.map((q) => {
+        if (!q.image || !q.image.dataUrl) {
+          return `<div style="height:18cm;border:1.4px dashed #94a3b8;display:flex;align-items:center;justify-content:center;color:#64748b;margin-left:34px;">Upload Full-Page Image</div>`;
+        }
+        const w = Math.min(18.5, Math.max(4, Number(q.image.widthCm || 18)));
+        const h = Math.min(24, Math.max(4, Number(q.image.heightCm || 21)));
+        return `<div style="text-align:center;margin:4px 0;"><img src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;display:block;margin:0 auto;"></div>`;
+      }).join('');
     } else {
       qpgCropDragMode = 'new';
       qpgCropDragStart = { x: pt.x, y: pt.y, rectX: pt.x, rectY: pt.y };
@@ -2230,6 +2409,29 @@ function initQpgCropCanvasEvents() {
           ` : `<div class="qpg-letter-box" style="border:none;padding-left:24px;">${linesHtml}</div>`}
         </div>
       `).join('');
+    } else if (sec.mode === 'drawdiagram') {
+      qsHtml = qs.map((q) => {
+        const boxH = Math.max(2, Math.min(22, Number(q.boxHeightCm) || 5));
+        const hasImg = !!(q.image && q.image.dataUrl);
+        const imgTag = hasImg
+          ? `<img src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 18)}%;width:${Number(q.image.widthCm || 5)}cm;height:${Number(q.image.heightCm || 3.8)}cm;object-fit:contain;">`
+          : '';
+        return `
+          <div class="qpg-draw-box" style="height:${boxH}cm;">
+            ${q.text ? `<div class="qpg-draw-prompt">${qpgEscape(q.text)}</div>` : ''}
+            ${imgTag}
+          </div>
+        `;
+      }).join('');
+    } else if (sec.mode === 'fullpageimage') {
+      qsHtml = qs.map((q) => {
+        if (!q.image || !q.image.dataUrl) {
+          return `<div style="height:18cm;border:1.4px dashed #94a3b8;display:flex;align-items:center;justify-content:center;color:#64748b;margin-left:34px;">Upload Full-Page Image</div>`;
+        }
+        const w = Math.min(18.5, Math.max(4, Number(q.image.widthCm || 18)));
+        const h = Math.min(24, Math.max(4, Number(q.image.heightCm || 21)));
+        return `<div style="text-align:center;margin:4px 0;"><img src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;display:block;margin:0 auto;"></div>`;
+      }).join('');
     } else {
       const x = Math.min(qpgCropDragStart.x, pt.x);
       const y = Math.min(qpgCropDragStart.y, pt.y);
@@ -2811,6 +3013,29 @@ function buildQpgPaperContentHtml() {
           ` : `<div class="qpg-letter-box" style="border:none;padding-left:24px;">${linesHtml}</div>`}
         </div>
       `).join('');
+    } else if (sec.mode === 'drawdiagram') {
+      qsHtml = qs.map((q) => {
+        const boxH = Math.max(2, Math.min(22, Number(q.boxHeightCm) || 5));
+        const hasImg = !!(q.image && q.image.dataUrl);
+        const imgTag = hasImg
+          ? `<img src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 18)}%;width:${Number(q.image.widthCm || 5)}cm;height:${Number(q.image.heightCm || 3.8)}cm;object-fit:contain;">`
+          : '';
+        return `
+          <div class="qpg-draw-box" style="height:${boxH}cm;">
+            ${q.text ? `<div class="qpg-draw-prompt">${qpgEscape(q.text)}</div>` : ''}
+            ${imgTag}
+          </div>
+        `;
+      }).join('');
+    } else if (sec.mode === 'fullpageimage') {
+      qsHtml = qs.map((q) => {
+        if (!q.image || !q.image.dataUrl) {
+          return `<div style="height:18cm;border:1.4px dashed #94a3b8;display:flex;align-items:center;justify-content:center;color:#64748b;margin-left:34px;">Upload Full-Page Image</div>`;
+        }
+        const w = Math.min(18.5, Math.max(4, Number(q.image.widthCm || 18)));
+        const h = Math.min(24, Math.max(4, Number(q.image.heightCm || 21)));
+        return `<div style="text-align:center;margin:4px 0;"><img src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;display:block;margin:0 auto;"></div>`;
+      }).join('');
     } else {
       qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
@@ -2845,7 +3070,7 @@ function buildQpgPaperContentHtml() {
       bodyHtml += imgHtml(q.image);
 
       if (sec.mode === 'mcq' && Array.isArray(q.options)) {
-        const cls = sec.mcqLayout === 'inline' ? 'mcq-inline' : 'mcq-grid';
+        const cls = sec.mcqLayout === 'inline' ? 'mcq-inline' : (sec.mcqLayout === 'vertical' ? 'mcq-vertical' : 'mcq-grid');
         const tickHtml = sec.mcqTickBox ? '<span class="mcq-tick-box"></span>' : '';
         bodyHtml += `<div class="${cls}">` +
           q.options.map((opt, oIdx) => `<div class="mcq-opt">${tickHtml}<strong style="flex-shrink:0;">(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong><span class="mcq-opt-text">${qpgEscape(opt.text || '')}${imgHtml(opt.image)}</span></div>`).join('') +
@@ -2971,7 +3196,7 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .sec-marks { background: #ffffff; border: 1.2px solid #475569; padding: 1px 9px; border-radius: 4px; font-weight: 700; font-size: ${boldPt}pt; white-space: nowrap; color: #0f172a; }
     .qpg-paper-sheet .sec-passage { padding: 6px 10px; margin: 4px 0 8px 34px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 3px solid #000000; font-size: ${pt}pt; white-space: pre-wrap; }
     .qpg-paper-sheet .q-row { padding: 3px 4px 7px 34px; page-break-inside: avoid; break-inside: avoid; font-size: ${pt}pt; }
-    .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 400; font-size: ${pt}pt; }
+    .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 400; font-size: ${pt}pt; white-space: pre-line; }
     .qpg-paper-sheet .q-num { font-weight: 700; font-size: ${boldPt}pt; min-width: 19px; color: #000000; }
     .qpg-paper-sheet .qpg-blank-6cm { display: inline-block; width: 6cm; max-width: 100%; border-bottom: 1.4px solid #0f172a; vertical-align: baseline; margin: 0 3px; height: 0.95em; }
     .qpg-paper-sheet .qpg-word-grid { display: grid; gap: 10px 26px; padding: 4px 6px 8px 34px; font-size: ${pt}pt; }
@@ -3070,8 +3295,11 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-letter-box { margin: 6px 0 4px 24px; padding: 8px 12px; border: 1px solid #cbd5e1; border-radius: 4px; font-size: ${pt}pt; }
     .qpg-paper-sheet .qpg-letter-short-line { width: 42%; border-bottom: 1.1px dotted #475569; height: 18px; margin-left: 16px; }
     .qpg-paper-sheet .qpg-letter-line { width: 100%; border-bottom: 1.1px dotted #475569; height: 20px; }
+    .qpg-paper-sheet .qpg-draw-box { position: relative; margin: 6px 0 8px 34px; border: 1.4px dashed #475569; background: #fff; overflow: hidden; break-inside: avoid; page-break-inside: avoid; }
+    .qpg-paper-sheet .qpg-draw-prompt { padding: 6px 10px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .mcq-vertical { display: flex; flex-direction: column; gap: 4px; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
     .qpg-paper-sheet .mcq-opt-text { flex: 1; min-width: 0; word-break: break-word; }
     .qpg-paper-sheet .mcq-tick-box { display: inline-block; width: 11px; height: 11px; border: 1.3px solid #0f172a; border-radius: 2px; margin-top: 2px; flex-shrink: 0; }
