@@ -1017,6 +1017,36 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       if (tRows.length > 0) {
         children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: tRows }));
       }
+    } else if (sec.mode === 'poem') {
+      qs.forEach((q) => {
+        const totalLines = Math.max(2, Math.min(10, Number(q.lines) || 4));
+        const midCount = Math.max(0, totalLines - 2);
+        const startTxt = String(q.leftText || '').trim();
+        const endTxt = String(q.rightText || '').trim();
+        children.push(new Paragraph({
+          indent: { left: 420 },
+          spacing: { before: 80, after: 100 },
+          children: [
+            ...(startTxt ? [new TextRun({ text: `${startTxt}   `, size: normSz })] : []),
+            new TextRun({ text: '                                                       ', underline: { type: UnderlineType.SINGLE }, size: normSz })
+          ]
+        }));
+        for (let m = 0; m < midCount; m++) {
+          children.push(new Paragraph({
+            indent: { left: 420 },
+            spacing: { before: 80, after: 100 },
+            children: [new TextRun({ text: '                                                                    ', underline: { type: UnderlineType.SINGLE }, size: normSz })]
+          }));
+        }
+        children.push(new Paragraph({
+          indent: { left: 420 },
+          spacing: { before: 80, after: 120 },
+          children: [
+            new TextRun({ text: '                                                       ', underline: { type: UnderlineType.SINGLE }, size: normSz }),
+            ...(endTxt ? [new TextRun({ text: `   ${endTxt}`, size: normSz })] : [])
+          ]
+        }));
+      });
     } else if (sec.mode === 'standard' && (sec.sideBySide || (qs.length >= 2 && !sec.passage && ansStyle !== 'ans-line' && qs.every(q => String(q.text || '').trim().length <= 36 && !(q.image && q.image.dataUrl) && !(q.subQuestions && q.subQuestions.length > 0))))) {
       const sRows = [];
       for (let i = 0; i < qs.length; i += 2) {
