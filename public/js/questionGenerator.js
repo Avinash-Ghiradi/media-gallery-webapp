@@ -39,6 +39,9 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('match')) return 'match';
   if (t.includes('between') || t.includes('before') || t.includes('after number')) return 'mathbetween';
   if (t.includes('ascending') || t.includes('descending')) return 'mathorder';
+  if (t.includes('expand')) return 'mathexpand';
+  if (t.includes('abacus')) return 'mathabacus';
+  if (t.includes('horizontal')) return 'mathhorizontal';
   if (t.includes('addition') || t.includes('subtraction') || t.includes('multiplication') || t.includes('vertical')) return 'mathvertical';
   if (t.includes('opposite') || t.includes('plural') || t.includes('re-arrange') || t.includes('rearrange') || t.includes('jumbled') || t.includes('own sentence') || t.includes('make sentence') || t.includes('word grid')) return 'wordgrid';
   if (t.includes('picture')) return 'pictures';
@@ -55,9 +58,11 @@ function qpgDefaultHeading(qType) {
   if (l.includes('between')) return 'Write between the numbers.';
   if (l.includes('ascending')) return 'Write numbers in ascending order.';
   if (l.includes('descending')) return 'Write numbers in descending order.';
+  if (l.includes('expand')) return 'Expand as shown in the example below.';
+  if (l.includes('abacus')) return 'Count the Abacus Beads.';
+  if (l.includes('horizontal') || l.includes('multiplication') || l.includes('multiply')) return 'Multiply the following.';
   if (l.includes('addition') || l.includes('add')) return 'Add the following.';
   if (l.includes('subtraction') || l.includes('subtract')) return 'Subtract the following.';
-  if (l.includes('multiplication') || l.includes('multiply')) return 'Multiply the following.';
   if (l.includes('opposite')) return 'Write the opposite words';
   if (l.includes('plural')) return 'Write the plurals';
   if (l.includes('re-arrange') || l.includes('rearrange') || l.includes('jumbled')) return 'Re-arrange the letters to make meaningful word.';
@@ -130,7 +135,8 @@ function populateQpgSectionTypePicker() {
     : ['MCQ', 'Fill in the Blanks', 'True / False', 'Match the Following', 'Short Answer', 'Long Answer'];
   const extraTypes = [
     'Opposite Words', 'Plurals', 'Re-arrange Letters', 'Make Own Sentence', 'Name the Pictures',
-    'Between Numbers', 'Ascending / Descending Order', 'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)'
+    'Between Numbers', 'Ascending / Descending Order', 'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)',
+    'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)'
   ];
   const types = [...baseTypes];
   extraTypes.forEach(et => {
@@ -264,6 +270,7 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
     mathOp: isSub ? '–' : (isMul ? '×' : '+'),
     mathCarryBox: isAdd,
     mathPlaceValue: isSub,
+    expandBoxes: 3,
     mode,
     marksEach: mEach,
     questions
@@ -626,7 +633,7 @@ function renderQpgSections() {
                 Tick Box &#9744;
               </label>
             ` : ''}
-            ${!sec.collapsed && (sec.mode === 'wordgrid' || sec.mode === 'pictures' || sec.mode === 'mathbetween' || sec.mode === 'mathvertical') ? `
+            ${!sec.collapsed && (sec.mode === 'wordgrid' || sec.mode === 'pictures' || sec.mode === 'mathbetween' || sec.mode === 'mathvertical' || sec.mode === 'mathabacus' || sec.mode === 'mathhorizontal') ? `
               <select onchange="qpgPaper.sections[${secIdx}].gridCols = Number(this.value) || 2; scheduleQpgPreviewRefresh();" title="Columns per row"
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
                 ${sec.mode === 'wordgrid' ? `<option value="1" ${Number(sec.gridCols || 2) === 1 ? 'selected' : ''}>1 Option / Row</option>` : ''}
@@ -659,6 +666,14 @@ function renderQpgSections() {
                   H T O
                 </label>
               ` : ''}
+            ` : ''}
+            ${!sec.collapsed && sec.mode === 'mathexpand' ? `
+              <select onchange="qpgPaper.sections[${secIdx}].expandBoxes = Number(this.value) || 3; renderQpgSections(); scheduleQpgPreviewRefresh();" title="Number of expand boxes"
+                style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                <option value="2" ${Number(sec.expandBoxes || 3) === 2 ? 'selected' : ''}>2 Boxes (T + O)</option>
+                <option value="3" ${Number(sec.expandBoxes || 3) === 3 ? 'selected' : ''}>3 Boxes (H + T + O)</option>
+                <option value="4" ${Number(sec.expandBoxes || 3) === 4 ? 'selected' : ''}>4 Boxes (Th + H + T + O)</option>
+              </select>
             ` : ''}
             <span class="qpg-type-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${qpgEscape(sec.questionType)} (${qCount})</span>
             ${!sec.collapsed && secIdx > 0 ? `
@@ -792,6 +807,85 @@ function renderQpgSections() {
                         oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
                         style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
                       <input type="number" min="0" step="0.25" value="${q.marks ?? 1}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
+              if (sec.mode === 'mathexpand') {
+                const boxCnt = Math.min(4, Math.max(2, Number(sec.expandBoxes) || 3));
+                if (!Array.isArray(q.parts)) q.parts = [];
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                      <span style="font-weight:800;color:#1e293b;">${String.fromCharCode(97 + (qIdx % 26))}.</span>
+                      <input type="text" value="${qpgEscape(q.text)}" placeholder="Number (e.g. 125)"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
+                        style="width:86px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;text-align:center;font-weight:700;">
+                      <span style="font-weight:800;color:#475569;">=</span>
+                      ${Array.from({ length: boxCnt }).map((_, bIdx) => `
+                        ${bIdx > 0 ? '<span style="font-weight:800;color:#6d28d9;">+</span>' : ''}
+                        <input type="text" value="${qpgEscape(q.parts[bIdx] || '')}" placeholder="blank"
+                          oninput="if(!Array.isArray(qpgPaper.sections[${secIdx}].questions[${qIdx}].parts))qpgPaper.sections[${secIdx}].questions[${qIdx}].parts=[]; qpgPaper.sections[${secIdx}].questions[${qIdx}].parts[${bIdx}] = this.value; scheduleQpgPreviewRefresh();"
+                          style="width:66px;padding:5px 6px;border:1.5px solid #94a3b8;border-radius:5px;font-size:0.8rem;text-align:center;background:#fff;">
+                      `).join('')}
+                      <span style="flex:1;"></span>
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 1}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
+              if (sec.mode === 'mathabacus') {
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                      <span style="font-weight:800;color:#1e293b;">${String.fromCharCode(97 + (qIdx % 26))}.</span>
+                      <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.78rem;font-weight:700;color:#334155;">H:
+                        <input type="number" min="0" max="9" value="${q.h ?? ''}" placeholder="0-9"
+                          oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].h = Math.max(0, Math.min(9, parseInt(this.value,10)||0)); scheduleQpgPreviewRefresh();"
+                          style="width:52px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
+                      </label>
+                      <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.78rem;font-weight:700;color:#334155;">T:
+                        <input type="number" min="0" max="9" value="${q.t ?? ''}" placeholder="0-9"
+                          oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].t = Math.max(0, Math.min(9, parseInt(this.value,10)||0)); scheduleQpgPreviewRefresh();"
+                          style="width:52px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
+                      </label>
+                      <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.78rem;font-weight:700;color:#334155;">O:
+                        <input type="number" min="0" max="9" value="${q.o ?? ''}" placeholder="0-9"
+                          oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].o = Math.max(0, Math.min(9, parseInt(this.value,10)||0)); scheduleQpgPreviewRefresh();"
+                          style="width:52px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
+                      </label>
+                      <span style="flex:1;"></span>
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 0.5}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
+              if (sec.mode === 'mathhorizontal') {
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
+                      <input type="text" value="${qpgEscape(q.text)}" placeholder="e.g. 3 × 1"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
+                        style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
+                      <span style="font-weight:800;color:#475569;">=</span>
+                      <span style="color:#94a3b8;font-size:0.82rem;">________</span>
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 0.5}" title="Marks"
                         oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
                         style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
                       <span style="font-size:0.7rem;color:#64748b;">M</span>
@@ -1274,68 +1368,6 @@ async function saveGeneratedQuestionPaper() {
       }
       renderQpgSavedList();
       showStatus(`Saved all questions for ${qpgPaper.className} ${qpgPaper.subject}!`, 'success');
-    } else if (sec.mode === 'mathbetween') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
-      qsHtml = `<div class="qpg-between-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
-          const lTxt = String(q.leftText || '').trim();
-          const rTxt = String(q.rightText || '').trim();
-          return `
-            <div class="qpg-between-item">
-              <span class="q-num">${lbl}.</span>
-              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}</span>` : ''}
-              <span class="qpg-between-box"></span>
-              ${rTxt ? `<span class="qpg-between-num">${qpgEscape(rTxt)}</span>` : ''}
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'mathorder') {
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
-      qsHtml = qs.map((q, qIdx) => {
-        const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
-        const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
-        const boxCount = Math.max(2, nums.length || 5);
-        return `
-          <div class="qpg-order-row">
-            <span class="q-num">${lbl}.</span>
-            <span class="qpg-order-nums">${nums.map(n => `<span>${qpgEscape(n)}</span>`).join('')}</span>
-            <table class="qpg-order-boxes"><tr>${Array.from({ length: boxCount }).map(() => '<td></td>').join('')}</tr></table>
-          </div>
-        `;
-      }).join('');
-    } else if (sec.mode === 'mathvertical') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      const op = sec.mathOp || '+';
-      const showCarry = !!sec.mathCarryBox;
-      const showPv = !!sec.mathPlaceValue;
-      const pvLabels = ['Th', 'H', 'T', 'O'];
-      qsHtml = `<div class="qpg-vert-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
-          const rows = String(q.text || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
-          const maxLen = Math.max(2, ...rows.map(r => r.replace(/\s+/g, '').length));
-          const opRowIdx = rows.length >= 3 ? 1 : (rows.length === 2 ? 1 : 0);
-          const pvSlice = pvLabels.slice(pvLabels.length - maxLen);
-          return `
-            <div class="qpg-vert-item">
-              <span class="q-num" style="margin-top:2px;">${letter}.</span>
-              <div class="qpg-vert-stack">
-                ${showCarry ? `<div class="qpg-vert-carry"><span></span></div>` : ''}
-                ${showPv ? `<div class="qpg-vert-row qpg-vert-pv"><span class="qpg-vert-op"></span>${pvSlice.map(l => `<span class="qpg-vert-d">${l}</span>`).join('')}</div>` : ''}
-                ${rows.map((r, rIdx) => {
-                  const digits = r.replace(/\s+/g, '').split('');
-                  const padded = Array(Math.max(0, maxLen - digits.length)).fill('').concat(digits);
-                  return `<div class="qpg-vert-row"><span class="qpg-vert-op">${rIdx === opRowIdx ? qpgEscape(op) : ''}</span>${padded.map(d => `<span class="qpg-vert-d">${qpgEscape(d)}</span>`).join('')}</div>`;
-                }).join('')}
-                <div class="qpg-vert-ans"></div>
-              </div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
     } else {
       showStatus((res && res.message) || 'Failed to save question paper.', 'error');
     }
@@ -1541,6 +1573,74 @@ function buildQpgPaperContentHtml() {
           `;
         }).join('') +
         `</div>`;
+    } else if (sec.mode === 'mathexpand') {
+      const boxCnt = Math.min(4, Math.max(2, Number(sec.expandBoxes) || 3));
+      qsHtml = `<div class="qpg-expand-list">` +
+        qs.map((q, qIdx) => {
+          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
+          const parts = Array.isArray(q.parts) ? q.parts : [];
+          return `
+            <div class="qpg-expand-row">
+              <span class="q-num">${letter}.</span>
+              <span class="qpg-expand-num">${qpgEscape(q.text || '')}</span>
+              <span class="qpg-expand-eq">=</span>
+              ${Array.from({ length: boxCnt }).map((_, bIdx) => `
+                ${bIdx > 0 ? '<span class="qpg-expand-plus">+</span>' : ''}
+                <span class="qpg-expand-box">${qpgEscape(parts[bIdx] || '')}</span>
+              `).join('')}
+            </div>
+          `;
+        }).join('') +
+        `</div>`;
+    } else if (sec.mode === 'mathabacus') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
+      const rodXs = [24, 72, 120];
+      const svgW = 144;
+      const svgH = 100;
+      const beadR = 5.6;
+      const makeAbacusSvg = (h, t, o) => {
+        const counts = [Math.min(9, Math.max(0, Number(h) || 0)), Math.min(9, Math.max(0, Number(t) || 0)), Math.min(9, Math.max(0, Number(o) || 0))];
+        const rodsAndBeads = counts.map((cnt, idx) => {
+          const x = rodXs[idx];
+          const rod = `<line x1="${x}" y1="6" x2="${x}" y2="${svgH}" stroke="#0f172a" stroke-width="1.6"/>`;
+          const beads = Array.from({ length: cnt }).map((_, bIdx) => {
+            const cy = svgH - beadR - bIdx * (beadR * 2 - 0.5);
+            return `<circle cx="${x}" cy="${cy}" r="${beadR}" fill="#5b84b1" stroke="#0f172a" stroke-width="1.1"/>`;
+          }).join('');
+          return rod + beads;
+        }).join('');
+        return `<svg width="${svgW}" height="${svgH}" viewBox="0 0 ${svgW} ${svgH}" style="display:block;">${rodsAndBeads}</svg>`;
+      };
+      qsHtml = `<div class="qpg-abacus-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
+        qs.map((q, qIdx) => {
+          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
+          return `
+            <div class="qpg-abacus-item">
+              <span class="q-num" style="margin-top:4px;">${letter}.</span>
+              <div class="qpg-abacus-unit">
+                ${makeAbacusSvg(q.h, q.t, q.o)}
+                <table class="qpg-abacus-tbl">
+                  <tr><th>H</th><th>T</th><th>O</th></tr>
+                  <tr><td></td><td></td><td></td></tr>
+                </table>
+              </div>
+            </div>
+          `;
+        }).join('') +
+        `</div>`;
+    } else if (sec.mode === 'mathhorizontal') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
+      const rowsPerCol = Math.max(1, Math.ceil(qs.length / cols));
+      qsHtml = `<div class="qpg-horiz-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rowsPerCol}, auto); grid-auto-flow: column;">` +
+        qs.map((q, qIdx) => `
+          <div class="qpg-horiz-item">
+            <span class="q-num">${qStartOffset + qIdx + 1}.</span>
+            <span class="qpg-horiz-expr">${qpgEscape(q.text || '')}</span>
+            <span class="qpg-horiz-eq">=</span>
+            <span class="qpg-horiz-line"></span>
+          </div>
+        `).join('') +
+        `</div>`;
     } else {
       qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
@@ -1560,69 +1660,7 @@ function buildQpgPaperContentHtml() {
           <div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>
           <div style="flex:1;max-width:46%;border-bottom:1.2px solid #0f172a;height:18px;"></div>
         </div>`;
-      } else if (sec.mode === 'mathbetween') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
-      qsHtml = `<div class="qpg-between-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
-          const lTxt = String(q.leftText || '').trim();
-          const rTxt = String(q.rightText || '').trim();
-          return `
-            <div class="qpg-between-item">
-              <span class="q-num">${lbl}.</span>
-              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}</span>` : ''}
-              <span class="qpg-between-box"></span>
-              ${rTxt ? `<span class="qpg-between-num">${qpgEscape(rTxt)}</span>` : ''}
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'mathorder') {
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
-      qsHtml = qs.map((q, qIdx) => {
-        const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
-        const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
-        const boxCount = Math.max(2, nums.length || 5);
-        return `
-          <div class="qpg-order-row">
-            <span class="q-num">${lbl}.</span>
-            <span class="qpg-order-nums">${nums.map(n => `<span>${qpgEscape(n)}</span>`).join('')}</span>
-            <table class="qpg-order-boxes"><tr>${Array.from({ length: boxCount }).map(() => '<td></td>').join('')}</tr></table>
-          </div>
-        `;
-      }).join('');
-    } else if (sec.mode === 'mathvertical') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      const op = sec.mathOp || '+';
-      const showCarry = !!sec.mathCarryBox;
-      const showPv = !!sec.mathPlaceValue;
-      const pvLabels = ['Th', 'H', 'T', 'O'];
-      qsHtml = `<div class="qpg-vert-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
-          const rows = String(q.text || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
-          const maxLen = Math.max(2, ...rows.map(r => r.replace(/\s+/g, '').length));
-          const opRowIdx = rows.length >= 3 ? 1 : (rows.length === 2 ? 1 : 0);
-          const pvSlice = pvLabels.slice(pvLabels.length - maxLen);
-          return `
-            <div class="qpg-vert-item">
-              <span class="q-num" style="margin-top:2px;">${letter}.</span>
-              <div class="qpg-vert-stack">
-                ${showCarry ? `<div class="qpg-vert-carry"><span></span></div>` : ''}
-                ${showPv ? `<div class="qpg-vert-row qpg-vert-pv"><span class="qpg-vert-op"></span>${pvSlice.map(l => `<span class="qpg-vert-d">${l}</span>`).join('')}</div>` : ''}
-                ${rows.map((r, rIdx) => {
-                  const digits = r.replace(/\s+/g, '').split('');
-                  const padded = Array(Math.max(0, maxLen - digits.length)).fill('').concat(digits);
-                  return `<div class="qpg-vert-row"><span class="qpg-vert-op">${rIdx === opRowIdx ? qpgEscape(op) : ''}</span>${padded.map(d => `<span class="qpg-vert-d">${qpgEscape(d)}</span>`).join('')}</div>`;
-                }).join('')}
-                <div class="qpg-vert-ans"></div>
-              </div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else {
+      } else {
         bodyHtml += `<div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>`;
       }
 
@@ -1755,6 +1793,23 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-vert-op { width: 16px; text-align: center; font-weight: 900; color: #6d28d9; font-size: ${pt + 2}pt; }
     .qpg-paper-sheet .qpg-vert-d { width: 18px; text-align: center; display: inline-block; }
     .qpg-paper-sheet .qpg-vert-ans { width: 88px; height: 24px; border: 1.3px solid #0f172a; margin-top: 4px; background: #fff; }
+    .qpg-paper-sheet .qpg-expand-list { display: flex; flex-direction: column; gap: 10px; padding: 6px 8px 10px 18px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-expand-row { display: flex; align-items: center; gap: 12px; }
+    .qpg-paper-sheet .qpg-expand-num { font-weight: 600; min-width: 48px; text-align: center; }
+    .qpg-paper-sheet .qpg-expand-eq { font-weight: 700; }
+    .qpg-paper-sheet .qpg-expand-box { display: inline-flex; align-items: center; justify-content: center; width: 78px; height: 25px; border: 1.3px solid #0f172a; background: #fff; font-weight: 600; }
+    .qpg-paper-sheet .qpg-expand-plus { font-weight: 900; color: #6d28d9; font-size: ${pt + 2}pt; }
+    .qpg-paper-sheet .qpg-abacus-grid { display: grid; gap: 18px 24px; padding: 6px 8px 12px 18px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-abacus-item { display: flex; align-items: flex-start; gap: 8px; break-inside: avoid; page-break-inside: avoid; }
+    .qpg-paper-sheet .qpg-abacus-unit { display: inline-flex; flex-direction: column; align-items: center; }
+    .qpg-paper-sheet .qpg-abacus-tbl { width: 144px; border-collapse: collapse; table-layout: fixed; }
+    .qpg-paper-sheet .qpg-abacus-tbl th, .qpg-paper-sheet .qpg-abacus-tbl td { border: 1.3px solid #0f172a; text-align: center; height: 22px; background: #fff; }
+    .qpg-paper-sheet .qpg-abacus-tbl th { font-weight: 800; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-horiz-grid { display: grid; gap: 12px 32px; padding: 6px 8px 10px 18px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-horiz-item { display: flex; align-items: flex-end; gap: 10px; }
+    .qpg-paper-sheet .qpg-horiz-expr { font-weight: 600; min-width: 48px; }
+    .qpg-paper-sheet .qpg-horiz-eq { font-weight: 700; }
+    .qpg-paper-sheet .qpg-horiz-line { flex: 1; max-width: 105px; border-bottom: 1.3px solid #0f172a; height: 15px; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
@@ -1832,68 +1887,6 @@ function buildQpgPaperContentHtml() {
           pageBuckets[pIdx].push({ sec, sIdx: 0, qStartOffset: start, qsSlice: slice });
         }
       }
-    } else if (sec.mode === 'mathbetween') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
-      qsHtml = `<div class="qpg-between-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
-          const lTxt = String(q.leftText || '').trim();
-          const rTxt = String(q.rightText || '').trim();
-          return `
-            <div class="qpg-between-item">
-              <span class="q-num">${lbl}.</span>
-              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}</span>` : ''}
-              <span class="qpg-between-box"></span>
-              ${rTxt ? `<span class="qpg-between-num">${qpgEscape(rTxt)}</span>` : ''}
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'mathorder') {
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
-      qsHtml = qs.map((q, qIdx) => {
-        const lbl = romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1);
-        const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
-        const boxCount = Math.max(2, nums.length || 5);
-        return `
-          <div class="qpg-order-row">
-            <span class="q-num">${lbl}.</span>
-            <span class="qpg-order-nums">${nums.map(n => `<span>${qpgEscape(n)}</span>`).join('')}</span>
-            <table class="qpg-order-boxes"><tr>${Array.from({ length: boxCount }).map(() => '<td></td>').join('')}</tr></table>
-          </div>
-        `;
-      }).join('');
-    } else if (sec.mode === 'mathvertical') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      const op = sec.mathOp || '+';
-      const showCarry = !!sec.mathCarryBox;
-      const showPv = !!sec.mathPlaceValue;
-      const pvLabels = ['Th', 'H', 'T', 'O'];
-      qsHtml = `<div class="qpg-vert-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
-          const rows = String(q.text || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
-          const maxLen = Math.max(2, ...rows.map(r => r.replace(/\s+/g, '').length));
-          const opRowIdx = rows.length >= 3 ? 1 : (rows.length === 2 ? 1 : 0);
-          const pvSlice = pvLabels.slice(pvLabels.length - maxLen);
-          return `
-            <div class="qpg-vert-item">
-              <span class="q-num" style="margin-top:2px;">${letter}.</span>
-              <div class="qpg-vert-stack">
-                ${showCarry ? `<div class="qpg-vert-carry"><span></span></div>` : ''}
-                ${showPv ? `<div class="qpg-vert-row qpg-vert-pv"><span class="qpg-vert-op"></span>${pvSlice.map(l => `<span class="qpg-vert-d">${l}</span>`).join('')}</div>` : ''}
-                ${rows.map((r, rIdx) => {
-                  const digits = r.replace(/\s+/g, '').split('');
-                  const padded = Array(Math.max(0, maxLen - digits.length)).fill('').concat(digits);
-                  return `<div class="qpg-vert-row"><span class="qpg-vert-op">${rIdx === opRowIdx ? qpgEscape(op) : ''}</span>${padded.map(d => `<span class="qpg-vert-d">${qpgEscape(d)}</span>`).join('')}</div>`;
-                }).join('')}
-                <div class="qpg-vert-ans"></div>
-              </div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
     } else {
       sections.forEach((sec, sIdx) => {
         pageBuckets[Math.min(requestedPages - 1, sIdx)].push({ sec, sIdx, qStartOffset: 0, qsSlice: null });
