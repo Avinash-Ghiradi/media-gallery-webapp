@@ -1554,7 +1554,7 @@ function extractDriveDirectImageUrl(url) {
 }
 
 async function saveBrandingUrlToSheet(kind = 'app', directUrl = '') {
-  if (!directUrl) return null;
+  if (!directUrl && kind !== 'exam') return null;
   if (config.gasWebAppUrl) {
     try {
       const bRes = await callGasBridge('saveBrandingToSheet', { kind, url: directUrl });
