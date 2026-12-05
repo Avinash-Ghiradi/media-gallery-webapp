@@ -371,18 +371,28 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         const imgCells = [];
         const ansCells = [];
         for (let c = 0; c < cols; c++) {
-          const q = qs[i + c];
-          const imgP = q ? makeImageParagraph(q.image, 0) : null;
-          imgCells.push(new TableCell({
-            width: { size: pct, type: WidthType.PERCENTAGE },
-            borders: picBorders,
-            children: [imgP || new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: ' ', size: 20 })] })]
-          }));
-          ansCells.push(new TableCell({
-            width: { size: pct, type: WidthType.PERCENTAGE },
-            borders: picBorders,
-            children: [new Paragraph({ spacing: { before: 120, after: 120 }, children: [new TextRun({ text: ' ', size: 20 })] })]
-          }));
+          const qIdx = i + c;
+          const q = qs[qIdx];
+          if (!q) {
+            imgCells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
+            ansCells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
+          } else {
+            const imgP = makeImageParagraph(q.image, 0);
+            const cellKids = [
+              new Paragraph({ spacing: { before: 20, after: 20 }, children: [new TextRun({ text: `${qIdx + 1}.`, bold: true, size: 19 })] })
+            ];
+            if (imgP) cellKids.push(imgP);
+            imgCells.push(new TableCell({
+              width: { size: pct, type: WidthType.PERCENTAGE },
+              borders: picBorders,
+              children: cellKids
+            }));
+            ansCells.push(new TableCell({
+              width: { size: pct, type: WidthType.PERCENTAGE },
+              borders: picBorders,
+              children: [new Paragraph({ spacing: { before: 120, after: 120 }, children: [new TextRun({ text: ' ', size: 20 })] })]
+            }));
+          }
         }
         picRows.push(new TableRow({ children: imgCells }));
         picRows.push(new TableRow({ children: ansCells }));
