@@ -2418,7 +2418,7 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-between-grid { display: grid; gap: 10px 24px; padding: 4px 8px 8px 18px; font-size: ${pt}pt; }
     .qpg-paper-sheet .qpg-between-item { display: flex; align-items: center; gap: 10px; }
     .qpg-paper-sheet .qpg-between-num { font-weight: 600; min-width: 28px; text-align: center; }
-    .qpg-paper-sheet .qpg-between-box { display: inline-block; width: 42px; height: 28px; border: 1.3px solid #0f172a; background: #fff; }
+    .qpg-paper-sheet .qpg-between-box { display: inline-block; flex: 1; min-width: 78px; max-width: 140px; height: 30px; border: 1.3px solid #0f172a; background: #fff; }
     .qpg-paper-sheet .qpg-order-row { display: flex; align-items: center; gap: 12px; padding: 5px 8px 8px 18px; flex-wrap: wrap; }
     .qpg-paper-sheet .qpg-order-nums { display: inline-flex; gap: 14px; font-weight: 600; }
     .qpg-paper-sheet .qpg-order-boxes { border-collapse: collapse; margin-left: auto; }
