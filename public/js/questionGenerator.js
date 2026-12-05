@@ -48,6 +48,8 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('long division')) return 'mathlongdiv';
   if (t.includes('horizontal')) return 'mathhorizontal';
   if (t.includes('addition') || t.includes('subtraction') || t.includes('multiplication') || t.includes('vertical')) return 'mathvertical';
+  if (t.includes('alphabet') || t.includes('varnamala') || t.includes('letter grid')) return 'lettergrid';
+  if (t.includes('before / after letter') || t.includes('before and after letter')) return 'letterbeforeafter';
   if (t.includes('odd one')) return 'oddoneout';
   if (t.includes('re-arrange sentence') || t.includes('rearrange sentence')) return 'standard';
   if (t.includes('after number') || t.includes('number name') || t.includes('given name') || t.includes('opposite') || t.includes('plural') || t.includes('re-arrange') || t.includes('rearrange') || t.includes('jumbled') || t.includes('own sentence') || t.includes('make sentence') || t.includes('word grid')) return 'wordgrid';
@@ -79,6 +81,17 @@ function qpgDefaultHeading(qType) {
   if (l.includes('subtraction') || l.includes('subtract')) return 'Subtract the following:';
   if (l.includes('opposite')) return 'Write the opposite words:';
   if (l.includes('plural')) return 'Write the plurals:';
+  const subLow = String((typeof qpgPaper !== 'undefined' && qpgPaper.subject) || (typeof document !== 'undefined' && (document.getElementById('qpgSubject') || {}).value) || '').toLowerCase();
+  if (l.includes('alphabet') || l.includes('varnamala') || l.includes('letter grid')) {
+    if (subLow.includes('kannada')) return 'ಕನ್ನಡ ವರ್ಣಮಾಲೆಯನ್ನು ಬರೆಯಿರಿ:';
+    if (subLow.includes('hindi')) return 'हिन्दी वर्णमाला लिखिए:';
+    return 'Write the A – Z capital letters:';
+  }
+  if (l.includes('before / after letter') || l.includes('before and after letter')) {
+    if (subLow.includes('kannada')) return 'ಹಿಂದಿನ ಮತ್ತು ಮುಂದಿನ ಅಕ್ಷರಗಳನ್ನು ಬರೆಯಿರಿ:';
+    if (subLow.includes('hindi')) return 'पहले और बाद के अक्षर लिखिए:';
+    return 'Write the correct letters before and after:';
+  }
   if (l.includes('odd one')) return 'Circle the odd one out:';
   if (l.includes('re-arrange sentence') || l.includes('rearrange sentence')) return 'Rearrange the words to make meaningful sentences:';
   if (l.includes('re-arrange') || l.includes('rearrange') || l.includes('jumbled')) return 'Rearrange the letters to make meaningful words:';
@@ -154,7 +167,8 @@ function populateQpgSectionTypePicker() {
     'Between Numbers', 'Ascending / Descending Order', 'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)',
     'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table',
     'Missing Numbers', 'After Number', 'Greater / Less / Equal (<, >, =)', 'Number Names',
-    'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences'
+    'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences',
+    'Alphabet / Varnamala Grid', 'Before / After Letters'
   ];
   const types = [...baseTypes];
   extraTypes.forEach(et => {
@@ -286,7 +300,8 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
     heading: qpgDefaultHeading(qType),
     passage: '',
     answerStyle: isRearrSent ? 'inline-blank' : (mode === 'standard' ? 'ans-line' : 'none'),
-    gridCols: mode === 'pictures' || mode === 'mathvertical' || mode === 'mathcompare' || mode === 'mathlongdiv' ? 3 : (isAfterNum ? 4 : (isSentence ? 1 : 2)),
+    gridCols: mode === 'pictures' || mode === 'mathvertical' || mode === 'mathcompare' || mode === 'mathlongdiv' || mode === 'letterbeforeafter' ? 3 : (mode === 'lettergrid' ? 13 : (isAfterNum ? 4 : (isSentence ? 1 : 2))),
+    gridRows: mode === 'lettergrid' ? 2 : undefined,
     gridSymbol: isOpposite ? '×' : ((isSentence || isAfterNum || isNumName) ? ':' : '–'),
     mathOp: isSub ? '–' : (isMul ? '×' : '+'),
     mathCarryBox: isAdd,
@@ -735,13 +750,13 @@ function renderQpgSections() {
                 Tick Box &#9744;
               </label>
             ` : ''}
-            ${!sec.collapsed && (sec.mode === 'wordgrid' || sec.mode === 'pictures' || sec.mode === 'mathbetween' || sec.mode === 'mathcompare' || sec.mode === 'mathvertical' || sec.mode === 'mathabacus' || sec.mode === 'mathhorizontal' || sec.mode === 'mathlongdiv') ? `
+            ${!sec.collapsed && (sec.mode === 'wordgrid' || sec.mode === 'pictures' || sec.mode === 'mathbetween' || sec.mode === 'mathcompare' || sec.mode === 'mathvertical' || sec.mode === 'mathabacus' || sec.mode === 'mathhorizontal' || sec.mode === 'mathlongdiv' || sec.mode === 'letterbeforeafter') ? `
               <select onchange="qpgPaper.sections[${secIdx}].gridCols = Number(this.value) || 2; scheduleQpgPreviewRefresh();" title="Columns per row"
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
                 ${sec.mode === 'wordgrid' ? `<option value="1" ${Number(sec.gridCols || 2) === 1 ? 'selected' : ''}>1 Option / Row</option>` : ''}
-                <option value="2" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' || sec.mode === 'mathcompare' || sec.mode === 'mathlongdiv' ? 3 : 2)) === 2 ? 'selected' : ''}>2 Options / Row</option>
-                <option value="3" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' || sec.mode === 'mathcompare' || sec.mode === 'mathlongdiv' ? 3 : 2)) === 3 ? 'selected' : ''}>3 Options / Row</option>
-                <option value="4" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' || sec.mode === 'mathcompare' || sec.mode === 'mathlongdiv' ? 3 : 2)) === 4 ? 'selected' : ''}>4 Options / Row</option>
+                <option value="2" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' || sec.mode === 'mathcompare' || sec.mode === 'mathlongdiv' || sec.mode === 'letterbeforeafter' ? 3 : 2)) === 2 ? 'selected' : ''}>2 Options / Row</option>
+                <option value="3" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' || sec.mode === 'mathcompare' || sec.mode === 'mathlongdiv' || sec.mode === 'letterbeforeafter' ? 3 : 2)) === 3 ? 'selected' : ''}>3 Options / Row</option>
+                <option value="4" ${Number(sec.gridCols || (sec.mode === 'pictures' || sec.mode === 'mathvertical' || sec.mode === 'mathcompare' || sec.mode === 'mathlongdiv' || sec.mode === 'letterbeforeafter' ? 3 : 2)) === 4 ? 'selected' : ''}>4 Options / Row</option>
               </select>
               ${sec.mode === 'wordgrid' ? `
                 <select onchange="qpgPaper.sections[${secIdx}].gridSymbol = this.value; scheduleQpgPreviewRefresh();" title="Separator symbol"
@@ -782,6 +797,22 @@ function renderQpgSections() {
                 <input type="number" min="5" max="30" value="${Number(sec.nlMax) || 17}"
                   oninput="qpgPaper.sections[${secIdx}].nlMax = Math.max(5, Math.min(30, parseInt(this.value,10)||17)); scheduleQpgPreviewRefresh();"
                   style="width:44px;padding:2px 4px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-weight:700;font-size:0.74rem;">
+              </label>
+            ` : ''}
+            ${!sec.collapsed && sec.mode === 'lettergrid' ? `
+              <select onchange="const v=this.value.split(','); const s=qpgPaper.sections[${secIdx}]; s.gridRows=Number(v[0]); s.gridCols=Number(v[1]); if(v[2]) s.heading=v[2]; renderQpgSections(); scheduleQpgPreviewRefresh();" title="Grid Preset"
+                style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                <option value="">Preset...</option>
+                <option value="2,13,Write the A – Z capital letters:">English A–Z (2×13)</option>
+                <option value="2,13,Write the a – z small letters:">English a–z (2×13)</option>
+                <option value="5,10,ಕನ್ನಡ ವರ್ಣಮಾಲೆಯನ್ನು ಬರೆಯಿರಿ:">Kannada ಅ–ಳ (5×10)</option>
+                <option value="5,10,हिन्दी वर्णमाला लिखिए:">Hindi अ–ज्ञ (5×10)</option>
+              </select>
+              <label style="display:inline-flex;align-items:center;gap:3px;font-size:0.72rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 6px;">
+                Rows: <input type="number" min="1" max="8" value="${Number(sec.gridRows) || 2}" oninput="qpgPaper.sections[${secIdx}].gridRows=Math.max(1,Math.min(8,parseInt(this.value,10)||2)); scheduleQpgPreviewRefresh();" style="width:38px;padding:1px 3px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-weight:700;">
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:3px;font-size:0.72rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 6px;">
+                Cols: <input type="number" min="4" max="15" value="${Number(sec.gridCols) || 13}" oninput="qpgPaper.sections[${secIdx}].gridCols=Math.max(4,Math.min(15,parseInt(this.value,10)||13)); scheduleQpgPreviewRefresh();" style="width:42px;padding:1px 3px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-weight:700;">
               </label>
             ` : ''}
             ${!sec.collapsed && sec.mode === 'mathexpand' ? `
@@ -1165,6 +1196,47 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+              if (sec.mode === 'lettergrid') {
+                const r = Math.max(1, Math.min(8, Number(sec.gridRows) || 2));
+                const c = Math.max(4, Math.min(15, Number(sec.gridCols) || 13));
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
+                      <span style="font-size:0.82rem;color:#475569;flex:1;">Blank Box Grid (${r} rows × ${c} columns = ${r * c} boxes)</span>
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 2}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
+              if (sec.mode === 'letterbeforeafter') {
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;">
+                      <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
+                      <select onchange="qpgPaper.sections[${secIdx}].questions[${qIdx}].pos = this.value; scheduleQpgPreviewRefresh();"
+                        style="padding:5px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;font-weight:600;background:#f8fafc;">
+                        <option value="before" ${(q.pos || 'before') === 'before' ? 'selected' : ''}>Before (____ X)</option>
+                        <option value="after" ${q.pos === 'after' ? 'selected' : ''}>After (X ____)</option>
+                      </select>
+                      <input type="text" value="${qpgEscape(q.text)}" placeholder="Letter (e.g. B, C, ಅ, क)"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
+                        style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.86rem;font-weight:700;text-align:center;">
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 0.5}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
               return `
                 <div class="qpg-question-box">
                   <div style="display:flex;gap:6px;align-items:flex-start;">
@@ -1497,6 +1569,32 @@ function initQpgCropCanvasEvents() {
           `;
         }).join('') +
         `</div>`;
+    } else if (sec.mode === 'lettergrid') {
+      const rowsCnt = Math.max(1, Math.min(8, Number(sec.gridRows) || 2));
+      const colsCnt = Math.max(4, Math.min(15, Number(sec.gridCols) || 13));
+      qsHtml = qs.map(() =>
+        `<table class="qpg-letter-grid"><tbody>` +
+        Array.from({ length: rowsCnt }).map(() =>
+          `<tr>${Array.from({ length: colsCnt }).map(() => '<td></td>').join('')}</tr>`
+        ).join('') +
+        `</tbody></table>`
+      ).join('');
+    } else if (sec.mode === 'letterbeforeafter') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
+      const rowsPerCol = Math.max(1, Math.ceil(qs.length / cols));
+      qsHtml = `<div class="qpg-lba-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rowsPerCol}, auto); grid-auto-flow: column;">` +
+        qs.map((q, qIdx) => {
+          const isAfter = q.pos === 'after';
+          const letterHtml = `<span class="qpg-lba-char">${qpgEscape(q.text || '')}</span>`;
+          const lineHtml = `<span class="qpg-lba-line"></span>`;
+          return `
+            <div class="qpg-lba-item">
+              <span class="q-num">${qStartOffset + qIdx + 1}.</span>
+              ${isAfter ? letterHtml + lineHtml : lineHtml + letterHtml}
+            </div>
+          `;
+        }).join('') +
+        `</div>`;
     } else {
       qpgCropDragMode = 'new';
       qpgCropDragStart = { x: pt.x, y: pt.y, rectX: pt.x, rectY: pt.y };
@@ -1605,6 +1703,32 @@ function initQpgCropCanvasEvents() {
               <div class="qpg-odd-words" style="grid-template-columns: repeat(${colCount}, minmax(0, 1fr));">
                 ${words.map(w => `<span><span class="qpg-odd-word-pill">${qpgEscape(w)}</span></span>`).join('')}
               </div>
+            </div>
+          `;
+        }).join('') +
+        `</div>`;
+    } else if (sec.mode === 'lettergrid') {
+      const rowsCnt = Math.max(1, Math.min(8, Number(sec.gridRows) || 2));
+      const colsCnt = Math.max(4, Math.min(15, Number(sec.gridCols) || 13));
+      qsHtml = qs.map(() =>
+        `<table class="qpg-letter-grid"><tbody>` +
+        Array.from({ length: rowsCnt }).map(() =>
+          `<tr>${Array.from({ length: colsCnt }).map(() => '<td></td>').join('')}</tr>`
+        ).join('') +
+        `</tbody></table>`
+      ).join('');
+    } else if (sec.mode === 'letterbeforeafter') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
+      const rowsPerCol = Math.max(1, Math.ceil(qs.length / cols));
+      qsHtml = `<div class="qpg-lba-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rowsPerCol}, auto); grid-auto-flow: column;">` +
+        qs.map((q, qIdx) => {
+          const isAfter = q.pos === 'after';
+          const letterHtml = `<span class="qpg-lba-char">${qpgEscape(q.text || '')}</span>`;
+          const lineHtml = `<span class="qpg-lba-line"></span>`;
+          return `
+            <div class="qpg-lba-item">
+              <span class="q-num">${qStartOffset + qIdx + 1}.</span>
+              ${isAfter ? letterHtml + lineHtml : lineHtml + letterHtml}
             </div>
           `;
         }).join('') +
@@ -2104,6 +2228,32 @@ function buildQpgPaperContentHtml() {
           `;
         }).join('') +
         `</div>`;
+    } else if (sec.mode === 'lettergrid') {
+      const rowsCnt = Math.max(1, Math.min(8, Number(sec.gridRows) || 2));
+      const colsCnt = Math.max(4, Math.min(15, Number(sec.gridCols) || 13));
+      qsHtml = qs.map(() =>
+        `<table class="qpg-letter-grid"><tbody>` +
+        Array.from({ length: rowsCnt }).map(() =>
+          `<tr>${Array.from({ length: colsCnt }).map(() => '<td></td>').join('')}</tr>`
+        ).join('') +
+        `</tbody></table>`
+      ).join('');
+    } else if (sec.mode === 'letterbeforeafter') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
+      const rowsPerCol = Math.max(1, Math.ceil(qs.length / cols));
+      qsHtml = `<div class="qpg-lba-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rowsPerCol}, auto); grid-auto-flow: column;">` +
+        qs.map((q, qIdx) => {
+          const isAfter = q.pos === 'after';
+          const letterHtml = `<span class="qpg-lba-char">${qpgEscape(q.text || '')}</span>`;
+          const lineHtml = `<span class="qpg-lba-line"></span>`;
+          return `
+            <div class="qpg-lba-item">
+              <span class="q-num">${qStartOffset + qIdx + 1}.</span>
+              ${isAfter ? letterHtml + lineHtml : lineHtml + letterHtml}
+            </div>
+          `;
+        }).join('') +
+        `</div>`;
     } else {
       qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
@@ -2331,6 +2481,12 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-odd-row { display: flex; align-items: baseline; gap: 10px; }
     .qpg-paper-sheet .qpg-odd-words { flex: 1; display: grid; gap: 8px; }
     .qpg-paper-sheet .qpg-odd-word-pill { display: inline-block; border: 1.2px dashed #475569; border-radius: 999px; padding: 1px 10px; }
+    .qpg-paper-sheet .qpg-letter-grid { width: calc(100% - 34px); margin: 4px 0 10px 34px; border-collapse: collapse; table-layout: fixed; }
+    .qpg-paper-sheet .qpg-letter-grid td { border: 1.3px solid #000000; height: 28px; background: #fff; text-align: center; }
+    .qpg-paper-sheet .qpg-lba-grid { display: grid; gap: 14px 26px; padding: 6px 8px 10px 34px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-lba-item { display: flex; align-items: flex-end; gap: 10px; }
+    .qpg-paper-sheet .qpg-lba-char { font-weight: 700; font-size: ${pt + 4}pt; line-height: 1.1; min-width: 24px; text-align: center; }
+    .qpg-paper-sheet .qpg-lba-line { flex: 1; max-width: 82px; border-bottom: 1.3px solid #000000; height: 15px; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
