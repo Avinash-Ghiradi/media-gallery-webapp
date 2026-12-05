@@ -1876,15 +1876,14 @@ function buildQpgPaperContentHtml() {
   const publicLogoSrc = `${window.location.origin}/custom-logo.png`;
   const fallbackLogo = `${window.location.origin}/icon-192.png`;
 
-  const wMarks = qpgPaper.writtenMarks ? Number(qpgPaper.writtenMarks) : '';
-  const oMarks = qpgPaper.oralMarks ? Number(qpgPaper.oralMarks) : '';
-  const marksHtml = (wMarks !== '' && oMarks !== '')
-    ? `<span style="font-weight:400;">Written :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${wMarks}</span></span> &nbsp;<span style="font-weight:700;">+</span>&nbsp; <span style="font-weight:400;">Oral :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${oMarks}</span></span> &nbsp;<span style="font-weight:700;">=</span>&nbsp; <span style="font-weight:400;">Total :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${qpgPaper.maxMarks || (wMarks + oMarks)}</span></span>`
-    : `<span style="font-weight:400;">Marks Obtained :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${qpgPaper.maxMarks || 25}</span></span>`;
-
   const pt = Math.max(8, Math.min(18, Number(qpgPaper.fontSizePt || 12)));
   const boldPt = pt + 2;
   const subPt = Math.max(8, pt - 1);
+  const wMarks = qpgPaper.writtenMarks ? Number(qpgPaper.writtenMarks) : '';
+  const oMarks = qpgPaper.oralMarks ? Number(qpgPaper.oralMarks) : '';
+  const marksHtml = (wMarks !== '' && oMarks !== '')
+    ? `<span style="font-weight:700;font-size:${boldPt}pt;">Written :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${wMarks}</span></span> &nbsp;<span style="font-weight:700;">+</span>&nbsp; <span style="font-weight:700;font-size:${boldPt}pt;">Oral :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${oMarks}</span></span> &nbsp;<span style="font-weight:700;">=</span>&nbsp; <span style="font-weight:700;font-size:${boldPt}pt;">Total :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${qpgPaper.maxMarks || (wMarks + oMarks)}</span></span>`
+    : `<span style="font-weight:700;font-size:${boldPt}pt;">Marks Obtained :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${qpgPaper.maxMarks || 25}</span></span>`;
   const fontFam = getQpgResolvedFontFamily();
 
   const css = `
