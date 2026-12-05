@@ -1006,13 +1006,20 @@ function renderQpgSections() {
                 `;
               }
               if (sec.mode === 'mathhorizontal') {
+                const isDivH = /division|divide/i.test(sec.questionType || '');
+                const horizPh = isDivH ? 'e.g. 9 ÷ 3' : 'e.g. 3 × 1';
                 return `
                   <div class="qpg-question-box">
-                    <div style="display:flex;gap:8px;align-items:center;">
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
                       <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
-                      <input type="text" value="${qpgEscape(q.text)}" placeholder="e.g. 3 × 1"
+                      <input type="text" id="qpgHorizInp_${secIdx}_${qIdx}" value="${qpgEscape(q.text)}" placeholder="${horizPh}"
                         oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
-                        style="flex:1;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
+                        style="flex:1;min-width:110px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
+                      ${['÷', '×', '+', '–'].map(sym => `
+                        <button type="button" title="Insert ${sym}"
+                          onclick="const inp=document.getElementById('qpgHorizInp_${secIdx}_${qIdx}'); if(inp){ const v=inp.value; const sep=(v&&!v.endsWith(' '))?' ':''; inp.value=v+sep+'${sym} '; qpgPaper.sections[${secIdx}].questions[${qIdx}].text=inp.value; inp.focus(); scheduleQpgPreviewRefresh(); }"
+                          style="padding:3px 7px;border:1px solid #cbd5e1;background:#f8fafc;color:#1e293b;border-radius:5px;font-weight:800;font-size:0.82rem;cursor:pointer;">${sym}</button>
+                      `).join('')}
                       <span style="font-weight:800;color:#475569;">=</span>
                       <span style="color:#94a3b8;font-size:0.82rem;">________</span>
                       <input type="number" min="0" step="0.25" value="${q.marks ?? 0.5}" title="Marks"
