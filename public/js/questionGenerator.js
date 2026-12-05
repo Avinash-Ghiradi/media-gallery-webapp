@@ -48,6 +48,7 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('long division')) return 'mathlongdiv';
   if (t.includes('horizontal')) return 'mathhorizontal';
   if (t.includes('addition') || t.includes('subtraction') || t.includes('multiplication') || t.includes('vertical')) return 'mathvertical';
+  if (t.includes('poem')) return 'poem';
   if (t.includes('complete the table') || t.includes('multiplication table')) return 'mathtables';
   if (t.includes('alphabet') || t.includes('varnamala') || t.includes('letter grid')) return 'lettergrid';
   if (t.includes('before / after letter') || t.includes('before and after letter')) return 'letterbeforeafter';
@@ -85,6 +86,11 @@ function qpgDefaultHeading(qType) {
   if (l.includes('opposite')) return 'Write the opposite words:';
   if (l.includes('plural')) return 'Write the plurals:';
   const subLow = String((typeof qpgPaper !== 'undefined' && qpgPaper.subject) || (typeof document !== 'undefined' && (document.getElementById('qpgSubject') || {}).value) || '').toLowerCase();
+  if (l.includes('poem')) {
+    if (subLow.includes('kannada')) return 'ಪದ್ಯ ಭಾಗವನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ:';
+    if (subLow.includes('hindi')) return 'कविता की पंक्तियाँ पूरी कीजिए:';
+    return 'Complete the poem:';
+  }
   if (l.includes('complete the table') || l.includes('multiplication table')) return 'Complete the tables:';
   if (l.includes('alphabet') || l.includes('varnamala') || l.includes('letter grid')) {
     if (subLow.includes('kannada')) return 'ಕನ್ನಡ ವರ್ಣಮಾಲೆಯನ್ನು ಬರೆಯಿರಿ:';
@@ -172,7 +178,7 @@ function populateQpgSectionTypePicker() {
     'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table',
     'Missing Numbers', 'After Number', 'Greater / Less / Equal (<, >, =)', 'Number Names',
     'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences',
-    'Alphabet / Varnamala Grid', 'Before / After Letters', 'Complete the Tables', 'Before / After Numbers'
+    'Alphabet / Varnamala Grid', 'Before / After Letters', 'Complete the Tables', 'Before / After Numbers', 'Poem Writing (Complete the Poem)'
   ];
   const types = [...baseTypes];
   extraTypes.forEach(et => {
@@ -1307,6 +1313,32 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+              if (sec.mode === 'poem') {
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                      <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
+                      <input type="text" value="${qpgEscape(q.leftText || '')}" placeholder="Starting word(s)..."
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].leftText = this.value; scheduleQpgPreviewRefresh();"
+                        style="flex:1;min-width:120px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
+                      <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.76rem;font-weight:700;color:#475569;">Lines:
+                        <input type="number" min="2" max="10" value="${Number(q.lines) || 4}"
+                          oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].lines = Math.max(2, Math.min(10, parseInt(this.value,10)||4)); scheduleQpgPreviewRefresh();"
+                          style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
+                      </label>
+                      <input type="text" value="${qpgEscape(q.rightText || '')}" placeholder="Ending word(s)..."
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].rightText = this.value; scheduleQpgPreviewRefresh();"
+                        style="flex:1;min-width:120px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 2}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
               return `
                 <div class="qpg-question-box">
                   <div style="display:flex;gap:6px;align-items:flex-start;">
@@ -1686,6 +1718,21 @@ function initQpgCropCanvasEvents() {
           `;
         }).join('') +
         `</div>`;
+    } else if (sec.mode === 'poem') {
+      qsHtml = qs.map((q) => {
+        const totalLines = Math.max(2, Math.min(10, Number(q.lines) || 4));
+        const midCount = Math.max(0, totalLines - 2);
+        const startTxt = String(q.leftText || '').trim();
+        const endTxt = String(q.rightText || '').trim();
+        const midHtml = Array.from({ length: midCount }).map(() => `<div class="qpg-poem-row"><span class="qpg-poem-line"></span></div>`).join('');
+        return `
+          <div class="qpg-poem-block">
+            <div class="qpg-poem-row">${startTxt ? `<span class="qpg-poem-txt">${qpgEscape(startTxt)}</span>` : ''}<span class="qpg-poem-line"></span></div>
+            ${midHtml}
+            <div class="qpg-poem-row"><span class="qpg-poem-line"></span>${endTxt ? `<span class="qpg-poem-txt">${qpgEscape(endTxt)}</span>` : ''}</div>
+          </div>
+        `;
+      }).join('');
     } else {
       qpgCropDragMode = 'new';
       qpgCropDragStart = { x: pt.x, y: pt.y, rectX: pt.x, rectY: pt.y };
@@ -1845,6 +1892,21 @@ function initQpgCropCanvasEvents() {
           `;
         }).join('') +
         `</div>`;
+    } else if (sec.mode === 'poem') {
+      qsHtml = qs.map((q) => {
+        const totalLines = Math.max(2, Math.min(10, Number(q.lines) || 4));
+        const midCount = Math.max(0, totalLines - 2);
+        const startTxt = String(q.leftText || '').trim();
+        const endTxt = String(q.rightText || '').trim();
+        const midHtml = Array.from({ length: midCount }).map(() => `<div class="qpg-poem-row"><span class="qpg-poem-line"></span></div>`).join('');
+        return `
+          <div class="qpg-poem-block">
+            <div class="qpg-poem-row">${startTxt ? `<span class="qpg-poem-txt">${qpgEscape(startTxt)}</span>` : ''}<span class="qpg-poem-line"></span></div>
+            ${midHtml}
+            <div class="qpg-poem-row"><span class="qpg-poem-line"></span>${endTxt ? `<span class="qpg-poem-txt">${qpgEscape(endTxt)}</span>` : ''}</div>
+          </div>
+        `;
+      }).join('');
     } else {
       const x = Math.min(qpgCropDragStart.x, pt.x);
       const y = Math.min(qpgCropDragStart.y, pt.y);
@@ -2387,6 +2449,21 @@ function buildQpgPaperContentHtml() {
           `;
         }).join('') +
         `</div>`;
+    } else if (sec.mode === 'poem') {
+      qsHtml = qs.map((q) => {
+        const totalLines = Math.max(2, Math.min(10, Number(q.lines) || 4));
+        const midCount = Math.max(0, totalLines - 2);
+        const startTxt = String(q.leftText || '').trim();
+        const endTxt = String(q.rightText || '').trim();
+        const midHtml = Array.from({ length: midCount }).map(() => `<div class="qpg-poem-row"><span class="qpg-poem-line"></span></div>`).join('');
+        return `
+          <div class="qpg-poem-block">
+            <div class="qpg-poem-row">${startTxt ? `<span class="qpg-poem-txt">${qpgEscape(startTxt)}</span>` : ''}<span class="qpg-poem-line"></span></div>
+            ${midHtml}
+            <div class="qpg-poem-row"><span class="qpg-poem-line"></span>${endTxt ? `<span class="qpg-poem-txt">${qpgEscape(endTxt)}</span>` : ''}</div>
+          </div>
+        `;
+      }).join('');
     } else {
       qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
@@ -2627,6 +2704,10 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-table-body { padding: 6px 10px; display: flex; flex-direction: column; gap: 5px; }
     .qpg-paper-sheet .qpg-table-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-weight: 600; }
     .qpg-paper-sheet .qpg-table-box { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 20px; border: 1.1px solid #0f172a; border-radius: 3px; background: #fff; font-weight: 700; }
+    .qpg-paper-sheet .qpg-poem-block { display: flex; flex-direction: column; gap: 14px; padding: 6px 8px 10px 34px; max-width: 72%; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-poem-row { display: flex; align-items: flex-end; gap: 8px; }
+    .qpg-paper-sheet .qpg-poem-txt { font-weight: 600; white-space: nowrap; }
+    .qpg-paper-sheet .qpg-poem-line { flex: 1; border-bottom: 1.3px solid #000000; height: 16px; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
