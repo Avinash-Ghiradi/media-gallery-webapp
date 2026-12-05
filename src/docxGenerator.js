@@ -958,6 +958,64 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       if (lbaRows.length > 0) {
         children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: lbaRows }));
       }
+    } else if (sec.mode === 'mathtables') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
+      const showFirst = sec.showFirstRow !== false;
+      const pct = Math.floor(100 / cols);
+      const cardBorder = { style: BorderStyle.SINGLE, size: 6, color: '0F172A' };
+      const tRows = [];
+      for (let i = 0; i < qs.length; i += cols) {
+        const cells = [];
+        for (let c = 0; c < cols; c++) {
+          const q = qs[i + c];
+          if (!q) {
+            cells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
+          } else {
+            const n = parseInt(q.text, 10) || 2;
+            const innerRows = [
+              new TableRow({
+                children: [
+                  new TableCell({
+                    shading: { fill: 'F1F5F9' },
+                    borders: { top: cardBorder, bottom: cardBorder, left: cardBorder, right: cardBorder },
+                    children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 40, after: 40 }, children: [new TextRun({ text: `${n} × 1 = ${n}`, bold: true, size: boldSz })] })]
+                  })
+                ]
+              }),
+              ...Array.from({ length: 10 }, (_, idx) => {
+                const m = idx + 1;
+                const ans = (m === 1 && showFirst) ? `  ${n}  ` : '      ';
+                return new TableRow({
+                  children: [
+                    new TableCell({
+                      borders: { top: noBorder, bottom: m === 10 ? cardBorder : noBorder, left: cardBorder, right: cardBorder },
+                      children: [
+                        new Paragraph({
+                          alignment: AlignmentType.CENTER,
+                          spacing: { before: 25, after: 25 },
+                          children: [
+                            new TextRun({ text: `${n} × ${m} =  `, size: normSz }),
+                            new TextRun({ text: `[${ans}]`, bold: m === 1 && showFirst, size: normSz })
+                          ]
+                        })
+                      ]
+                    })
+                  ]
+                });
+              })
+            ];
+            cells.push(new TableCell({
+              width: { size: pct, type: WidthType.PERCENTAGE },
+              borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+              children: [new Table({ width: { size: 92, type: WidthType.PERCENTAGE }, alignment: AlignmentType.CENTER, rows: innerRows })]
+            }));
+          }
+        }
+        tRows.push(new TableRow({ children: cells }));
+      }
+      if (tRows.length > 0) {
+        children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: tRows }));
+      }
     } else if (sec.mode === 'standard' && (sec.sideBySide || (qs.length >= 2 && !sec.passage && ansStyle !== 'ans-line' && qs.every(q => String(q.text || '').trim().length <= 36 && !(q.image && q.image.dataUrl) && !(q.subQuestions && q.subQuestions.length > 0))))) {
       const sRows = [];
       for (let i = 0; i < qs.length; i += 2) {
