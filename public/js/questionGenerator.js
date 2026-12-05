@@ -62,30 +62,30 @@ function qpgDefaultHeading(qType) {
   if (l.includes('fill in the blank')) return 'Fill in the blanks:';
   if (l.includes('true / false') || l.includes('true/false')) return 'Write True or False:';
   if (l.includes('match')) return 'Match the following:';
-  if (l.includes('number line') || l.includes('numberline')) return 'Add using a number line.';
-  if (l.includes('division table') || l.includes('operation table')) return 'Complete the division tables.';
-  if (l.includes('missing number')) return 'Write missing number';
-  if (l.includes('after number')) return 'Write after number';
-  if (l.includes('greater') || l.includes('less than') || l.includes('compare')) return 'Write greater than (>), Less than (<) or Equal (=) sign.';
-  if (l.includes('number name') || l.includes('given name')) return 'Write the number of given names';
-  if (l.includes('between')) return 'Write between the numbers.';
-  if (l.includes('ascending')) return 'Write numbers in ascending order.';
-  if (l.includes('descending')) return 'Write numbers in descending order.';
-  if (l.includes('expand')) return 'Expand as shown in the example below.';
-  if (l.includes('abacus')) return 'Count the Abacus Beads.';
-  if (l.includes('long division') || l.includes('division') || l.includes('divide')) return 'Divide the following.';
-  if (l.includes('horizontal') || l.includes('multiplication') || l.includes('multiply')) return 'Multiply the following.';
-  if (l.includes('addition') || l.includes('add')) return 'Add the following.';
-  if (l.includes('subtraction') || l.includes('subtract')) return 'Subtract the following.';
-  if (l.includes('opposite')) return 'Write the opposite words';
-  if (l.includes('plural')) return 'Write the plurals';
-  if (l.includes('odd one')) return 'Circle the odd one out.';
-  if (l.includes('re-arrange sentence') || l.includes('rearrange sentence')) return 'Re-arrange into meaningful sentences.';
-  if (l.includes('re-arrange') || l.includes('rearrange') || l.includes('jumbled')) return 'Re-arrange the letters to make meaningful word.';
-  if (l.includes('own sentence') || l.includes('make sentence')) return 'Make own sentence.';
-  if (l.includes('picture')) return 'Name the given pictures';
-  if (l.includes('one word')) return 'Answer in one word / sentence:';
-  if (l.includes('short answer')) return 'Answer the following in short:';
+  if (l.includes('number line') || l.includes('numberline')) return 'Add using a number line:';
+  if (l.includes('division table') || l.includes('operation table')) return 'Complete the division tables:';
+  if (l.includes('missing number')) return 'Write the missing numbers:';
+  if (l.includes('after number')) return 'Write the after numbers:';
+  if (l.includes('greater') || l.includes('less than') || l.includes('compare')) return 'Put the greater than (>), less than (<), or equal (=) sign:';
+  if (l.includes('number name') || l.includes('given name')) return 'Write the number names for the given numbers:';
+  if (l.includes('between')) return 'Write the between numbers:';
+  if (l.includes('ascending')) return 'Write the numbers in ascending order:';
+  if (l.includes('descending')) return 'Write the numbers in descending order:';
+  if (l.includes('expand')) return 'Expand as shown in the example below:';
+  if (l.includes('abacus')) return 'Count the abacus beads:';
+  if (l.includes('long division') || l.includes('division') || l.includes('divide')) return 'Divide the following:';
+  if (l.includes('horizontal') || l.includes('multiplication') || l.includes('multiply')) return 'Multiply the following:';
+  if (l.includes('addition') || l.includes('add')) return 'Add the following:';
+  if (l.includes('subtraction') || l.includes('subtract')) return 'Subtract the following:';
+  if (l.includes('opposite')) return 'Write the opposite words:';
+  if (l.includes('plural')) return 'Write the plurals:';
+  if (l.includes('odd one')) return 'Circle the odd one out:';
+  if (l.includes('re-arrange sentence') || l.includes('rearrange sentence')) return 'Rearrange the words to make meaningful sentences:';
+  if (l.includes('re-arrange') || l.includes('rearrange') || l.includes('jumbled')) return 'Rearrange the letters to make meaningful words:';
+  if (l.includes('own sentence') || l.includes('make sentence')) return 'Make your own sentences:';
+  if (l.includes('picture')) return 'Name the given pictures:';
+  if (l.includes('one word')) return 'Answer in one word or a sentence:';
+  if (l.includes('short answer')) return 'Answer the following in brief:';
   if (l.includes('long answer')) return 'Answer the following in detail:';
   if (l.includes('oral')) return 'Oral / Practical Questions:';
   return t ? `${t}:` : 'Answer the following:';
@@ -2381,9 +2381,9 @@ function buildQpgPaperContentHtml() {
         </table>
 
         <div class="sign-strip">
-          <span>C.T.,Sign &nbsp;&nbsp;&nbsp;:</span>
-          <span>Parent' Sign &nbsp;&nbsp;&nbsp;:</span>
-          <span>HM.Sign &nbsp;&nbsp;&nbsp;: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+          <span>C.T. Sign &nbsp;&nbsp;&nbsp;:</span>
+          <span>Parent's Sign &nbsp;&nbsp;&nbsp;:</span>
+          <span>H.M. Sign &nbsp;&nbsp;&nbsp;: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
         </div>
         <div class="hdr-end-rule"></div>
 
