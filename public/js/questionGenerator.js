@@ -1879,8 +1879,8 @@ function buildQpgPaperContentHtml() {
   const wMarks = qpgPaper.writtenMarks ? Number(qpgPaper.writtenMarks) : '';
   const oMarks = qpgPaper.oralMarks ? Number(qpgPaper.oralMarks) : '';
   const marksHtml = (wMarks !== '' && oMarks !== '')
-    ? `Written : <span class="qpg-frac"><span class="top"></span><span class="bot">${wMarks}</span></span> + Oral : <span class="qpg-frac"><span class="top"></span><span class="bot">${oMarks}</span></span> = Total : <span class="qpg-frac"><span class="top"></span><span class="bot">${qpgPaper.maxMarks || (wMarks + oMarks)}</span></span>`
-    : `Marks Obtained : <span class="qpg-frac"><span class="top"></span><span class="bot">${qpgPaper.maxMarks || 25}</span></span>`;
+    ? `<span style="font-weight:400;">Written :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${wMarks}</span></span> &nbsp;<span style="font-weight:700;">+</span>&nbsp; <span style="font-weight:400;">Oral :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${oMarks}</span></span> &nbsp;<span style="font-weight:700;">=</span>&nbsp; <span style="font-weight:400;">Total :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${qpgPaper.maxMarks || (wMarks + oMarks)}</span></span>`
+    : `<span style="font-weight:400;">Marks Obtained :</span> <span class="qpg-frac"><span class="top"></span><span class="bot">${qpgPaper.maxMarks || 25}</span></span>`;
 
   const pt = Math.max(8, Math.min(18, Number(qpgPaper.fontSizePt || 12)));
   const boldPt = pt + 2;
@@ -1902,7 +1902,8 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .school-hdr img { width: 18.5cm; height: 2cm; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
     .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${pt}pt; border: none; }
     .qpg-paper-sheet .exam-grid td { padding: 2px 6px; border: none; vertical-align: middle; white-space: nowrap; }
-    .qpg-paper-sheet .exam-grid td.val-bold { font-size: ${boldPt}pt; font-weight: 700; text-decoration: underline; }
+    .qpg-paper-sheet .exam-grid td.val-bold { font-size: ${boldPt}pt; font-weight: 700; }
+    .qpg-paper-sheet .exam-grid .val-u { text-decoration: underline; }
     .qpg-paper-sheet .exam-banner { background: #ffffff; font-weight: 700; font-size: ${boldPt}pt; text-align: left; text-decoration: underline; color: #000000; border: none !important; padding: 2px 6px 4px !important; }
     .qpg-paper-sheet .qpg-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.05; margin: 0 3px; font-weight: 700; }
     .qpg-paper-sheet .qpg-frac .top { display: block; width: 26px; border-bottom: 1.3px solid #000000; height: 14px; }
@@ -2007,24 +2008,24 @@ function buildQpgPaperContentHtml() {
           </tr>
           <tr>
             <td style="width:12%;">Subject</td>
-            <td class="val-bold" style="width:33%;">: ${qpgEscape(qpgPaper.subject)}</td>
+            <td class="val-bold" style="width:33%;">: ${qpgPaper.subject ? `<span class="val-u">${qpgEscape(qpgPaper.subject)}</span>` : ''}</td>
             <td style="width:13%;">Name</td>
-            <td class="val-bold" style="width:42%;">: ___________________________</td>
+            <td style="width:42%;">: ___________________________</td>
           </tr>
           <tr>
             <td>Class</td>
-            <td class="val-bold">: ${qpgEscape(qpgPaper.className)}</td>
+            <td class="val-bold">: ${qpgPaper.className ? `<span class="val-u">${qpgEscape(qpgPaper.className)}</span>` : ''}</td>
             <td>Roll No</td>
-            <td class="val-bold">: _______ &nbsp;&nbsp; Invg. Sign : _________</td>
+            <td>: _______ &nbsp;&nbsp; Invg. Sign : _________</td>
           </tr>
           <tr>
             <td>Date</td>
-            <td class="val-bold">: ${qpgEscape(dateText)}</td>
-            <td colspan="2" rowspan="2" class="val-bold">${marksHtml}</td>
+            <td class="val-bold">: ${dateText ? `<span class="val-u">${qpgEscape(dateText)}</span>` : ''}</td>
+            <td colspan="2" rowspan="2" style="font-size:${pt + 1}pt;">${marksHtml}</td>
           </tr>
           <tr>
             <td>Timing</td>
-            <td class="val-bold">: ${qpgEscape(qpgPaper.duration || '1 Hour')}</td>
+            <td class="val-bold">: ${qpgPaper.duration ? `<span class="val-u">${qpgEscape(qpgPaper.duration)}</span>` : '<span class="val-u">1 Hour</span>'}</td>
           </tr>
         </table>
 
