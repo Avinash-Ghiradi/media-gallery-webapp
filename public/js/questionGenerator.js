@@ -551,6 +551,17 @@ function renderQpgSections() {
                 <option value="none" ${sec.answerStyle === 'none' ? 'selected' : ''}>Question Only</option>
               </select>
             ` : ''}
+            ${!sec.collapsed && sec.mode === 'mcq' ? `
+              <select onchange="qpgPaper.sections[${secIdx}].mcqLayout = this.value; scheduleQpgPreviewRefresh();" title="MCQ Option Layout"
+                style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
+                <option value="grid" ${(sec.mcqLayout || 'grid') === 'grid' ? 'selected' : ''}>(a) (b) / (c) (d) Grid</option>
+                <option value="inline" ${sec.mcqLayout === 'inline' ? 'selected' : ''}>(a) (b) (c) (d) Continue</option>
+              </select>
+              <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 8px;cursor:pointer;">
+                <input type="checkbox" ${sec.mcqTickBox ? 'checked' : ''} onchange="qpgPaper.sections[${secIdx}].mcqTickBox = this.checked; scheduleQpgPreviewRefresh();" style="width:auto!important;height:auto!important;margin:0!important;padding:0!important;">
+                Tick Box &#9744;
+              </label>
+            ` : ''}
             <span class="qpg-type-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${qpgEscape(sec.questionType)} (${qCount})</span>
             <span class="qpg-marks-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${secMarks}M</span>
           </div>
@@ -1048,8 +1059,10 @@ function buildQpgPaperContentHtml() {
       bodyHtml += imgHtml(q.image);
 
       if (sec.mode === 'mcq' && Array.isArray(q.options)) {
-        bodyHtml += `<div class="mcq-grid">` +
-          q.options.map((opt, oIdx) => `<div class="mcq-opt"><strong>(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong> <span>${qpgEscape(opt.text || '')}</span>${imgHtml(opt.image)}</div>`).join('') +
+        const cls = sec.mcqLayout === 'inline' ? 'mcq-inline' : 'mcq-grid';
+        const tickHtml = sec.mcqTickBox ? '<span class="mcq-tick-box"></span>' : '';
+        bodyHtml += `<div class="${cls}">` +
+          q.options.map((opt, oIdx) => `<div class="mcq-opt">${tickHtml}<strong>(${qpgEscape((opt.label || String.fromCharCode(65 + oIdx)).toLowerCase())})</strong> <span>${qpgEscape(opt.text || '')}</span>${imgHtml(opt.image)}</div>`).join('') +
           `</div>`;
       }
 
@@ -1128,7 +1141,9 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 600; }
     .qpg-paper-sheet .q-num { font-weight: 800; min-width: 19px; color: #0f172a; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px 24px; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
+    .qpg-paper-sheet .mcq-inline { display: flex; flex-wrap: wrap; gap: 5px 20px; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 6px; flex-wrap: wrap; }
+    .qpg-paper-sheet .mcq-tick-box { display: inline-block; width: 11px; height: 11px; border: 1.3px solid #0f172a; border-radius: 2px; margin-top: 3px; flex-shrink: 0; }
     .qpg-paper-sheet .subq-wrap { margin: 5px 0 2px 26px; }
     .qpg-paper-sheet .subq-row { margin-bottom: 4px; }
     .qpg-paper-sheet .ans-line-row { margin-top: 6px; display: flex; align-items: flex-end; gap: 6px; padding-left: 24px; }
