@@ -882,6 +882,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: lRows }));
       }
     } else if (sec.mode === 'oddoneout') {
+      const oddDashBorder = { style: BorderStyle.DASHED, size: 4, color: '475569' };
       const oRows = qs.map((q, qIdx) => {
         const raw = String(q.text || '').trim();
         const words = raw.includes(',')
@@ -896,8 +897,8 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           }),
           ...words.map(w => new TableCell({
             width: { size: wordPct, type: WidthType.PERCENTAGE },
-            borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
-            children: [new Paragraph({ spacing: { before: 60, after: 60 }, children: [new TextRun({ text: w, size: normSz })] })]
+            borders: { top: oddDashBorder, bottom: oddDashBorder, left: oddDashBorder, right: oddDashBorder },
+            children: [new Paragraph({ alignment: AlignmentType.CENTER, spacing: { before: 50, after: 50 }, children: [new TextRun({ text: w, size: normSz })] })]
           }))
         ];
         return new TableRow({ children: cells });
