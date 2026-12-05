@@ -38,6 +38,7 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('mcq') || t.includes('multiple choice')) return 'mcq';
   if (t.includes('match')) return 'match';
   if (t.includes('number line') || t.includes('numberline')) return 'mathnumberline';
+  if (t.includes('division table') || t.includes('operation table')) return 'mathdivtable';
   if (t.includes('between') || t.includes('before') || t.includes('after number')) return 'mathbetween';
   if (t.includes('ascending') || t.includes('descending')) return 'mathorder';
   if (t.includes('expand')) return 'mathexpand';
@@ -57,6 +58,7 @@ function qpgDefaultHeading(qType) {
   if (l.includes('true / false') || l.includes('true/false')) return 'Write True or False:';
   if (l.includes('match')) return 'Match the following:';
   if (l.includes('number line') || l.includes('numberline')) return 'Add using a number line.';
+  if (l.includes('division table') || l.includes('operation table')) return 'Complete the division tables.';
   if (l.includes('between')) return 'Write between the numbers.';
   if (l.includes('ascending')) return 'Write numbers in ascending order.';
   if (l.includes('descending')) return 'Write numbers in descending order.';
@@ -138,7 +140,7 @@ function populateQpgSectionTypePicker() {
   const extraTypes = [
     'Opposite Words', 'Plurals', 'Re-arrange Letters', 'Make Own Sentence', 'Name the Pictures',
     'Between Numbers', 'Ascending / Descending Order', 'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)',
-    'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)'
+    'Expand Numbers', 'Count the Abacus Beads', 'Multiply (Horizontal)', 'Number Line (Add / Sub / Mul / Div)', 'Division / Operation Table'
   ];
   const types = [...baseTypes];
   extraTypes.forEach(et => {
@@ -938,6 +940,27 @@ function renderQpgSections() {
                   </div>
                 `;
               }
+              if (sec.mode === 'mathdivtable') {
+                return `
+                  <div class="qpg-question-box">
+                    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                      <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
+                      <input type="text" value="${qpgEscape(q.leftText ?? '÷ 2')}" placeholder="e.g. ÷ 2"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].leftText = this.value; scheduleQpgPreviewRefresh();"
+                        style="width:70px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;text-align:center;font-weight:800;">
+                      <input type="text" value="${qpgEscape(q.text)}" placeholder="Enter numbers (e.g. 6 0 8 10 14 4 2 12 16 18)"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].text = this.value; scheduleQpgPreviewRefresh();"
+                        style="flex:1;min-width:160px;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.83rem;">
+                      <input type="number" min="0" step="0.25" value="${q.marks ?? 1}" title="Marks"
+                        oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
+                        style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
+                      <span style="font-size:0.7rem;color:#64748b;">M</span>
+                      <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
+                        style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
+                    </div>
+                  </div>
+                `;
+              }
               return `
                 <div class="qpg-question-box">
                   <div style="display:flex;gap:6px;align-items:flex-start;">
@@ -1727,6 +1750,25 @@ function buildQpgPaperContentHtml() {
           `;
         }).join('') +
         `</div>`;
+    } else if (sec.mode === 'mathdivtable') {
+      qsHtml = `<div class="qpg-divtable-list">` +
+        qs.map((q) => {
+          const opLbl = String(q.leftText ?? '÷ 2').trim() || '÷ 2';
+          const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
+          const colsList = nums.length > 0 ? nums : Array(10).fill('');
+          return `
+            <table class="qpg-divtable">
+              <tr>
+                <th rowspan="2" class="qpg-divtable-op">${qpgEscape(opLbl)}</th>
+                ${colsList.map(n => `<th>${qpgEscape(n)}</th>`).join('')}
+              </tr>
+              <tr>
+                ${colsList.map(() => '<td></td>').join('')}
+              </tr>
+            </table>
+          `;
+        }).join('') +
+        `</div>`;
     } else {
       qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
@@ -1903,6 +1945,11 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-nl-expr-pill { display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; border: 1.2px solid #7dd3fc; background: #f0f9ff; border-radius: 6px; font-weight: 700; }
     .qpg-paper-sheet .qpg-nl-ans-box { display: inline-block; width: 52px; height: 22px; border: 1.5px solid #6d28d9; border-radius: 5px; background: #fff; }
     .qpg-paper-sheet .qpg-nl-line-wrap { width: 100%; padding-left: 16px; box-sizing: border-box; }
+    .qpg-paper-sheet .qpg-divtable-list { display: flex; flex-direction: column; gap: 12px; padding: 6px 8px 10px 16px; }
+    .qpg-paper-sheet .qpg-divtable { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: ${pt}pt; }
+    .qpg-paper-sheet .qpg-divtable th, .qpg-paper-sheet .qpg-divtable td { border: 1.3px solid #0f172a; text-align: center; vertical-align: middle; height: 26px; background: #fff; }
+    .qpg-paper-sheet .qpg-divtable th { font-weight: 800; }
+    .qpg-paper-sheet .qpg-divtable-op { width: 58px; background: #f1f5f9 !important; font-size: ${pt + 2}pt; font-weight: 900; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-inline { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px 14px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
     .qpg-paper-sheet .mcq-opt { display: flex; align-items: flex-start; gap: 5px; line-height: 1.38; min-width: 0; }
