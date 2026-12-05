@@ -1904,11 +1904,11 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .exam-grid td { padding: 2px 6px; border: none; vertical-align: middle; white-space: nowrap; }
     .qpg-paper-sheet .exam-grid td.val-bold { font-size: ${boldPt}pt; font-weight: 700; }
     .qpg-paper-sheet .exam-grid .val-u { text-decoration: underline; }
-    .qpg-paper-sheet .exam-banner { background: #ffffff; font-weight: 700; font-size: ${boldPt}pt; text-align: left; text-decoration: underline; color: #000000; border: none !important; padding: 2px 6px 4px !important; }
+    .qpg-paper-sheet .exam-banner { background: #f8fafc; font-weight: 700; font-size: ${boldPt}pt; text-align: left; text-decoration: underline; color: #0f172a; border: 1px solid #cbd5e1 !important; border-radius: 4px; padding: 4px 10px !important; }
     .qpg-paper-sheet .qpg-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.05; margin: 0 3px; font-weight: 700; }
     .qpg-paper-sheet .qpg-frac .top { display: block; width: 32px; border-bottom: 1.4px solid #000000; height: 18px; }
     .qpg-paper-sheet .qpg-frac .bot { display: block; font-size: inherit; padding-top: 1px; }
-    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 6px 10px; margin: 6px 4px 6px; font-weight: 700; font-size: ${pt}pt; border: 1.2px solid #000000; background: #ffffff; white-space: nowrap; color: #000000; }
+    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 5px 10px; margin: 6px 0 6px; font-weight: 700; font-size: ${pt}pt; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; white-space: nowrap; color: #0f172a; }
     .qpg-paper-sheet .hdr-end-rule { border-bottom: 1.5px solid #000000; margin: 0 0 6px; }
     .qpg-paper-sheet .m-box { display: inline-block; width: 25px; height: 15px; border: 1.2px solid #0f172a; border-radius: 3px; vertical-align: middle; margin: 0 2px; background: #fff; }
     .qpg-paper-sheet .body-area { padding: 10px 14px; flex: 1; }
