@@ -17,7 +17,10 @@ const {
   AlignmentType,
   ImageRun,
   VerticalAlign,
-  UnderlineType
+  UnderlineType,
+  Footer,
+  PageNumber,
+  ShadingType
 } = require('docx');
 
 function parseDataUrlToBuffer(dataUrl) {
@@ -101,22 +104,37 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
     const logoW = Math.max(60, Math.round((dims.w || 420) * scale));
     const logoH = Math.max(40, Math.round((dims.h || 90) * scale));
     children.push(
-      new Paragraph({
-        alignment: AlignmentType.CENTER,
-        spacing: { before: 20, after: 80 },
-        children: [new ImageRun({ data: logoBuf, transformation: { width: logoW, height: logoH }, type: 'png' })]
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                borders: { top: noBorder, left: noBorder, right: noBorder, bottom: thinBorder },
+                children: [
+                  new Paragraph({
+                    alignment: AlignmentType.CENTER,
+                    spacing: { before: 40, after: 80 },
+                    children: [new ImageRun({ data: logoBuf, transformation: { width: logoW, height: logoH }, type: 'png' })]
+                  })
+                ]
+              })
+            ]
+          })
+        ]
       })
     );
   }
 
-  // 2. Exam & Student Details Table
+  // 2. Exam & Student Details Table (4-column layout matching Live Preview)
   const wMarks = paper.writtenMarks ? Number(paper.writtenMarks) : '';
   const oMarks = paper.oralMarks ? Number(paper.oralMarks) : '';
   const marksText = (wMarks !== '' && oMarks !== '')
     ? `Written : [   ]/${wMarks}  +  Oral : [   ]/${oMarks}  =  Total : [   ]/${paper.maxMarks || (wMarks + oMarks)}`
     : `Marks Obtained : [     ] / ${paper.maxMarks || 25}`;
 
-  const cellBorders = { top: dottedBorder, bottom: dottedBorder, left: thinBorder, right: thinBorder };
+  const gridBorder = { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' };
+  const cellBorders = { top: gridBorder, bottom: gridBorder, left: gridBorder, right: gridBorder };
 
   children.push(
     new Table({
@@ -125,17 +143,19 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         new TableRow({
           children: [
             new TableCell({
-              columnSpan: 2,
-              borders: cellBorders,
+              columnSpan: 4,
+              shading: { fill: 'E2E8F0' },
+              borders: { top: thinBorder, bottom: thinBorder, left: gridBorder, right: gridBorder },
               children: [
                 new Paragraph({
-                  spacing: { before: 40, after: 40 },
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 60, after: 60 },
                   children: [
                     new TextRun({
-                      text: String(paper.examName || 'Examination'),
+                      text: String(paper.examName || 'Examination').toUpperCase(),
                       bold: true,
                       size: 22,
-                      underline: { type: UnderlineType.SINGLE }
+                      color: '0F172A'
                     })
                   ]
                 })
@@ -145,67 +165,55 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         }),
         new TableRow({
           children: [
-            new TableCell({
-              width: { size: 46, type: WidthType.PERCENTAGE },
-              borders: cellBorders,
-              children: [
-                new Paragraph({ children: [new TextRun({ text: `Subject : ${paper.subject || ''}`, bold: true, size: 20 })] })
-              ]
-            }),
-            new TableCell({
-              width: { size: 54, type: WidthType.PERCENTAGE },
-              borders: cellBorders,
-              children: [
-                new Paragraph({ children: [new TextRun({ text: 'Name : ________________________________', bold: true, size: 20 })] })
-              ]
-            })
+            new TableCell({ width: { size: 12, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: 'Subject', bold: true, size: 20 })] })] }),
+            new TableCell({ width: { size: 33, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: `: ${paper.subject || ''}`, bold: true, size: 20 })] })] }),
+            new TableCell({ width: { size: 13, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: 'Name', bold: true, size: 20 })] })] }),
+            new TableCell({ width: { size: 42, type: WidthType.PERCENTAGE }, borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: ': ___________________________', bold: true, size: 20 })] })] })
           ]
         }),
         new TableRow({
           children: [
-            new TableCell({
-              borders: cellBorders,
-              children: [
-                new Paragraph({ children: [new TextRun({ text: `Class : ${paper.className || ''}`, bold: true, size: 20 })] })
-              ]
-            }),
-            new TableCell({
-              borders: cellBorders,
-              children: [
-                new Paragraph({ children: [new TextRun({ text: 'Roll No : _______   Invg. Sign : __________', bold: true, size: 20 })] })
-              ]
-            })
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: 'Class', bold: true, size: 20 })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: `: ${paper.className || ''}`, bold: true, size: 20 })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: 'Roll No', bold: true, size: 20 })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: ': _______   Invg. Sign : _________', bold: true, size: 20 })] })] })
           ]
         }),
         new TableRow({
           children: [
-            new TableCell({
-              borders: cellBorders,
-              children: [
-                new Paragraph({ children: [new TextRun({ text: `Date : ${formatDateDMY(paper.examDate)}   |   Timing : ${paper.duration || '1 Hour'}`, bold: true, size: 19 })] })
-              ]
-            }),
-            new TableCell({
-              borders: cellBorders,
-              children: [
-                new Paragraph({ children: [new TextRun({ text: marksText, bold: true, size: 19 })] })
-              ]
-            })
-          ]
-        }),
-        new TableRow({
-          children: [
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: 'Date', bold: true, size: 20 })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: `: ${formatDateDMY(paper.examDate)}`, bold: true, size: 20 })] })] }),
             new TableCell({
               columnSpan: 2,
-              borders: { top: dottedBorder, bottom: thinBorder, left: thinBorder, right: thinBorder },
+              rowSpan: 2,
+              verticalAlign: VerticalAlign.CENTER,
+              borders: cellBorders,
+              children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: marksText, bold: true, size: 20 })] })]
+            })
+          ]
+        }),
+        new TableRow({
+          children: [
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: 'Timing', bold: true, size: 20 })] })] }),
+            new TableCell({ borders: cellBorders, children: [new Paragraph({ spacing: { before: 40, after: 40 }, children: [new TextRun({ text: `: ${paper.duration || '1 Hour'}`, bold: true, size: 20 })] })] })
+          ]
+        }),
+        new TableRow({
+          children: [
+            new TableCell({
+              columnSpan: 4,
+              shading: { fill: 'F8FAFC' },
+              borders: { top: thinBorder, bottom: thinBorder, left: gridBorder, right: gridBorder },
               children: [
                 new Paragraph({
-                  spacing: { before: 40, after: 40 },
+                  alignment: AlignmentType.CENTER,
+                  spacing: { before: 50, after: 50 },
                   children: [
                     new TextRun({
-                      text: "C.T. Sign : ______________     Parent' Sign : ______________     H.M. Sign : ______________",
+                      text: "C.T. Sign : _____________        Parent' Sign : _____________        H.M. Sign : _____________",
                       bold: true,
-                      size: 18
+                      size: 19,
+                      color: '1E293B'
                     })
                   ]
                 })
@@ -218,15 +226,32 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
   );
 
   if (paper.instructions) {
+    children.push(new Paragraph({ spacing: { before: 80, after: 20 }, children: [] }));
     children.push(
-      new Paragraph({
-        spacing: { before: 100, after: 80 },
-        children: [
-          new TextRun({ text: 'Note: ', bold: true, italics: true, size: 19 }),
-          new TextRun({ text: String(paper.instructions), italics: true, size: 19 })
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        rows: [
+          new TableRow({
+            children: [
+              new TableCell({
+                shading: { fill: 'F8FAFC' },
+                borders: { top: gridBorder, bottom: gridBorder, left: gridBorder, right: gridBorder },
+                children: [
+                  new Paragraph({
+                    spacing: { before: 50, after: 50 },
+                    children: [
+                      new TextRun({ text: 'Note: ', bold: true, italics: true, size: 19, color: '334155' }),
+                      new TextRun({ text: String(paper.instructions), italics: true, size: 19, color: '334155' })
+                    ]
+                  })
+                ]
+              })
+            ]
+          })
         ]
       })
     );
+    children.push(new Paragraph({ spacing: { after: 60 }, children: [] }));
   }
 
   // 3. Sections & Questions
@@ -263,9 +288,9 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                   new Paragraph({
                     spacing: { before: 50, after: 50 },
                     children: [
-                      new TextRun({ text: `${roman[sIdx] || (sIdx + 1)}.  `, bold: true, color: '0F172A' }),
+                      new TextRun({ text: ` ${roman[sIdx] || (sIdx + 1)}. `, bold: true, color: 'FFFFFF', shading: { type: ShadingType.CLEAR, fill: '0F172A' } }),
                       new TextRun({
-                        text: String(sec.heading || sec.questionType || ''),
+                        text: `  ${String(sec.heading || sec.questionType || '')}`,
                         bold: true,
                         color: '0F172A'
                       })
@@ -855,8 +880,8 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
             indent: { left: 260 },
             spacing: { before: 40, after: 80 },
             children: [
-              new TextRun({ text: 'Ans. : ', bold: true, color: '1D4ED8', underline: { type: UnderlineType.SINGLE }, size: 20 }),
-              new TextRun({ text: '_____________________________________________________________________', size: 20 })
+              new TextRun({ text: 'Ans.:  ', bold: true, color: '1E293B', size: 20 }),
+              new TextRun({ text: '_____________________________________________________________________', size: 20, color: '475569' })
             ]
           })
         );
@@ -866,15 +891,6 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
 
     children.push(new Paragraph({ spacing: { after: 100 }, children: [] }));
   });
-
-  // Footer line
-  children.push(
-    new Paragraph({
-      alignment: AlignmentType.CENTER,
-      spacing: { before: 120 },
-      children: [new TextRun({ text: '*****  P.T.O.  *****', bold: true, size: 18, color: '475569' })]
-    })
-  );
 
   const basePt = Math.max(8, Math.min(18, Number(paper.fontSizePt || 12)));
   const baseHalfPt = Math.round(basePt * 2);
@@ -903,7 +919,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
         properties: {
           page: {
             size: { width: 11906, height: 16838 },
-            margin: { top: 283, right: 283, bottom: 283, left: 283 },
+            margin: { top: 283, right: 283, bottom: 560, left: 283 },
             borders: {
               pageBorderTop: doublePageBorder,
               pageBorderBottom: doublePageBorder,
@@ -911,6 +927,59 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
               pageBorderRight: doublePageBorder
             }
           }
+        },
+        footers: {
+          default: new Footer({
+            children: [
+              new Table({
+                width: { size: 100, type: WidthType.PERCENTAGE },
+                rows: [
+                  new TableRow({
+                    children: [
+                      new TableCell({
+                        width: { size: 28, type: WidthType.PERCENTAGE },
+                        shading: { fill: 'F8FAFC' },
+                        borders: { top: thinBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                        children: [
+                          new Paragraph({
+                            spacing: { before: 40, after: 20 },
+                            children: [
+                              new TextRun({ text: 'Page ', bold: true, size: 19, color: '1E293B' }),
+                              new TextRun({ children: [PageNumber.CURRENT], bold: true, size: 19, color: '1E293B' })
+                            ]
+                          })
+                        ]
+                      }),
+                      new TableCell({
+                        width: { size: 44, type: WidthType.PERCENTAGE },
+                        shading: { fill: 'F8FAFC' },
+                        borders: { top: thinBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                        children: [
+                          new Paragraph({
+                            alignment: AlignmentType.CENTER,
+                            spacing: { before: 40, after: 20 },
+                            children: [new TextRun({ text: '★ Best of Luck ★   |   P.T.O.', bold: true, size: 19, color: '1E293B' })]
+                          })
+                        ]
+                      }),
+                      new TableCell({
+                        width: { size: 28, type: WidthType.PERCENTAGE },
+                        shading: { fill: 'F8FAFC' },
+                        borders: { top: thinBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                        children: [
+                          new Paragraph({
+                            alignment: AlignmentType.RIGHT,
+                            spacing: { before: 40, after: 20 },
+                            children: [new TextRun({ text: 'Success School, Indi', bold: true, size: 19, color: '1E293B' })]
+                          })
+                        ]
+                      })
+                    ]
+                  })
+                ]
+              })
+            ]
+          })
         },
         children
       }
