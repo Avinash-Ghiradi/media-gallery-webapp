@@ -117,7 +117,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
   const wMarks = paper.writtenMarks ? Number(paper.writtenMarks) : '';
   const oMarks = paper.oralMarks ? Number(paper.oralMarks) : '';
   const marksText = (wMarks !== '' && oMarks !== '')
-    ? `Written : ____/${wMarks}  +  Oral : ____/${oMarks}  =  Total : ____/${paper.maxMarks || (wMarks + oMarks)}`
+    ? `Written : ____/${wMarks}   +   Oral : ____/${oMarks}   =   Total : ____/${paper.maxMarks || (wMarks + oMarks)}`
     : `Marks Obtained : ____ / ${paper.maxMarks || 25}`;
 
   const gridBorder = { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' };
