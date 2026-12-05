@@ -910,6 +910,12 @@ function qpgGetImageObjRef(target) {
   return { parent: q, key: 'image' };
 }
 
+function qpgRender8Handles(targetExpr) {
+  return ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(dir =>
+    `<div class="qpg-img-h ${dir}" title="Drag to resize" onmousedown="startQpgImageResize(event, ${targetExpr}, '${dir}')" ontouchstart="startQpgImageResize(event, ${targetExpr}, '${dir}')"></div>`
+  ).join('');
+}
+
 function qpgRenderImageWidget(imgObj, targetExpr) {
   if (!imgObj || !imgObj.dataUrl) {
     return `
@@ -929,9 +935,7 @@ function qpgRenderImageWidget(imgObj, targetExpr) {
         <button type="button" title="Change / Crop" onclick="openQpgImageModal(${targetExpr})"><i class="fas fa-crop-alt"></i></button>
         <button type="button" title="Remove Image" onclick="qpgRemoveImage(${targetExpr})">×</button>
       </div>
-      <div class="qpg-img-resize-handle" title="Drag to resize"
-           onmousedown="startQpgImageResize(event, ${targetExpr})"
-           ontouchstart="startQpgImageResize(event, ${targetExpr})">↘</div>
+      ${qpgRender8Handles(targetExpr)}
     </div>
   `;
 }
@@ -1001,7 +1005,7 @@ function handleQpgDirectImgUpload(input, secIdx, qIdx, defW = 5, defH = 4) {
   input.value = '';
 }
 
-function startQpgImageResize(ev, target) {
+function startQpgImageResize(ev, target, dir = 'se') {
   ev.preventDefault();
   ev.stopPropagation();
   const handle = ev.currentTarget;
@@ -1018,11 +1022,15 @@ function startQpgImageResize(ev, target) {
   const PX_PER_CM = 37.795;
 
   const badge = box.querySelector('.qpg-img-size-badge');
+  const chgW = dir.includes('e') || dir.includes('w');
+  const chgH = dir.includes('n') || dir.includes('s');
+  const signW = dir.includes('w') ? -1 : 1;
+  const signH = dir.includes('n') ? -1 : 1;
 
   const onMove = (moveEv) => {
     const mPt = moveEv.touches ? moveEv.touches[0] : moveEv;
-    const newWpx = Math.max(38, Math.min(560, startW + (mPt.clientX - startX)));
-    const newHpx = Math.max(38, Math.min(560, startH + (mPt.clientY - startY)));
+    const newWpx = chgW ? Math.max(38, Math.min(700, startW + signW * (mPt.clientX - startX))) : startW;
+    const newHpx = chgH ? Math.max(38, Math.min(900, startH + signH * (mPt.clientY - startY))) : startH;
     const wCm = Math.round((newWpx / PX_PER_CM) * 10) / 10;
     const hCm = Math.round((newHpx / PX_PER_CM) * 10) / 10;
     box.style.width = `${wCm}cm`;
@@ -1711,7 +1719,7 @@ function renderQpgSections() {
                         <i class="fas fa-upload"></i> ${hasImg ? 'Change Image' : 'Upload Image'}
                         <input type="file" accept="image/*" style="display:none;" onchange="handleQpgDirectImgUpload(this, ${secIdx}, ${qIdx}, 5, 3.8)">
                       </label>
-                      ${hasImg ? `<button type="button" class="qpg-mini-btn" style="color:#dc2626;" onclick="qpgPaper.sections[${secIdx}].questions[${qIdx}].image=null; renderQpgSections();">Remove Img</button>` : ''}
+                      ${hasImg ? `<button type="button" class="qpg-mini-btn" onclick="openQpgImageModal(${qTarget})"><i class="fas fa-crop-alt"></i> Crop</button><button type="button" class="qpg-mini-btn" style="color:#dc2626;" onclick="qpgPaper.sections[${secIdx}].questions[${qIdx}].image=null; renderQpgSections();">Remove Img</button>` : ''}
                       <input type="number" min="0" step="0.25" value="${q.marks ?? 2}" title="Marks"
                         oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].marks = parseFloat(this.value)||0; updateQpgTotalBadge(); scheduleQpgPreviewRefresh();"
                         style="width:46px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;font-size:0.76rem;">
@@ -1726,8 +1734,7 @@ function renderQpgSections() {
                           style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 18)}%;width:${wCm}cm;height:${hCm}cm;cursor:move;">
                           <img src="${q.image.dataUrl}" draggable="false" style="width:100%;height:100%;object-fit:contain;">
                           <span class="qpg-img-size-badge">${wCm}×${hCm} cm</span>
-                          <div class="qpg-img-resize-handle" title="Drag to resize"
-                            onmousedown="startQpgImageResize(event, ${qTarget})" ontouchstart="startQpgImageResize(event, ${qTarget})">↘</div>
+                          ${qpgRender8Handles(qTarget)}
                         </div>
                       </div>
                     ` : ''}
@@ -1747,6 +1754,7 @@ function renderQpgSections() {
                         <input type="file" accept="image/*" style="display:none;" onchange="handleQpgDirectImgUpload(this, ${secIdx}, ${qIdx}, 18, 21)">
                       </label>
                       ${hasImg ? `
+                        <button type="button" class="qpg-mini-btn" onclick="openQpgImageModal(${qTarget})"><i class="fas fa-crop-alt"></i> Crop</button>
                         <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;color:#334155;">W (cm):
                           <input type="number" min="4" max="18.5" step="0.5" value="${wCm}"
                             oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].image.widthCm = Math.max(4, Math.min(18.5, parseFloat(this.value)||18)); scheduleQpgPreviewRefresh();"
@@ -1897,6 +1905,40 @@ function updateQpgTotalBadge() {
    MOBILE CAMERA + GALLERY + FOCUS/CROP MODAL
    ========================================================================== */
 
+function qpgLoadImgToCropCanvas(dataUrl, defaultFull = false) {
+  const img = new Image();
+  img.onload = () => {
+    qpgCropImageObj = img;
+    const canvasWrap = document.getElementById('qpgCropCanvasWrap');
+    const useCroppedBtn = document.getElementById('qpgUseCroppedBtn');
+    const useFullBtn = document.getElementById('qpgUseFullBtn');
+    if (canvasWrap) canvasWrap.style.display = 'block';
+    if (useCroppedBtn) useCroppedBtn.disabled = false;
+    if (useFullBtn) useFullBtn.disabled = false;
+
+    const canvas = document.getElementById('qpgCropCanvas');
+    if (!canvas) return;
+    const maxW = Math.min(460, window.innerWidth - 64);
+    const scale = Math.min(maxW / img.width, 360 / img.height, 1);
+    canvas.width = Math.round(img.width * scale);
+    canvas.height = Math.round(img.height * scale);
+
+    if (defaultFull) {
+      qpgCropRect = { x: 6, y: 6, w: Math.max(20, canvas.width - 12), h: Math.max(20, canvas.height - 12) };
+    } else {
+      const side = Math.round(Math.min(canvas.width, canvas.height) * 0.75);
+      qpgCropRect = {
+        x: Math.round((canvas.width - side) / 2),
+        y: Math.round((canvas.height - side) / 2),
+        w: side,
+        h: side
+      };
+    }
+    drawQpgCropCanvas();
+  };
+  img.src = dataUrl;
+}
+
 function openQpgImageModal(target) {
   qpgCropTarget = target;
   qpgCropImageObj = null;
@@ -1910,6 +1952,11 @@ function openQpgImageModal(target) {
   if (useCroppedBtn) useCroppedBtn.disabled = true;
   if (useFullBtn) useFullBtn.disabled = true;
   if (modal) modal.style.display = 'flex';
+
+  const ref = qpgGetImageObjRef(target);
+  if (ref && ref.parent[ref.key] && ref.parent[ref.key].dataUrl) {
+    qpgLoadImgToCropCanvas(ref.parent[ref.key].dataUrl, true);
+  }
 }
 
 function closeQpgImageModal() {
@@ -1925,36 +1972,7 @@ function handleQpgImageFileSelected(ev) {
   if (!file) return;
 
   const reader = new FileReader();
-  reader.onload = () => {
-    const img = new Image();
-    img.onload = () => {
-      qpgCropImageObj = img;
-      const canvasWrap = document.getElementById('qpgCropCanvasWrap');
-      const useCroppedBtn = document.getElementById('qpgUseCroppedBtn');
-      const useFullBtn = document.getElementById('qpgUseFullBtn');
-      if (canvasWrap) canvasWrap.style.display = 'block';
-      if (useCroppedBtn) useCroppedBtn.disabled = false;
-      if (useFullBtn) useFullBtn.disabled = false;
-
-      const canvas = document.getElementById('qpgCropCanvas');
-      if (!canvas) return;
-      const maxW = Math.min(460, window.innerWidth - 64);
-      const scale = Math.min(maxW / img.width, 340 / img.height, 1);
-      canvas.width = Math.round(img.width * scale);
-      canvas.height = Math.round(img.height * scale);
-
-      // Default centered square focus box (70% of shortest side)
-      const side = Math.round(Math.min(canvas.width, canvas.height) * 0.7);
-      qpgCropRect = {
-        x: Math.round((canvas.width - side) / 2),
-        y: Math.round((canvas.height - side) / 2),
-        w: side,
-        h: side
-      };
-      drawQpgCropCanvas();
-    };
-    img.src = reader.result;
-  };
+  reader.onload = () => qpgLoadImgToCropCanvas(reader.result, true);
   reader.readAsDataURL(file);
 }
 
@@ -1979,8 +1997,30 @@ function drawQpgCropCanvas() {
     ctx.restore();
 
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 2;
+    ctx.lineWidth = 1.5;
     ctx.strokeRect(r.x, r.y, r.w, r.h);
+
+    // Draw Word-style 8 black L-corner & side crop handles
+    ctx.strokeStyle = '#000000';
+    ctx.lineWidth = 3.5;
+    const arm = 12;
+    const x1 = r.x, y1 = r.y, x2 = r.x + r.w, y2 = r.y + r.h;
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    ctx.beginPath();
+    // NW
+    ctx.moveTo(x1, y1 + arm); ctx.lineTo(x1, y1); ctx.lineTo(x1 + arm, y1);
+    // NE
+    ctx.moveTo(x2 - arm, y1); ctx.lineTo(x2, y1); ctx.lineTo(x2, y1 + arm);
+    // SW
+    ctx.moveTo(x1, y2 - arm); ctx.lineTo(x1, y2); ctx.lineTo(x1 + arm, y2);
+    // SE
+    ctx.moveTo(x2 - arm, y2); ctx.lineTo(x2, y2); ctx.lineTo(x2, y2 - arm);
+    // N, S, W, E center bars
+    ctx.moveTo(mx - 8, y1); ctx.lineTo(mx + 8, y1);
+    ctx.moveTo(mx - 8, y2); ctx.lineTo(mx + 8, y2);
+    ctx.moveTo(x1, my - 8); ctx.lineTo(x1, my + 8);
+    ctx.moveTo(x2, my - 8); ctx.lineTo(x2, my + 8);
+    ctx.stroke();
   }
 }
 
@@ -1998,219 +2038,32 @@ function initQpgCropCanvasEvents() {
   if (!canvas || canvas.dataset.wired) return;
   canvas.dataset.wired = '1';
 
+  const hitHandle = (pt, r) => {
+    const T = 14;
+    const x1 = r.x, y1 = r.y, x2 = r.x + r.w, y2 = r.y + r.h;
+    const mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    const pts = [
+      ['nw', x1, y1], ['ne', x2, y1], ['sw', x1, y2], ['se', x2, y2],
+      ['n', mx, y1], ['s', mx, y2], ['w', x1, my], ['e', x2, my]
+    ];
+    for (const [name, hx, hy] of pts) {
+      if (Math.abs(pt.x - hx) <= T && Math.abs(pt.y - hy) <= T) return name;
+    }
+    return null;
+  };
+
   const onStart = (ev) => {
     if (!qpgCropImageObj) return;
     ev.preventDefault();
     const pt = getQpgCanvasCoords(ev, canvas);
     const r = qpgCropRect;
-    if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) {
+    const h = hitHandle(pt, r);
+    if (h) {
+      qpgCropDragMode = 'h:' + h;
+      qpgCropDragStart = { x: pt.x, y: pt.y, rect: { ...r } };
+    } else if (pt.x >= r.x && pt.x <= r.x + r.w && pt.y >= r.y && pt.y <= r.y + r.h) {
       qpgCropDragMode = 'move';
       qpgCropDragStart = { x: pt.x, y: pt.y, rectX: r.x, rectY: r.y };
-    } else if (sec.mode === 'mathbetween') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
-      const isBeforeAfterOnly = qs.every(q => !(String(q.leftText || '').trim() && String(q.rightText || '').trim()));
-      qsHtml = `<div class="qpg-between-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const lbl = isBeforeAfterOnly ? (qStartOffset + qIdx + 1) : (romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1));
-          const lTxt = String(q.leftText || '').trim();
-          const rTxt = String(q.rightText || '').trim();
-          const isAfter = lTxt && !rTxt;
-          const isBefore = !lTxt && rTxt;
-          return `
-            <div class="qpg-between-item">
-              <span class="q-num">${lbl}.</span>
-              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}${isAfter ? ' =' : ''}</span>` : ''}
-              <span class="qpg-between-box"></span>
-              ${rTxt ? `<span class="qpg-between-num">${isBefore ? '= ' : ''}${qpgEscape(rTxt)}</span>` : ''}
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'mathorder') {
-      qsHtml = qs.map((q, qIdx) => {
-        const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
-        const boxCount = Math.max(2, nums.length || 5);
-        const boxesHtml = Array.from({ length: boxCount }).map(() => `<span class="qpg-order-box"></span>`).join('<span class="qpg-order-comma">,</span>');
-        return `
-          <div class="qpg-order-row">
-            <span class="q-num">${qStartOffset + qIdx + 1}.</span>
-            <span class="qpg-order-nums">${qpgEscape(nums.join(', '))}</span>
-            <div class="qpg-order-boxes-wrap">${boxesHtml}</div>
-          </div>
-        `;
-      }).join('');
-    } else if (sec.mode === 'mathvertical') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      const op = sec.mathOp || '+';
-      const showCarry = !!sec.mathCarryBox;
-      const showPv = !!sec.mathPlaceValue;
-      const pvLabels = ['Th', 'H', 'T', 'O'];
-      qsHtml = `<div class="qpg-vert-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
-          const rows = String(q.text || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
-          const maxLen = Math.max(2, ...rows.map(r => r.replace(/\s+/g, '').length));
-          const opRowIdx = rows.length >= 3 ? 1 : (rows.length === 2 ? 1 : 0);
-          const pvSlice = pvLabels.slice(pvLabels.length - maxLen);
-          return `
-            <div class="qpg-vert-item">
-              <span class="q-num" style="margin-top:2px;">${letter}.</span>
-              <div class="qpg-vert-stack">
-                ${showCarry ? `<div class="qpg-vert-carry"><span></span></div>` : ''}
-                ${showPv ? `<div class="qpg-vert-row qpg-vert-pv"><span class="qpg-vert-op"></span>${pvSlice.map(l => `<span class="qpg-vert-d">${l}</span>`).join('')}</div>` : ''}
-                ${rows.map((r, rIdx) => {
-                  const digits = r.replace(/\s+/g, '').split('');
-                  const padded = Array(Math.max(0, maxLen - digits.length)).fill('').concat(digits);
-                  return `<div class="qpg-vert-row"><span class="qpg-vert-op">${rIdx === opRowIdx ? qpgEscape(op) : ''}</span>${padded.map(d => `<span class="qpg-vert-d">${qpgEscape(d)}</span>`).join('')}</div>`;
-                }).join('')}
-                <div class="qpg-vert-ans"></div>
-              </div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'mathlongdiv') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      qsHtml = `<div class="qpg-longdiv-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
-          return `
-            <div class="qpg-longdiv-item">
-              <span class="q-num">${letter}.</span>
-              <div class="qpg-longdiv-wrap">
-                <span class="qpg-longdiv-div">${qpgEscape(q.leftText || '')}</span>
-                <span class="qpg-longdiv-box">${qpgEscape(q.text || '')}</span>
-              </div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'oddoneout') {
-      qsHtml = `<div class="qpg-odd-list">` +
-        qs.map((q, qIdx) => {
-          const raw = String(q.text || '').trim();
-          const words = raw.includes(',')
-            ? raw.split(',').map(s => s.trim()).filter(Boolean)
-            : raw.split(/\s+/).filter(Boolean);
-          const colCount = Math.max(1, words.length);
-          return `
-            <div class="qpg-odd-row">
-              <span class="q-num">${qStartOffset + qIdx + 1}.</span>
-              <div class="qpg-odd-words" style="grid-template-columns: repeat(${colCount}, minmax(0, 1fr));">
-                ${words.map(w => `<span><span class="qpg-odd-word-pill">${qpgEscape(w)}</span></span>`).join('')}
-              </div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'lettergrid') {
-      const rowsCnt = Math.max(1, Math.min(8, Number(sec.gridRows) || 2));
-      const colsCnt = Math.max(4, Math.min(15, Number(sec.gridCols) || 13));
-      qsHtml = qs.map(() =>
-        `<table class="qpg-letter-grid"><tbody>` +
-        Array.from({ length: rowsCnt }).map(() =>
-          `<tr>${Array.from({ length: colsCnt }).map(() => '<td></td>').join('')}</tr>`
-        ).join('') +
-        `</tbody></table>`
-      ).join('');
-    } else if (sec.mode === 'letterbeforeafter') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      const rowsPerCol = Math.max(1, Math.ceil(qs.length / cols));
-      qsHtml = `<div class="qpg-lba-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rowsPerCol}, auto); grid-auto-flow: column;">` +
-        qs.map((q, qIdx) => {
-          const isAfter = q.pos === 'after';
-          const letterHtml = `<span class="qpg-lba-char">${qpgEscape(q.text || '')}</span>`;
-          const lineHtml = `<span class="qpg-lba-line"></span>`;
-          return `
-            <div class="qpg-lba-item">
-              <span class="q-num">${qStartOffset + qIdx + 1}.</span>
-              ${isAfter ? letterHtml + lineHtml : lineHtml + letterHtml}
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'mathtables') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      const showFirst = sec.showFirstRow !== false;
-      qsHtml = `<div class="qpg-tables-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q) => {
-          const n = parseInt(q.text, 10) || 2;
-          const rowsHtml = Array.from({ length: 10 }, (_, idx) => {
-            const m = idx + 1;
-            const ans = (m === 1 && showFirst) ? String(n) : '';
-            return `<div class="qpg-table-row"><span>${n} &times; ${m} =</span><span class="qpg-table-box">${ans}</span></div>`;
-          }).join('');
-          return `
-            <div class="qpg-table-card">
-              <div class="qpg-table-hdr">${n} &times; 1 = ${n}</div>
-              <div class="qpg-table-body">${rowsHtml}</div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'poem') {
-      qsHtml = qs.map((q) => {
-        const totalLines = Math.max(2, Math.min(10, Number(q.lines) || 4));
-        const midCount = Math.max(0, totalLines - 2);
-        const startTxt = String(q.leftText || '').trim();
-        const endTxt = String(q.rightText || '').trim();
-        const midHtml = Array.from({ length: midCount }).map(() => `<div class="qpg-poem-row"><span class="qpg-poem-line"></span></div>`).join('');
-        return `
-          <div class="qpg-poem-block">
-            <div class="qpg-poem-row">${startTxt ? `<span class="qpg-poem-txt">${qpgEscape(startTxt)}</span>` : ''}<span class="qpg-poem-line"></span></div>
-            ${midHtml}
-            <div class="qpg-poem-row"><span class="qpg-poem-line"></span>${endTxt ? `<span class="qpg-poem-txt">${qpgEscape(endTxt)}</span>` : ''}</div>
-          </div>
-        `;
-      }).join('');
-    } else if (sec.mode === 'letterwriting') {
-      const bodyLines = Math.max(2, Math.min(16, Number(sec.ansLines) || 6));
-      const showFmt = sec.showLetterFormat !== false;
-      const linesHtml = Array.from({ length: bodyLines }).map(() => `<div class="qpg-letter-line"></div>`).join('');
-      qsHtml = qs.map((q, qIdx) => `
-        <div class="q-row">
-          <div class="q-text-line"><span class="q-num">${qStartOffset + qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
-          ${showFmt ? `
-            <div class="qpg-letter-box">
-              <div style="display:flex;justify-content:space-between;"><span><strong>From,</strong></span><span><strong>Date :</strong> ______________</span></div>
-              <div class="qpg-letter-short-line"></div>
-              <div class="qpg-letter-short-line"></div>
-              <div style="margin-top:4px;"><strong>To,</strong></div>
-              <div class="qpg-letter-short-line"></div>
-              <div class="qpg-letter-short-line"></div>
-              <div style="margin-top:4px;display:flex;align-items:flex-end;gap:6px;"><strong>Subject :</strong><span class="qpg-letter-line" style="flex:1;"></span></div>
-              <div style="margin-top:6px;"><strong>Respected Sir / Madam,</strong></div>
-              ${linesHtml}
-              <div style="display:flex;justify-content:space-between;margin-top:6px;"><span><strong>Thanking you,</strong></span><span><strong>Yours obediently,</strong></span></div>
-              <div style="text-align:right;margin-top:12px;">______________________</div>
-            </div>
-          ` : `<div class="qpg-letter-box" style="border:none;padding-left:24px;">${linesHtml}</div>`}
-        </div>
-      `).join('');
-    } else if (sec.mode === 'drawdiagram') {
-      qsHtml = qs.map((q) => {
-        const boxH = Math.max(2, Math.min(22, Number(q.boxHeightCm) || 5));
-        const hasImg = !!(q.image && q.image.dataUrl);
-        const imgTag = hasImg
-          ? `<img src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 18)}%;width:${Number(q.image.widthCm || 5)}cm;height:${Number(q.image.heightCm || 3.8)}cm;object-fit:contain;">`
-          : '';
-        return `
-          <div class="qpg-draw-box" style="height:${boxH}cm;">
-            ${q.text ? `<div class="qpg-draw-prompt">${qpgEscape(q.text)}</div>` : ''}
-            ${imgTag}
-          </div>
-        `;
-      }).join('');
-    } else if (sec.mode === 'fullpageimage') {
-      qsHtml = qs.map((q) => {
-        if (!q.image || !q.image.dataUrl) {
-          return `<div style="height:18cm;border:1.4px dashed #94a3b8;display:flex;align-items:center;justify-content:center;color:#64748b;margin-left:34px;">Upload Full-Page Image</div>`;
-        }
-        const w = Math.min(18.5, Math.max(4, Number(q.image.widthCm || 18)));
-        const h = Math.min(24, Math.max(4, Number(q.image.heightCm || 21)));
-        return `<div style="text-align:center;margin:4px 0;"><img src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;display:block;margin:0 auto;"></div>`;
-      }).join('');
     } else {
       qpgCropDragMode = 'new';
       qpgCropDragStart = { x: pt.x, y: pt.y, rectX: pt.x, rectY: pt.y };
@@ -2227,211 +2080,16 @@ function initQpgCropCanvasEvents() {
       const dy = pt.y - qpgCropDragStart.y;
       qpgCropRect.x = Math.max(0, Math.min(canvas.width - qpgCropRect.w, qpgCropDragStart.rectX + dx));
       qpgCropRect.y = Math.max(0, Math.min(canvas.height - qpgCropRect.h, qpgCropDragStart.rectY + dy));
-    } else if (sec.mode === 'mathbetween') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
-      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
-      const isBeforeAfterOnly = qs.every(q => !(String(q.leftText || '').trim() && String(q.rightText || '').trim()));
-      qsHtml = `<div class="qpg-between-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const lbl = isBeforeAfterOnly ? (qStartOffset + qIdx + 1) : (romanNum[qStartOffset + qIdx] || (qStartOffset + qIdx + 1));
-          const lTxt = String(q.leftText || '').trim();
-          const rTxt = String(q.rightText || '').trim();
-          const isAfter = lTxt && !rTxt;
-          const isBefore = !lTxt && rTxt;
-          return `
-            <div class="qpg-between-item">
-              <span class="q-num">${lbl}.</span>
-              ${lTxt ? `<span class="qpg-between-num">${qpgEscape(lTxt)}${isAfter ? ' =' : ''}</span>` : ''}
-              <span class="qpg-between-box"></span>
-              ${rTxt ? `<span class="qpg-between-num">${isBefore ? '= ' : ''}${qpgEscape(rTxt)}</span>` : ''}
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'mathorder') {
-      qsHtml = qs.map((q, qIdx) => {
-        const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
-        const boxCount = Math.max(2, nums.length || 5);
-        const boxesHtml = Array.from({ length: boxCount }).map(() => `<span class="qpg-order-box"></span>`).join('<span class="qpg-order-comma">,</span>');
-        return `
-          <div class="qpg-order-row">
-            <span class="q-num">${qStartOffset + qIdx + 1}.</span>
-            <span class="qpg-order-nums">${qpgEscape(nums.join(', '))}</span>
-            <div class="qpg-order-boxes-wrap">${boxesHtml}</div>
-          </div>
-        `;
-      }).join('');
-    } else if (sec.mode === 'mathvertical') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      const op = sec.mathOp || '+';
-      const showCarry = !!sec.mathCarryBox;
-      const showPv = !!sec.mathPlaceValue;
-      const pvLabels = ['Th', 'H', 'T', 'O'];
-      qsHtml = `<div class="qpg-vert-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
-          const rows = String(q.text || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
-          const maxLen = Math.max(2, ...rows.map(r => r.replace(/\s+/g, '').length));
-          const opRowIdx = rows.length >= 3 ? 1 : (rows.length === 2 ? 1 : 0);
-          const pvSlice = pvLabels.slice(pvLabels.length - maxLen);
-          return `
-            <div class="qpg-vert-item">
-              <span class="q-num" style="margin-top:2px;">${letter}.</span>
-              <div class="qpg-vert-stack">
-                ${showCarry ? `<div class="qpg-vert-carry"><span></span></div>` : ''}
-                ${showPv ? `<div class="qpg-vert-row qpg-vert-pv"><span class="qpg-vert-op"></span>${pvSlice.map(l => `<span class="qpg-vert-d">${l}</span>`).join('')}</div>` : ''}
-                ${rows.map((r, rIdx) => {
-                  const digits = r.replace(/\s+/g, '').split('');
-                  const padded = Array(Math.max(0, maxLen - digits.length)).fill('').concat(digits);
-                  return `<div class="qpg-vert-row"><span class="qpg-vert-op">${rIdx === opRowIdx ? qpgEscape(op) : ''}</span>${padded.map(d => `<span class="qpg-vert-d">${qpgEscape(d)}</span>`).join('')}</div>`;
-                }).join('')}
-                <div class="qpg-vert-ans"></div>
-              </div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'mathlongdiv') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      qsHtml = `<div class="qpg-longdiv-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q, qIdx) => {
-          const letter = String.fromCharCode(97 + ((qStartOffset + qIdx) % 26));
-          return `
-            <div class="qpg-longdiv-item">
-              <span class="q-num">${letter}.</span>
-              <div class="qpg-longdiv-wrap">
-                <span class="qpg-longdiv-div">${qpgEscape(q.leftText || '')}</span>
-                <span class="qpg-longdiv-box">${qpgEscape(q.text || '')}</span>
-              </div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'oddoneout') {
-      qsHtml = `<div class="qpg-odd-list">` +
-        qs.map((q, qIdx) => {
-          const raw = String(q.text || '').trim();
-          const words = raw.includes(',')
-            ? raw.split(',').map(s => s.trim()).filter(Boolean)
-            : raw.split(/\s+/).filter(Boolean);
-          const colCount = Math.max(1, words.length);
-          return `
-            <div class="qpg-odd-row">
-              <span class="q-num">${qStartOffset + qIdx + 1}.</span>
-              <div class="qpg-odd-words" style="grid-template-columns: repeat(${colCount}, minmax(0, 1fr));">
-                ${words.map(w => `<span><span class="qpg-odd-word-pill">${qpgEscape(w)}</span></span>`).join('')}
-              </div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'lettergrid') {
-      const rowsCnt = Math.max(1, Math.min(8, Number(sec.gridRows) || 2));
-      const colsCnt = Math.max(4, Math.min(15, Number(sec.gridCols) || 13));
-      qsHtml = qs.map(() =>
-        `<table class="qpg-letter-grid"><tbody>` +
-        Array.from({ length: rowsCnt }).map(() =>
-          `<tr>${Array.from({ length: colsCnt }).map(() => '<td></td>').join('')}</tr>`
-        ).join('') +
-        `</tbody></table>`
-      ).join('');
-    } else if (sec.mode === 'letterbeforeafter') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      const rowsPerCol = Math.max(1, Math.ceil(qs.length / cols));
-      qsHtml = `<div class="qpg-lba-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr)); grid-template-rows: repeat(${rowsPerCol}, auto); grid-auto-flow: column;">` +
-        qs.map((q, qIdx) => {
-          const isAfter = q.pos === 'after';
-          const letterHtml = `<span class="qpg-lba-char">${qpgEscape(q.text || '')}</span>`;
-          const lineHtml = `<span class="qpg-lba-line"></span>`;
-          return `
-            <div class="qpg-lba-item">
-              <span class="q-num">${qStartOffset + qIdx + 1}.</span>
-              ${isAfter ? letterHtml + lineHtml : lineHtml + letterHtml}
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'mathtables') {
-      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
-      const showFirst = sec.showFirstRow !== false;
-      qsHtml = `<div class="qpg-tables-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
-        qs.map((q) => {
-          const n = parseInt(q.text, 10) || 2;
-          const rowsHtml = Array.from({ length: 10 }, (_, idx) => {
-            const m = idx + 1;
-            const ans = (m === 1 && showFirst) ? String(n) : '';
-            return `<div class="qpg-table-row"><span>${n} &times; ${m} =</span><span class="qpg-table-box">${ans}</span></div>`;
-          }).join('');
-          return `
-            <div class="qpg-table-card">
-              <div class="qpg-table-hdr">${n} &times; 1 = ${n}</div>
-              <div class="qpg-table-body">${rowsHtml}</div>
-            </div>
-          `;
-        }).join('') +
-        `</div>`;
-    } else if (sec.mode === 'poem') {
-      qsHtml = qs.map((q) => {
-        const totalLines = Math.max(2, Math.min(10, Number(q.lines) || 4));
-        const midCount = Math.max(0, totalLines - 2);
-        const startTxt = String(q.leftText || '').trim();
-        const endTxt = String(q.rightText || '').trim();
-        const midHtml = Array.from({ length: midCount }).map(() => `<div class="qpg-poem-row"><span class="qpg-poem-line"></span></div>`).join('');
-        return `
-          <div class="qpg-poem-block">
-            <div class="qpg-poem-row">${startTxt ? `<span class="qpg-poem-txt">${qpgEscape(startTxt)}</span>` : ''}<span class="qpg-poem-line"></span></div>
-            ${midHtml}
-            <div class="qpg-poem-row"><span class="qpg-poem-line"></span>${endTxt ? `<span class="qpg-poem-txt">${qpgEscape(endTxt)}</span>` : ''}</div>
-          </div>
-        `;
-      }).join('');
-    } else if (sec.mode === 'letterwriting') {
-      const bodyLines = Math.max(2, Math.min(16, Number(sec.ansLines) || 6));
-      const showFmt = sec.showLetterFormat !== false;
-      const linesHtml = Array.from({ length: bodyLines }).map(() => `<div class="qpg-letter-line"></div>`).join('');
-      qsHtml = qs.map((q, qIdx) => `
-        <div class="q-row">
-          <div class="q-text-line"><span class="q-num">${qStartOffset + qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
-          ${showFmt ? `
-            <div class="qpg-letter-box">
-              <div style="display:flex;justify-content:space-between;"><span><strong>From,</strong></span><span><strong>Date :</strong> ______________</span></div>
-              <div class="qpg-letter-short-line"></div>
-              <div class="qpg-letter-short-line"></div>
-              <div style="margin-top:4px;"><strong>To,</strong></div>
-              <div class="qpg-letter-short-line"></div>
-              <div class="qpg-letter-short-line"></div>
-              <div style="margin-top:4px;display:flex;align-items:flex-end;gap:6px;"><strong>Subject :</strong><span class="qpg-letter-line" style="flex:1;"></span></div>
-              <div style="margin-top:6px;"><strong>Respected Sir / Madam,</strong></div>
-              ${linesHtml}
-              <div style="display:flex;justify-content:space-between;margin-top:6px;"><span><strong>Thanking you,</strong></span><span><strong>Yours obediently,</strong></span></div>
-              <div style="text-align:right;margin-top:12px;">______________________</div>
-            </div>
-          ` : `<div class="qpg-letter-box" style="border:none;padding-left:24px;">${linesHtml}</div>`}
-        </div>
-      `).join('');
-    } else if (sec.mode === 'drawdiagram') {
-      qsHtml = qs.map((q) => {
-        const boxH = Math.max(2, Math.min(22, Number(q.boxHeightCm) || 5));
-        const hasImg = !!(q.image && q.image.dataUrl);
-        const imgTag = hasImg
-          ? `<img src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 18)}%;width:${Number(q.image.widthCm || 5)}cm;height:${Number(q.image.heightCm || 3.8)}cm;object-fit:contain;">`
-          : '';
-        return `
-          <div class="qpg-draw-box" style="height:${boxH}cm;">
-            ${q.text ? `<div class="qpg-draw-prompt">${qpgEscape(q.text)}</div>` : ''}
-            ${imgTag}
-          </div>
-        `;
-      }).join('');
-    } else if (sec.mode === 'fullpageimage') {
-      qsHtml = qs.map((q) => {
-        if (!q.image || !q.image.dataUrl) {
-          return `<div style="height:18cm;border:1.4px dashed #94a3b8;display:flex;align-items:center;justify-content:center;color:#64748b;margin-left:34px;">Upload Full-Page Image</div>`;
-        }
-        const w = Math.min(18.5, Math.max(4, Number(q.image.widthCm || 18)));
-        const h = Math.min(24, Math.max(4, Number(q.image.heightCm || 21)));
-        return `<div style="text-align:center;margin:4px 0;"><img src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;display:block;margin:0 auto;"></div>`;
-      }).join('');
+    } else if (qpgCropDragMode.startsWith('h:')) {
+      const dir = qpgCropDragMode.slice(2);
+      const orig = qpgCropDragStart.rect;
+      let x1 = orig.x, y1 = orig.y, x2 = orig.x + orig.w, y2 = orig.y + orig.h;
+      const minSz = 16;
+      if (dir.includes('w')) x1 = Math.max(0, Math.min(x2 - minSz, pt.x));
+      if (dir.includes('e')) x2 = Math.min(canvas.width, Math.max(x1 + minSz, pt.x));
+      if (dir.includes('n')) y1 = Math.max(0, Math.min(y2 - minSz, pt.y));
+      if (dir.includes('s')) y2 = Math.min(canvas.height, Math.max(y1 + minSz, pt.y));
+      qpgCropRect = { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
     } else {
       const x = Math.min(qpgCropDragStart.x, pt.x);
       const y = Math.min(qpgCropDragStart.y, pt.y);
@@ -2480,7 +2138,10 @@ function applyQpgCroppedImage(useFull = false) {
   const dataUrl = outCanvas.toDataURL('image/jpeg', 0.85);
   const ref = qpgGetImageObjRef(qpgCropTarget);
   if (ref) {
-    ref.parent[ref.key] = { dataUrl, widthCm: 2, heightCm: 2 };
+    const prev = ref.parent[ref.key];
+    const wCm = prev && prev.widthCm ? prev.widthCm : 2;
+    const hCm = prev && prev.heightCm ? prev.heightCm : 2;
+    ref.parent[ref.key] = { dataUrl, widthCm: wCm, heightCm: hCm };
   }
   closeQpgImageModal();
   renderQpgSections();
