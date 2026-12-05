@@ -2175,12 +2175,19 @@ async function getExaminationData(sessionUser) {
       const v = String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
       return (v === 'maths' || v === 'math') ? 'mathematics' : v;
     };
+    const hasTimetableAssign = Object.keys(myAssign.subjectsByClass || {}).length > 0;
     const teachesSubjectInClass = (cls, sub) => {
       const normCls = normalizeExamClass(cls);
       const targetSub = normSubjAlias(sub);
+      if (!normCls || !targetSub) return false;
       const clsKey = Object.keys(myAssign.subjectsByClass || {}).find(k => normalizeExamClass(k).toLowerCase() === normCls.toLowerCase());
       if (clsKey) {
         return (myAssign.subjectsByClass[clsKey] || []).some(s => normSubjAlias(s) === targetSub);
+      }
+      if (!hasTimetableAssign) {
+        const hasCls = (profile.assignedClasses || []).some(c => normalizeExamClass(c).toLowerCase() === normCls.toLowerCase());
+        const hasSub = (profile.assignedSubjects || []).some(s => normSubjAlias(s) === targetSub);
+        return hasCls && hasSub;
       }
       return false;
     };
@@ -2197,6 +2204,17 @@ async function getExaminationData(sessionUser) {
       if (ctSet.has(clsLower)) return true;
       return allowedClsSet.has(clsLower) && teachesSubjectInClass(qp.className, qp.subject);
     });
+
+    savedQuestionPapers = savedQuestionPapers
+      .filter(sp => {
+        const clsLower = normalizeExamClass(sp.className).toLowerCase();
+        if (ctSet.has(clsLower)) return true;
+        return allowedClsSet.has(clsLower) && teachesSubjectInClass(sp.className, sp.subject);
+      })
+      .map(sp => ({
+        ...sp,
+        canEdit: teachesSubjectInClass(sp.className, sp.subject)
+      }));
 
     visibleExamTimetable = examTimetable
       .filter(t => allowedClsSet.has(normalizeExamClass(t.className).toLowerCase()))
@@ -2241,6 +2259,26 @@ async function getExaminationData(sessionUser) {
     });
   });
 
+  if (profile.isAdmin) {
+    savedQuestionPapers = savedQuestionPapers.map(sp => ({ ...sp, canEdit: true }));
+  }
+
+  const mySubjectsByClass = {};
+  if (!profile.isAdmin) {
+    const myAssign = (profile.teacherName && teacherAssignments[profile.teacherName]) || { subjectsByClass: {} };
+    const srcMap = myAssign.subjectsByClass || {};
+    if (Object.keys(srcMap).length > 0) {
+      Object.keys(srcMap).forEach(k => {
+        mySubjectsByClass[normalizeExamClass(k).toLowerCase()] = uniqueList(srcMap[k] || []);
+      });
+    } else {
+      (profile.assignedClasses || []).forEach(c => {
+        const ck = normalizeExamClass(c).toLowerCase();
+        if (ck) mySubjectsByClass[ck] = uniqueList(profile.assignedSubjects || []);
+      });
+    }
+  }
+
   return {
     status: 'success',
     teacherName: profile.teacherName,
@@ -2248,6 +2286,7 @@ async function getExaminationData(sessionUser) {
     isClassTeacher: !!profile.isClassTeacher,
     classTeacherOf: normalizedCtClasses,
     assignedClasses: uniqueList((profile.assignedClasses || []).map(normalizeExamClass)),
+    mySubjectsByClass,
     examNames,
     classes: visibleClasses,
     subjects,
@@ -2526,6 +2565,47 @@ async function saveCustomQuestionType(sessionUser, payload = {}) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save custom question type.' };
 }
 
+async function canTeacherEditQuestionPaper(profile, className, subject) {
+  if (!profile) return false;
+  if (profile.isAdmin) return true;
+  const normCls = normalizeExamClass(className || '');
+  const normSubjAlias = (s) => {
+    const v = String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+    return (v === 'maths' || v === 'math') ? 'mathematics' : v;
+  };
+  const targetSub = normSubjAlias(subject || '');
+  if (!normCls || !targetSub) return false;
+
+  let timetableRows = [];
+  if (config.gasWebAppUrl) {
+    const gasBundle = await callGasBridge('getHomeworkBundle').catch(() => null);
+    if (gasBundle && gasBundle.status === 'success') {
+      timetableRows = gasBundle.timetable || [];
+    }
+  }
+
+  let hasAnyTimetableForTeacher = false;
+  for (const row of timetableRows) {
+    const rowCls = normalizeExamClass(row.className);
+    for (const p of (row.periods || [])) {
+      const pTeacher = typeof p === 'object' ? String(p.teacher || '').trim() : '';
+      const pSubject = typeof p === 'object' ? String(p.subject || '').replace(/\s+/g, ' ').trim() : '';
+      if (pTeacher && teachersMatch(pTeacher, profile.teacherName)) {
+        hasAnyTimetableForTeacher = true;
+        if (rowCls.toLowerCase() === normCls.toLowerCase() && normSubjAlias(pSubject) === targetSub) {
+          return true;
+        }
+      }
+    }
+  }
+  if (!hasAnyTimetableForTeacher) {
+    const hasCls = (profile.assignedClasses || []).some(c => normalizeExamClass(c).toLowerCase() === normCls.toLowerCase());
+    const hasSub = (profile.assignedSubjects || []).some(s => normSubjAlias(s) === targetSub);
+    return hasCls && hasSub;
+  }
+  return false;
+}
+
 async function saveGeneratedQuestionPaper(sessionUser, payload = {}) {
   const profile = await resolveTeacherProfile(sessionUser);
   const examName = String(payload.examName || '').trim();
@@ -2536,6 +2616,10 @@ async function saveGeneratedQuestionPaper(sessionUser, payload = {}) {
   }
   if (!config.gasWebAppUrl) {
     return { status: 'error', message: 'GAS WebApp URL is required.' };
+  }
+  const allowed = await canTeacherEditQuestionPaper(profile, className, subject);
+  if (!allowed) {
+    return { status: 'error', message: 'Permission denied: You can only generate, edit, or update question papers for your assigned classes and subjects.' };
   }
   const gasRes = await callGasBridge('saveGeneratedQuestionPaper', {
     paperId: String(payload.paperId || '').trim(),
@@ -2566,16 +2650,22 @@ async function getGeneratedQuestionPaper(sessionUser, query = {}) {
 }
 
 async function deleteGeneratedQuestionPaper(sessionUser, payload = {}) {
-  await resolveTeacherProfile(sessionUser);
+  const profile = await resolveTeacherProfile(sessionUser);
   if (!config.gasWebAppUrl) {
     return { status: 'error', message: 'GAS WebApp URL is required.' };
+  }
+  const className = normalizeExamClass(payload.className || '');
+  const subject = String(payload.subject || '').trim();
+  const allowed = await canTeacherEditQuestionPaper(profile, className, subject);
+  if (!allowed) {
+    return { status: 'error', message: 'Permission denied: You can only delete question papers for your assigned classes and subjects.' };
   }
   const gasRes = await callGasBridge('deleteGeneratedQuestionPaper', {
     paperId: String(payload.paperId || '').trim(),
     fileId: String(payload.fileId || '').trim(),
     examName: String(payload.examName || '').trim(),
-    className: normalizeExamClass(payload.className || ''),
-    subject: String(payload.subject || '').trim()
+    className,
+    subject
   });
   if (gasRes && gasRes.status === 'success') return gasRes;
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to delete question paper.' };
