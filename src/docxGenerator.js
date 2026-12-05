@@ -241,6 +241,10 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
     }
 
     const secCardBorder = { style: BorderStyle.SINGLE, size: 4, color: 'CBD5E1' };
+    if (sec.pageBreakBefore && secIdx > 0) {
+      children.push(new Paragraph({ pageBreakBefore: true, children: [] }));
+    }
+
     children.push(
       new Table({
         width: { size: 100, type: WidthType.PERCENTAGE },
