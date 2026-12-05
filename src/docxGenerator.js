@@ -833,6 +833,50 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       if (cRows.length > 0) {
         children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: cRows }));
       }
+    } else if (sec.mode === 'mathlongdiv') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
+      const pct = Math.floor(100 / cols);
+      const lRows = [];
+      for (let i = 0; i < qs.length; i += cols) {
+        const cells = [];
+        for (let c = 0; c < cols; c++) {
+          const qIdx = i + c;
+          const q = qs[qIdx];
+          if (!q) {
+            cells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
+          } else {
+            const letter = String.fromCharCode(97 + (qIdx % 26));
+            const innerTbl = new Table({
+              width: { size: 70, type: WidthType.PERCENTAGE },
+              rows: [
+                new TableRow({
+                  children: [
+                    new TableCell({
+                      width: { size: 32, type: WidthType.PERCENTAGE },
+                      borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+                      children: [new Paragraph({ alignment: AlignmentType.RIGHT, children: [new TextRun({ text: `${letter}.  ${String(q.leftText || '').trim()}`, size: normSz })] })]
+                    }),
+                    new TableCell({
+                      width: { size: 68, type: WidthType.PERCENTAGE },
+                      borders: { top: thinBorder, bottom: noBorder, left: thinBorder, right: noBorder },
+                      children: [new Paragraph({ children: [new TextRun({ text: ` ${String(q.text || '').trim()} `, size: normSz })] })]
+                    })
+                  ]
+                })
+              ]
+            });
+            cells.push(new TableCell({
+              width: { size: pct, type: WidthType.PERCENTAGE },
+              borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+              children: [innerTbl, new Paragraph({ spacing: { before: 120, after: 180 }, children: [] })]
+            }));
+          }
+        }
+        lRows.push(new TableRow({ children: cells }));
+      }
+      if (lRows.length > 0) {
+        children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: lRows }));
+      }
     } else {
       qs.forEach((q, qIdx) => {
       let suffix = '';
