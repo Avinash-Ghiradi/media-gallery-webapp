@@ -936,6 +936,7 @@ app.post('/api/examination/generator/logo', auth.requireAuth, async (req, res) =
     if (clear) {
       if (fs.existsSync(CUSTOM_EXAM_LOGO)) fs.unlinkSync(CUSTOM_EXAM_LOGO);
       persistedBrandingUrls.examLogoUrl = '';
+      await googleService.saveBrandingUrlToSheet('exam', '').catch(() => null);
       return res.json({ status: 'success', cleared: true, message: 'Examination logo reset to default.' });
     }
     if (!logoDataUrl || typeof logoDataUrl !== 'string' || !logoDataUrl.startsWith('data:image/')) {
