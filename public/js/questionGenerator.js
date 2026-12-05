@@ -1865,12 +1865,12 @@ function buildQpgPaperContentHtml() {
   const fontFam = getQpgResolvedFontFamily();
 
   const css = `
-    .qpg-paper-sheet { font-family: ${fontFam}; color: #0f172a; font-size: ${pt}pt; line-height: 1.46; }
-    .qpg-paper-sheet .page-frame { border: 2.2px solid #0f172a; outline: 1px solid #334155; outline-offset: -5px; padding: 5px; min-height: 280mm; display: block; background: #fff; }
+    .qpg-paper-sheet { font-family: ${fontFam}; color: #0f172a; font-size: ${pt}pt; line-height: 1.46; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .qpg-paper-sheet .page-frame { border: 2.2px solid #0f172a; outline: 1px solid #334155; outline-offset: -5px; padding: 5px; min-height: 285mm; display: flex; flex-direction: column; box-sizing: border-box; background: #fff; }
     .qpg-paper-sheet .qpg-page-break { page-break-before: always; break-before: page; border-top: 2px dashed #94a3b8; margin: 14px 0; text-align: center; position: relative; height: 10px; }
     .qpg-paper-sheet .qpg-page-break span { position: relative; top: -10px; background: #fff; padding: 0 10px; font-size: 8.5pt; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
     @media print {
-      .qpg-paper-sheet .page-frame { min-height: auto; border: none; outline: none; padding: 0; }
+      .qpg-paper-sheet .page-frame { min-height: 285mm; border: 2.2px solid #0f172a; outline: 1px solid #334155; outline-offset: -5px; padding: 5px; display: flex; flex-direction: column; box-sizing: border-box; }
       .qpg-paper-sheet .qpg-page-break { border: none; margin: 0; height: 0; }
       .qpg-paper-sheet .qpg-page-break span { display: none; }
     }
@@ -2118,7 +2118,7 @@ function printGeneratedQuestionPaper() {
     <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
       @page { size: A4; margin: 5mm; }
-      body { margin: 0; }
+      html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       ${css}
     </style>
   </head><body>${bodyHtml}</body></html>`;
