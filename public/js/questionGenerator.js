@@ -313,6 +313,28 @@ function changeQpgFontStyle(val) {
   scheduleQpgPreviewRefresh();
 }
 
+function handleQpgLogoUpload(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    qpgPaper.logoDataUrl = e.target.result;
+    const clr = document.getElementById('qpgLogoClearBtn');
+    if (clr) clr.style.display = 'inline-flex';
+    scheduleQpgPreviewRefresh();
+    if (typeof showStatus === 'function') showStatus('Question paper logo uploaded (2 × 18.5 cm).', 'success');
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+function clearQpgLogo() {
+  delete qpgPaper.logoDataUrl;
+  const clr = document.getElementById('qpgLogoClearBtn');
+  if (clr) clr.style.display = 'none';
+  scheduleQpgPreviewRefresh();
+}
+
 function getQpgResolvedFontFamily() {
   const style = qpgPaper.fontStyle || 'auto';
   const subLower = String(qpgPaper.subject || '').toLowerCase();
@@ -1861,37 +1883,40 @@ function buildQpgPaperContentHtml() {
     : `Marks Obtained : <span class="m-box"></span> / ${qpgPaper.maxMarks || 25}`;
 
   const pt = Math.max(8, Math.min(18, Number(qpgPaper.fontSizePt || 12)));
+  const boldPt = pt + 2;
   const subPt = Math.max(8, pt - 1);
   const fontFam = getQpgResolvedFontFamily();
 
   const css = `
-    .qpg-paper-sheet { font-family: ${fontFam}; color: #0f172a; font-size: ${pt}pt; line-height: 1.46; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-    .qpg-paper-sheet .page-frame { border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; min-height: 281mm; display: flex; flex-direction: column; box-sizing: border-box; background: #fff; }
+    .qpg-paper-sheet { font-family: ${fontFam}; color: #000000; font-size: ${pt}pt; line-height: 1.44; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .qpg-paper-sheet strong, .qpg-paper-sheet b, .qpg-paper-sheet th { font-size: ${boldPt}pt; font-weight: 700; }
+    .qpg-paper-sheet .page-frame { border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; min-height: 279mm; display: flex; flex-direction: column; box-sizing: border-box; background: #fff; }
     .qpg-paper-sheet .qpg-page-break { page-break-before: always; break-before: page; border-top: 2px dashed #94a3b8; margin: 14px 0; text-align: center; position: relative; height: 10px; }
     .qpg-paper-sheet .qpg-page-break span { position: relative; top: -10px; background: #fff; padding: 0 10px; font-size: 8.5pt; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
     @media print {
-      .qpg-paper-sheet .page-frame { min-height: 281mm; border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; display: flex; flex-direction: column; box-sizing: border-box; }
+      .qpg-paper-sheet .page-frame { min-height: 279mm; border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; display: flex; flex-direction: column; box-sizing: border-box; }
       .qpg-paper-sheet .qpg-page-break { border: none; margin: 0; height: 0; }
       .qpg-paper-sheet .qpg-page-break span { display: none; }
     }
-    .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 8px 16px; border-bottom: 1.5px solid #0f172a; background: #ffffff; }
-    .qpg-paper-sheet .school-hdr img { max-width: 100%; max-height: 94px; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
-    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${subPt}pt; border-bottom: 1.5px solid #0f172a; }
-    .qpg-paper-sheet .exam-grid td { padding: 4px 10px; border: 1px solid #cbd5e1; vertical-align: middle; white-space: nowrap; }
-    .qpg-paper-sheet .exam-banner { background: linear-gradient(90deg, #f8fafc 0%, #e2e8f0 50%, #f8fafc 100%); font-weight: 900; font-size: ${pt}pt; text-align: center; letter-spacing: 0.8px; text-transform: uppercase; color: #0f172a; border-top: 1.4px solid #0f172a !important; border-bottom: 1.5px solid #0f172a !important; padding: 5px 10px !important; }
-    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 5px 16px; font-weight: 700; font-size: ${subPt}pt; border-bottom: 2px solid #0f172a; background: #f8fafc; white-space: nowrap; color: #1e293b; }
+    .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 4px 4px; border-bottom: 1.5px solid #000000; background: #ffffff; }
+    .qpg-paper-sheet .school-hdr img { width: 18.5cm; height: 2cm; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
+    .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${pt}pt; border-bottom: 1.5px solid #000000; }
+    .qpg-paper-sheet .exam-grid td { padding: 3px 8px; border: 1px dotted #94a3b8; vertical-align: middle; white-space: nowrap; }
+    .qpg-paper-sheet .exam-grid td.val-bold { font-size: ${boldPt}pt; font-weight: 700; }
+    .qpg-paper-sheet .exam-banner { background: #ffffff; font-weight: 700; font-size: ${boldPt}pt; text-align: left; color: #000000; border-top: 1.2px solid #000000 !important; border-bottom: 1.2px solid #000000 !important; padding: 4px 8px !important; }
+    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 4px 8px; font-weight: 700; font-size: ${boldPt}pt; border-bottom: 1.8px solid #000000; background: #ffffff; white-space: nowrap; color: #000000; }
     .qpg-paper-sheet .m-box { display: inline-block; width: 25px; height: 15px; border: 1.2px solid #0f172a; border-radius: 3px; vertical-align: middle; margin: 0 2px; background: #fff; }
-    .qpg-paper-sheet .body-area { padding: 12px 18px; flex: 1; }
-    .qpg-paper-sheet .note-bar { font-style: italic; font-size: ${subPt}pt; margin-bottom: 10px; color: #334155; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; }
-    .qpg-paper-sheet .sec-block { margin-bottom: 16px; }
-    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: 800; font-size: ${pt}pt; padding: 4px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 8px; page-break-after: avoid; break-after: avoid; }
+    .qpg-paper-sheet .body-area { padding: 10px 14px; flex: 1; }
+    .qpg-paper-sheet .note-bar { font-style: italic; font-size: ${pt}pt; margin-bottom: 10px; color: #0f172a; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; }
+    .qpg-paper-sheet .sec-block { margin-bottom: 14px; }
+    .qpg-paper-sheet .sec-hdr { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: ${boldPt}pt; padding: 4px 10px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; margin-bottom: 8px; page-break-after: avoid; break-after: avoid; }
     .qpg-paper-sheet .sec-title { display: inline-flex; align-items: center; gap: 8px; }
-    .qpg-paper-sheet .sec-roman { background: #0f172a; color: #ffffff; padding: 1px 8px; border-radius: 3px; font-weight: 800; font-size: ${subPt}pt; }
-    .qpg-paper-sheet .sec-marks { background: #ffffff; border: 1.2px solid #475569; padding: 1px 9px; border-radius: 4px; font-weight: 800; font-size: ${subPt}pt; white-space: nowrap; color: #0f172a; }
+    .qpg-paper-sheet .sec-roman { background: #0f172a; color: #ffffff; padding: 1px 8px; border-radius: 3px; font-weight: 700; font-size: ${boldPt}pt; }
+    .qpg-paper-sheet .sec-marks { background: #ffffff; border: 1.2px solid #475569; padding: 1px 9px; border-radius: 4px; font-weight: 700; font-size: ${boldPt}pt; white-space: nowrap; color: #0f172a; }
     .qpg-paper-sheet .sec-passage { padding: 8px 12px; margin: 4px 0 10px 14px; background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #334155; border-radius: 4px; font-size: ${pt}pt; white-space: pre-wrap; }
     .qpg-paper-sheet .q-row { padding: 4px 4px 8px 14px; page-break-inside: avoid; break-inside: avoid; font-size: ${pt}pt; }
-    .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 600; }
-    .qpg-paper-sheet .q-num { font-weight: 800; min-width: 19px; color: #0f172a; }
+    .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 400; font-size: ${pt}pt; }
+    .qpg-paper-sheet .q-num { font-weight: 700; font-size: ${boldPt}pt; min-width: 19px; color: #000000; }
     .qpg-paper-sheet .qpg-blank-6cm { display: inline-block; width: 6cm; max-width: 100%; border-bottom: 1.4px solid #0f172a; vertical-align: baseline; margin: 0 3px; height: 0.95em; }
     .qpg-paper-sheet .qpg-word-grid { display: grid; gap: 10px 26px; padding: 4px 6px 8px 14px; font-size: ${pt}pt; }
     .qpg-paper-sheet .qpg-word-item { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
@@ -1966,9 +1991,10 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 2px 12px; border-top: 1px solid #0f172a; font-size: 7.5pt; line-height: 1.15; font-weight: 700; background: #f8fafc; color: #1e293b; }
   `;
 
+  const logoSrc = qpgPaper.logoDataUrl || photoLogoSrc;
   const page1HeaderHtml = `
         <div class="school-hdr">
-          <img src="${photoLogoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
+          <img src="${logoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
         </div>
 
         <table class="exam-grid">
@@ -1976,25 +2002,25 @@ function buildQpgPaperContentHtml() {
             <td colspan="4" class="exam-banner">${qpgEscape(qpgPaper.examName || 'Examination')}</td>
           </tr>
           <tr>
-            <td style="width:12%;font-weight:700;">Subject</td>
-            <td style="width:33%;font-weight:700;">: ${qpgEscape(qpgPaper.subject)}</td>
-            <td style="width:13%;font-weight:700;">Name</td>
-            <td style="width:42%;font-weight:700;">: ___________________________</td>
+            <td style="width:12%;">Subject</td>
+            <td class="val-bold" style="width:33%;">: ${qpgEscape(qpgPaper.subject)}</td>
+            <td style="width:13%;">Name</td>
+            <td class="val-bold" style="width:42%;">: ___________________________</td>
           </tr>
           <tr>
-            <td style="font-weight:700;">Class</td>
-            <td style="font-weight:700;">: ${qpgEscape(qpgPaper.className)}</td>
-            <td style="font-weight:700;">Roll No</td>
-            <td style="font-weight:700;">: _______ &nbsp;&nbsp; Invg. Sign : _________</td>
+            <td>Class</td>
+            <td class="val-bold">: ${qpgEscape(qpgPaper.className)}</td>
+            <td>Roll No</td>
+            <td class="val-bold">: _______ &nbsp;&nbsp; Invg. Sign : _________</td>
           </tr>
           <tr>
-            <td style="font-weight:700;">Date</td>
-            <td style="font-weight:700;">: ${qpgEscape(dateText)}</td>
-            <td colspan="2" rowspan="2" style="font-weight:700;">${marksHtml}</td>
+            <td>Date</td>
+            <td class="val-bold">: ${qpgEscape(dateText)}</td>
+            <td colspan="2" rowspan="2" class="val-bold">${marksHtml}</td>
           </tr>
           <tr>
-            <td style="font-weight:700;">Timing</td>
-            <td style="font-weight:700;">: ${qpgEscape(qpgPaper.duration || '1 Hour')}</td>
+            <td>Timing</td>
+            <td class="val-bold">: ${qpgEscape(qpgPaper.duration || '1 Hour')}</td>
           </tr>
         </table>
 
@@ -2088,7 +2114,7 @@ function renderQpgLivePreview() {
   el.innerHTML = `
     <style>${css}</style>
     <div id="qpgA4Outer" style="margin:0 auto;overflow:hidden;">
-      <div id="qpgA4Frame" style="width:210mm;min-height:297mm;padding:0.8cm;background:#ffffff;box-sizing:border-box;box-shadow:0 4px 16px rgba(15,23,42,0.18);transform-origin:top left;">
+      <div id="qpgA4Frame" style="width:210mm;min-height:297mm;padding:0.8cm 1.2cm;background:#ffffff;box-sizing:border-box;box-shadow:0 4px 16px rgba(15,23,42,0.18);transform-origin:top left;">
         ${bodyHtml}
       </div>
     </div>
@@ -2117,7 +2143,7 @@ function printGeneratedQuestionPaper() {
   const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(qpgPaper.className)} - ${qpgEscape(qpgPaper.subject)}</title>
     <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-      @page { size: A4; margin: 0.8cm; }
+      @page { size: A4; margin: 0.8cm 1.2cm; }
       html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       ${css}
     </style>
