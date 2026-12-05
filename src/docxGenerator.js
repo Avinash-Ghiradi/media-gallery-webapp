@@ -321,25 +321,98 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       return runs;
     };
 
-    qs.forEach((q, qIdx) => {
-      let suffix = '';
-      if (sec.mode === 'standard' && ansStyle === 'right-box') suffix = '          [          ]';
-      else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') suffix = '          ____________';
-      else if (sec.mode === 'standard' && ansStyle === 'inline-blank') suffix = '   ____________________';
+    const cols = Math.min(4, Math.max(1, Number(sec.columns) || (ansStyle === 'picture-box' ? 3 : 1)));
 
-      children.push(
-        new Paragraph({
-          indent: { left: 160 },
-          spacing: { before: 80, after: 40 },
-          children: [
-            new TextRun({ text: `${qIdx + 1}. `, bold: true, size: 21 }),
-            ...buildQuestionTextRuns(q.text || '', suffix)
-          ]
-        })
-      );
+    if (sec.mode === 'standard' && ansStyle === 'picture-box' && qs.length > 0) {
+      const picCols = Math.min(4, Math.max(2, Number(sec.columns) || 3));
+      const pct = Math.floor(100 / picCols);
+      const boxBorder = { style: BorderStyle.SINGLE, size: 6, color: '0F172A' };
+      const picRows = [];
+      for (let i = 0; i < qs.length; i += picCols) {
+        const imgCells = [];
+        const ansCells = [];
+        for (let c = 0; c < picCols; c++) {
+          const q = qs[i + c];
+          const kids = [];
+          if (q) {
+            const imgP = makeImageParagraph(q.image, 0);
+            if (imgP) kids.push(imgP);
+            if ((q.text || '').trim()) {
+              kids.push(new Paragraph({ alignment: AlignmentType.CENTER, children: [new TextRun({ text: String(q.text).trim(), bold: true, size: 18 })] }));
+            }
+          }
+          if (kids.length === 0) kids.push(new Paragraph(''));
+          imgCells.push(new TableCell({
+            width: { size: pct, type: WidthType.PERCENTAGE },
+            borders: { top: boxBorder, bottom: boxBorder, left: boxBorder, right: boxBorder },
+            children: kids
+          }));
+          ansCells.push(new TableCell({
+            width: { size: pct, type: WidthType.PERCENTAGE },
+            borders: { top: boxBorder, bottom: boxBorder, left: boxBorder, right: boxBorder },
+            children: [new Paragraph({ spacing: { before: 120, after: 120 }, children: [new TextRun('')] })]
+          }));
+        }
+        picRows.push(new TableRow({ children: imgCells }));
+        picRows.push(new TableRow({ children: ansCells }));
+      }
+      children.push(new Table({ width: { size: 97, type: WidthType.PERCENTAGE }, indent: { size: 160, type: WidthType.DXA }, rows: picRows }));
+    } else if (sec.mode === 'standard' && cols > 1 && qs.length > 0) {
+      const pct = Math.floor(100 / cols);
+      const colRows = [];
+      for (let i = 0; i < qs.length; i += cols) {
+        const rowCells = [];
+        for (let c = 0; c < cols; c++) {
+          const qIdx = i + c;
+          const q = qs[qIdx];
+          if (!q) {
+            rowCells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
+            continue;
+          }
+          let suffix = '';
+          if (ansStyle === 'right-box') suffix = '   [        ]';
+          else if (ansStyle === 'right-2cm-line') suffix = '   ________';
+          else if (ansStyle === 'inline-blank') suffix = '   ____________';
+          const kids = [
+            new Paragraph({
+              spacing: { before: 60, after: 60 },
+              children: [
+                new TextRun({ text: `${qIdx + 1}. `, bold: true, size: 20 }),
+                ...buildQuestionTextRuns(q.text || '', suffix)
+              ]
+            })
+          ];
+          const qImgP = makeImageParagraph(q.image, 0);
+          if (qImgP) kids.push(qImgP);
+          rowCells.push(new TableCell({
+            width: { size: pct, type: WidthType.PERCENTAGE },
+            borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+            children: kids
+          }));
+        }
+        colRows.push(new TableRow({ children: rowCells }));
+      }
+      children.push(new Table({ width: { size: 97, type: WidthType.PERCENTAGE }, indent: { size: 160, type: WidthType.DXA }, rows: colRows }));
+    } else {
+      qs.forEach((q, qIdx) => {
+        let suffix = '';
+        if (sec.mode === 'standard' && ansStyle === 'right-box') suffix = '          [          ]';
+        else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') suffix = '          ____________';
+        else if (sec.mode === 'standard' && ansStyle === 'inline-blank') suffix = '   ____________________';
 
-      const qImgP = makeImageParagraph(q.image, 320);
-      if (qImgP) children.push(qImgP);
+        children.push(
+          new Paragraph({
+            indent: { left: 160 },
+            spacing: { before: 80, after: 40 },
+            children: [
+              new TextRun({ text: `${qIdx + 1}. `, bold: true, size: 21 }),
+              ...buildQuestionTextRuns(q.text || '', suffix)
+            ]
+          })
+        );
+
+        const qImgP = makeImageParagraph(q.image, 320);
+        if (qImgP) children.push(qImgP);
 
       if (sec.mode === 'mcq' && Array.isArray(q.options)) {
         const tickPrefix = sec.mcqTickBox ? '☐ ' : '';
@@ -426,7 +499,8 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
           })
         );
       }
-    });
+      });
+    }
 
     children.push(new Paragraph({ spacing: { after: 100 }, children: [] }));
   });
