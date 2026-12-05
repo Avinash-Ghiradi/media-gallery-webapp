@@ -13,6 +13,7 @@ let qpgPaper = {
   oralMarks: '',
   fontSizePt: 12,
   fontStyle: 'auto',
+  numPages: 0,
   instructions: 'Answer all questions. Neatness carries marks.',
   sections: []
 };
@@ -263,8 +264,15 @@ function syncQpgMetaInputs() {
   if (instEl) instEl.value = qpgPaper.instructions || '';
   const fSel = document.getElementById('qpgFontStyle');
   if (fSel) fSel.value = qpgPaper.fontStyle || 'auto';
+  const pSel = document.getElementById('qpgNumPages');
+  if (pSel) pSel.value = String(Number(qpgPaper.numPages || 0));
   const fLabel = document.getElementById('qpgFontSizeLabel');
   if (fLabel) fLabel.textContent = `${Number(qpgPaper.fontSizePt || 12)}pt`;
+}
+
+function changeQpgNumPages(val) {
+  qpgPaper.numPages = Math.max(0, parseInt(val, 10) || 0);
+  scheduleQpgPreviewRefresh();
 }
 
 function changeQpgFontStyle(val) {
@@ -1124,17 +1132,18 @@ function buildQpgPaperContentHtml() {
     return `<div style="margin:4px 0;"><img src="${imgObj.dataUrl}" style="width:${w}cm;height:${h}cm;object-fit:contain;display:inline-block;"></div>`;
   };
 
-  const sectionsHtml = (qpgPaper.sections || []).map((sec, sIdx) => {
-    const qs = sec.questions || [];
-    const secMarks = Math.round(qs.reduce((s, q) => s + (Number(q.marks) || 0), 0) * 100) / 100;
+  const renderSectionBlock = (sec, sIdx, qStartOffset = 0, qsSlice = null) => {
+    const qs = qsSlice || sec.questions || [];
+    const allQs = sec.questions || [];
+    const secMarks = Math.round(allQs.reduce((s, q) => s + (Number(q.marks) || 0), 0) * 100) / 100;
     let markFormula = `${secMarks}`;
-    if (sec.mode === 'match' && qs[0] && Array.isArray(qs[0].pairs) && qs[0].pairs.length > 0) {
-      const pCount = qs[0].pairs.length;
+    if (sec.mode === 'match' && allQs[0] && Array.isArray(allQs[0].pairs) && allQs[0].pairs.length > 0) {
+      const pCount = allQs[0].pairs.length;
       const each = Math.round((secMarks / pCount) * 100) / 100;
       markFormula = `${pCount} × ${qpgFormatMarkFrac(each)} = ${secMarks}`;
-    } else if (qs.length > 0) {
-      const each = Math.round((secMarks / qs.length) * 100) / 100;
-      markFormula = `${qs.length} × ${qpgFormatMarkFrac(each)} = ${secMarks}`;
+    } else if (allQs.length > 0) {
+      const each = Math.round((secMarks / allQs.length) * 100) / 100;
+      markFormula = `${allQs.length} × ${qpgFormatMarkFrac(each)} = ${secMarks}`;
     }
 
     const ansStyle = sec.answerStyle || 'ans-line';
@@ -1155,7 +1164,7 @@ function buildQpgPaperContentHtml() {
       qsHtml = `<div class="qpg-word-grid" style="grid-template-columns: repeat(${cols}, minmax(0, 1fr));">` +
         qs.map((q, qIdx) => `
           <div class="qpg-word-item">
-            <span class="q-num">${qIdx + 1}.</span>
+            <span class="q-num">${qStartOffset + qIdx + 1}.</span>
             <span class="qpg-word-txt">${qpgEscape(formatWord(q.text))}</span>
             <span class="qpg-word-sym">${qpgEscape(sym)}</span>
             <span class="qpg-word-line"></span>
@@ -1175,7 +1184,7 @@ function buildQpgPaperContentHtml() {
           while (padded.length < cols) padded.push(null);
           const imgRow = `<tr>` + padded.map((q, cIdx) => {
             if (!q) return `<td style="width:${pct}%;border:none;"></td>`;
-            const serial = rowIdx * cols + cIdx + 1;
+            const serial = qStartOffset + rowIdx * cols + cIdx + 1;
             const pic = (q.image && q.image.dataUrl)
               ? `<img src="${q.image.dataUrl}" class="qpg-pic-img" style="${q.image.widthCm ? `width:${q.image.widthCm}cm;` : ''}${q.image.heightCm ? `height:${q.image.heightCm}cm;` : ''}">`
               : `<div style="height:2.2cm;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:9pt;">No Image</div>`;
@@ -1188,23 +1197,24 @@ function buildQpgPaperContentHtml() {
     } else {
       qsHtml = qs.map((q, qIdx) => {
       let bodyHtml = '';
+      const qNumber = qStartOffset + qIdx + 1;
       if (sec.mode === 'standard' && ansStyle === 'right-box') {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;">
-          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+          <div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>
           <div style="width:60px;height:25px;border:1.3px solid #0f172a;border-radius:3px;flex-shrink:0;margin-top:0;"></div>
         </div>`;
       } else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;">
-          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+          <div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>
           <div style="width:2cm;border-bottom:1.4px solid #0f172a;height:19px;flex-shrink:0;"></div>
         </div>`;
       } else if (sec.mode === 'standard' && ansStyle === 'inline-blank') {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
-          <div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>
+          <div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>
           <div style="flex:1;max-width:46%;border-bottom:1.2px solid #0f172a;height:18px;"></div>
         </div>`;
       } else {
-        bodyHtml += `<div class="q-text-line"><span class="q-num">${qIdx + 1}.</span><span>${formatQText(q.text)}</span></div>`;
+        bodyHtml += `<div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>`;
       }
 
       bodyHtml += imgHtml(q.image);
@@ -1246,17 +1256,23 @@ function buildQpgPaperContentHtml() {
     }
 
     return `
-      ${sec.pageBreakBefore ? '<div class="qpg-page-break"><span>Page Break</span></div>' : ''}
+      ${!qsSlice && sec.pageBreakBefore ? '<div class="qpg-page-break"><span>Page Break</span></div>' : ''}
       <div class="sec-block">
-        <div class="sec-hdr">
-          <span class="sec-title"><span class="sec-roman">${roman[sIdx] || (sIdx + 1)}.</span><span>${qpgEscape(sec.heading || sec.questionType)}</span></span>
-          <span class="sec-marks">${markFormula}</span>
-        </div>
-        ${sec.passage ? `<div class="sec-passage">${qpgEscape(sec.passage)}</div>` : ''}
+        ${qStartOffset === 0 ? `
+          <div class="sec-hdr">
+            <span class="sec-title"><span class="sec-roman">${roman[sIdx] || (sIdx + 1)}.</span><span>${qpgEscape(sec.heading || sec.questionType)}</span></span>
+            <span class="sec-marks">${markFormula}</span>
+          </div>
+          ${sec.passage ? `<div class="sec-passage">${qpgEscape(sec.passage)}</div>` : ''}
+        ` : `<div style="font-size:${subPt}pt;font-weight:700;color:#475569;margin-bottom:6px;">${roman[sIdx] || (sIdx + 1)}. ${qpgEscape(sec.heading || sec.questionType)} (Contd.)</div>`}
         ${qsHtml}
       </div>
     `;
-  }).join('');
+  };
+
+  const sections = qpgPaper.sections || [];
+  const requestedPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
+  const sectionsHtml = sections.map((sec, sIdx) => renderSectionBlock(sec, sIdx)).join('');
 
   const dateText = qpgPaper.examDate && typeof formatExDateDMY === 'function' ? formatExDateDMY(qpgPaper.examDate) : (qpgPaper.examDate || '');
   const photoLogoSrc = `${window.location.origin}/custom-photo-logo.png`;
@@ -1328,9 +1344,7 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .page-ftr { display: flex; justify-content: space-between; padding: 5px 16px; border-top: 1.5px solid #0f172a; font-size: ${subPt}pt; font-weight: 700; background: #f8fafc; color: #1e293b; }
   `;
 
-  const bodyHtml = `
-    <div class="qpg-paper-sheet">
-      <div class="page-frame">
+  const page1HeaderHtml = `
         <div class="school-hdr">
           <img src="${photoLogoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
         </div>
@@ -1370,17 +1384,77 @@ function buildQpgPaperContentHtml() {
 
         <div class="body-area">
           ${qpgPaper.instructions ? `<div class="note-bar"><strong>Note:</strong> ${qpgEscape(qpgPaper.instructions)}</div>` : ''}
-          ${sectionsHtml || '<p style="color:#64748b;text-align:center;padding:24px;">Add sections &amp; questions below to see the live Question Paper preview here.</p>'}
-        </div>
+  `;
 
-        <div class="page-ftr">
-          <span>Page 1</span>
-          <span>★ Best of Luck ★ &nbsp;|&nbsp; P.T.O.</span>
-          <span>Success School, Indi</span>
+  let bodyHtml = '';
+  if (requestedPages >= 2 && sections.length > 0) {
+    const pageBuckets = Array.from({ length: requestedPages }, () => []);
+    if (sections.length >= requestedPages) {
+      sections.forEach((sec, sIdx) => {
+        const pIdx = Math.min(requestedPages - 1, Math.floor((sIdx * requestedPages) / sections.length));
+        pageBuckets[pIdx].push({ sec, sIdx, qStartOffset: 0, qsSlice: null });
+      });
+    } else if (sections.length === 1) {
+      const sec = sections[0];
+      const allQs = sec.questions || [];
+      const perPage = Math.max(1, Math.ceil(allQs.length / requestedPages));
+      for (let pIdx = 0; pIdx < requestedPages; pIdx++) {
+        const start = pIdx * perPage;
+        const slice = allQs.slice(start, start + perPage);
+        if (slice.length > 0 || pIdx === 0) {
+          pageBuckets[pIdx].push({ sec, sIdx: 0, qStartOffset: start, qsSlice: slice });
+        }
+      }
+    } else {
+      sections.forEach((sec, sIdx) => {
+        pageBuckets[Math.min(requestedPages - 1, sIdx)].push({ sec, sIdx, qStartOffset: 0, qsSlice: null });
+      });
+    }
+
+    const pagesHtml = pageBuckets.map((items, pIdx) => {
+      const isFirst = pIdx === 0;
+      const isLast = pIdx === requestedPages - 1;
+      const secHtml = items.map(it => renderSectionBlock(it.sec, it.sIdx, it.qStartOffset, it.qsSlice)).join('');
+      const hdrHtml = isFirst
+        ? page1HeaderHtml
+        : `
+          <div class="sign-strip" style="border-bottom:1.5px solid #0f172a;background:#f8fafc;">
+            <span>${qpgEscape(qpgPaper.examName || 'Examination')} • ${qpgEscape(qpgPaper.className)} • ${qpgEscape(qpgPaper.subject)}</span>
+            <span>Page ${pIdx + 1} of ${requestedPages}</span>
+          </div>
+          <div class="body-area">
+        `;
+      const breakStyle = !isLast ? 'page-break-after:always;break-after:page;margin-bottom:18px;' : '';
+      return `
+        <div class="page-frame" style="${breakStyle}">
+          ${hdrHtml}
+          ${secHtml}
+          </div>
+          <div class="page-ftr">
+            <span>Page ${pIdx + 1} of ${requestedPages}</span>
+            <span>${isLast ? '★ Best of Luck ★' : '★ Best of Luck ★ &nbsp;|&nbsp; P.T.O.'}</span>
+            <span>Success School, Indi</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+    bodyHtml = `<div class="qpg-paper-sheet">${pagesHtml}</div>`;
+  } else {
+    bodyHtml = `
+      <div class="qpg-paper-sheet">
+        <div class="page-frame">
+          ${page1HeaderHtml}
+          ${sectionsHtml || '<p style="color:#64748b;text-align:center;padding:24px;">Add sections &amp; questions below to see the live Question Paper preview here.</p>'}
+          </div>
+          <div class="page-ftr">
+            <span>Page 1</span>
+            <span>★ Best of Luck ★ &nbsp;|&nbsp; P.T.O.</span>
+            <span>Success School, Indi</span>
+          </div>
         </div>
       </div>
-    </div>
-  `;
+    `;
+  }
 
   return { css, bodyHtml };
 }
