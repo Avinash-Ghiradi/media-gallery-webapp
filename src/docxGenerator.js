@@ -881,6 +881,30 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       if (lRows.length > 0) {
         children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: lRows }));
       }
+    } else if (sec.mode === 'oddoneout') {
+      const oRows = qs.map((q, qIdx) => {
+        const raw = String(q.text || '').trim();
+        const words = raw.includes(',')
+          ? raw.split(',').map(s => s.trim()).filter(Boolean)
+          : raw.split(/\s+/).filter(Boolean);
+        const wordPct = Math.floor(94 / Math.max(1, words.length));
+        const cells = [
+          new TableCell({
+            width: { size: 6, type: WidthType.PERCENTAGE },
+            borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+            children: [new Paragraph({ spacing: { before: 60, after: 60 }, children: [new TextRun({ text: `${qIdx + 1}.`, bold: true, size: boldSz })] })]
+          }),
+          ...words.map(w => new TableCell({
+            width: { size: wordPct, type: WidthType.PERCENTAGE },
+            borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+            children: [new Paragraph({ spacing: { before: 60, after: 60 }, children: [new TextRun({ text: w, size: normSz })] })]
+          }))
+        ];
+        return new TableRow({ children: cells });
+      });
+      if (oRows.length > 0) {
+        children.push(new Table({ width: { size: 94, type: WidthType.PERCENTAGE }, indent: { size: 420, type: WidthType.DXA }, rows: oRows }));
+      }
     } else if (sec.mode === 'standard' && (sec.sideBySide || (qs.length >= 2 && !sec.passage && ansStyle !== 'ans-line' && qs.every(q => String(q.text || '').trim().length <= 36 && !(q.image && q.image.dataUrl) && !(q.subQuestions && q.subQuestions.length > 0))))) {
       const sRows = [];
       for (let i = 0; i < qs.length; i += 2) {
