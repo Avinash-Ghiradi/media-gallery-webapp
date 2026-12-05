@@ -1164,17 +1164,18 @@ function buildQpgPaperContentHtml() {
       }
       const pct = (100 / cols).toFixed(2);
       qsHtml = `<table class="qpg-pic-table"><tbody>` +
-        chunks.map(chunk => {
+        chunks.map((chunk, rowIdx) => {
           const padded = [...chunk];
           while (padded.length < cols) padded.push(null);
-          const imgRow = `<tr>` + padded.map(q => {
-            if (!q) return `<td style="width:${pct}%;"></td>`;
+          const imgRow = `<tr>` + padded.map((q, cIdx) => {
+            if (!q) return `<td style="width:${pct}%;border:none;"></td>`;
+            const serial = rowIdx * cols + cIdx + 1;
             const pic = (q.image && q.image.dataUrl)
               ? `<img src="${q.image.dataUrl}" class="qpg-pic-img" style="${q.image.widthCm ? `width:${q.image.widthCm}cm;` : ''}${q.image.heightCm ? `height:${q.image.heightCm}cm;` : ''}">`
               : `<div style="height:2.2cm;display:flex;align-items:center;justify-content:center;color:#94a3b8;font-size:9pt;">No Image</div>`;
-            return `<td class="qpg-pic-cell" style="width:${pct}%;">${pic}</td>`;
+            return `<td class="qpg-pic-cell" style="width:${pct}%;position:relative;"><span class="qpg-pic-num">${serial}.</span>${pic}</td>`;
           }).join('') + `</tr>`;
-          const ansRow = `<tr>` + padded.map(() => `<td class="qpg-pic-ans"></td>`).join('') + `</tr>`;
+          const ansRow = `<tr>` + padded.map(q => q ? `<td class="qpg-pic-ans"></td>` : `<td style="border:none;"></td>`).join('') + `</tr>`;
           return imgRow + ansRow;
         }).join('') +
         `</tbody></table>`;
@@ -1293,7 +1294,8 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .qpg-word-sym { font-weight: 700; color: #0f172a; }
     .qpg-paper-sheet .qpg-word-line { flex: 1; min-width: 36px; border-bottom: 1.3px solid #0f172a; height: 15px; }
     .qpg-paper-sheet .qpg-pic-table { width: calc(100% - 14px); margin: 4px 0 8px 14px; border-collapse: collapse; table-layout: fixed; }
-    .qpg-paper-sheet .qpg-pic-cell { border: 1.2px solid #0f172a; padding: 6px; text-align: center; vertical-align: middle; background: #fff; }
+    .qpg-paper-sheet .qpg-pic-cell { border: 1.2px solid #0f172a; padding: 16px 6px 6px; text-align: center; vertical-align: middle; background: #fff; position: relative; }
+    .qpg-paper-sheet .qpg-pic-num { position: absolute; top: 3px; left: 6px; font-weight: 800; font-size: ${subPt}pt; color: #0f172a; }
     .qpg-paper-sheet .qpg-pic-img { max-width: 100%; max-height: 2.8cm; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
     .qpg-paper-sheet .qpg-pic-ans { border: 1.2px solid #0f172a; height: 28px; background: #fff; }
     .qpg-paper-sheet .mcq-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 24px; align-items: start; margin: 5px 0 4px 26px; font-size: ${pt}pt; }
