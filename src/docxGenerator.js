@@ -644,6 +644,81 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       if (hRows.length > 0) {
         children.push(new Table({ width: { size: 96, type: WidthType.PERCENTAGE }, indent: { size: 160, type: WidthType.DXA }, rows: hRows }));
       }
+    } else if (sec.mode === 'mathnumberline') {
+      const defMax = Math.max(5, Math.min(30, Number(sec.nlMax) || 17));
+      const nlPngBuffer = (maxN) => {
+        if (!createCanvas) return null;
+        const w = 640;
+        const h = 48;
+        const c = createCanvas(w, h);
+        const ctx = c.getContext('2d');
+        ctx.clearRect(0, 0, w, h);
+        const padX = 24;
+        const yLine = 16;
+        ctx.strokeStyle = '#1e1b4b';
+        ctx.fillStyle = '#1e1b4b';
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(8, yLine);
+        ctx.lineTo(w - 8, yLine);
+        ctx.stroke();
+        // Left arrow
+        ctx.beginPath();
+        ctx.moveTo(4, yLine);
+        ctx.lineTo(12, yLine - 4.5);
+        ctx.lineTo(12, yLine + 4.5);
+        ctx.closePath();
+        ctx.fill();
+        // Right arrow
+        ctx.beginPath();
+        ctx.moveTo(w - 4, yLine);
+        ctx.lineTo(w - 12, yLine - 4.5);
+        ctx.lineTo(w - 12, yLine + 4.5);
+        ctx.closePath();
+        ctx.fill();
+        const step = (w - padX * 2) / maxN;
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#0f172a';
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = 1.4;
+        for (let n = 0; n <= maxN; n++) {
+          const x = padX + n * step;
+          ctx.beginPath();
+          ctx.moveTo(x, yLine - 4);
+          ctx.lineTo(x, yLine + 4);
+          ctx.stroke();
+          ctx.fillText(String(n), x, yLine + 20);
+        }
+        return c.toBuffer('image/png');
+      };
+      qs.forEach((q, qIdx) => {
+        const letter = String.fromCharCode(97 + (qIdx % 26));
+        const maxN = Math.max(5, Math.min(30, Number(q.maxNum) || defMax));
+        children.push(new Paragraph({
+          indent: { left: 160 },
+          spacing: { before: 80, after: 40 },
+          children: [
+            new TextRun({ text: `${letter})   `, bold: true, size: 21 }),
+            new TextRun({ text: `${String(q.text || '').trim()}   =   [          ]`, bold: true, size: 21 })
+          ]
+        }));
+        const png = nlPngBuffer(maxN);
+        if (png) {
+          children.push(new Paragraph({
+            indent: { left: 260 },
+            spacing: { after: 80 },
+            children: [new ImageRun({ data: png, transformation: { width: 520, height: 39 }, type: 'png' })]
+          }));
+        } else {
+          const nums = Array.from({ length: maxN + 1 }, (_, n) => String(n)).join('   ');
+          children.push(new Paragraph({
+            indent: { left: 260 },
+            spacing: { after: 80 },
+            children: [new TextRun({ text: `<— ${nums} —>`, size: 18 })]
+          }));
+        }
+      });
     } else {
       qs.forEach((q, qIdx) => {
       let suffix = '';
