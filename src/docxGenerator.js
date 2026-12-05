@@ -324,6 +324,12 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
     if (sec.mode === 'wordgrid') {
       const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
       const sym = sec.gridSymbol || '–';
+      const isRearrange = /re-?arrange|jumbled/i.test(`${sec.questionType || ''} ${sec.heading || ''}`);
+      const formatWord = (raw) => {
+        const s = String(raw || '').trim();
+        if (!isRearrange || !s) return s;
+        return s.replace(/\s+/g, '').toUpperCase().split('').join(' ');
+      };
       const pct = Math.floor(100 / cols);
       const gridRows = [];
       for (let i = 0; i < qs.length; i += cols) {
@@ -342,7 +348,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
                   spacing: { before: 70, after: 70 },
                   children: [
                     new TextRun({ text: `${qIdx + 1}. `, bold: true, size: 21 }),
-                    new TextRun({ text: `${q.text || ''}  ${sym}  `, size: 21 }),
+                    new TextRun({ text: `${formatWord(q.text)}  ${sym}  `, size: 21 }),
                     new TextRun({ text: '                    ', underline: { type: 'single' }, size: 21 })
                   ]
                 })
