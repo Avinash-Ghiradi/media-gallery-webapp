@@ -405,6 +405,102 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       if (picRows.length > 0) {
         children.push(new Table({ width: { size: 96, type: WidthType.PERCENTAGE }, indent: { size: 160, type: WidthType.DXA }, rows: picRows }));
       }
+    } else if (sec.mode === 'mathbetween') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 2));
+      const pct = Math.floor(100 / cols);
+      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
+      const bRows = [];
+      for (let i = 0; i < qs.length; i += cols) {
+        const cells = [];
+        for (let c = 0; c < cols; c++) {
+          const qIdx = i + c;
+          const q = qs[qIdx];
+          if (!q) {
+            cells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
+          } else {
+            const lbl = romanNum[qIdx] || (qIdx + 1);
+            const lTxt = String(q.leftText || '').trim();
+            const rTxt = String(q.rightText || '').trim();
+            cells.push(new TableCell({
+              width: { size: pct, type: WidthType.PERCENTAGE },
+              borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+              children: [
+                new Paragraph({
+                  spacing: { before: 70, after: 70 },
+                  children: [
+                    new TextRun({ text: `${lbl}.   `, bold: true, size: 21 }),
+                    new TextRun({ text: `${lTxt ? lTxt + '  ' : ''}[       ]${rTxt ? '  ' + rTxt : ''}`, size: 21 })
+                  ]
+                })
+              ]
+            }));
+          }
+        }
+        bRows.push(new TableRow({ children: cells }));
+      }
+      if (bRows.length > 0) {
+        children.push(new Table({ width: { size: 96, type: WidthType.PERCENTAGE }, indent: { size: 160, type: WidthType.DXA }, rows: bRows }));
+      }
+    } else if (sec.mode === 'mathorder') {
+      const romanNum = ['i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x', 'xi', 'xii'];
+      qs.forEach((q, qIdx) => {
+        const lbl = romanNum[qIdx] || (qIdx + 1);
+        const nums = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
+        const boxStr = Array.from({ length: Math.max(2, nums.length || 5) }).map(() => '[     ]').join(' ');
+        children.push(new Paragraph({
+          indent: { left: 160 },
+          spacing: { before: 70, after: 70 },
+          children: [
+            new TextRun({ text: `${lbl}.   `, bold: true, size: 21 }),
+            new TextRun({ text: `${nums.join('   ')}     ${boxStr}`, size: 21 })
+          ]
+        }));
+      });
+    } else if (sec.mode === 'mathvertical') {
+      const cols = Math.min(4, Math.max(2, Number(sec.gridCols) || 3));
+      const pct = Math.floor(100 / cols);
+      const op = sec.mathOp || '+';
+      const showCarry = !!sec.mathCarryBox;
+      const showPv = !!sec.mathPlaceValue;
+      const pvLabels = ['Th', 'H', 'T', 'O'];
+      const vRows = [];
+      for (let i = 0; i < qs.length; i += cols) {
+        const cells = [];
+        for (let c = 0; c < cols; c++) {
+          const qIdx = i + c;
+          const q = qs[qIdx];
+          if (!q) {
+            cells.push(new TableCell({ width: { size: pct, type: WidthType.PERCENTAGE }, borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder }, children: [new Paragraph('')] }));
+          } else {
+            const letter = String.fromCharCode(97 + (qIdx % 26));
+            const rows = String(q.text || '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean);
+            const maxLen = Math.max(2, ...rows.map(r => r.replace(/\s+/g, '').length));
+            const opRowIdx = rows.length >= 3 ? 1 : (rows.length === 2 ? 1 : 0);
+            const kids = [];
+            if (showCarry) kids.push(new Paragraph({ children: [new TextRun({ text: `${letter}.    [  ]`, bold: true, size: 20 })] }));
+            if (showPv) {
+              const pvSlice = pvLabels.slice(pvLabels.length - maxLen).join('  ');
+              kids.push(new Paragraph({ children: [new TextRun({ text: `${showCarry ? '      ' : letter + '.   '}${pvSlice}`, bold: true, size: 20 })] }));
+            }
+            rows.forEach((r, rIdx) => {
+              const prefix = (!showCarry && !showPv && rIdx === 0) ? `${letter}.  ` : '     ';
+              const opStr = rIdx === opRowIdx ? `${op} ` : '  ';
+              const spaced = r.replace(/\s+/g, '').split('').join('  ');
+              kids.push(new Paragraph({ children: [new TextRun({ text: `${prefix}${opStr}${spaced}`, size: 21 })] }));
+            });
+            kids.push(new Paragraph({ spacing: { after: 80 }, children: [new TextRun({ text: '     [          ]', size: 21 })] }));
+            cells.push(new TableCell({
+              width: { size: pct, type: WidthType.PERCENTAGE },
+              borders: { top: noBorder, bottom: noBorder, left: noBorder, right: noBorder },
+              children: kids
+            }));
+          }
+        }
+        vRows.push(new TableRow({ children: cells }));
+      }
+      if (vRows.length > 0) {
+        children.push(new Table({ width: { size: 96, type: WidthType.PERCENTAGE }, indent: { size: 160, type: WidthType.DXA }, rows: vRows }));
+      }
     } else {
       qs.forEach((q, qIdx) => {
       let suffix = '';
