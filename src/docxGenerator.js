@@ -329,7 +329,7 @@ async function buildQuestionPaperDocxBuffer(paper = {}) {
       );
     }
 
-    const ansStyle = sec.answerStyle || 'ans-line';
+    const ansStyle = sec.answerStyle || 'none';
 
     const buildQuestionTextRuns = (rawText, suffixText) => {
       const runs = [];
