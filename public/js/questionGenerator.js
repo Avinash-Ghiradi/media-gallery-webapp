@@ -213,6 +213,11 @@ function applyQpgPermissionState() {
     scanBtn.style.display = ro ? 'none' : '';
     scanBtn.disabled = ro;
   }
+  const pasteBtn = document.getElementById('qpgAiPasteBtn');
+  if (pasteBtn) {
+    pasteBtn.style.display = ro ? 'none' : '';
+    pasteBtn.disabled = ro;
+  }
   updateQpgSaveButtonLabel();
 }
 
@@ -3745,9 +3750,44 @@ let qpgAiScanImageDataUrl = '';
 let qpgAiScannedQuestions = [];
 let qpgAiScannedSections = [];
 let qpgAiDetectedMeta = null;
+let qpgAiInputMode = 'photo';
 let qpgTesseractLoading = null;
 
-function openQpgAiScanModal() {
+function switchQpgAiMode(mode = 'photo') {
+  qpgAiInputMode = mode === 'paste' ? 'paste' : 'photo';
+  const photoPane = document.getElementById('qpgAiPhotoPane');
+  const pastePane = document.getElementById('qpgAiPastePane');
+  const tabPhoto = document.getElementById('qpgAiTabPhoto');
+  const tabPaste = document.getElementById('qpgAiTabPaste');
+  if (photoPane) photoPane.style.display = qpgAiInputMode === 'photo' ? 'block' : 'none';
+  if (pastePane) pastePane.style.display = qpgAiInputMode === 'paste' ? 'block' : 'none';
+  if (tabPhoto) {
+    tabPhoto.style.background = qpgAiInputMode === 'photo' ? '#ffffff' : 'transparent';
+    tabPhoto.style.color = qpgAiInputMode === 'photo' ? '#5b21b6' : '#475569';
+    tabPhoto.style.boxShadow = qpgAiInputMode === 'photo' ? '0 1px 3px rgba(15,23,42,0.1)' : 'none';
+  }
+  if (tabPaste) {
+    tabPaste.style.background = qpgAiInputMode === 'paste' ? '#ffffff' : 'transparent';
+    tabPaste.style.color = qpgAiInputMode === 'paste' ? '#4338ca' : '#475569';
+    tabPaste.style.boxShadow = qpgAiInputMode === 'paste' ? '0 1px 3px rgba(15,23,42,0.1)' : 'none';
+  }
+  const runBtn = document.getElementById('qpgAiRunScanBtn');
+  const pasteTxt = ((document.getElementById('qpgAiPasteInput') || {}).value || '').trim();
+  if (runBtn) {
+    runBtn.disabled = qpgAiInputMode === 'paste' ? !pasteTxt : !qpgAiScanImageDataUrl;
+    const span = runBtn.querySelector('span');
+    if (span) span.textContent = qpgAiInputMode === 'paste' ? 'Extract Questions with AI' : 'Scan Handwriting with AI';
+  }
+}
+
+function onQpgAiPasteInput() {
+  if (qpgAiInputMode !== 'paste') return;
+  const runBtn = document.getElementById('qpgAiRunScanBtn');
+  const pasteTxt = ((document.getElementById('qpgAiPasteInput') || {}).value || '').trim();
+  if (runBtn) runBtn.disabled = !pasteTxt;
+}
+
+function openQpgAiScanModal(mode = 'photo') {
   if (qpgIsReadOnly()) {
     showStatus('View-only mode: Only the assigned subject teacher can add questions.', 'error');
     return;
@@ -3756,6 +3796,8 @@ function openQpgAiScanModal() {
   qpgAiScannedQuestions = [];
   qpgAiScannedSections = [];
   qpgAiDetectedMeta = null;
+  const pasteEl = document.getElementById('qpgAiPasteInput');
+  if (pasteEl) pasteEl.value = '';
   const modal = document.getElementById('qpgAiScanModal');
   const prevWrap = document.getElementById('qpgAiPreviewWrap');
   const prevImg = document.getElementById('qpgAiPreviewImg');
@@ -3789,7 +3831,14 @@ function openQpgAiScanModal() {
     if (mainPicker.value) typeSel.value = mainPicker.value;
   }
 
+  switchQpgAiMode(mode);
   if (modal) modal.style.display = 'flex';
+  if (mode === 'paste') {
+    setTimeout(() => {
+      const pEl = document.getElementById('qpgAiPasteInput');
+      if (pEl) pEl.focus();
+    }, 50);
+  }
 }
 
 function closeQpgAiScanModal() {
@@ -4019,19 +4068,32 @@ function parseQpgOcrQuestions(rawText) {
 let qpgAiDetectedHeading = '';
 
 async function runQpgAiHandwritingScan() {
-  if (!qpgAiScanImageDataUrl) return;
+  const pastedText = ((document.getElementById('qpgAiPasteInput') || {}).value || '').trim();
+  if (qpgAiInputMode === 'paste') {
+    if (!pastedText) return;
+  } else if (!qpgAiScanImageDataUrl) {
+    return;
+  }
   const runBtn = document.getElementById('qpgAiRunScanBtn');
   if (runBtn) runBtn.disabled = true;
-  setQpgAiStatus('Scanning handwritten questions...');
+  setQpgAiStatus(qpgAiInputMode === 'paste' ? 'Extracting sections & questions with AI...' : 'Scanning handwritten questions...');
   try {
     const typeSel = document.getElementById('qpgAiSectionType');
     const headInp = document.getElementById('qpgAiHeadingInp');
-    const res = await apiCall('/api/examination/generator/scan', 'POST', {
-      imageDataUrl: qpgAiScanImageDataUrl,
-      subject: qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '',
-      className: qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || '',
-      sectionTypeHint: ''
-    });
+    const payload = qpgAiInputMode === 'paste'
+      ? {
+          rawText: pastedText,
+          subject: qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '',
+          className: qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || '',
+          sectionTypeHint: ''
+        }
+      : {
+          imageDataUrl: qpgAiScanImageDataUrl,
+          subject: qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '',
+          className: qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || '',
+          sectionTypeHint: ''
+        };
+    const res = await apiCall('/api/examination/generator/scan', 'POST', payload);
 
     if (res && res.status === 'success') {
       const secs = Array.isArray(res.sections) && res.sections.length > 0
@@ -4070,6 +4132,18 @@ async function runQpgAiHandwritingScan() {
     }
 
     if (res && res.status === 'no_api_key') {
+      if (qpgAiInputMode === 'paste') {
+        const parsedTxt = parseQpgOcrQuestions(pastedText);
+        qpgAiScannedQuestions = parsedTxt.questions || [];
+        qpgAiScannedSections = qpgAiScannedQuestions.length > 0
+          ? [{ sectionType: parsedTxt.sectionType || 'Short Answer', heading: parsedTxt.heading || '', questions: qpgAiScannedQuestions }]
+          : [];
+        qpgAiDetectedHeading = parsedTxt.heading || '';
+        if (headInp) headInp.value = qpgAiDetectedHeading;
+        setQpgAiStatus(`Extracted ${qpgAiScannedQuestions.length} question(s) from pasted text.`, qpgAiScannedQuestions.length === 0);
+        renderQpgAiScannedResults();
+        return;
+      }
       setQpgAiStatus('Loading offline OCR scanner...');
       const Tesseract = await loadTesseractScript();
       const subLow = String(qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '').toLowerCase();
@@ -4299,6 +4373,7 @@ function applyQpgAiScannedQuestions() {
       const sec = qpgCreateSectionFromBlueprint(chosenType, valid.length, valid[0].marks || 1);
       const h = (qpgAiScannedSections.length === 1 && customHeading) ? customHeading : (sc.heading || '');
       if (h) sec.heading = h;
+      if (sc.passage) sec.passage = sc.passage;
       sec.questions = valid.map(q => mapQ(q, sec.mode));
       qpgPaper.sections.push(sec);
       addedCount += valid.length;
