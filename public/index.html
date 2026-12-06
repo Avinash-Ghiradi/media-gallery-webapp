@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=267">
+  <link rel="stylesheet" href="/css/styles.css?v=268">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2499,11 +2499,11 @@
 
   <!-- Class Students List & Personalized Question Paper Modal -->
   <div id="qpgStudentsModal" class="confirmation-modal" style="display:none;align-items:center;justify-content:center;padding:12px;">
-    <div style="background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.38);max-width:580px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
+    <div style="background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.38);max-width:640px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
       <div style="background:linear-gradient(135deg,#0284c7,#1d4ed8);color:#ffffff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
         <div style="display:flex;align-items:center;gap:9px;font-weight:800;font-size:1rem;">
           <i class="fas fa-user-graduate"></i>
-          <span>Students List — Generate Papers with Name &amp; Class</span>
+          <span>Students List — Print Question Papers</span>
         </div>
         <button type="button" onclick="closeQpgStudentsModal()" aria-label="Close"
           style="background:rgba(255,255,255,0.18);border:none;color:#ffffff;width:30px;height:30px;border-radius:8px;font-size:1.1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">
@@ -2512,34 +2512,55 @@
       </div>
 
       <div style="padding:16px;overflow-y:auto;flex:1;background:#ffffff;color:#1e293b;">
-        <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:12px;">
-          <div style="flex:1;min-width:160px;">
-            <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Class</label>
-            <select id="qpgStudentsClassSel" onchange="onQpgStudentsClassChange()"
-              style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;background:#ffffff;color:#0f172a;font-weight:700;"></select>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:8px;">
+          <div>
+            <label style="display:block;font-size:0.74rem;font-weight:700;color:#334155;margin-bottom:4px;">Exam</label>
+            <select id="qpgStudentsExamSel" onchange="updateQpgStudentsPaperStatus()"
+              style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.83rem;background:#ffffff;color:#0f172a;font-weight:700;"></select>
           </div>
-          <span id="qpgStudentsCountBadge" style="background:#e0f2fe;color:#0369a1;padding:6px 12px;border-radius:999px;font-size:0.78rem;font-weight:800;">0 Students</span>
+          <div>
+            <label style="display:block;font-size:0.74rem;font-weight:700;color:#334155;margin-bottom:4px;">Class</label>
+            <select id="qpgStudentsClassSel" onchange="onQpgStudentsClassChange()"
+              style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.83rem;background:#ffffff;color:#0f172a;font-weight:700;"></select>
+          </div>
+          <div>
+            <label style="display:block;font-size:0.74rem;font-weight:700;color:#334155;margin-bottom:4px;">Subject</label>
+            <select id="qpgStudentsSubjectSel" onchange="updateQpgStudentsPaperStatus()"
+              style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.83rem;background:#ffffff;color:#0f172a;font-weight:700;"></select>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px;">
+          <div id="qpgStudentsPaperStatus" style="font-size:0.76rem;font-weight:700;color:#475569;"></div>
+          <span id="qpgStudentsCountBadge" style="background:#e0f2fe;color:#0369a1;padding:5px 11px;border-radius:999px;font-size:0.76rem;font-weight:800;">0 Students</span>
         </div>
 
         <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:10px;margin-bottom:12px;">
           <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">
-            Quick Paste Students (one per line, e.g. <code>1. Aarav Sharma</code> or just <code>Aarav Sharma</code>)
+            Quick Paste Students or Import/Export Excel (.xlsx)
           </label>
-          <textarea id="qpgStudentsBulkInput" rows="3" placeholder="1. Aarav Sharma&#10;2. Ananya Patil&#10;3. Rohan Kulkarni"
+          <textarea id="qpgStudentsBulkInput" rows="2" placeholder="1. Aarav Sharma&#10;2. Ananya Patil&#10;3. Rohan Kulkarni"
             style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;background:#ffffff;color:#0f172a;margin-bottom:8px;"></textarea>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" onclick="addQpgStudentsFromBulk()" class="qpg-mini-btn" style="background:#0284c7;color:#fff;border-color:#0284c7;padding:6px 12px;">
-              <i class="fas fa-plus"></i> Add Pasted Names
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+            <button type="button" onclick="addQpgStudentsFromBulk()" class="qpg-mini-btn" style="background:#0284c7;color:#fff;border-color:#0284c7;padding:6px 10px;">
+              <i class="fas fa-plus"></i> Add Pasted
             </button>
-            <button type="button" onclick="addQpgSingleStudentRow()" class="qpg-mini-btn" style="padding:6px 12px;">
+            <button type="button" onclick="addQpgSingleStudentRow()" class="qpg-mini-btn" style="padding:6px 10px;">
               <i class="fas fa-user-plus"></i> Add 1 Student
             </button>
-            <button type="button" onclick="toggleAllQpgStudents(true)" class="qpg-mini-btn" style="padding:6px 10px;">Select All</button>
-            <button type="button" onclick="toggleAllQpgStudents(false)" class="qpg-mini-btn" style="padding:6px 10px;">Unselect All</button>
+            <input type="file" id="qpgStudentsExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importQpgStudentsExcel(this)">
+            <button type="button" onclick="document.getElementById('qpgStudentsExcelInput').click()" class="qpg-mini-btn" style="background:#ecfdf5;border-color:#a7f3d0;color:#047857;padding:6px 10px;font-weight:700;">
+              <i class="fas fa-file-excel"></i> Import Excel
+            </button>
+            <button type="button" onclick="exportQpgStudentsExcel()" class="qpg-mini-btn" style="background:#f0fdf4;border-color:#86efac;color:#15803d;padding:6px 10px;font-weight:700;">
+              <i class="fas fa-download"></i> Save Excel (.xlsx)
+            </button>
+            <button type="button" onclick="toggleAllQpgStudents(true)" class="qpg-mini-btn" style="padding:6px 9px;">Select All</button>
+            <button type="button" onclick="toggleAllQpgStudents(false)" class="qpg-mini-btn" style="padding:6px 9px;">Unselect All</button>
           </div>
         </div>
 
-        <div id="qpgStudentsListContainer" style="display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;"></div>
+        <div id="qpgStudentsListContainer" style="display:flex;flex-direction:column;gap:6px;max-height:220px;overflow-y:auto;"></div>
       </div>
 
       <div style="padding:12px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;flex-shrink:0;">
