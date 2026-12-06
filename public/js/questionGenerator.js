@@ -4411,7 +4411,6 @@ function printGeneratedQuestionPaper() {
 }
 
 function printQpgBlankWriteSheet() {
-  readQpgMetaInputs();
   const defPages = Math.max(1, parseInt(qpgPaper.numPages, 10) || 2);
   const rawPages = prompt('How many pages do you need for the Question Paper Format? (1 - 10)', String(defPages));
   if (rawPages === null) return;
@@ -4434,7 +4433,7 @@ function printQpgBlankWriteSheet() {
   const pagesHtml = Array.from({ length: pageCount }).map((_, pIdx) => {
     const isFirst = pIdx === 0;
     const isLast = pIdx === pageCount - 1;
-    const rowCount = isFirst ? 23 : 36;
+    const rowCount = isFirst ? 22 : 36;
     return `
       <div class="page-frame" style="${!isLast ? 'page-break-after:always;break-after:page;' : ''}">
         ${isFirst ? `
@@ -4473,12 +4472,12 @@ function printQpgBlankWriteSheet() {
             </table>
           </div>
           <div class="guide-bar">
-            <div style="font-weight:700;margin-bottom:2px;text-decoration:underline;">Guidelines for Writing Questions (For Neat Printing &amp; AI Scan):</div>
-            <div>1. <strong>Header:</strong> Fill Exam Name, Subject, Class, Teacher Names &amp; Submitted Date clearly.</div>
-            <div>2. <strong>MQ (Main Question):</strong> Write <strong>I, II, III...</strong> in the MQ column &amp; write the Main Heading with marks (e.g. <em>Fill in the blanks (5 × 1 = 5)</em>) in the Questions column.</div>
-            <div>3. <strong>SQ (Sub-Question):</strong> Write <strong>1, 2, 3...</strong> for questions (and <strong>a, b</strong> or <strong>i, ii</strong> for sub-questions).</div>
-            <div>4. <strong>Formats:</strong> MCQ options as <strong>(a) ... (b) ... (c) ... (d) ...</strong> &nbsp;|&nbsp; Blanks as <strong>_____</strong> &nbsp;|&nbsp; Match as <strong>Left — Right</strong> &nbsp;|&nbsp; Math as <strong>3/4, 5^2, √25, ∠ABC, △ABC</strong>.</div>
-            <div>5. <strong>Scan:</strong> Write neatly with dark pen. Open <strong>Prepare Question Paper → AI Scan Handwriting</strong> &amp; take a clear photo to import automatically.</div>
+            <div class="guide-title">Guidelines for Teachers (How to Write for Best AI Scan):</div>
+            <div><strong>1. Header:</strong> Write Exam Name, Subject, Class, Teacher Names &amp; Submitted Date clearly in the blank lines above.</div>
+            <div><strong>2. MQ (Main Question):</strong> Write <strong>I., II., III.</strong> in MQ and the section heading in Questions (e.g. <em>Choose the correct answer</em>, <em>Fill in the blanks</em>, <em>Match the following</em>, <em>Answer the following</em>).</div>
+            <div><strong>3. SQ (Sub-Question):</strong> Write <strong>1., 2., 3.</strong> in SQ for each question. For sub-parts under a question, write <strong>a), b)</strong> or <strong>i), ii)</strong>.</div>
+            <div><strong>4. Options &amp; Blanks:</strong> For MCQ write <strong>(a) ... (b) ... (c) ... (d) ...</strong> &nbsp;|&nbsp; For Blanks use <strong>_</strong> (1cm), <strong>__</strong> (2cm), <strong>___</strong> (3cm) &nbsp;|&nbsp; For Match write <strong>Left - Right</strong>.</div>
+            <div><strong>5. Maths &amp; Scan:</strong> Write fractions as <strong>3/4</strong>, squares as <strong>5^2</strong>, roots as <strong>&radic;25</strong>, geometry as <strong>&ang;ABC, &triangle;ABC</strong>. Take a clear photo and upload in <strong>AI Scan Handwriting</strong>.</div>
           </div>
         ` : ''}
         <div class="tbl-wrap">
@@ -4500,14 +4499,14 @@ function printQpgBlankWriteSheet() {
   }).join('');
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-    <title>Question Paper Format - ${qpgEscape(qpgPaper.className || '')} ${qpgEscape(qpgPaper.subject || '')}</title>
+    <title>Blank Question Paper Format</title>
     <style>
       @page { size: A4; margin: 0.7cm 1cm; }
       * { box-sizing: border-box; }
       body { margin: 0; font-family: Cambria, 'Times New Roman', serif; color: #000; font-size: 10.5pt; }
       .page-frame { border: 2px solid #000; outline: 1px solid #000; outline-offset: -4px; padding: 6px 8px; height: 277mm; display: flex; flex-direction: column; overflow: hidden; }
       .school-hdr { text-align: center; padding-bottom: 2px; }
-      .school-hdr img { width: 18.5cm; height: 1.85cm; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
+      .school-hdr img { width: 18.5cm; height: 1.8cm; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
       .meta-block { padding: 2px 6px 4px; border-bottom: 1.4px solid #000; }
       .meta-exam { display: flex; align-items: flex-end; gap: 6px; font-size: 11pt; margin-bottom: 4px; }
       .meta-line { flex: 1; border-bottom: 1px solid #334155; min-height: 17px; padding-left: 4px; }
@@ -4517,7 +4516,8 @@ function printQpgBlankWriteSheet() {
       .signs-cell { padding-top: 12px !important; }
       .signs-row { display: flex; justify-content: space-between; padding: 0 6px; font-size: 8.5pt; font-weight: 700; }
       .signs-row span { border-top: 1px solid #000; padding-top: 2px; min-width: 72px; text-align: center; }
-      .guide-bar { background: #f8fafc; border-bottom: 1px solid #94a3b8; padding: 3px 8px; font-size: 8.2pt; color: #1e293b; }
+      .guide-bar { background: #f8fafc; border-bottom: 1.2px solid #000; padding: 4px 8px; font-size: 7.8pt; line-height: 1.32; color: #0f172a; }
+      .guide-title { font-weight: 700; text-decoration: underline; margin-bottom: 2px; font-size: 8.2pt; }
       .tbl-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
       .write-tbl { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
       .write-tbl th { border-bottom: 1.4px solid #000; border-right: 1.2px solid #000; padding: 3px 4px; font-size: 10.5pt; font-weight: 700; text-align: center; height: 24px; }
