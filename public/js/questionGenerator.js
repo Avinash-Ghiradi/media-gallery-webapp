@@ -3954,6 +3954,20 @@ function qpgAiAddSubQ(idx) {
   renderQpgAiScannedResults();
 }
 
+function qpgFlipSubQAndOpts(idx) {
+  const q = qpgAiScannedQuestions[idx];
+  if (!q) return;
+  const hasOpts = Array.isArray(q.options) && q.options.length > 0;
+  const hasSubs = Array.isArray(q.subQuestions) && q.subQuestions.length > 0;
+  if (hasOpts && !hasSubs) {
+    q.subQuestions = q.options.map(o => ({ text: o.text || '' }));
+    q.options = [];
+  } else if (hasSubs && !hasOpts) {
+    q.options = q.subQuestions.map((sq, i) => ({ label: String.fromCharCode(65 + i), text: sq.text || '' }));
+    q.subQuestions = [];
+  }
+  renderQpgAiScannedResults();
+}
 function qpgAiAddOpt(idx) {
   const q = qpgAiScannedQuestions[idx];
   if (!q) return;
@@ -3988,9 +4002,14 @@ function renderQpgAiScannedResults() {
           <i class="fas fa-trash"></i>
         </button>
       </div>
-      <div style="display:flex;gap:6px;margin-top:5px;padding-left:20px;">
+      <div style="display:flex;gap:6px;margin-top:5px;padding-left:20px;flex-wrap:wrap;">
         <button type="button" class="qpg-mini-btn" onclick="qpgAiAddSubQ(${idx})" style="font-size:0.68rem;padding:2px 6px;">+ Sub-Q</button>
         <button type="button" class="qpg-mini-btn" onclick="qpgAiAddOpt(${idx})" style="font-size:0.68rem;padding:2px 6px;">+ Option</button>
+        ${((Array.isArray(q.options) && q.options.length > 0) || (Array.isArray(q.subQuestions) && q.subQuestions.length > 0)) ? `
+          <button type="button" class="qpg-mini-btn" onclick="qpgFlipSubQAndOpts(${idx})" style="font-size:0.68rem;padding:2px 6px;color:#6d28d9;" title="Switch between MCQ Options and Sub-questions">
+            <i class="fas fa-exchange-alt"></i> ${Array.isArray(q.options) && q.options.length > 0 ? 'Make Sub-Q' : 'Make Options'}
+          </button>
+        ` : ''}
       </div>
       ${Array.isArray(q.subQuestions) && q.subQuestions.length > 0 ? `
         <div style="margin-top:6px;padding-left:20px;display:flex;flex-direction:column;gap:4px;">
