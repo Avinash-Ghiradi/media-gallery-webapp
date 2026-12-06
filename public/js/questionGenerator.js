@@ -4423,16 +4423,6 @@ function printQpgBlankWriteSheet() {
   const fallbackLogo = `${window.location.origin}/icon-192.png`;
   const logoSrc = qpgPaper.logoDataUrl || examLogoSrc || photoLogoSrc;
 
-  // Auto-resolve Subject Teacher & Class Teacher if available
-  const clsKey = String(qpgPaper.className || '').trim().toLowerCase();
-  const subKey = String(qpgPaper.subject || '').trim().toLowerCase();
-  const normSubKey = (subKey === 'maths' || subKey === 'math') ? 'mathematics' : subKey;
-  const sbjTeacher = (exData && exData.classSubjectTeachers && (exData.classSubjectTeachers[`${clsKey}|${normSubKey}`] || exData.classSubjectTeachers[`${clsKey}|${subKey}`]))
-    || (exData && exData.teacherName) || '';
-  const clsTeacher = (exData && exData.isClassTeacher && Array.isArray(exData.classTeacherOf) && exData.classTeacherOf.some(c => String(c || '').trim().toLowerCase() === clsKey))
-    ? (exData.teacherName || '')
-    : '';
-
   const buildRowsHtml = (count) => Array.from({ length: count }).map(() => `
     <tr>
       <td class="col-mq"></td>
@@ -4444,7 +4434,7 @@ function printQpgBlankWriteSheet() {
   const pagesHtml = Array.from({ length: pageCount }).map((_, pIdx) => {
     const isFirst = pIdx === 0;
     const isLast = pIdx === pageCount - 1;
-    const rowCount = isFirst ? 26 : 36;
+    const rowCount = isFirst ? 23 : 36;
     return `
       <div class="page-frame" style="${!isLast ? 'page-break-after:always;break-after:page;' : ''}">
         ${isFirst ? `
@@ -4454,20 +4444,20 @@ function printQpgBlankWriteSheet() {
           <div class="meta-block">
             <div class="meta-exam">
               <strong>Exam Name:</strong>
-              <span class="meta-line" style="font-weight:700;">${qpgEscape(qpgPaper.examName || '')}</span>
+              <span class="meta-line"></span>
             </div>
             <table class="meta-tbl">
               <tr>
                 <td style="width:14%;">Subject</td>
-                <td style="width:30%;">: <span class="meta-val">${qpgEscape(qpgPaper.subject || '')}</span></td>
+                <td style="width:30%;">: <span class="meta-val"></span></td>
                 <td style="width:20%;">Sbj. Teacher name</td>
-                <td style="width:36%;">: <span class="meta-val">${qpgEscape(sbjTeacher)}</span></td>
+                <td style="width:36%;">: <span class="meta-val"></span></td>
               </tr>
               <tr>
                 <td>Class</td>
-                <td>: <span class="meta-val">${qpgEscape(qpgPaper.className || '')}</span></td>
+                <td>: <span class="meta-val"></span></td>
                 <td>Cls. Teacher name</td>
-                <td>: <span class="meta-val">${qpgEscape(clsTeacher)}</span></td>
+                <td>: <span class="meta-val"></span></td>
               </tr>
               <tr>
                 <td>Submitted Date</td>
@@ -4483,7 +4473,12 @@ function printQpgBlankWriteSheet() {
             </table>
           </div>
           <div class="guide-bar">
-            <strong>Guide:</strong> <strong>MQ</strong> = Main Question (I, II, III) &nbsp;|&nbsp; <strong>SQ</strong> = Sub-Question (1, 2, a, b) &nbsp;|&nbsp; <strong>Options:</strong> (a) (b) (c) (d) &nbsp;|&nbsp; After writing, scan with <strong>AI Scan Handwriting</strong>.
+            <div style="font-weight:700;margin-bottom:2px;text-decoration:underline;">Guidelines for Writing Questions (For Neat Printing &amp; AI Scan):</div>
+            <div>1. <strong>Header:</strong> Fill Exam Name, Subject, Class, Teacher Names &amp; Submitted Date clearly.</div>
+            <div>2. <strong>MQ (Main Question):</strong> Write <strong>I, II, III...</strong> in the MQ column &amp; write the Main Heading with marks (e.g. <em>Fill in the blanks (5 × 1 = 5)</em>) in the Questions column.</div>
+            <div>3. <strong>SQ (Sub-Question):</strong> Write <strong>1, 2, 3...</strong> for questions (and <strong>a, b</strong> or <strong>i, ii</strong> for sub-questions).</div>
+            <div>4. <strong>Formats:</strong> MCQ options as <strong>(a) ... (b) ... (c) ... (d) ...</strong> &nbsp;|&nbsp; Blanks as <strong>_____</strong> &nbsp;|&nbsp; Match as <strong>Left — Right</strong> &nbsp;|&nbsp; Math as <strong>3/4, 5^2, √25, ∠ABC, △ABC</strong>.</div>
+            <div>5. <strong>Scan:</strong> Write neatly with dark pen. Open <strong>Prepare Question Paper → AI Scan Handwriting</strong> &amp; take a clear photo to import automatically.</div>
           </div>
         ` : ''}
         <div class="tbl-wrap">
