@@ -4504,13 +4504,29 @@ function getQpgStudentsForClass(className) {
 
 function openQpgStudentsModal() {
   const modal = document.getElementById('qpgStudentsModal');
+  const examSel = document.getElementById('qpgStudentsExamSel');
   const clsSel = document.getElementById('qpgStudentsClassSel');
+
+  if (examSel && exData) {
+    const exams = [...(exData.examNames || [])];
+    (exData.savedQuestionPapers || []).forEach(p => {
+      if (p.examName && !exams.some(e => e.toLowerCase() === String(p.examName).toLowerCase())) {
+        exams.push(p.examName);
+      }
+    });
+    examSel.innerHTML = '<option value="">Select Exam</option>' +
+      exams.map(e => `<option value="${qpgEscape(e)}">${qpgEscape(e)}</option>`).join('');
+    const curExam = qpgPaper.examName || (document.getElementById('qpgExamName') || {}).value || exams[exams.length - 1] || '';
+    if (curExam) examSel.value = curExam;
+  }
+
   if (clsSel && exData) {
     const classes = exData.classes || [];
     clsSel.innerHTML = classes.map(c => `<option value="${qpgEscape(c)}">${qpgEscape(c)}</option>`).join('');
     const curCls = qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || classes[0] || '';
     if (curCls && classes.includes(curCls)) clsSel.value = curCls;
   }
+
   onQpgStudentsClassChange();
   if (modal) modal.style.display = 'flex';
 }
@@ -4520,9 +4536,83 @@ function closeQpgStudentsModal() {
   if (modal) modal.style.display = 'none';
 }
 
+function populateQpgStudentsSubjects() {
+  const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || '';
+  const subSel = document.getElementById('qpgStudentsSubjectSel');
+  if (!subSel || !exData) return;
+
+  const clsKey = cls.trim().toLowerCase();
+  const mapSubs = (exData.classSubjectsMap && clsKey)
+    ? (exData.classSubjectsMap[cls] || exData.classSubjectsMap[clsKey] || null)
+    : null;
+  const subs = (Array.isArray(mapSubs) && mapSubs.length > 0)
+    ? [...mapSubs]
+    : [...(exData.subjects || [])];
+
+  (exData.savedQuestionPapers || []).forEach(p => {
+    if (String(p.className || '').trim().toLowerCase() === clsKey && p.subject) {
+      if (!subs.some(s => String(s).trim().toLowerCase() === String(p.subject).trim().toLowerCase())) {
+        subs.push(p.subject);
+      }
+    }
+  });
+
+  const prev = subSel.value || qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '';
+  subSel.innerHTML = '<option value="">Select Subject</option>' +
+    subs.map(s => `<option value="${qpgEscape(s)}">${qpgEscape(s)}</option>`).join('');
+  if (prev && subs.some(s => s.toLowerCase() === prev.toLowerCase())) {
+    const exact = subs.find(s => s.toLowerCase() === prev.toLowerCase());
+    subSel.value = exact;
+  } else if (subs.length > 0) {
+    subSel.value = subs[0];
+  }
+}
+
+function findMatchingSavedPaperForModal(examName, className, subject) {
+  if (!exData || !Array.isArray(exData.savedQuestionPapers)) return null;
+  const exLow = String(examName || '').trim().toLowerCase();
+  const clLow = String(className || '').trim().toLowerCase();
+  const sbLow = String(subject || '').trim().toLowerCase();
+  if (!exLow || !clLow || !sbLow) return null;
+  return exData.savedQuestionPapers.find(s =>
+    String(s.examName || '').trim().toLowerCase() === exLow &&
+    String(s.className || '').trim().toLowerCase() === clLow &&
+    String(s.subject || '').trim().toLowerCase() === sbLow
+  ) || null;
+}
+
+function updateQpgStudentsPaperStatus() {
+  const statusEl = document.getElementById('qpgStudentsPaperStatus');
+  if (!statusEl) return;
+  const examName = (document.getElementById('qpgStudentsExamSel') || {}).value || '';
+  const className = (document.getElementById('qpgStudentsClassSel') || {}).value || '';
+  const subject = (document.getElementById('qpgStudentsSubjectSel') || {}).value || '';
+
+  if (!examName || !className || !subject) {
+    statusEl.innerHTML = '<span style="color:#b45309;"><i class="fas fa-info-circle"></i> Select Exam, Class &amp; Subject to print paper</span>';
+    return;
+  }
+  const savedMatch = findMatchingSavedPaperForModal(examName, className, subject);
+  if (savedMatch) {
+    statusEl.innerHTML = '<span style="color:#047857;"><i class="fas fa-check-circle"></i> Saved question paper ready to print</span>';
+    return;
+  }
+  const curMatches = qpgPaper.sections && qpgPaper.sections.length > 0 &&
+    String(qpgPaper.examName || '').trim().toLowerCase() === examName.trim().toLowerCase() &&
+    String(qpgPaper.className || '').trim().toLowerCase() === className.trim().toLowerCase() &&
+    String(qpgPaper.subject || '').trim().toLowerCase() === subject.trim().toLowerCase();
+  if (curMatches) {
+    statusEl.innerHTML = '<span style="color:#0284c7;"><i class="fas fa-check-circle"></i> Using open draft question paper</span>';
+  } else {
+    statusEl.innerHTML = '<span style="color:#b45309;"><i class="fas fa-exclamation-triangle"></i> No saved paper found for this Exam / Class / Subject</span>';
+  }
+}
+
 function onQpgStudentsClassChange() {
   const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || '';
   qpgModalStudents = getQpgStudentsForClass(cls);
+  populateQpgStudentsSubjects();
+  updateQpgStudentsPaperStatus();
   renderQpgStudentsList();
 }
 
@@ -4611,16 +4701,43 @@ async function saveQpgClassStudents() {
   }
 }
 
-function printQpgForSelectedStudents() {
-  readQpgMetaInputs();
+async function printQpgForSelectedStudents() {
+  const examName = (document.getElementById('qpgStudentsExamSel') || {}).value || '';
   const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || qpgPaper.className || '';
+  const subject = (document.getElementById('qpgStudentsSubjectSel') || {}).value || '';
   const selected = qpgModalStudents.filter(s => s.selected !== false && String(s.name || '').trim());
   if (selected.length === 0) {
     showStatus('Please add and select at least one student.', 'warning');
     return;
   }
+  if (!examName || !cls || !subject) {
+    showStatus('Please select Exam, Class, and Subject.', 'warning');
+    return;
+  }
+
+  const savedMatch = findMatchingSavedPaperForModal(examName, cls, subject);
+  if (savedMatch) {
+    const alreadyLoaded = qpgPaper.sections && qpgPaper.sections.length > 0 &&
+      String(qpgPaper.examName || '').trim().toLowerCase() === examName.trim().toLowerCase() &&
+      String(qpgPaper.className || '').trim().toLowerCase() === cls.trim().toLowerCase() &&
+      String(qpgPaper.subject || '').trim().toLowerCase() === subject.trim().toLowerCase();
+    if (!alreadyLoaded) {
+      await loadSavedQuestionPaperByMeta(examName, cls, subject, savedMatch.fileId || '', true, savedMatch.paperId || '');
+    }
+  } else {
+    readQpgMetaInputs();
+    const curMatches = qpgPaper.sections && qpgPaper.sections.length > 0 &&
+      String(qpgPaper.examName || '').trim().toLowerCase() === examName.trim().toLowerCase() &&
+      String(qpgPaper.className || '').trim().toLowerCase() === cls.trim().toLowerCase() &&
+      String(qpgPaper.subject || '').trim().toLowerCase() === subject.trim().toLowerCase();
+    if (!curMatches) {
+      showStatus(`No saved question paper found for ${examName} - ${cls} - ${subject}. Please create and save the paper first.`, 'warning');
+      return;
+    }
+  }
+
   if (!qpgPaper.sections || qpgPaper.sections.length === 0) {
-    showStatus('Please add sections & questions to the question paper first.', 'warning');
+    showStatus('Selected question paper has no questions yet.', 'warning');
     return;
   }
 
@@ -4636,7 +4753,7 @@ function printQpgForSelectedStudents() {
     return `<div class="qpg-student-copy" style="${brk}">${bodyHtml}</div>`;
   }).join('');
 
-  const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(cls)} - ${qpgEscape(qpgPaper.subject)} (${selected.length} Students)</title>
+  const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(cls)} - ${qpgEscape(subject)} (${selected.length} Students)</title>
     <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
       @page { size: A4; margin: 0.8cm 1.2cm; }
@@ -4672,6 +4789,96 @@ function printQpgForSelectedStudents() {
       iframe.contentWindow.print();
     }, 300);
   };
+}
+
+function exportQpgStudentsExcel() {
+  const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || 'Class';
+  const clean = qpgModalStudents
+    .map((s, i) => ({ rollNo: String(s.rollNo || (i + 1)).trim(), name: String(s.name || '').trim() }))
+    .filter(s => s.name);
+  if (clean.length === 0) {
+    showStatus('No students to export for this class.', 'warning');
+    return;
+  }
+  const safeCls = cls.replace(/[^a-z0-9_-]+/gi, '_');
+  if (typeof XLSX !== 'undefined') {
+    const rows = clean.map(s => ({ 'Roll No': s.rollNo, 'Student Name': s.name, 'Class': cls }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    ws['!cols'] = [{ wch: 10 }, { wch: 32 }, { wch: 14 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, safeCls.slice(0, 31) || 'Students');
+    XLSX.writeFile(wb, `Students_${safeCls}.xlsx`);
+    showStatus(`Saved ${clean.length} student(s) to Students_${safeCls}.xlsx`, 'success');
+  } else {
+    const csvLines = ['Roll No,Student Name,Class', ...clean.map(s => `"${s.rollNo.replace(/"/g, '""')}","${s.name.replace(/"/g, '""')}","${cls.replace(/"/g, '""')}"`)];
+    const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `Students_${safeCls}.csv`;
+    a.click();
+    showStatus(`Saved ${clean.length} student(s) to Students_${safeCls}.csv`, 'success');
+  }
+}
+
+function importQpgStudentsExcel(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  if (typeof XLSX === 'undefined') {
+    showStatus('Excel library is still loading. Please try again.', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = async (ev) => {
+    try {
+      const wb = XLSX.read(new Uint8Array(ev.target.result), { type: 'array' });
+      const firstSheet = wb.Sheets[wb.SheetNames[0]];
+      const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
+      if (!rows || rows.length === 0) {
+        showStatus('Excel file is empty.', 'warning');
+        return;
+      }
+      let startIdx = 0;
+      let rollCol = -1;
+      let nameCol = 0;
+      const hdr = rows[0].map(c => String(c || '').trim().toLowerCase());
+      const foundNameIdx = hdr.findIndex(h => h.includes('name') || h.includes('student'));
+      const foundRollIdx = hdr.findIndex(h => h.includes('roll') || h === 'no' || h.includes('sl') || h.includes('sr'));
+      if (foundNameIdx >= 0 || foundRollIdx >= 0) {
+        startIdx = 1;
+        nameCol = foundNameIdx >= 0 ? foundNameIdx : (foundRollIdx === 0 ? 1 : 0);
+        rollCol = foundRollIdx;
+      } else if (rows[0].length >= 2 && /^\d+$/.test(String(rows[0][0] || '').trim())) {
+        rollCol = 0;
+        nameCol = 1;
+      }
+
+      let added = 0;
+      for (let i = startIdx; i < rows.length; i++) {
+        const r = rows[i] || [];
+        const name = String(r[nameCol] || '').trim();
+        if (!name) continue;
+        const roll = rollCol >= 0 ? String(r[rollCol] || '').trim() : '';
+        qpgModalStudents.push({
+          rollNo: roll || String(qpgModalStudents.length + 1),
+          name,
+          selected: true
+        });
+        added++;
+      }
+      if (added === 0) {
+        showStatus('No student names found in the Excel file.', 'warning');
+        return;
+      }
+      renderQpgStudentsList();
+      showStatus(`Imported ${added} student(s) from Excel!`, 'success');
+      await saveQpgClassStudents();
+    } catch (err) {
+      showStatus('Failed to read Excel file: ' + (err.message || 'Invalid file'), 'error');
+    } finally {
+      input.value = '';
+    }
+  };
+  reader.readAsArrayBuffer(file);
 }
 
 async function runQpgAiGrammarCheck() {
