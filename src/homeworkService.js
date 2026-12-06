@@ -97,7 +97,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleCache || gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'saveCustomQuestionType', 'saveGeneratedQuestionPaper', 'deleteGeneratedQuestionPaper', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'saveCustomQuestionType', 'saveGeneratedQuestionPaper', 'deleteGeneratedQuestionPaper', 'saveClassStudents', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -2064,6 +2064,7 @@ async function getExaminationData(sessionUser) {
   let examQuestionPapers = [];
   let customQuestionTypes = [];
   let savedQuestionPapers = [];
+  let classStudentsMap = {};
   let timetableRows = [];
   let classStrengths = {};
 
@@ -2075,6 +2076,14 @@ async function getExaminationData(sessionUser) {
       examQuestionPapers = (gasBundle.examQuestionPapers || []).map(q => ({ ...q, className: normalizeExamClass(q.className) }));
       customQuestionTypes = Array.isArray(gasBundle.customQuestionTypes) ? gasBundle.customQuestionTypes : [];
       savedQuestionPapers = (gasBundle.savedQuestionPapers || []).map(s => ({ ...s, className: normalizeExamClass(s.className) }));
+      if (gasBundle.classStudentsMap && typeof gasBundle.classStudentsMap === 'object') {
+        Object.keys(gasBundle.classStudentsMap).forEach(k => {
+          const nk = normalizeExamClass(k).toLowerCase();
+          if (nk && Array.isArray(gasBundle.classStudentsMap[k])) {
+            classStudentsMap[nk] = gasBundle.classStudentsMap[k];
+          }
+        });
+      }
       timetableRows = gasBundle.timetable || [];
       classStrengths = gasBundle.classStrengths || {};
     }
@@ -2298,7 +2307,8 @@ async function getExaminationData(sessionUser) {
     examPatterns: visibleExamPatterns,
     examQuestionPapers: visibleExamQuestionPapers,
     customQuestionTypes,
-    savedQuestionPapers
+    savedQuestionPapers,
+    classStudentsMap
   };
 }
 
@@ -2669,6 +2679,28 @@ async function deleteGeneratedQuestionPaper(sessionUser, payload = {}) {
   });
   if (gasRes && gasRes.status === 'success') return gasRes;
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to delete question paper.' };
+}
+
+async function saveClassStudents(sessionUser, payload = {}) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const className = normalizeExamClass(payload.className || '');
+  const students = Array.isArray(payload.students)
+    ? payload.students.map((st, idx) => ({
+        rollNo: String(st.rollNo != null ? st.rollNo : (idx + 1)).trim(),
+        name: String(st.name || '').trim()
+      })).filter(st => st.name)
+    : [];
+  if (!className) return { status: 'error', message: 'Class name is required.' };
+  if (!config.gasWebAppUrl) {
+    return { status: 'success', localOnly: true, className, students };
+  }
+  const gasRes = await callGasBridge('saveClassStudents', {
+    className,
+    students,
+    updatedBy: profile.teacherName || profile.username || ''
+  });
+  if (gasRes && gasRes.status === 'success') return { ...gasRes, students };
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save class students.' };
 }
 
 let secretChatAllowedCache = null;
@@ -3730,6 +3762,7 @@ module.exports = {
   saveGeneratedQuestionPaper,
   getGeneratedQuestionPaper,
   deleteGeneratedQuestionPaper,
+  saveClassStudents,
   getSecretChatPeers,
   getSecretChatUnreadStatus,
   getSecretChatMessages,
