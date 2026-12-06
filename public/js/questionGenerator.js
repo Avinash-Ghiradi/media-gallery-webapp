@@ -361,7 +361,7 @@ async function onQpgContextChanged(silent = false) {
 
   qpgPaper.examDate = (ttSlot && ttSlot.date) || (matchingPattern && matchingPattern.examDate) || '';
   qpgPaper.duration = (matchingPattern && matchingPattern.duration) || (ttSlot && (ttSlot.time || ttSlot.timing)) || (isSA ? '2 Hours' : '1 Hour');
-  qpgPaper.maxMarks = Number((matchingPattern && matchingPattern.maxMarks) || (isFA ? 25 : (isSA ? 50 : 25)));
+  qpgPaper.maxMarks = Number((matchingPattern && matchingPattern.maxMarks) || (ttSlot && (ttSlot.maxMarks || ttSlot.marks)) || (isFA ? 25 : (isSA ? 50 : 25)));
   if (matchingPattern && matchingPattern.writtenMarks != null && matchingPattern.writtenMarks !== '') {
     qpgPaper.writtenMarks = String(matchingPattern.writtenMarks);
     qpgPaper.oralMarks = String(matchingPattern.oralMarks ?? '');
@@ -384,9 +384,21 @@ async function onQpgContextChanged(silent = false) {
     : null;
 
   if (savedIdx) {
+    const autoDate = qpgPaper.examDate;
+    const autoDur = qpgPaper.duration;
+    const autoMax = qpgPaper.maxMarks;
+    const autoWrit = qpgPaper.writtenMarks;
+    const autoOral = qpgPaper.oralMarks;
+    const autoInst = qpgPaper.instructions;
     await loadSavedQuestionPaperByMeta(examName, className, subject, savedIdx.fileId, silent, savedIdx.paperId || '');
-    if (!qpgPaper.examDate && ttSlot && ttSlot.date) {
-      qpgPaper.examDate = ttSlot.date;
+    let changed = false;
+    if (!qpgPaper.examDate && autoDate) { qpgPaper.examDate = autoDate; changed = true; }
+    if ((!qpgPaper.duration || qpgPaper.duration === '1 Hour') && autoDur) { qpgPaper.duration = autoDur; changed = true; }
+    if (!qpgPaper.maxMarks && autoMax) { qpgPaper.maxMarks = autoMax; changed = true; }
+    if ((qpgPaper.writtenMarks === '' || qpgPaper.writtenMarks == null) && autoWrit !== '') { qpgPaper.writtenMarks = autoWrit; changed = true; }
+    if ((qpgPaper.oralMarks === '' || qpgPaper.oralMarks == null) && autoOral !== '') { qpgPaper.oralMarks = autoOral; changed = true; }
+    if (!qpgPaper.instructions && autoInst) { qpgPaper.instructions = autoInst; changed = true; }
+    if (changed) {
       syncQpgMetaInputs();
       renderQpgLivePreview();
     }
@@ -4396,6 +4408,126 @@ function printGeneratedQuestionPaper() {
   };
 
   iframe.onload = doPrint;
+}
+
+function printQpgBlankWriteSheet() {
+  readQpgMetaInputs();
+  const dateText = qpgPaper.examDate && typeof formatExDateDMY === 'function' ? formatExDateDMY(qpgPaper.examDate) : (qpgPaper.examDate || '____________');
+  const examLogoSrc = qpgSavedExamLogoUrl || `${window.location.origin}/custom-exam-logo.png`;
+  const photoLogoSrc = `${window.location.origin}/custom-photo-logo.png`;
+  const publicLogoSrc = `${window.location.origin}/custom-logo.png`;
+  const fallbackLogo = `${window.location.origin}/icon-192.png`;
+  const logoSrc = qpgPaper.logoDataUrl || examLogoSrc || photoLogoSrc;
+
+  const wMarks = qpgPaper.writtenMarks ? Number(qpgPaper.writtenMarks) : '';
+  const oMarks = qpgPaper.oralMarks ? Number(qpgPaper.oralMarks) : '';
+  const marksHtml = (wMarks !== '' && oMarks !== '')
+    ? `<strong>Written :</strong> ____/${wMarks} &nbsp;+&nbsp; <strong>Oral :</strong> ____/${oMarks} &nbsp;=&nbsp; <strong>Total :</strong> ____/${qpgPaper.maxMarks || (wMarks + oMarks)}`
+    : `<strong>Max Marks :</strong> ${qpgPaper.maxMarks || 25}`;
+
+  const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+  const secs = Array.isArray(qpgPaper.sections) && qpgPaper.sections.length > 0 ? qpgPaper.sections : [];
+
+  let writeBodyHtml = '';
+  if (secs.length > 0) {
+    writeBodyHtml = secs.map((sec, sIdx) => {
+      const qs = sec.questions || [];
+      const cnt = Math.max(1, qs.length || 4);
+      const secMarks = Math.round(qs.reduce((s, q) => s + (Number(q.marks) || 0), 0) * 100) / 100;
+      const linesHtml = Array.from({ length: cnt }).map((_, i) => `
+        <div class="w-q-row">
+          <span class="w-q-num">${i + 1}.</span>
+          <div class="w-q-lines">
+            <div class="w-line"></div>
+            <div class="w-line"></div>
+          </div>
+        </div>
+      `).join('');
+      return `
+        <div class="w-sec">
+          <div class="w-sec-hdr">
+            <span><strong>${roman[sIdx] || (sIdx + 1)}.</strong> ${qpgEscape(sec.heading || sec.questionType)}</span>
+            <span class="w-marks">${secMarks ? `${secMarks} Marks` : ''}</span>
+          </div>
+          ${linesHtml}
+        </div>
+      `;
+    }).join('');
+  } else {
+    writeBodyHtml = Array.from({ length: 18 }).map(() => '<div class="w-line-full"></div>').join('');
+  }
+
+  const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+    <title>Blank Question Paper Format - ${qpgEscape(qpgPaper.className)} ${qpgEscape(qpgPaper.subject)}</title>
+    <style>
+      @page { size: A4; margin: 0.8cm 1.2cm; }
+      * { box-sizing: border-box; }
+      body { margin: 0; font-family: Cambria, 'Times New Roman', serif; color: #0f172a; font-size: 10.5pt; }
+      .page-frame { border: 2.4px solid #000; outline: 1px solid #000; outline-offset: -5px; padding: 10px 14px; min-height: 274mm; display: flex; flex-direction: column; }
+      .school-hdr { text-align: center; padding-bottom: 4px; }
+      .school-hdr img { width: 18.5cm; height: 2cm; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
+      .exam-banner { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; font-weight: 700; font-size: 12pt; text-decoration: underline; margin-bottom: 6px; }
+      .meta-tbl { width: 100%; border-collapse: collapse; margin-bottom: 6px; font-size: 10.5pt; }
+      .meta-tbl td { padding: 2px 6px; }
+      .tip-bar { background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 4px; padding: 5px 10px; font-size: 9pt; color: #334155; margin-bottom: 10px; }
+      .write-area { flex: 1; }
+      .w-sec { margin-bottom: 14px; page-break-inside: avoid; }
+      .w-sec-hdr { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; font-size: 11pt; margin-bottom: 8px; }
+      .w-marks { font-weight: 700; font-size: 10pt; }
+      .w-q-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
+      .w-q-num { font-weight: 700; min-width: 22px; padding-top: 6px; }
+      .w-q-lines { flex: 1; }
+      .w-line { border-bottom: 1px solid #94a3b8; height: 24px; }
+      .w-line-full { border-bottom: 1px solid #94a3b8; height: 32px; }
+      .ftr { display: flex; justify-content: space-between; border-top: 1px solid #0f172a; padding-top: 4px; font-size: 8.5pt; font-weight: 700; margin-top: 10px; }
+    </style>
+  </head><body>
+    <div class="page-frame">
+      <div class="school-hdr">
+        <img src="${logoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
+      </div>
+      <div class="exam-banner">${qpgEscape(qpgPaper.examName || 'Examination')} — Question Paper Draft Sheet</div>
+      <table class="meta-tbl">
+        <tr>
+          <td><strong>Subject:</strong> ${qpgEscape(qpgPaper.subject || '____________')}</td>
+          <td><strong>Class:</strong> ${qpgEscape(qpgPaper.className || '____________')}</td>
+          <td><strong>Date:</strong> ${qpgEscape(dateText)}</td>
+        </tr>
+        <tr>
+          <td><strong>Timing:</strong> ${qpgEscape(qpgPaper.duration || '1 Hour')}</td>
+          <td colspan="2">${marksHtml}</td>
+        </tr>
+        <tr>
+          <td colspan="3"><strong>Instructions:</strong> ${qpgEscape(qpgPaper.instructions || 'Answer all questions. Neatness carries marks.')}</td>
+        </tr>
+      </table>
+      <div class="tip-bar">
+        <strong>Teacher Writing Guide:</strong> Write Main Sections as <strong>I., II., III.</strong> • Questions as <strong>1., 2., 3.</strong> • MCQ Options as <strong>(a) (b) (c) (d)</strong> • Sub-questions as <strong>i) ii)</strong> — then scan with <strong>AI Scan Handwriting</strong>.
+      </div>
+      <div class="write-area">${writeBodyHtml}</div>
+      <div class="ftr">
+        <span>Teacher Name / Sign: ______________________</span>
+        <span>Success School, Indi</span>
+      </div>
+    </div>
+  </body></html>`;
+
+  const oldFrame = document.getElementById('qpgHiddenPrintFrame');
+  if (oldFrame) oldFrame.remove();
+  const iframe = document.createElement('iframe');
+  iframe.id = 'qpgHiddenPrintFrame';
+  iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:210mm;height:297mm;border:0;opacity:0;pointer-events:none;';
+  document.body.appendChild(iframe);
+  const iDoc = iframe.contentWindow.document;
+  iDoc.open();
+  iDoc.write(html);
+  iDoc.close();
+  iframe.onload = () => {
+    setTimeout(() => {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    }, 250);
+  };
 }
 
 async function downloadGeneratedQuestionPaperDocx() {
