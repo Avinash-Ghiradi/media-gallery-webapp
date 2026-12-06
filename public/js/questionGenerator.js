@@ -4316,27 +4316,37 @@ function printGeneratedQuestionPaper() {
     </style>
   </head><body>${bodyHtml}</body></html>`;
 
-  const w = window.open('', '_blank', 'width=900,height=750');
-  if (!w) {
-    showStatus('Please allow popups to print/save PDF.', 'warning');
-    return;
-  }
-  w.document.open();
-  w.document.write(printHtml);
-  w.document.close();
-  w.onload = () => {
+  const oldFrame = document.getElementById('qpgHiddenPrintFrame');
+  if (oldFrame) oldFrame.remove();
+
+  const iframe = document.createElement('iframe');
+  iframe.id = 'qpgHiddenPrintFrame';
+  iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:210mm;height:297mm;border:0;opacity:0;pointer-events:none;';
+  document.body.appendChild(iframe);
+
+  const iDoc = iframe.contentWindow.document;
+  iDoc.open();
+  iDoc.write(printHtml);
+  iDoc.close();
+
+  const doPrint = () => {
     const reqPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
     if (reqPages >= 1) {
       const maxPx = Math.round(274 * (96 / 25.4));
-      w.document.querySelectorAll('.page-frame').forEach(pf => {
+      iDoc.querySelectorAll('.page-frame').forEach(pf => {
         const h = pf.scrollHeight;
         if (h > maxPx) {
           pf.style.zoom = String(Math.max(0.72, Math.floor((maxPx / h) * 1000) / 1000));
         }
       });
     }
-    setTimeout(() => w.print(), 250);
+    setTimeout(() => {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    }, 250);
   };
+
+  iframe.onload = doPrint;
 }
 
 async function downloadGeneratedQuestionPaperDocx() {
