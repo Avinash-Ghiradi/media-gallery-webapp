@@ -4673,6 +4673,29 @@ function toggleAllQpgStudents(checked) {
   renderQpgStudentsList();
 }
 
+function deleteSelectedQpgStudents() {
+  const selectedCount = qpgModalStudents.filter(s => s.selected !== false).length;
+  if (selectedCount === 0) {
+    showStatus('No students selected to delete.', 'warning');
+    return;
+  }
+  qpgModalStudents = qpgModalStudents.filter(s => s.selected === false);
+  renderQpgStudentsList();
+  showStatus(`Removed ${selectedCount} selected student(s). Click Save List to save changes.`, 'info');
+}
+
+function clearAllQpgStudents() {
+  if (qpgModalStudents.length === 0) {
+    showStatus('Student list is already empty.', 'info');
+    return;
+  }
+  const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || 'this class';
+  if (!confirm(`Clear all ${qpgModalStudents.length} student(s) from ${cls}?`)) return;
+  qpgModalStudents = [];
+  renderQpgStudentsList();
+  showStatus('Cleared all students. Click Save List to save changes.', 'info');
+}
+
 async function saveQpgClassStudents() {
   const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || '';
   if (!cls) return;
