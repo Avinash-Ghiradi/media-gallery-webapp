@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=261">
+  <link rel="stylesheet" href="/css/styles.css?v=262">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1821,6 +1821,9 @@
                 <button type="button" id="qpgAiScanBtn" class="btn-secondary lc-inline-btn" onclick="openQpgAiScanModal('photo')" style="background:#f5f3ff;border-color:#ddd6fe;color:#6d28d9;font-weight:700;">
                   <i class="fas fa-magic"></i> AI Scan / Paste Paper
                 </button>
+                <button type="button" id="qpgGrammarBtn" class="btn-secondary lc-inline-btn" onclick="runQpgAiGrammarCheck()" style="background:#ecfdf5;border-color:#a7f3d0;color:#047857;font-weight:700;" title="Check and auto-fix spelling &amp; grammar in all questions using AI">
+                  <i class="fas fa-spell-check"></i> AI Fix Grammar
+                </button>
                 <button type="button" class="btn-secondary lc-inline-btn" onclick="printQpgBlankWriteSheet()" style="background:#fdf2f8;border-color:#fbcfe8;color:#be185d;font-weight:700;" title="Print / Save PDF blank format for teachers to handwrite questions">
                   <i class="fas fa-file-pdf"></i> Blank Format (PDF)
                 </button>
@@ -2446,6 +2449,11 @@
               style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;background:#ffffff;color:#0f172a;font-weight:600;"></select>
           </div>
         </div>
+
+        <label style="display:flex;align-items:center;gap:7px;font-size:0.78rem;font-weight:700;color:#047857;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:8px;padding:7px 10px;margin-bottom:10px;cursor:pointer;">
+          <input type="checkbox" id="qpgAiAutoGrammar" checked style="width:auto!important;height:auto!important;margin:0!important;">
+          <span>Auto-correct spelling &amp; grammar with AI</span>
+        </label>
 
         <button type="button" id="qpgAiRunScanBtn" disabled onclick="runQpgAiHandwritingScan()"
           style="width:100%;padding:11px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#2563eb);color:#ffffff;font-weight:800;font-size:0.88rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;">
