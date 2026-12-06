@@ -4412,105 +4412,129 @@ function printGeneratedQuestionPaper() {
 
 function printQpgBlankWriteSheet() {
   readQpgMetaInputs();
-  const dateText = qpgPaper.examDate && typeof formatExDateDMY === 'function' ? formatExDateDMY(qpgPaper.examDate) : (qpgPaper.examDate || '____________');
+  const defPages = Math.max(1, parseInt(qpgPaper.numPages, 10) || 2);
+  const rawPages = prompt('How many pages do you need for the Question Paper Format? (1 - 10)', String(defPages));
+  if (rawPages === null) return;
+  const pageCount = Math.min(10, Math.max(1, parseInt(rawPages, 10) || defPages));
+
   const examLogoSrc = qpgSavedExamLogoUrl || `${window.location.origin}/custom-exam-logo.png`;
   const photoLogoSrc = `${window.location.origin}/custom-photo-logo.png`;
   const publicLogoSrc = `${window.location.origin}/custom-logo.png`;
   const fallbackLogo = `${window.location.origin}/icon-192.png`;
   const logoSrc = qpgPaper.logoDataUrl || examLogoSrc || photoLogoSrc;
 
-  const wMarks = qpgPaper.writtenMarks ? Number(qpgPaper.writtenMarks) : '';
-  const oMarks = qpgPaper.oralMarks ? Number(qpgPaper.oralMarks) : '';
-  const marksHtml = (wMarks !== '' && oMarks !== '')
-    ? `<strong>Written :</strong> ____/${wMarks} &nbsp;+&nbsp; <strong>Oral :</strong> ____/${oMarks} &nbsp;=&nbsp; <strong>Total :</strong> ____/${qpgPaper.maxMarks || (wMarks + oMarks)}`
-    : `<strong>Max Marks :</strong> ${qpgPaper.maxMarks || 25}`;
+  // Auto-resolve Subject Teacher & Class Teacher if available
+  const clsKey = String(qpgPaper.className || '').trim().toLowerCase();
+  const subKey = String(qpgPaper.subject || '').trim().toLowerCase();
+  const normSubKey = (subKey === 'maths' || subKey === 'math') ? 'mathematics' : subKey;
+  const sbjTeacher = (exData && exData.classSubjectTeachers && (exData.classSubjectTeachers[`${clsKey}|${normSubKey}`] || exData.classSubjectTeachers[`${clsKey}|${subKey}`]))
+    || (exData && exData.teacherName) || '';
+  const clsTeacher = (exData && exData.isClassTeacher && Array.isArray(exData.classTeacherOf) && exData.classTeacherOf.some(c => String(c || '').trim().toLowerCase() === clsKey))
+    ? (exData.teacherName || '')
+    : '';
 
-  const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-  const secs = Array.isArray(qpgPaper.sections) && qpgPaper.sections.length > 0 ? qpgPaper.sections : [];
+  const buildRowsHtml = (count) => Array.from({ length: count }).map(() => `
+    <tr>
+      <td class="col-mq"></td>
+      <td class="col-sq"></td>
+      <td class="col-q"></td>
+    </tr>
+  `).join('');
 
-  let writeBodyHtml = '';
-  if (secs.length > 0) {
-    writeBodyHtml = secs.map((sec, sIdx) => {
-      const qs = sec.questions || [];
-      const cnt = Math.max(1, qs.length || 4);
-      const secMarks = Math.round(qs.reduce((s, q) => s + (Number(q.marks) || 0), 0) * 100) / 100;
-      const linesHtml = Array.from({ length: cnt }).map((_, i) => `
-        <div class="w-q-row">
-          <span class="w-q-num">${i + 1}.</span>
-          <div class="w-q-lines">
-            <div class="w-line"></div>
-            <div class="w-line"></div>
+  const pagesHtml = Array.from({ length: pageCount }).map((_, pIdx) => {
+    const isFirst = pIdx === 0;
+    const isLast = pIdx === pageCount - 1;
+    const rowCount = isFirst ? 26 : 36;
+    return `
+      <div class="page-frame" style="${!isLast ? 'page-break-after:always;break-after:page;' : ''}">
+        ${isFirst ? `
+          <div class="school-hdr">
+            <img src="${logoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
           </div>
-        </div>
-      `).join('');
-      return `
-        <div class="w-sec">
-          <div class="w-sec-hdr">
-            <span><strong>${roman[sIdx] || (sIdx + 1)}.</strong> ${qpgEscape(sec.heading || sec.questionType)}</span>
-            <span class="w-marks">${secMarks ? `${secMarks} Marks` : ''}</span>
+          <div class="meta-block">
+            <div class="meta-exam">
+              <strong>Exam Name:</strong>
+              <span class="meta-line" style="font-weight:700;">${qpgEscape(qpgPaper.examName || '')}</span>
+            </div>
+            <table class="meta-tbl">
+              <tr>
+                <td style="width:14%;">Subject</td>
+                <td style="width:30%;">: <span class="meta-val">${qpgEscape(qpgPaper.subject || '')}</span></td>
+                <td style="width:20%;">Sbj. Teacher name</td>
+                <td style="width:36%;">: <span class="meta-val">${qpgEscape(sbjTeacher)}</span></td>
+              </tr>
+              <tr>
+                <td>Class</td>
+                <td>: <span class="meta-val">${qpgEscape(qpgPaper.className || '')}</span></td>
+                <td>Cls. Teacher name</td>
+                <td>: <span class="meta-val">${qpgEscape(clsTeacher)}</span></td>
+              </tr>
+              <tr>
+                <td>Submitted Date</td>
+                <td>: <span class="meta-val"></span></td>
+                <td colspan="2" class="signs-cell">
+                  <div class="signs-row">
+                    <span>ST Sign.</span>
+                    <span>Cl. Sign</span>
+                    <span>Dept. of Examination</span>
+                  </div>
+                </td>
+              </tr>
+            </table>
           </div>
-          ${linesHtml}
+          <div class="guide-bar">
+            <strong>Guide:</strong> <strong>MQ</strong> = Main Question (I, II, III) &nbsp;|&nbsp; <strong>SQ</strong> = Sub-Question (1, 2, a, b) &nbsp;|&nbsp; <strong>Options:</strong> (a) (b) (c) (d) &nbsp;|&nbsp; After writing, scan with <strong>AI Scan Handwriting</strong>.
+          </div>
+        ` : ''}
+        <div class="tbl-wrap">
+          <table class="write-tbl">
+            <thead>
+              <tr>
+                <th class="col-mq">MQ</th>
+                <th class="col-sq">SQ</th>
+                <th class="col-q">Questions.</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${buildRowsHtml(rowCount)}
+            </tbody>
+          </table>
         </div>
-      `;
-    }).join('');
-  } else {
-    writeBodyHtml = Array.from({ length: 18 }).map(() => '<div class="w-line-full"></div>').join('');
-  }
+      </div>
+    `;
+  }).join('');
 
   const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
-    <title>Blank Question Paper Format - ${qpgEscape(qpgPaper.className)} ${qpgEscape(qpgPaper.subject)}</title>
+    <title>Question Paper Format - ${qpgEscape(qpgPaper.className || '')} ${qpgEscape(qpgPaper.subject || '')}</title>
     <style>
-      @page { size: A4; margin: 0.8cm 1.2cm; }
+      @page { size: A4; margin: 0.7cm 1cm; }
       * { box-sizing: border-box; }
-      body { margin: 0; font-family: Cambria, 'Times New Roman', serif; color: #0f172a; font-size: 10.5pt; }
-      .page-frame { border: 2.4px solid #000; outline: 1px solid #000; outline-offset: -5px; padding: 10px 14px; min-height: 274mm; display: flex; flex-direction: column; }
-      .school-hdr { text-align: center; padding-bottom: 4px; }
-      .school-hdr img { width: 18.5cm; height: 2cm; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
-      .exam-banner { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; font-weight: 700; font-size: 12pt; text-decoration: underline; margin-bottom: 6px; }
-      .meta-tbl { width: 100%; border-collapse: collapse; margin-bottom: 6px; font-size: 10.5pt; }
-      .meta-tbl td { padding: 2px 6px; }
-      .tip-bar { background: #f8fafc; border: 1px dashed #94a3b8; border-radius: 4px; padding: 5px 10px; font-size: 9pt; color: #334155; margin-bottom: 10px; }
-      .write-area { flex: 1; }
-      .w-sec { margin-bottom: 14px; page-break-inside: avoid; }
-      .w-sec-hdr { display: flex; justify-content: space-between; align-items: center; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 4px; padding: 4px 10px; font-size: 11pt; margin-bottom: 8px; }
-      .w-marks { font-weight: 700; font-size: 10pt; }
-      .w-q-row { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 10px; }
-      .w-q-num { font-weight: 700; min-width: 22px; padding-top: 6px; }
-      .w-q-lines { flex: 1; }
-      .w-line { border-bottom: 1px solid #94a3b8; height: 24px; }
-      .w-line-full { border-bottom: 1px solid #94a3b8; height: 32px; }
-      .ftr { display: flex; justify-content: space-between; border-top: 1px solid #0f172a; padding-top: 4px; font-size: 8.5pt; font-weight: 700; margin-top: 10px; }
+      body { margin: 0; font-family: Cambria, 'Times New Roman', serif; color: #000; font-size: 10.5pt; }
+      .page-frame { border: 2px solid #000; outline: 1px solid #000; outline-offset: -4px; padding: 6px 8px; height: 277mm; display: flex; flex-direction: column; overflow: hidden; }
+      .school-hdr { text-align: center; padding-bottom: 2px; }
+      .school-hdr img { width: 18.5cm; height: 1.85cm; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
+      .meta-block { padding: 2px 6px 4px; border-bottom: 1.4px solid #000; }
+      .meta-exam { display: flex; align-items: flex-end; gap: 6px; font-size: 11pt; margin-bottom: 4px; }
+      .meta-line { flex: 1; border-bottom: 1px solid #334155; min-height: 17px; padding-left: 4px; }
+      .meta-tbl { width: 100%; border-collapse: collapse; font-size: 10pt; }
+      .meta-tbl td { padding: 2px 3px; vertical-align: bottom; white-space: nowrap; }
+      .meta-val { display: inline-block; min-width: 85%; border-bottom: 1px solid #475569; font-weight: 700; min-height: 15px; padding-left: 3px; }
+      .signs-cell { padding-top: 12px !important; }
+      .signs-row { display: flex; justify-content: space-between; padding: 0 6px; font-size: 8.5pt; font-weight: 700; }
+      .signs-row span { border-top: 1px solid #000; padding-top: 2px; min-width: 72px; text-align: center; }
+      .guide-bar { background: #f8fafc; border-bottom: 1px solid #94a3b8; padding: 3px 8px; font-size: 8.2pt; color: #1e293b; }
+      .tbl-wrap { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+      .write-tbl { width: 100%; height: 100%; border-collapse: collapse; table-layout: fixed; }
+      .write-tbl th { border-bottom: 1.4px solid #000; border-right: 1.2px solid #000; padding: 3px 4px; font-size: 10.5pt; font-weight: 700; text-align: center; height: 24px; }
+      .write-tbl th:last-child { border-right: none; }
+      .write-tbl td { border-bottom: 1px solid #94a3b8; border-right: 1.2px solid #000; padding: 0; }
+      .write-tbl td:last-child { border-right: none; }
+      .write-tbl tr:last-child td { border-bottom: none; }
+      .col-mq { width: 34px; }
+      .col-sq { width: 34px; }
+      .col-q { width: auto; }
     </style>
-  </head><body>
-    <div class="page-frame">
-      <div class="school-hdr">
-        <img src="${logoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
-      </div>
-      <div class="exam-banner">${qpgEscape(qpgPaper.examName || 'Examination')} — Question Paper Draft Sheet</div>
-      <table class="meta-tbl">
-        <tr>
-          <td><strong>Subject:</strong> ${qpgEscape(qpgPaper.subject || '____________')}</td>
-          <td><strong>Class:</strong> ${qpgEscape(qpgPaper.className || '____________')}</td>
-          <td><strong>Date:</strong> ${qpgEscape(dateText)}</td>
-        </tr>
-        <tr>
-          <td><strong>Timing:</strong> ${qpgEscape(qpgPaper.duration || '1 Hour')}</td>
-          <td colspan="2">${marksHtml}</td>
-        </tr>
-        <tr>
-          <td colspan="3"><strong>Instructions:</strong> ${qpgEscape(qpgPaper.instructions || 'Answer all questions. Neatness carries marks.')}</td>
-        </tr>
-      </table>
-      <div class="tip-bar">
-        <strong>Teacher Writing Guide:</strong> Write Main Sections as <strong>I., II., III.</strong> • Questions as <strong>1., 2., 3.</strong> • MCQ Options as <strong>(a) (b) (c) (d)</strong> • Sub-questions as <strong>i) ii)</strong> — then scan with <strong>AI Scan Handwriting</strong>.
-      </div>
-      <div class="write-area">${writeBodyHtml}</div>
-      <div class="ftr">
-        <span>Teacher Name / Sign: ______________________</span>
-        <span>Success School, Indi</span>
-      </div>
-    </div>
-  </body></html>`;
+  </head><body>${pagesHtml}</body></html>`;
 
   const oldFrame = document.getElementById('qpgHiddenPrintFrame');
   if (oldFrame) oldFrame.remove();
