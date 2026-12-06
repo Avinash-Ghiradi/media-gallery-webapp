@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=256">
+  <link rel="stylesheet" href="/css/styles.css?v=257">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2374,78 +2374,85 @@
   </div>
 
   <!-- AI Handwriting Question Scanner Modal -->
-  <div id="qpgAiScanModal" class="confirmation-modal" style="display: none;">
-    <div class="confirmation-content" style="max-width:540px;width:95%;max-height:92vh;overflow-y:auto;">
-      <div class="confirmation-header" style="background:linear-gradient(135deg,#6d28d9,#4f46e5);color:#fff;">
-        <h3 style="margin:0;font-size:1rem;"><i class="fas fa-magic"></i> AI Scan Handwritten Questions</h3>
-      </div>
-      <div class="confirmation-body" style="padding:14px;">
-        <div style="font-size:0.73rem;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:7px 9px;margin-bottom:10px;line-height:1.4;">
-          <strong><i class="fas fa-lightbulb" style="color:#d97706;"></i> How to write for best scan:</strong><br>
-          • <strong>Main Heading:</strong> Start with <code>I.</code>, <code>II.</code> or heading (e.g. <em>Choose the correct answer:</em>)<br>
-          • <strong>Questions:</strong> Number each as <code>1.</code>, <code>2.</code>, <code>3.</code><br>
-          • <strong>MCQ Options:</strong> Write <code>(a) ... (b) ... (c) ... (d) ...</code> &nbsp;|&nbsp; <strong>Sub-questions:</strong> Write <code>i) ... ii) ...</code> or <code>a) ... b) ...</code>
+  <div id="qpgAiScanModal" class="confirmation-modal" style="display:none;align-items:center;justify-content:center;padding:12px;">
+    <div style="background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.38);max-width:560px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
+      <div style="background:linear-gradient(135deg,#6d28d9,#4f46e5);color:#ffffff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:9px;font-weight:800;font-size:1rem;">
+          <i class="fas fa-magic"></i>
+          <span>AI Scan Handwritten Questions</span>
         </div>
+        <button type="button" onclick="closeQpgAiScanModal()" aria-label="Close"
+          style="background:rgba(255,255,255,0.18);border:none;color:#ffffff;width:30px;height:30px;border-radius:8px;font-size:1.1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">
+          &times;
+        </button>
+      </div>
 
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <label class="btn-primary" style="flex:1;min-width:140px;text-align:center;cursor:pointer;margin:0;background:#6d28d9;">
-            <i class="fas fa-camera"></i> Take Photo (Camera)
+      <div style="padding:16px;overflow-y:auto;flex:1;background:#ffffff;color:#1e293b;">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+          <label style="display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:10px;background:#6d28d9;color:#ffffff;font-weight:700;font-size:0.84rem;cursor:pointer;margin:0;box-shadow:0 2px 6px rgba(109,40,217,0.28);">
+            <i class="fas fa-camera"></i>
+            <span>Take Photo</span>
             <input type="file" id="qpgAiCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleQpgAiFileSelected(event)">
           </label>
-          <label class="btn-secondary" style="flex:1;min-width:140px;text-align:center;cursor:pointer;margin:0;">
-            <i class="fas fa-images"></i> Choose Photo (Gallery)
+          <label style="display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:10px;background:#f8fafc;color:#1e293b;border:1.5px solid #cbd5e1;font-weight:700;font-size:0.84rem;cursor:pointer;margin:0;">
+            <i class="fas fa-images" style="color:#4f46e5;"></i>
+            <span>Choose Gallery</span>
             <input type="file" id="qpgAiGalInput" accept="image/*" style="display:none;" onchange="handleQpgAiFileSelected(event)">
           </label>
         </div>
 
-        <div id="qpgAiPreviewWrap" style="display:none;text-align:center;margin-bottom:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
+        <div style="font-size:0.74rem;color:#475569;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:9px 12px;margin-bottom:12px;line-height:1.45;">
+          <div style="font-weight:800;color:#5b21b6;margin-bottom:3px;"><i class="fas fa-lightbulb" style="color:#d97706;"></i> Quick Writing Guide</div>
+          <div>• <strong>Main Sections:</strong> Start with <code>I.</code>, <code>II.</code> or heading (e.g. <em>Choose the correct answer:</em>)</div>
+          <div>• <strong>Questions:</strong> Number each as <code>1.</code>, <code>2.</code>, <code>3.</code></div>
+          <div>• <strong>Options / Sub-Q:</strong> Write <code>(a) (b) (c) (d)</code> for MCQ or <code>i) ii)</code> for sub-questions</div>
+        </div>
+
+        <div id="qpgAiPreviewWrap" style="display:none;text-align:center;margin-bottom:12px;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:10px;padding:10px;">
           <img id="qpgAiPreviewImg" alt="Handwritten question preview" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:6px;">
         </div>
 
-        <div style="font-size:0.73rem;color:#475569;background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:7px 9px;margin-bottom:10px;line-height:1.4;">
-          <strong><i class="fas fa-lightbulb" style="color:#d97706;"></i> How to write for best scan:</strong><br>
-          • <strong>Main Heading:</strong> Start with <code>I.</code>, <code>II.</code> or heading (e.g. <em>Choose the correct answer:</em>)<br>
-          • <strong>Questions:</strong> Number each as <code>1.</code>, <code>2.</code>, <code>3.</code><br>
-          • <strong>MCQ Options:</strong> Write <code>(a) ... (b) ... (c) ... (d) ...</code> &nbsp;|&nbsp; <strong>Sub-questions:</strong> Write <code>i) ... ii) ...</code> or <code>a) ... b) ...</code>
-        </div>
-
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
-          <div style="flex:1;min-width:160px;">
-            <label style="display:block;font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:3px;">Add To</label>
-            <select id="qpgAiTargetSec" onchange="document.getElementById('qpgAiNewTypeWrap').style.display=(this.value==='new')?'block':'none';" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.82rem;"></select>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+          <div>
+            <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Add To</label>
+            <select id="qpgAiTargetSec" onchange="document.getElementById('qpgAiNewTypeWrap').style.display=(this.value==='new')?'block':'none';"
+              style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;background:#ffffff;color:#0f172a;font-weight:600;"></select>
           </div>
-          <div id="qpgAiNewTypeWrap" style="flex:1;min-width:160px;">
-            <label style="display:block;font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:3px;">Question Type</label>
-            <select id="qpgAiSectionType" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.82rem;"></select>
+          <div id="qpgAiNewTypeWrap">
+            <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Question Type</label>
+            <select id="qpgAiSectionType"
+              style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;background:#ffffff;color:#0f172a;font-weight:600;"></select>
           </div>
         </div>
 
-        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
-          <button type="button" id="qpgAiRunScanBtn" class="btn-primary" disabled onclick="runQpgAiHandwritingScan()" style="flex:1;background:#0284c7;">
-            <i class="fas fa-wand-magic-sparkles"></i> Scan Handwriting
-          </button>
-        </div>
+        <button type="button" id="qpgAiRunScanBtn" disabled onclick="runQpgAiHandwritingScan()"
+          style="width:100%;padding:11px 14px;border:none;border-radius:10px;background:linear-gradient(135deg,#0284c7,#2563eb);color:#ffffff;font-weight:800;font-size:0.88rem;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:10px;">
+          <i class="fas fa-wand-magic-sparkles"></i>
+          <span>Scan Handwriting with AI</span>
+        </button>
 
-        <div id="qpgAiScanStatus" style="display:none;padding:8px 10px;border-radius:7px;font-size:0.8rem;font-weight:600;margin-bottom:10px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"></div>
+        <div id="qpgAiScanStatus" style="display:none;padding:9px 12px;border-radius:8px;font-size:0.8rem;font-weight:600;margin-bottom:10px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"></div>
 
         <div id="qpgAiResultsWrap" style="display:none;">
           <div style="margin-bottom:8px;">
-            <label style="display:block;font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:3px;">Section Heading (Auto-Detected)</label>
-            <input type="text" id="qpgAiHeadingInp" placeholder="e.g. Answer the following:" style="width:100%;padding:6px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.82rem;font-weight:600;">
+            <label style="display:block;font-size:0.74rem;font-weight:700;color:#334155;margin-bottom:3px;">Section Heading (Auto-Detected)</label>
+            <input type="text" id="qpgAiHeadingInp" placeholder="e.g. Answer the following:" style="width:100%;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:600;background:#ffffff;color:#0f172a;">
           </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <span style="font-size:0.8rem;font-weight:800;color:#1e293b;">Review &amp; Edit Scanned Questions</span>
+            <span style="font-size:0.82rem;font-weight:800;color:#0f172a;">Review &amp; Edit Scanned Questions</span>
             <button type="button" class="qpg-mini-btn" onclick="qpgAiAddBlankRow()"><i class="fas fa-plus"></i> Add Row</button>
           </div>
-          <div id="qpgAiResultsList" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto;"></div>
+          <div id="qpgAiResultsList" style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;"></div>
         </div>
+      </div>
 
-        <div class="modal-actions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px;">
-          <button type="button" class="btn-secondary" onclick="closeQpgAiScanModal()">Cancel</button>
-          <button type="button" id="qpgAiApplyBtn" class="btn-primary" disabled onclick="applyQpgAiScannedQuestions()" style="background:#15803d;">
-            <i class="fas fa-plus-circle"></i> Add to Question Paper
-          </button>
-        </div>
+      <div style="padding:12px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;">
+        <button type="button" onclick="closeQpgAiScanModal()"
+          style="padding:9px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#ffffff;color:#334155;font-weight:700;font-size:0.84rem;cursor:pointer;">Cancel</button>
+        <button type="button" id="qpgAiApplyBtn" disabled onclick="applyQpgAiScannedQuestions()"
+          style="padding:9px 18px;border:none;border-radius:9px;background:#15803d;color:#ffffff;font-weight:700;font-size:0.84rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+          <i class="fas fa-plus-circle"></i> Add to Question Paper
+        </button>
       </div>
     </div>
   </div>
