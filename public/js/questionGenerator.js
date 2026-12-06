@@ -3603,6 +3603,7 @@ if (!window._qpgResizeWired) {
 
 let qpgAiScanImageDataUrl = '';
 let qpgAiScannedQuestions = [];
+let qpgAiScannedSections = [];
 let qpgTesseractLoading = null;
 
 function openQpgAiScanModal() {
@@ -3612,6 +3613,7 @@ function openQpgAiScanModal() {
   }
   qpgAiScanImageDataUrl = '';
   qpgAiScannedQuestions = [];
+  qpgAiScannedSections = [];
   const modal = document.getElementById('qpgAiScanModal');
   const prevWrap = document.getElementById('qpgAiPreviewWrap');
   const prevImg = document.getElementById('qpgAiPreviewImg');
@@ -3660,19 +3662,20 @@ function handleQpgAiFileSelected(ev) {
   reader.onload = (e) => {
     const img = new Image();
     img.onload = () => {
-      const maxW = 1600;
+      const maxDim = 2400;
       let w = img.width;
       let h = img.height;
-      if (w > maxW) {
-        h = Math.round((h * maxW) / w);
-        w = maxW;
+      if (w > maxDim || h > maxDim) {
+        const ratio = Math.min(maxDim / w, maxDim / h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
       }
       const c = document.createElement('canvas');
       c.width = w;
       c.height = h;
       const ctx = c.getContext('2d');
       ctx.drawImage(img, 0, 0, w, h);
-      qpgAiScanImageDataUrl = c.toDataURL('image/jpeg', 0.88);
+      qpgAiScanImageDataUrl = c.toDataURL('image/jpeg', 0.92);
       const prevImg = document.getElementById('qpgAiPreviewImg');
       const prevWrap = document.getElementById('qpgAiPreviewWrap');
       const runBtn = document.getElementById('qpgAiRunScanBtn');
@@ -3888,16 +3891,28 @@ async function runQpgAiHandwritingScan() {
       sectionTypeHint: ''
     });
 
-    if (res && res.status === 'success' && Array.isArray(res.questions)) {
-      qpgAiScannedQuestions = res.questions;
-      const detectedType = res.sectionType || qpgDetectTypeFromText(res.heading, res.questions);
+    if (res && res.status === 'success') {
+      const secs = Array.isArray(res.sections) && res.sections.length > 0
+        ? res.sections
+        : (Array.isArray(res.questions) && res.questions.length > 0
+            ? [{ sectionType: res.sectionType || 'Short Answer', heading: res.heading || '', questions: res.questions }]
+            : []);
+      qpgAiScannedSections = secs;
+      qpgAiScannedQuestions = secs.length > 0 ? secs[0].questions : [];
+      const detectedType = (secs[0] && secs[0].sectionType) || res.sectionType || 'Short Answer';
       if (detectedType && typeSel) {
         const matchOpt = Array.from(typeSel.options).find(o => o.value.toLowerCase() === detectedType.toLowerCase());
         if (matchOpt) typeSel.value = matchOpt.value;
       }
-      qpgAiDetectedHeading = res.heading || '';
+      qpgAiDetectedHeading = (secs[0] && secs[0].heading) || res.heading || '';
       if (headInp) headInp.value = qpgAiDetectedHeading;
-      setQpgAiStatus(`Auto-detected "${detectedType}" with ${qpgAiScannedQuestions.length} question(s) using Gemini AI.`);
+      const totalQs = secs.reduce((sum, s) => sum + ((s.questions && s.questions.length) || 0), 0);
+      setQpgAiStatus(
+        secs.length > 1
+          ? `Auto-detected ${secs.length} sections (${totalQs} questions) using Gemini AI.`
+          : `Auto-detected "${detectedType}" with ${totalQs} question(s) using Gemini AI.`,
+        totalQs === 0
+      );
       renderQpgAiScannedResults();
       return;
     }
@@ -3917,6 +3932,9 @@ async function runQpgAiHandwritingScan() {
       const text = (result && result.data && result.data.text) || '';
       const parsedOcr = parseQpgOcrQuestions(text);
       qpgAiScannedQuestions = parsedOcr.questions || [];
+      qpgAiScannedSections = qpgAiScannedQuestions.length > 0
+        ? [{ sectionType: parsedOcr.sectionType || 'Short Answer', heading: parsedOcr.heading || '', questions: qpgAiScannedQuestions }]
+        : [];
       qpgAiDetectedHeading = parsedOcr.heading || '';
       if (headInp) headInp.value = qpgAiDetectedHeading;
       if (parsedOcr.sectionType && typeSel) {
@@ -3942,20 +3960,32 @@ async function runQpgAiHandwritingScan() {
 }
 
 function qpgAiAddBlankRow() {
-  qpgAiScannedQuestions.push({ text: '', subQuestions: [], options: [], pairs: [], marks: 1 });
+  if (qpgAiScannedSections.length === 0) {
+    const typeVal = (document.getElementById('qpgAiSectionType') || {}).value || 'Short Answer';
+    qpgAiScannedSections = [{ sectionType: typeVal, heading: '', questions: [] }];
+  }
+  qpgAiScannedSections[0].questions.push({ text: '', subQuestions: [], options: [], pairs: [], marks: 1 });
+  qpgAiScannedQuestions = qpgAiScannedSections[0].questions;
   renderQpgAiScannedResults();
 }
 
-function qpgAiAddSubQ(idx) {
-  const q = qpgAiScannedQuestions[idx];
+function qpgAiGetTargetQ(secIdx, qIdx) {
+  if (qpgAiScannedSections[secIdx] && qpgAiScannedSections[secIdx].questions[qIdx]) {
+    return qpgAiScannedSections[secIdx].questions[qIdx];
+  }
+  return null;
+}
+
+function qpgAiAddSubQ(secIdx, qIdx) {
+  const q = qpgAiGetTargetQ(secIdx, qIdx);
   if (!q) return;
   if (!Array.isArray(q.subQuestions)) q.subQuestions = [];
   q.subQuestions.push({ text: '' });
   renderQpgAiScannedResults();
 }
 
-function qpgFlipSubQAndOpts(idx) {
-  const q = qpgAiScannedQuestions[idx];
+function qpgFlipSubQAndOpts(secIdx, qIdx) {
+  const q = qpgAiGetTargetQ(secIdx, qIdx);
   if (!q) return;
   const hasOpts = Array.isArray(q.options) && q.options.length > 0;
   const hasSubs = Array.isArray(q.subQuestions) && q.subQuestions.length > 0;
@@ -3968,8 +3998,9 @@ function qpgFlipSubQAndOpts(idx) {
   }
   renderQpgAiScannedResults();
 }
-function qpgAiAddOpt(idx) {
-  const q = qpgAiScannedQuestions[idx];
+
+function qpgAiAddOpt(secIdx, qIdx) {
+  const q = qpgAiGetTargetQ(secIdx, qIdx);
   if (!q) return;
   if (!Array.isArray(q.options)) q.options = [];
   const lbl = String.fromCharCode(65 + q.options.length);
@@ -3983,91 +4014,102 @@ function renderQpgAiScannedResults() {
   const applyBtn = document.getElementById('qpgAiApplyBtn');
   if (!wrap || !listEl) return;
   wrap.style.display = 'block';
-  if (applyBtn) applyBtn.disabled = qpgAiScannedQuestions.length === 0;
-  if (qpgAiScannedQuestions.length === 0) {
+  const secs = qpgAiScannedSections;
+  const totalQs = secs.reduce((sum, s) => sum + ((s.questions && s.questions.length) || 0), 0);
+  if (applyBtn) applyBtn.disabled = totalQs === 0;
+  if (totalQs === 0) {
     listEl.innerHTML = '<div style="font-size:0.8rem;color:#64748b;padding:8px;text-align:center;">No questions extracted yet.</div>';
     return;
   }
-  listEl.innerHTML = qpgAiScannedQuestions.map((q, idx) => `
-    <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;background:#fff;">
-      <div style="display:flex;gap:6px;align-items:flex-start;">
-        <span style="font-weight:800;color:#475569;padding-top:4px;">${idx + 1}.</span>
-        <textarea rows="2" oninput="qpgAiScannedQuestions[${idx}].text=this.value;"
-          style="flex:1;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.82rem;">${qpgEscape(q.text || '')}</textarea>
-        <input type="number" min="0" step="0.5" value="${q.marks ?? 1}" title="Marks"
-          oninput="qpgAiScannedQuestions[${idx}].marks=parseFloat(this.value)||0;"
-          style="width:52px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
-        <button type="button" onclick="qpgAiScannedQuestions.splice(${idx},1);renderQpgAiScannedResults();" title="Remove"
-          style="padding:5px 7px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;">
-          <i class="fas fa-trash"></i>
-        </button>
+  const headWrap = document.getElementById('qpgAiHeadingInp');
+  if (headWrap && headWrap.parentElement) {
+    headWrap.parentElement.style.display = secs.length > 1 ? 'none' : 'block';
+  }
+  listEl.innerHTML = secs.map((sec, sIdx) => `
+    <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;background:#f8fafc;">
+      ${secs.length > 1 ? `
+        <div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap;">
+          <span style="background:#6d28d9;color:#fff;padding:2px 7px;border-radius:5px;font-size:0.7rem;font-weight:800;">${qpgEscape(sec.sectionType)}</span>
+          <input type="text" value="${qpgEscape(sec.heading || '')}" placeholder="Section heading..."
+            oninput="qpgAiScannedSections[${sIdx}].heading=this.value;"
+            style="flex:1;min-width:140px;padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;font-weight:700;background:#fff;">
+        </div>
+      ` : ''}
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        ${(sec.questions || []).map((q, idx) => `
+          <div style="border:1px solid #e2e8f0;border-radius:8px;padding:8px;background:#fff;">
+            <div style="display:flex;gap:6px;align-items:flex-start;">
+              <span style="font-weight:800;color:#475569;padding-top:4px;">${idx + 1}.</span>
+              <textarea rows="2" oninput="qpgAiScannedSections[${sIdx}].questions[${idx}].text=this.value;"
+                style="flex:1;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.82rem;">${qpgEscape(q.text || '')}</textarea>
+              <input type="number" min="0" step="0.5" value="${q.marks ?? 1}" title="Marks"
+                oninput="qpgAiScannedSections[${sIdx}].questions[${idx}].marks=parseFloat(this.value)||0;"
+                style="width:52px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
+              <button type="button" onclick="qpgAiScannedSections[${sIdx}].questions.splice(${idx},1);renderQpgAiScannedResults();" title="Remove"
+                style="padding:5px 7px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;">
+                <i class="fas fa-trash"></i>
+              </button>
+            </div>
+            <div style="display:flex;gap:6px;margin-top:5px;padding-left:20px;flex-wrap:wrap;">
+              <button type="button" class="qpg-mini-btn" onclick="qpgAiAddSubQ(${sIdx},${idx})" style="font-size:0.68rem;padding:2px 6px;">+ Sub-Q</button>
+              <button type="button" class="qpg-mini-btn" onclick="qpgAiAddOpt(${sIdx},${idx})" style="font-size:0.68rem;padding:2px 6px;">+ Option</button>
+              ${((Array.isArray(q.options) && q.options.length > 0) || (Array.isArray(q.subQuestions) && q.subQuestions.length > 0)) ? `
+                <button type="button" class="qpg-mini-btn" onclick="qpgFlipSubQAndOpts(${sIdx},${idx})" style="font-size:0.68rem;padding:2px 6px;color:#6d28d9;" title="Switch between MCQ Options and Sub-questions">
+                  <i class="fas fa-exchange-alt"></i> ${Array.isArray(q.options) && q.options.length > 0 ? 'Make Sub-Q' : 'Make Options'}
+                </button>
+              ` : ''}
+            </div>
+            ${Array.isArray(q.subQuestions) && q.subQuestions.length > 0 ? `
+              <div style="margin-top:6px;padding-left:20px;display:flex;flex-direction:column;gap:4px;">
+                ${q.subQuestions.map((sq, sqIdx) => `
+                  <div style="display:flex;gap:4px;align-items:center;">
+                    <span style="font-size:0.74rem;font-weight:700;color:#64748b;">${String.fromCharCode(97 + sqIdx)})</span>
+                    <input type="text" value="${qpgEscape(sq.text || '')}" placeholder="Sub-question..."
+                      oninput="qpgAiScannedSections[${sIdx}].questions[${idx}].subQuestions[${sqIdx}].text=this.value;"
+                      style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
+                    <button type="button" onclick="qpgAiScannedSections[${sIdx}].questions[${idx}].subQuestions.splice(${sqIdx},1);renderQpgAiScannedResults();"
+                      style="border:none;background:transparent;color:#dc2626;cursor:pointer;font-size:0.74rem;"><i class="fas fa-times"></i></button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+            ${Array.isArray(q.options) && q.options.length > 0 ? `
+              <div style="margin-top:6px;padding-left:20px;display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+                ${q.options.map((o, oIdx) => `
+                  <div style="display:flex;gap:3px;align-items:center;">
+                    <span style="font-size:0.72rem;font-weight:700;color:#475569;">(${qpgEscape(o.label)})</span>
+                    <input type="text" value="${qpgEscape(o.text || '')}" placeholder="Option ${qpgEscape(o.label)}"
+                      oninput="qpgAiScannedSections[${sIdx}].questions[${idx}].options[${oIdx}].text=this.value;"
+                      style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
+                    <button type="button" onclick="qpgAiScannedSections[${sIdx}].questions[${idx}].options.splice(${oIdx},1);renderQpgAiScannedResults();"
+                      style="border:none;background:transparent;color:#dc2626;cursor:pointer;font-size:0.72rem;"><i class="fas fa-times"></i></button>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+            ${Array.isArray(q.pairs) && q.pairs.length > 0 ? `
+              <div style="margin-top:6px;padding-left:20px;display:flex;flex-direction:column;gap:4px;">
+                ${q.pairs.map((p, pIdx) => `
+                  <div style="display:flex;gap:4px;align-items:center;">
+                    <input type="text" value="${qpgEscape(p.leftText || '')}" placeholder="Left"
+                      oninput="qpgAiScannedSections[${sIdx}].questions[${idx}].pairs[${pIdx}].leftText=this.value;"
+                      style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
+                    <span style="font-size:0.74rem;color:#64748b;">↔</span>
+                    <input type="text" value="${qpgEscape(p.rightText || '')}" placeholder="Right"
+                      oninput="qpgAiScannedSections[${sIdx}].questions[${idx}].pairs[${pIdx}].rightText=this.value;"
+                      style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        `).join('')}
       </div>
-      <div style="display:flex;gap:6px;margin-top:5px;padding-left:20px;flex-wrap:wrap;">
-        <button type="button" class="qpg-mini-btn" onclick="qpgAiAddSubQ(${idx})" style="font-size:0.68rem;padding:2px 6px;">+ Sub-Q</button>
-        <button type="button" class="qpg-mini-btn" onclick="qpgAiAddOpt(${idx})" style="font-size:0.68rem;padding:2px 6px;">+ Option</button>
-        ${((Array.isArray(q.options) && q.options.length > 0) || (Array.isArray(q.subQuestions) && q.subQuestions.length > 0)) ? `
-          <button type="button" class="qpg-mini-btn" onclick="qpgFlipSubQAndOpts(${idx})" style="font-size:0.68rem;padding:2px 6px;color:#6d28d9;" title="Switch between MCQ Options and Sub-questions">
-            <i class="fas fa-exchange-alt"></i> ${Array.isArray(q.options) && q.options.length > 0 ? 'Make Sub-Q' : 'Make Options'}
-          </button>
-        ` : ''}
-      </div>
-      ${Array.isArray(q.subQuestions) && q.subQuestions.length > 0 ? `
-        <div style="margin-top:6px;padding-left:20px;display:flex;flex-direction:column;gap:4px;">
-          ${q.subQuestions.map((sq, sIdx) => `
-            <div style="display:flex;gap:4px;align-items:center;">
-              <span style="font-size:0.74rem;font-weight:700;color:#64748b;">${String.fromCharCode(97 + sIdx)})</span>
-              <input type="text" value="${qpgEscape(sq.text || '')}" placeholder="Sub-question..."
-                oninput="qpgAiScannedQuestions[${idx}].subQuestions[${sIdx}].text=this.value;"
-                style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
-              <button type="button" onclick="qpgAiScannedQuestions[${idx}].subQuestions.splice(${sIdx},1);renderQpgAiScannedResults();"
-                style="border:none;background:transparent;color:#dc2626;cursor:pointer;font-size:0.74rem;"><i class="fas fa-times"></i></button>
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
-      ${Array.isArray(q.options) && q.options.length > 0 ? `
-        <div style="margin-top:6px;padding-left:20px;display:grid;grid-template-columns:1fr 1fr;gap:4px;">
-          ${q.options.map((o, oIdx) => `
-            <div style="display:flex;gap:3px;align-items:center;">
-              <span style="font-size:0.72rem;font-weight:700;color:#475569;">(${qpgEscape(o.label)})</span>
-              <input type="text" value="${qpgEscape(o.text || '')}" placeholder="Option ${qpgEscape(o.label)}"
-                oninput="qpgAiScannedQuestions[${idx}].options[${oIdx}].text=this.value;"
-                style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
-              <button type="button" onclick="qpgAiScannedQuestions[${idx}].options.splice(${oIdx},1);renderQpgAiScannedResults();"
-                style="border:none;background:transparent;color:#dc2626;cursor:pointer;font-size:0.72rem;"><i class="fas fa-times"></i></button>
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
-      ${Array.isArray(q.pairs) && q.pairs.length > 0 ? `
-        <div style="margin-top:6px;padding-left:20px;display:flex;flex-direction:column;gap:4px;">
-          ${q.pairs.map((p, pIdx) => `
-            <div style="display:flex;gap:4px;align-items:center;">
-              <input type="text" value="${qpgEscape(p.leftText || '')}" placeholder="Left"
-                oninput="qpgAiScannedQuestions[${idx}].pairs[${pIdx}].leftText=this.value;"
-                style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
-              <span style="font-size:0.74rem;color:#64748b;">↔</span>
-              <input type="text" value="${qpgEscape(p.rightText || '')}" placeholder="Right"
-                oninput="qpgAiScannedQuestions[${idx}].pairs[${pIdx}].rightText=this.value;"
-                style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
     </div>
   `).join('');
 }
 
 function applyQpgAiScannedQuestions() {
-  const valid = qpgAiScannedQuestions.filter(q =>
-    String(q.text || '').trim() ||
-    (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) ||
-    (Array.isArray(q.pairs) && q.pairs.length > 0)
-  );
-  if (valid.length === 0) {
-    showStatus('Please enter or scan at least one question.', 'warning');
-    return;
-  }
   const targetVal = (document.getElementById('qpgAiTargetSec') || {}).value || 'new';
   const typeVal = (document.getElementById('qpgAiSectionType') || {}).value || 'Short Answer';
   const customHeading = String((document.getElementById('qpgAiHeadingInp') || {}).value || '').trim();
@@ -4089,26 +4131,50 @@ function applyQpgAiScannedQuestions() {
       : []
   });
 
+  let addedCount = 0;
   if (targetVal === 'new') {
-    const hasMcqOpts = valid.some(q => Array.isArray(q.options) && q.options.length >= 2);
-    const hasPairs = valid.some(q => Array.isArray(q.pairs) && q.pairs.length >= 2);
-    const chosenType = hasPairs ? 'Match the Following' : ((hasMcqOpts && !String(typeVal).toLowerCase().includes('mcq')) ? 'MCQ' : typeVal);
-    const sec = qpgCreateSectionFromBlueprint(chosenType, valid.length, valid[0].marks || 1);
-    if (customHeading) sec.heading = customHeading;
-    sec.questions = valid.map(q => mapQ(q, sec.mode));
-    qpgPaper.sections.push(sec);
+    qpgAiScannedSections.forEach((sc) => {
+      const valid = (sc.questions || []).filter(q =>
+        String(q.text || '').trim() ||
+        (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) ||
+        (Array.isArray(q.pairs) && q.pairs.length > 0)
+      );
+      if (valid.length === 0) return;
+      const baseType = qpgAiScannedSections.length === 1 ? typeVal : (sc.sectionType || 'Short Answer');
+      const hasMcqOpts = valid.some(q => Array.isArray(q.options) && q.options.length >= 2);
+      const hasPairs = valid.some(q => Array.isArray(q.pairs) && q.pairs.length >= 2);
+      const chosenType = hasPairs ? 'Match the Following' : ((hasMcqOpts && !String(baseType).toLowerCase().includes('mcq')) ? 'MCQ' : baseType);
+      const sec = qpgCreateSectionFromBlueprint(chosenType, valid.length, valid[0].marks || 1);
+      const h = (qpgAiScannedSections.length === 1 && customHeading) ? customHeading : (sc.heading || '');
+      if (h) sec.heading = h;
+      sec.questions = valid.map(q => mapQ(q, sec.mode));
+      qpgPaper.sections.push(sec);
+      addedCount += valid.length;
+    });
   } else {
     const secIdx = parseInt(targetVal, 10);
     const sec = qpgPaper.sections[secIdx];
     if (sec) {
-      valid.forEach(q => sec.questions.push(mapQ(q, sec.mode)));
+      qpgAiScannedSections.forEach(sc => {
+        (sc.questions || []).forEach(q => {
+          if (String(q.text || '').trim() || (q.subQuestions && q.subQuestions.length) || (q.pairs && q.pairs.length)) {
+            sec.questions.push(mapQ(q, sec.mode));
+            addedCount++;
+          }
+        });
+      });
     }
+  }
+
+  if (addedCount === 0) {
+    showStatus('Please enter or scan at least one question.', 'warning');
+    return;
   }
 
   closeQpgAiScanModal();
   renderQpgSections();
   scheduleQpgPreviewRefresh();
-  showStatus(`Added ${valid.length} scanned question(s) to the paper!`, 'success');
+  showStatus(`Added ${addedCount} scanned question(s) to the paper!`, 'success');
 }
 
 function printGeneratedQuestionPaper() {
