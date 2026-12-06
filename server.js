@@ -965,7 +965,7 @@ app.post('/api/examination/generator/logo', auth.requireAuth, async (req, res) =
 
 app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) => {
   try {
-    const { imageDataUrl, rawText: pastedText, subject, className, sectionTypeHint } = req.body || {};
+    const { imageDataUrl, rawText: pastedText, subject, className, sectionTypeHint, autoGrammarFix } = req.body || {};
     const hasImage = Boolean(imageDataUrl && typeof imageDataUrl === 'string' && imageDataUrl.startsWith('data:image/'));
     const hasText = Boolean(pastedText && typeof pastedText === 'string' && pastedText.trim().length > 0);
     if (!hasImage && !hasText) {
@@ -1004,6 +1004,7 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
       `Auto-identify the best matching "sectionType" from this exact list: ${supportedTypes.join(', ')}.`,
       'Extract the section "heading" if written (e.g. "I. Fill in the blanks:", "Choose the correct answer:"), or leave "" if none.',
       'Transcribe ALL questions visible in the image accurately, preserving the original language/script (English, Kannada, Hindi, etc.).',
+      autoGrammarFix ? 'Auto-correct any spelling, grammar, capitalization, or punctuation mistakes in headings, questions, sub-questions, and options, while strictly preserving intentional _____ blanks and math formulas.' : '',
       'If a main question has sub-questions (like a), b), i), ii)), put them in "subQuestions": [{"text": "..."}] (strip leading a)/i) labels).',
       'If a question is an MCQ with choices (like (a)... (b)... (c)... (d)...), set "sectionType": "MCQ" (or "Statement MCQ") and put all choices in "options": [{"label": "A", "text": "..."}].',
       'If it is Match the Following, set "sectionType": "Match the Following" and put pairs in "pairs": [{"leftText": "...", "rightText": "..."}].',
@@ -1131,6 +1132,72 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
     });
   } catch (err) {
     res.status(500).json({ status: 'error', message: 'AI scan failed: ' + err.message });
+  }
+});
+
+app.post('/api/examination/generator/grammar', auth.requireAuth, async (req, res) => {
+  try {
+    const { instructions, subject, className, sections } = req.body || {};
+    if (!Array.isArray(sections) || sections.length === 0) {
+      return res.status(400).json({ status: 'error', message: 'Please add at least one section with questions first.' });
+    }
+    const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
+    if (!apiKey) {
+      return res.status(400).json({ status: 'error', message: 'Gemini API Key is not configured on the server.' });
+    }
+
+    const compactSections = sections.map((sec, sIdx) => ({
+      sIdx,
+      heading: String(sec.heading || ''),
+      passage: String(sec.passage || ''),
+      questions: (sec.questions || []).map((q, qIdx) => ({
+        qIdx,
+        text: String(q.text || ''),
+        subQuestions: (q.subQuestions || []).map(sq => String(sq.text || '')),
+        options: (q.options || []).map(o => String(o.text || '')),
+        pairs: (q.pairs || []).map(p => ({ leftText: String(p.leftText || ''), rightText: String(p.rightText || '') }))
+      }))
+    }));
+
+    const promptText = [
+      'You are an expert school editor proofreading an exam question paper.',
+      subject ? `Subject: ${subject}.` : '',
+      className ? `Class: ${className}.` : '',
+      'Fix spelling, grammar, capitalization, and punctuation errors in instructions, section headings, passages, questions, subQuestions, options, and pairs.',
+      'Rules:',
+      '1. Keep the exact meaning, language/script (English, Kannada, Hindi), and array lengths/order identical.',
+      '2. Do NOT alter intentional _____ fill-in-the-blank underscores, math numbers, fractions (3/4), roots (√25), powers (^2), or geometry symbols (∠ABC, △ABC).',
+      '3. For Re-arrange Letters / Jumbled Words sections, do NOT unscramble the jumbled letters.',
+      'Return ONLY valid JSON with the exact same structure plus "changesCount" (integer):',
+      '{"instructions":"...","changesCount":0,"sections":[{"sIdx":0,"heading":"...","passage":"...","questions":[{"qIdx":0,"text":"...","subQuestions":["..."],"options":["..."],"pairs":[{"leftText":"...","rightText":"..."}]}]}]}',
+      '\nInput JSON:\n' + JSON.stringify({ instructions: String(instructions || ''), sections: compactSections })
+    ].filter(Boolean).join('\n');
+
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const gResp = await fetch(geminiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: promptText }] }],
+        generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
+      })
+    });
+    const gJson = await gResp.json();
+    if (!gResp.ok) {
+      const errMsg = (gJson && gJson.error && gJson.error.message) || `Gemini API HTTP ${gResp.status}`;
+      return res.status(502).json({ status: 'error', message: errMsg });
+    }
+    const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
+    return res.json({
+      status: 'success',
+      instructions: parsed.instructions != null ? String(parsed.instructions) : String(instructions || ''),
+      changesCount: Number(parsed.changesCount) || 0,
+      sections: Array.isArray(parsed.sections) ? parsed.sections : []
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: 'Grammar check failed: ' + err.message });
   }
 });
 
