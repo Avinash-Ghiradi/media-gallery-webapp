@@ -963,6 +963,92 @@ app.post('/api/examination/generator/logo', auth.requireAuth, async (req, res) =
   }
 });
 
+app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) => {
+  try {
+    const { imageDataUrl, subject, className, sectionTypeHint } = req.body || {};
+    if (!imageDataUrl || typeof imageDataUrl !== 'string' || !imageDataUrl.startsWith('data:image/')) {
+      return res.status(400).json({ status: 'error', message: 'Valid image data is required.' });
+    }
+    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+    if (!apiKey) {
+      return res.json({ status: 'no_api_key', message: 'GEMINI_API_KEY not configured on server.' });
+    }
+    const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+    if (!match) {
+      return res.status(400).json({ status: 'error', message: 'Invalid base64 image format.' });
+    }
+    const mimeType = match[1];
+    const base64Data = match[2];
+    const promptText = [
+      'You are an expert school teacher assistant transcribing handwritten or printed exam questions from an image.',
+      subject ? `Subject: ${subject}.` : '',
+      className ? `Class: ${className}.` : '',
+      sectionTypeHint ? `Preferred question type: ${sectionTypeHint}.` : '',
+      'Transcribe ALL questions visible in the image accurately.',
+      'Preserve the original language/script (English, Kannada, Hindi, etc.).',
+      'For Mathematics: format fractions/rational numbers as a/b (e.g. 3/4, -5/7, 2 1/3), powers/squares as ^2 or ^3 (e.g. 5^2, x^2), square roots as √25 or √(3/4), cube roots as ∛27, angles as ∠ABC, triangles as △ABC, and fill-in-the-blanks as _____.',
+      'Return ONLY valid JSON with this exact schema (no markdown fences, no extra commentary):',
+      '{"sectionType":"Short Answer","heading":"","questions":[{"text":"Question text here","options":[{"label":"A","text":"opt1"}],"marks":1}]}',
+      'If a question is NOT an MCQ, set "options": []. Strip leading question numbers like "1." or "Q1." from each question text.'
+    ].filter(Boolean).join('\n');
+
+    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const gResp = await fetch(geminiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{
+          parts: [
+            { text: promptText },
+            { inline_data: { mime_type: mimeType, data: base64Data } }
+          ]
+        }],
+        generationConfig: {
+          temperature: 0.1,
+          responseMimeType: 'application/json'
+        }
+      })
+    });
+    const gJson = await gResp.json();
+    if (!gResp.ok) {
+      const errMsg = (gJson && gJson.error && gJson.error.message) || `Gemini API HTTP ${gResp.status}`;
+      return res.status(502).json({ status: 'error', message: errMsg });
+    }
+    const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    let parsed = null;
+    try {
+      parsed = JSON.parse(cleaned);
+    } catch (parseErr) {
+      const lines = cleaned.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+      parsed = {
+        sectionType: sectionTypeHint || 'Short Answer',
+        heading: '',
+        questions: lines.map(t => ({ text: t, options: [], marks: 1 }))
+      };
+    }
+    const questions = Array.isArray(parsed.questions)
+      ? parsed.questions.map(q => ({
+          text: String(q.text || '').trim(),
+          options: Array.isArray(q.options) ? q.options.map((o, i) => ({
+            label: String(o.label || String.fromCharCode(65 + i)).toUpperCase(),
+            text: String(o.text || '').trim()
+          })) : [],
+          marks: Number(q.marks) > 0 ? Number(q.marks) : 1
+        })).filter(q => q.text)
+      : [];
+    return res.json({
+      status: 'success',
+      engine: 'gemini',
+      sectionType: String(parsed.sectionType || sectionTypeHint || 'Short Answer').trim(),
+      heading: String(parsed.heading || '').trim(),
+      questions
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: 'AI scan failed: ' + err.message });
+  }
+});
+
 app.post('/api/examination/generator/docx', auth.requireAuth, async (req, res) => {
   try {
     const paper = req.body || {};
