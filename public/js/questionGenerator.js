@@ -208,6 +208,11 @@ function applyQpgPermissionState() {
     saveBtn.style.display = ro ? 'none' : '';
     saveBtn.disabled = ro;
   }
+  const scanBtn = document.getElementById('qpgAiScanBtn');
+  if (scanBtn) {
+    scanBtn.style.display = ro ? 'none' : '';
+    scanBtn.disabled = ro;
+  }
   updateQpgSaveButtonLabel();
 }
 
@@ -3590,6 +3595,305 @@ function renderQpgLivePreview() {
 if (!window._qpgResizeWired) {
   window._qpgResizeWired = true;
   window.addEventListener('resize', scheduleQpgPreviewRefresh);
+}
+
+/* ==========================================================================
+   AI HANDWRITING QUESTION SCANNER (MOBILE CAMERA + GEMINI / TESSERACT OCR)
+   ========================================================================== */
+
+let qpgAiScanImageDataUrl = '';
+let qpgAiScannedQuestions = [];
+let qpgTesseractLoading = null;
+
+function openQpgAiScanModal() {
+  if (qpgIsReadOnly()) {
+    showStatus('View-only mode: Only the assigned subject teacher can add questions.', 'error');
+    return;
+  }
+  qpgAiScanImageDataUrl = '';
+  qpgAiScannedQuestions = [];
+  const modal = document.getElementById('qpgAiScanModal');
+  const prevWrap = document.getElementById('qpgAiPreviewWrap');
+  const prevImg = document.getElementById('qpgAiPreviewImg');
+  const statusEl = document.getElementById('qpgAiScanStatus');
+  const resWrap = document.getElementById('qpgAiResultsWrap');
+  const runBtn = document.getElementById('qpgAiRunScanBtn');
+  const applyBtn = document.getElementById('qpgAiApplyBtn');
+  if (prevWrap) prevWrap.style.display = 'none';
+  if (prevImg) prevImg.src = '';
+  if (statusEl) { statusEl.style.display = 'none'; statusEl.textContent = ''; }
+  if (resWrap) resWrap.style.display = 'none';
+  if (runBtn) runBtn.disabled = true;
+  if (applyBtn) applyBtn.disabled = true;
+
+  const targetSel = document.getElementById('qpgAiTargetSec');
+  if (targetSel) {
+    const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+    const secOpts = (qpgPaper.sections || []).map((s, idx) =>
+      `<option value="${idx}">Append to ${roman[idx] || (idx + 1)}. ${qpgEscape(s.heading || s.questionType)}</option>`
+    ).join('');
+    targetSel.innerHTML = `<option value="new">+ Create New Section</option>${secOpts}`;
+    targetSel.value = 'new';
+  }
+  const typeWrap = document.getElementById('qpgAiNewTypeWrap');
+  if (typeWrap) typeWrap.style.display = 'block';
+
+  const typeSel = document.getElementById('qpgAiSectionType');
+  const mainPicker = document.getElementById('qpgAddSectionType');
+  if (typeSel && mainPicker) {
+    typeSel.innerHTML = mainPicker.innerHTML;
+    if (mainPicker.value) typeSel.value = mainPicker.value;
+  }
+
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeQpgAiScanModal() {
+  const modal = document.getElementById('qpgAiScanModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function handleQpgAiFileSelected(ev) {
+  const file = ev && ev.target && ev.target.files && ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 1600;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxW) {
+        h = Math.round((h * maxW) / w);
+        w = maxW;
+      }
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      qpgAiScanImageDataUrl = c.toDataURL('image/jpeg', 0.88);
+      const prevImg = document.getElementById('qpgAiPreviewImg');
+      const prevWrap = document.getElementById('qpgAiPreviewWrap');
+      const runBtn = document.getElementById('qpgAiRunScanBtn');
+      if (prevImg) prevImg.src = qpgAiScanImageDataUrl;
+      if (prevWrap) prevWrap.style.display = 'block';
+      if (runBtn) runBtn.disabled = false;
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  ev.target.value = '';
+}
+
+function setQpgAiStatus(msg, isError = false) {
+  const el = document.getElementById('qpgAiScanStatus');
+  if (!el) return;
+  if (!msg) {
+    el.style.display = 'none';
+    el.textContent = '';
+    return;
+  }
+  el.style.display = 'block';
+  el.style.background = isError ? '#fef2f2' : '#eff6ff';
+  el.style.color = isError ? '#dc2626' : '#1d4ed8';
+  el.style.borderColor = isError ? '#fecaca' : '#bfdbfe';
+  el.textContent = msg;
+}
+
+function loadTesseractScript() {
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (qpgTesseractLoading) return qpgTesseractLoading;
+  qpgTesseractLoading = new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+    s.onload = () => resolve(window.Tesseract);
+    s.onerror = () => reject(new Error('Could not load OCR library.'));
+    document.head.appendChild(s);
+  });
+  return qpgTesseractLoading;
+}
+
+function parseQpgOcrQuestions(rawText) {
+  const lines = String(rawText || '')
+    .split(/\r?\n/)
+    .map(l => l.trim())
+    .filter(Boolean);
+  const questions = [];
+  let cur = '';
+  for (const line of lines) {
+    const numMatch = line.match(/^(?:Q\.?\s*)?\d+\s*[.):\-]\s*(.+)$/i);
+    if (numMatch) {
+      if (cur) questions.push({ text: cur.trim(), options: [], marks: 1 });
+      cur = numMatch[1].trim();
+    } else if (/^\(?[a-dA-D]\)\s*/.test(line) && questions.length > 0) {
+      const optM = line.match(/^\(?([a-dA-D])\)\s*(.+)$/);
+      if (optM) {
+        const last = questions[questions.length - 1];
+        if (!Array.isArray(last.options)) last.options = [];
+        last.options.push({ label: optM[1].toUpperCase(), text: optM[2].trim() });
+      }
+    } else if (cur) {
+      cur += ' ' + line;
+    } else {
+      questions.push({ text: line, options: [], marks: 1 });
+    }
+  }
+  if (cur) questions.push({ text: cur.trim(), options: [], marks: 1 });
+  return questions;
+}
+
+async function runQpgAiHandwritingScan() {
+  if (!qpgAiScanImageDataUrl) return;
+  const runBtn = document.getElementById('qpgAiRunScanBtn');
+  if (runBtn) runBtn.disabled = true;
+  setQpgAiStatus('Scanning handwritten questions...');
+  try {
+    const typeSel = document.getElementById('qpgAiSectionType');
+    const res = await apiCall('/api/examination/generator/scan', 'POST', {
+      imageDataUrl: qpgAiScanImageDataUrl,
+      subject: qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '',
+      className: qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || '',
+      sectionTypeHint: typeSel ? typeSel.value : ''
+    });
+
+    if (res && res.status === 'success' && Array.isArray(res.questions)) {
+      qpgAiScannedQuestions = res.questions;
+      if (res.sectionType && typeSel) {
+        const matchOpt = Array.from(typeSel.options).find(o => o.value.toLowerCase() === res.sectionType.toLowerCase());
+        if (matchOpt) typeSel.value = matchOpt.value;
+      }
+      setQpgAiStatus(`Scanned ${qpgAiScannedQuestions.length} question(s) using Gemini AI.`);
+      renderQpgAiScannedResults();
+      return;
+    }
+
+    if (res && res.status === 'no_api_key') {
+      setQpgAiStatus('Loading offline OCR scanner...');
+      const Tesseract = await loadTesseractScript();
+      const subLow = String(qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '').toLowerCase();
+      const lang = subLow.includes('kannada') ? 'kan+eng' : (subLow.includes('hindi') ? 'hin+eng' : 'eng');
+      const result = await Tesseract.recognize(qpgAiScanImageDataUrl, lang, {
+        logger: (m) => {
+          if (m && m.status === 'recognizing text') {
+            setQpgAiStatus(`Scanning handwriting (OCR): ${Math.round((m.progress || 0) * 100)}%`);
+          }
+        }
+      });
+      const text = (result && result.data && result.data.text) || '';
+      qpgAiScannedQuestions = parseQpgOcrQuestions(text);
+      setQpgAiStatus(
+        qpgAiScannedQuestions.length > 0
+          ? `Extracted ${qpgAiScannedQuestions.length} question(s). Review & edit below before adding.`
+          : 'No readable text detected. You can add a row manually or try a clearer photo.',
+        qpgAiScannedQuestions.length === 0
+      );
+      renderQpgAiScannedResults();
+      return;
+    }
+
+    setQpgAiStatus((res && res.message) || 'Failed to scan handwriting.', true);
+  } catch (err) {
+    setQpgAiStatus('Scan error: ' + err.message, true);
+  } finally {
+    if (runBtn) runBtn.disabled = false;
+  }
+}
+
+function qpgAiAddBlankRow() {
+  qpgAiScannedQuestions.push({ text: '', options: [], marks: 1 });
+  renderQpgAiScannedResults();
+}
+
+function renderQpgAiScannedResults() {
+  const wrap = document.getElementById('qpgAiResultsWrap');
+  const listEl = document.getElementById('qpgAiResultsList');
+  const applyBtn = document.getElementById('qpgAiApplyBtn');
+  if (!wrap || !listEl) return;
+  wrap.style.display = 'block';
+  if (applyBtn) applyBtn.disabled = qpgAiScannedQuestions.length === 0;
+  if (qpgAiScannedQuestions.length === 0) {
+    listEl.innerHTML = '<div style="font-size:0.8rem;color:#64748b;padding:8px;text-align:center;">No questions extracted yet.</div>';
+    return;
+  }
+  listEl.innerHTML = qpgAiScannedQuestions.map((q, idx) => `
+    <div style="border:1px solid #cbd5e1;border-radius:8px;padding:8px;background:#fff;">
+      <div style="display:flex;gap:6px;align-items:flex-start;">
+        <span style="font-weight:800;color:#475569;padding-top:4px;">${idx + 1}.</span>
+        <textarea rows="2" oninput="qpgAiScannedQuestions[${idx}].text=this.value;"
+          style="flex:1;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.82rem;">${qpgEscape(q.text || '')}</textarea>
+        <input type="number" min="0" step="0.5" value="${q.marks ?? 1}" title="Marks"
+          oninput="qpgAiScannedQuestions[${idx}].marks=parseFloat(this.value)||0;"
+          style="width:52px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
+        <button type="button" onclick="qpgAiScannedQuestions.splice(${idx},1);renderQpgAiScannedResults();" title="Remove"
+          style="padding:5px 7px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;">
+          <i class="fas fa-trash"></i>
+        </button>
+      </div>
+      ${Array.isArray(q.options) && q.options.length > 0 ? `
+        <div style="margin-top:6px;padding-left:20px;display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+          ${q.options.map((o, oIdx) => `
+            <input type="text" value="${qpgEscape(o.text || '')}" placeholder="Option ${qpgEscape(o.label)}"
+              oninput="qpgAiScannedQuestions[${idx}].options[${oIdx}].text=this.value;"
+              style="padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `).join('');
+}
+
+function applyQpgAiScannedQuestions() {
+  const valid = qpgAiScannedQuestions.filter(q => String(q.text || '').trim());
+  if (valid.length === 0) {
+    showStatus('Please enter or scan at least one question.', 'warning');
+    return;
+  }
+  const targetVal = (document.getElementById('qpgAiTargetSec') || {}).value || 'new';
+  const typeVal = (document.getElementById('qpgAiSectionType') || {}).value || 'Short Answer';
+
+  if (targetVal === 'new') {
+    const hasMcqOpts = valid.some(q => Array.isArray(q.options) && q.options.length > 0);
+    const chosenType = (hasMcqOpts && !String(typeVal).toLowerCase().includes('mcq')) ? 'MCQ' : typeVal;
+    const sec = qpgCreateSectionFromBlueprint(chosenType, valid.length, valid[0].marks || 1);
+    sec.questions = valid.map(q => ({
+      text: String(q.text || '').trim(),
+      marks: Number(q.marks) || 1,
+      image: null,
+      subQuestions: [],
+      options: (sec.mode === 'mcq')
+        ? ((Array.isArray(q.options) && q.options.length > 0)
+            ? q.options.map((o, i) => ({ label: o.label || String.fromCharCode(65 + i), text: String(o.text || '').trim(), image: null }))
+            : [{ label: 'A', text: '', image: null }, { label: 'B', text: '', image: null }, { label: 'C', text: '', image: null }, { label: 'D', text: '', image: null }])
+        : [],
+      pairs: []
+    }));
+    qpgPaper.sections.push(sec);
+  } else {
+    const secIdx = parseInt(targetVal, 10);
+    const sec = qpgPaper.sections[secIdx];
+    if (sec) {
+      valid.forEach(q => {
+        sec.questions.push({
+          text: String(q.text || '').trim(),
+          marks: Number(q.marks) || 1,
+          image: null,
+          subQuestions: [],
+          options: (sec.mode === 'mcq')
+            ? ((Array.isArray(q.options) && q.options.length > 0)
+                ? q.options.map((o, i) => ({ label: o.label || String.fromCharCode(65 + i), text: String(o.text || '').trim(), image: null }))
+                : [{ label: 'A', text: '', image: null }, { label: 'B', text: '', image: null }, { label: 'C', text: '', image: null }, { label: 'D', text: '', image: null }])
+            : [],
+          pairs: []
+        });
+      });
+    }
+  }
+
+  closeQpgAiScanModal();
+  renderQpgSections();
+  scheduleQpgPreviewRefresh();
+  showStatus(`Added ${valid.length} scanned question(s) to the paper!`, 'success');
 }
 
 function printGeneratedQuestionPaper() {
