@@ -3714,34 +3714,164 @@ function loadTesseractScript() {
   return qpgTesseractLoading;
 }
 
+function qpgDetectTypeFromText(heading, questions) {
+  const h = String(heading || '').toLowerCase();
+  if (h.includes('choose') || h.includes('mcq') || h.includes('correct option') || h.includes('multiple choice')) return 'MCQ';
+  if (h.includes('fill in the blank')) return 'Fill in the Blanks';
+  if (h.includes('true') && h.includes('false')) return 'True / False';
+  if (h.includes('match')) return 'Match the Following';
+  if (h.includes('opposite')) return 'Opposite Words';
+  if (h.includes('plural')) return 'Plurals';
+  if (h.includes('one word') || h.includes('very short')) return 'Very Short / One Word';
+  if (h.includes('2 or 3 sentence')) return '2 or 3 Sentence Answer';
+  if (h.includes('long answer') || h.includes('detail')) return 'Long Answer';
+  if (h.includes('essay')) return 'Essay';
+  if (h.includes('letter')) return 'Letter Writing';
+  if (h.includes('poem')) return 'Poem Writing (Complete the Poem)';
+  if (h.includes('ascending') || h.includes('descending')) return 'Ascending / Descending Order';
+  if (h.includes('between')) return 'Between Numbers';
+  if (h.includes('before') || h.includes('after')) return 'Before / After Numbers';
+  if (h.includes('greater') || h.includes('less') || h.includes('compare') || h.includes('symbol')) return 'Greater / Less / Equal (<, >, =)';
+  if (h.includes('expand')) return 'Expand Numbers';
+  if (h.includes('number name')) return 'Number Names';
+  if (h.includes('square root') || h.includes('square')) return 'Squares and Square Roots';
+  if (h.includes('add')) return 'Addition (Horizontal)';
+  if (h.includes('subtract')) return 'Subtraction (Horizontal)';
+  if (h.includes('multiply')) return 'Multiply (Horizontal)';
+  if (h.includes('divide') || h.includes('division')) return 'Division (Horizontal)';
+
+  const qs = Array.isArray(questions) ? questions : [];
+  if (qs.some(q => Array.isArray(q.options) && q.options.length >= 2)) return 'MCQ';
+  if (qs.some(q => Array.isArray(q.pairs) && q.pairs.length >= 2)) return 'Match the Following';
+  if (qs.some(q => /_{3,}/.test(q.text || ''))) return 'Fill in the Blanks';
+  if (qs.some(q => /\(\s*t\s*\/\s*f\s*\)|true\s*\/\s*false/i.test(q.text || ''))) return 'True / False';
+  return 'Short Answer';
+}
+
 function parseQpgOcrQuestions(rawText) {
   const lines = String(rawText || '')
     .split(/\r?\n/)
     .map(l => l.trim())
     .filter(Boolean);
-  const questions = [];
-  let cur = '';
-  for (const line of lines) {
-    const numMatch = line.match(/^(?:Q\.?\s*)?\d+\s*[.):\-]\s*(.+)$/i);
-    if (numMatch) {
-      if (cur) questions.push({ text: cur.trim(), options: [], marks: 1 });
-      cur = numMatch[1].trim();
-    } else if (/^\(?[a-dA-D]\)\s*/.test(line) && questions.length > 0) {
-      const optM = line.match(/^\(?([a-dA-D])\)\s*(.+)$/);
-      if (optM) {
-        const last = questions[questions.length - 1];
-        if (!Array.isArray(last.options)) last.options = [];
-        last.options.push({ label: optM[1].toUpperCase(), text: optM[2].trim() });
-      }
-    } else if (cur) {
-      cur += ' ' + line;
-    } else {
-      questions.push({ text: line, options: [], marks: 1 });
+
+  let detectedHeading = '';
+  let startIdx = 0;
+  if (lines.length > 0) {
+    const first = lines[0];
+    const isSecHdr = /^(?:[IVX]+\.|Q\.?\s*[IVX]+|[A-Z]\.)\s+/i.test(first) ||
+      /(?:choose|fill in|true\s*(?:or|\/)\s*false|match|answer the following|write\s+(?:the|any)|solve|simplify|find\s+the|add|subtract|multiply|divide)/i.test(first);
+    if (isSecHdr && !/^\d+\s*[.):\-]/.test(first)) {
+      detectedHeading = first.replace(/^(?:[IVX]+\.|Q\.?\s*[IVX]+)\s*/i, '').trim();
+      startIdx = 1;
     }
   }
-  if (cur) questions.push({ text: cur.trim(), options: [], marks: 1 });
-  return questions;
+
+  const normalizeBlanks = (s) => String(s || '').replace(/\.{3,}|_{2,}|-{3,}/g, '_____').trim();
+
+  const extractInlineMcqOpts = (str) => {
+    const re = /(?:^|\s)\(?([a-dA-D])\)\s+([^()]+?)(?=(?:\s+\(?[a-dA-D]\)\s+)|$)/g;
+    const opts = [];
+    let m;
+    while ((m = re.exec(str)) !== null) {
+      opts.push({ label: m[1].toUpperCase(), text: m[2].trim() });
+    }
+    return opts;
+  };
+
+  const questions = [];
+  let cur = null;
+
+  const pushCur = () => {
+    if (!cur) return;
+    cur.text = normalizeBlanks(cur.text);
+    if (cur.text || (cur.subQuestions && cur.subQuestions.length > 0)) {
+      questions.push(cur);
+    }
+    cur = null;
+  };
+
+  for (let i = startIdx; i < lines.length; i++) {
+    const line = lines[i];
+    const numMatch = line.match(/^(?:Q\.?\s*)?(\d+)\s*[.):\-]\s*(.+)$/i);
+    if (numMatch) {
+      pushCur();
+      let qBody = numMatch[2].trim();
+      const inlineOpts = extractInlineMcqOpts(qBody);
+      let opts = [];
+      if (inlineOpts.length >= 2) {
+        const firstOptPos = qBody.search(/(?:^|\s)\(?[a-dA-D]\)\s+/);
+        if (firstOptPos > 0) {
+          qBody = qBody.slice(0, firstOptPos).trim();
+          opts = inlineOpts;
+        }
+      }
+      cur = { text: qBody, subQuestions: [], options: opts, pairs: [], marks: 1 };
+      continue;
+    }
+
+    const inlineOnlyOpts = extractInlineMcqOpts(line);
+    if (inlineOnlyOpts.length >= 2 && cur) {
+      cur.options.push(...inlineOnlyOpts);
+      continue;
+    }
+
+    const optOrSubMatch = line.match(/^(?:\(([a-dA-D]|i{1,3}|iv|v)\)|([a-dA-D]|i{1,3}|iv|v)[.)])\s*(.+)$/);
+    if (optOrSubMatch && cur) {
+      const lbl = (optOrSubMatch[1] || optOrSubMatch[2]).trim();
+      const body = normalizeBlanks(optOrSubMatch[3]);
+      if (/^[a-dA-D]$/.test(lbl) && !['i', 'v'].includes(lbl.toLowerCase())) {
+        cur._rawLetterItems = cur._rawLetterItems || [];
+        cur._rawLetterItems.push({ label: lbl.toUpperCase(), text: body });
+      } else {
+        cur.subQuestions.push({ text: body });
+      }
+      continue;
+    }
+
+    if (cur) {
+      cur.text += ' ' + line;
+    } else {
+      cur = { text: line, subQuestions: [], options: [], pairs: [], marks: 1 };
+    }
+  }
+  pushCur();
+
+  const isMcqHeading = /choose|mcq|correct option|multiple choice/i.test(detectedHeading);
+  questions.forEach(q => {
+    const items = q._rawLetterItems || [];
+    delete q._rawLetterItems;
+    if (items.length > 0) {
+      const hasMcqLabels = isMcqHeading || (items.length >= 3 && items.every(x => ['A', 'B', 'C', 'D'].includes(x.label))) || q.options.length > 0;
+      if (hasMcqLabels) {
+        q.options.push(...items);
+      } else {
+        q.subQuestions.push(...items.map(x => ({ text: x.text })));
+      }
+    }
+  });
+
+  const sectionType = qpgDetectTypeFromText(detectedHeading, questions);
+  if (sectionType === 'Match the Following') {
+    const pairs = [];
+    questions.forEach(q => {
+      const parts = String(q.text || '').split(/\s+(?:—|–|-|:|\t)\s+/);
+      if (parts.length >= 2) {
+        pairs.push({ leftText: parts[0].trim(), rightText: parts.slice(1).join(' - ').trim() });
+      }
+    });
+    if (pairs.length > 0) {
+      return {
+        sectionType,
+        heading: detectedHeading,
+        questions: [{ text: 'Match Column A with Column B:', subQuestions: [], options: [], pairs, marks: pairs.length }]
+      };
+    }
+  }
+
+  return { sectionType, heading: detectedHeading, questions };
 }
+
+let qpgAiDetectedHeading = '';
 
 async function runQpgAiHandwritingScan() {
   if (!qpgAiScanImageDataUrl) return;
@@ -3750,20 +3880,24 @@ async function runQpgAiHandwritingScan() {
   setQpgAiStatus('Scanning handwritten questions...');
   try {
     const typeSel = document.getElementById('qpgAiSectionType');
+    const headInp = document.getElementById('qpgAiHeadingInp');
     const res = await apiCall('/api/examination/generator/scan', 'POST', {
       imageDataUrl: qpgAiScanImageDataUrl,
       subject: qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '',
       className: qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || '',
-      sectionTypeHint: typeSel ? typeSel.value : ''
+      sectionTypeHint: ''
     });
 
     if (res && res.status === 'success' && Array.isArray(res.questions)) {
       qpgAiScannedQuestions = res.questions;
-      if (res.sectionType && typeSel) {
-        const matchOpt = Array.from(typeSel.options).find(o => o.value.toLowerCase() === res.sectionType.toLowerCase());
+      const detectedType = res.sectionType || qpgDetectTypeFromText(res.heading, res.questions);
+      if (detectedType && typeSel) {
+        const matchOpt = Array.from(typeSel.options).find(o => o.value.toLowerCase() === detectedType.toLowerCase());
         if (matchOpt) typeSel.value = matchOpt.value;
       }
-      setQpgAiStatus(`Scanned ${qpgAiScannedQuestions.length} question(s) using Gemini AI.`);
+      qpgAiDetectedHeading = res.heading || '';
+      if (headInp) headInp.value = qpgAiDetectedHeading;
+      setQpgAiStatus(`Auto-detected "${detectedType}" with ${qpgAiScannedQuestions.length} question(s) using Gemini AI.`);
       renderQpgAiScannedResults();
       return;
     }
@@ -3781,10 +3915,17 @@ async function runQpgAiHandwritingScan() {
         }
       });
       const text = (result && result.data && result.data.text) || '';
-      qpgAiScannedQuestions = parseQpgOcrQuestions(text);
+      const parsedOcr = parseQpgOcrQuestions(text);
+      qpgAiScannedQuestions = parsedOcr.questions || [];
+      qpgAiDetectedHeading = parsedOcr.heading || '';
+      if (headInp) headInp.value = qpgAiDetectedHeading;
+      if (parsedOcr.sectionType && typeSel) {
+        const matchOpt = Array.from(typeSel.options).find(o => o.value.toLowerCase() === parsedOcr.sectionType.toLowerCase());
+        if (matchOpt) typeSel.value = matchOpt.value;
+      }
       setQpgAiStatus(
         qpgAiScannedQuestions.length > 0
-          ? `Extracted ${qpgAiScannedQuestions.length} question(s). Review & edit below before adding.`
+          ? `Auto-detected "${parsedOcr.sectionType}" (${qpgAiScannedQuestions.length} question(s)). Review & edit below.`
           : 'No readable text detected. You can add a row manually or try a clearer photo.',
         qpgAiScannedQuestions.length === 0
       );
@@ -3801,7 +3942,24 @@ async function runQpgAiHandwritingScan() {
 }
 
 function qpgAiAddBlankRow() {
-  qpgAiScannedQuestions.push({ text: '', options: [], marks: 1 });
+  qpgAiScannedQuestions.push({ text: '', subQuestions: [], options: [], pairs: [], marks: 1 });
+  renderQpgAiScannedResults();
+}
+
+function qpgAiAddSubQ(idx) {
+  const q = qpgAiScannedQuestions[idx];
+  if (!q) return;
+  if (!Array.isArray(q.subQuestions)) q.subQuestions = [];
+  q.subQuestions.push({ text: '' });
+  renderQpgAiScannedResults();
+}
+
+function qpgAiAddOpt(idx) {
+  const q = qpgAiScannedQuestions[idx];
+  if (!q) return;
+  if (!Array.isArray(q.options)) q.options = [];
+  const lbl = String.fromCharCode(65 + q.options.length);
+  q.options.push({ label: lbl, text: '' });
   renderQpgAiScannedResults();
 }
 
@@ -3830,12 +3988,50 @@ function renderQpgAiScannedResults() {
           <i class="fas fa-trash"></i>
         </button>
       </div>
+      <div style="display:flex;gap:6px;margin-top:5px;padding-left:20px;">
+        <button type="button" class="qpg-mini-btn" onclick="qpgAiAddSubQ(${idx})" style="font-size:0.68rem;padding:2px 6px;">+ Sub-Q</button>
+        <button type="button" class="qpg-mini-btn" onclick="qpgAiAddOpt(${idx})" style="font-size:0.68rem;padding:2px 6px;">+ Option</button>
+      </div>
+      ${Array.isArray(q.subQuestions) && q.subQuestions.length > 0 ? `
+        <div style="margin-top:6px;padding-left:20px;display:flex;flex-direction:column;gap:4px;">
+          ${q.subQuestions.map((sq, sIdx) => `
+            <div style="display:flex;gap:4px;align-items:center;">
+              <span style="font-size:0.74rem;font-weight:700;color:#64748b;">${String.fromCharCode(97 + sIdx)})</span>
+              <input type="text" value="${qpgEscape(sq.text || '')}" placeholder="Sub-question..."
+                oninput="qpgAiScannedQuestions[${idx}].subQuestions[${sIdx}].text=this.value;"
+                style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
+              <button type="button" onclick="qpgAiScannedQuestions[${idx}].subQuestions.splice(${sIdx},1);renderQpgAiScannedResults();"
+                style="border:none;background:transparent;color:#dc2626;cursor:pointer;font-size:0.74rem;"><i class="fas fa-times"></i></button>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
       ${Array.isArray(q.options) && q.options.length > 0 ? `
         <div style="margin-top:6px;padding-left:20px;display:grid;grid-template-columns:1fr 1fr;gap:4px;">
           ${q.options.map((o, oIdx) => `
-            <input type="text" value="${qpgEscape(o.text || '')}" placeholder="Option ${qpgEscape(o.label)}"
-              oninput="qpgAiScannedQuestions[${idx}].options[${oIdx}].text=this.value;"
-              style="padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
+            <div style="display:flex;gap:3px;align-items:center;">
+              <span style="font-size:0.72rem;font-weight:700;color:#475569;">(${qpgEscape(o.label)})</span>
+              <input type="text" value="${qpgEscape(o.text || '')}" placeholder="Option ${qpgEscape(o.label)}"
+                oninput="qpgAiScannedQuestions[${idx}].options[${oIdx}].text=this.value;"
+                style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
+              <button type="button" onclick="qpgAiScannedQuestions[${idx}].options.splice(${oIdx},1);renderQpgAiScannedResults();"
+                style="border:none;background:transparent;color:#dc2626;cursor:pointer;font-size:0.72rem;"><i class="fas fa-times"></i></button>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+      ${Array.isArray(q.pairs) && q.pairs.length > 0 ? `
+        <div style="margin-top:6px;padding-left:20px;display:flex;flex-direction:column;gap:4px;">
+          ${q.pairs.map((p, pIdx) => `
+            <div style="display:flex;gap:4px;align-items:center;">
+              <input type="text" value="${qpgEscape(p.leftText || '')}" placeholder="Left"
+                oninput="qpgAiScannedQuestions[${idx}].pairs[${pIdx}].leftText=this.value;"
+                style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
+              <span style="font-size:0.74rem;color:#64748b;">↔</span>
+              <input type="text" value="${qpgEscape(p.rightText || '')}" placeholder="Right"
+                oninput="qpgAiScannedQuestions[${idx}].pairs[${pIdx}].rightText=this.value;"
+                style="flex:1;padding:4px 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.76rem;">
+            </div>
           `).join('')}
         </div>
       ` : ''}
@@ -3844,49 +4040,49 @@ function renderQpgAiScannedResults() {
 }
 
 function applyQpgAiScannedQuestions() {
-  const valid = qpgAiScannedQuestions.filter(q => String(q.text || '').trim());
+  const valid = qpgAiScannedQuestions.filter(q =>
+    String(q.text || '').trim() ||
+    (Array.isArray(q.subQuestions) && q.subQuestions.length > 0) ||
+    (Array.isArray(q.pairs) && q.pairs.length > 0)
+  );
   if (valid.length === 0) {
     showStatus('Please enter or scan at least one question.', 'warning');
     return;
   }
   const targetVal = (document.getElementById('qpgAiTargetSec') || {}).value || 'new';
   const typeVal = (document.getElementById('qpgAiSectionType') || {}).value || 'Short Answer';
+  const customHeading = String((document.getElementById('qpgAiHeadingInp') || {}).value || '').trim();
+
+  const mapQ = (q, secMode) => ({
+    text: String(q.text || '').trim(),
+    marks: Number(q.marks) || 1,
+    image: null,
+    subQuestions: Array.isArray(q.subQuestions)
+      ? q.subQuestions.map(sq => ({ text: String(sq.text || '').trim(), image: null })).filter(sq => sq.text)
+      : [],
+    options: (secMode === 'mcq')
+      ? ((Array.isArray(q.options) && q.options.length > 0)
+          ? q.options.map((o, i) => ({ label: o.label || String.fromCharCode(65 + i), text: String(o.text || '').trim(), image: null }))
+          : [{ label: 'A', text: '', image: null }, { label: 'B', text: '', image: null }, { label: 'C', text: '', image: null }, { label: 'D', text: '', image: null }])
+      : [],
+    pairs: (secMode === 'match' && Array.isArray(q.pairs))
+      ? q.pairs.map(p => ({ leftText: String(p.leftText || '').trim(), leftImage: null, rightText: String(p.rightText || '').trim(), rightImage: null }))
+      : []
+  });
 
   if (targetVal === 'new') {
-    const hasMcqOpts = valid.some(q => Array.isArray(q.options) && q.options.length > 0);
-    const chosenType = (hasMcqOpts && !String(typeVal).toLowerCase().includes('mcq')) ? 'MCQ' : typeVal;
+    const hasMcqOpts = valid.some(q => Array.isArray(q.options) && q.options.length >= 2);
+    const hasPairs = valid.some(q => Array.isArray(q.pairs) && q.pairs.length >= 2);
+    const chosenType = hasPairs ? 'Match the Following' : ((hasMcqOpts && !String(typeVal).toLowerCase().includes('mcq')) ? 'MCQ' : typeVal);
     const sec = qpgCreateSectionFromBlueprint(chosenType, valid.length, valid[0].marks || 1);
-    sec.questions = valid.map(q => ({
-      text: String(q.text || '').trim(),
-      marks: Number(q.marks) || 1,
-      image: null,
-      subQuestions: [],
-      options: (sec.mode === 'mcq')
-        ? ((Array.isArray(q.options) && q.options.length > 0)
-            ? q.options.map((o, i) => ({ label: o.label || String.fromCharCode(65 + i), text: String(o.text || '').trim(), image: null }))
-            : [{ label: 'A', text: '', image: null }, { label: 'B', text: '', image: null }, { label: 'C', text: '', image: null }, { label: 'D', text: '', image: null }])
-        : [],
-      pairs: []
-    }));
+    if (customHeading) sec.heading = customHeading;
+    sec.questions = valid.map(q => mapQ(q, sec.mode));
     qpgPaper.sections.push(sec);
   } else {
     const secIdx = parseInt(targetVal, 10);
     const sec = qpgPaper.sections[secIdx];
     if (sec) {
-      valid.forEach(q => {
-        sec.questions.push({
-          text: String(q.text || '').trim(),
-          marks: Number(q.marks) || 1,
-          image: null,
-          subQuestions: [],
-          options: (sec.mode === 'mcq')
-            ? ((Array.isArray(q.options) && q.options.length > 0)
-                ? q.options.map((o, i) => ({ label: o.label || String.fromCharCode(65 + i), text: String(o.text || '').trim(), image: null }))
-                : [{ label: 'A', text: '', image: null }, { label: 'B', text: '', image: null }, { label: 'C', text: '', image: null }, { label: 'D', text: '', image: null }])
-            : [],
-          pairs: []
-        });
-      });
+      valid.forEach(q => sec.questions.push(mapQ(q, sec.mode)));
     }
   }
 
