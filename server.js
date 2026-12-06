@@ -965,20 +965,26 @@ app.post('/api/examination/generator/logo', auth.requireAuth, async (req, res) =
 
 app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) => {
   try {
-    const { imageDataUrl, subject, className, sectionTypeHint } = req.body || {};
-    if (!imageDataUrl || typeof imageDataUrl !== 'string' || !imageDataUrl.startsWith('data:image/')) {
-      return res.status(400).json({ status: 'error', message: 'Valid image data is required.' });
+    const { imageDataUrl, rawText: pastedText, subject, className, sectionTypeHint } = req.body || {};
+    const hasImage = Boolean(imageDataUrl && typeof imageDataUrl === 'string' && imageDataUrl.startsWith('data:image/'));
+    const hasText = Boolean(pastedText && typeof pastedText === 'string' && pastedText.trim().length > 0);
+    if (!hasImage && !hasText) {
+      return res.status(400).json({ status: 'error', message: 'Valid image data or pasted question paper text is required.' });
     }
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
     if (!apiKey) {
       return res.json({ status: 'no_api_key', message: 'GEMINI_API_KEY not configured on server.' });
     }
-    const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
-    if (!match) {
-      return res.status(400).json({ status: 'error', message: 'Invalid base64 image format.' });
+    let mimeType = '';
+    let base64Data = '';
+    if (hasImage) {
+      const match = imageDataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+      if (!match) {
+        return res.status(400).json({ status: 'error', message: 'Invalid base64 image format.' });
+      }
+      mimeType = match[1];
+      base64Data = match[2];
     }
-    const mimeType = match[1];
-    const base64Data = match[2];
     const supportedTypes = [
       'MCQ', 'Statement MCQ', 'Fill in the Blanks', 'True / False', 'Match the Following',
       'Very Short / One Word', 'Short Answer', '2 or 3 Sentence Answer', 'Long Answer', 'Essay',
@@ -1003,11 +1009,23 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
       'If it is Match the Following, set "sectionType": "Match the Following" and put pairs in "pairs": [{"leftText": "...", "rightText": "..."}].',
       'For Mathematics: format fractions/rational numbers as a/b (e.g. 3/4, -5/7, 2 1/3), powers/squares as ^2 or ^3 (e.g. 5^2, x^2), square roots as √25 or √(3/4), cube roots as ∛27, angles as ∠ABC, triangles as △ABC, and fill-in-the-blanks as _____.',
       'If the image is a ruled "MQ | SQ | Questions." sheet, treat MQ (I, II, III) as Main Section headings, SQ (1, 2, a, b) as question/sub-question numbers, and Questions as the question text/options.',
-      'Also extract metadata if visible at the top of the paper: "examName" (e.g. Formative Assessment - 1/2/3/4, Summative Assessment - 1/2), "className" (e.g. Nursery, LKG A, 1st Standard, 6th Standard), "subject" (e.g. English, Kannada, Hindi, Mathematics, Science, Social, EVS), "maxMarks" (number or null), "duration" (e.g. "1 Hour" or ""), and "instructions" (if any Note/Instructions line is printed). Leave "" or null if not mentioned.',
-      'Return ONLY valid JSON with this exact multi-section schema (no markdown fences). If the image has 1 section, put 1 item in "sections"; if it has multiple sections (e.g. A, B, C, D, E or I, II, III), put ALL of them in "sections":',
-      '{"examName":"","className":"","subject":"","maxMarks":null,"duration":"","instructions":"","sections":[{"sectionType":"Short Answer","heading":"Answer the following:","questions":[{"text":"Question text","subQuestions":[{"text":"Sub-question text"}],"options":[{"label":"A","text":"opt1"}],"pairs":[{"leftText":"","rightText":""}],"marks":1}]}]}',
+      'If a section has a Word Bank or passage (e.g. "Word Bank: ..."), put it in "passage" on that section.',
+      'Strip trailing "Answer: ______" lines from each question text (keep "_____" blanks inside Fill in the Blanks).',
+      'If marks per question are shown in the section heading like "(4 x 1/2 = 2 M)" or "(5 x 1 = 5 M)", set each question "marks" accordingly (e.g. 0.5 or 1).',
+      'Also extract metadata if visible at the top of the paper: "examName" (e.g. Formative Assessment - 1/2/3/4, Summative Assessment - 1/2), "className" (e.g. Nursery, LKG A, 1st Standard, 3rd Standard A, 6th Standard), "subject" (e.g. English, Kannada, Hindi, Mathematics, Science, Social, EVS), "maxMarks" (number or null), "duration" (e.g. "1 Hour" or ""), and "instructions" (if any Note/Instructions line is printed). Leave "" or null if not mentioned.',
+      'Return ONLY valid JSON with this exact multi-section schema (no markdown fences). If the input has 1 section, put 1 item in "sections"; if it has multiple sections (e.g. A, B, C, D, E, F, G or I, II, III), put ALL of them in "sections":',
+      '{"examName":"","className":"","subject":"","maxMarks":null,"duration":"","instructions":"","sections":[{"sectionType":"Short Answer","heading":"Answer the following:","passage":"","questions":[{"text":"Question text","subQuestions":[{"text":"Sub-question text"}],"options":[{"label":"A","text":"opt1"}],"pairs":[{"leftText":"","rightText":""}],"marks":1}]}]}',
       'Strip leading question numbers like "1." or "Q1." from each question text.'
     ].filter(Boolean).join('\n');
+
+    const contentParts = hasImage
+      ? [
+          { text: promptText },
+          { inline_data: { mime_type: mimeType, data: base64Data } }
+        ]
+      : [
+          { text: `${promptText}\n\n--- PASTED QUESTION PAPER TEXT ---\n${pastedText.trim()}` }
+        ];
 
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
     const gResp = await fetch(geminiUrl, {
@@ -1015,10 +1033,7 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{
-          parts: [
-            { text: promptText },
-            { inline_data: { mime_type: mimeType, data: base64Data } }
-          ]
+          parts: contentParts
         }],
         generationConfig: {
           temperature: 0.1,
@@ -1094,6 +1109,7 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
       return {
         sectionType: normalizeSecType(s && s.sectionType, qs),
         heading: String((s && s.heading) || '').trim(),
+        passage: String((s && s.passage) || '').trim(),
         questions: qs
       };
     }).filter(s => s.questions.length > 0);
