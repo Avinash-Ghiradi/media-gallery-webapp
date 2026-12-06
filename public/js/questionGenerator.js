@@ -455,6 +455,7 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
   const isMul = qTypeLow.includes('multiplication') || qTypeLow.includes('multiply');
   const isRearrSent = qTypeLow.includes('re-arrange sentence') || qTypeLow.includes('rearrange sentence');
   const isVeryShort = qTypeLow.includes('very short') || qTypeLow.includes('one word');
+  const isFillBlank = qTypeLow.includes('fill in the blank') || qTypeLow.includes('fill in blank');
   const isTwoThree = qTypeLow.includes('2 or 3 sentence');
   const isLongAns = qTypeLow.includes('long answer');
   const isEssay = qTypeLow.includes('essay');
@@ -462,10 +463,10 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
     questionType: qType,
     heading: qpgDefaultHeading(qType),
     passage: '',
-    answerStyle: isRearrSent ? 'inline-blank' : (isVeryShort ? 'inline-ans' : (mode === 'standard' ? 'ans-line' : 'none')),
+    answerStyle: isFillBlank ? 'none' : (isRearrSent ? 'inline-blank' : (isVeryShort ? 'inline-ans' : (mode === 'standard' ? 'ans-line' : 'none'))),
     ansLines: isEssay ? 8 : (isLongAns ? 5 : (isTwoThree ? 3 : (mode === 'letterwriting' ? 6 : 1))),
     showLetterFormat: mode === 'letterwriting' ? true : undefined,
-    gridCols: mode === 'pictures' || mode === 'mathvertical' || mode === 'mathcompare' || mode === 'mathlongdiv' || mode === 'letterbeforeafter' || mode === 'mathtables' ? 3 : (mode === 'lettergrid' ? 13 : (isAfterNum || (qTypeLow.includes('before') && qTypeLow.includes('after')) ? 4 : (isSentence ? 1 : 2))),
+    gridCols: mode === 'pictures' || mode === 'mathvertical' || mode === 'mathcompare' || mode === 'mathlongdiv' || mode === 'letterbeforeafter' || mode === 'mathtables' ? 3 : (mode === 'lettergrid' ? 13 : (isAfterNum || (qTypeLow.includes('before') && qTypeLow.includes('after')) ? 4 : ((isSentence || isFillBlank) ? 1 : 2))),
     gridRows: mode === 'lettergrid' ? 2 : undefined,
     showFirstRow: mode === 'mathtables' ? true : undefined,
     gridSymbol: isOpposite ? '×' : ((isSentence || isAfterNum || isNumName) ? ':' : '–'),
@@ -1356,6 +1357,15 @@ function renderQpgSections() {
                     oninput="qpgPaper.sections[${secIdx}].ansLines = Math.max(1, Math.min(20, parseInt(this.value,10)||1)); scheduleQpgPreviewRefresh();"
                     style="width:42px;padding:1px 4px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-weight:700;font-size:0.74rem;">
                 </label>
+              ` : ''}
+              ${/fill in/i.test(sec.questionType || '') ? `
+                <select onchange="qpgPaper.sections[${secIdx}].gridCols = Number(this.value)||1; scheduleQpgPreviewRefresh();" title="Questions per row"
+                  style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:700;background:#f8fafc;color:#1e293b;">
+                  <option value="1" ${Number(sec.gridCols || 1) === 1 ? 'selected' : ''}>1 / row</option>
+                  <option value="2" ${Number(sec.gridCols || 1) === 2 ? 'selected' : ''}>2 / row</option>
+                  <option value="3" ${Number(sec.gridCols || 1) === 3 ? 'selected' : ''}>3 / row</option>
+                  <option value="4" ${Number(sec.gridCols || 1) === 4 ? 'selected' : ''}>4 / row</option>
+                </select>
               ` : ''}
             ` : ''}
             ${!sec.collapsed && sec.mode === 'letterwriting' ? `
@@ -2716,7 +2726,10 @@ function buildQpgPaperContentHtml() {
     };
     const formatQText = (raw) => {
       const out = formatMathEscaped(raw);
-      return out.replace(/(^|\s)(_+)(?=\s|$|[.,;:!?])/g, '$1<span class="qpg-blank-6cm"></span>');
+      return out.replace(/(^|\s)((?:_[ ]?)+)(?=\s|$|[.,;:!?])/g, (m, lead, underscores) => {
+        const cnt = Math.min(14, Math.max(1, (underscores.match(/_/g) || []).length));
+        return `${lead}<span class="qpg-blank-cm" style="width:${cnt}cm;"></span>`;
+      });
     };
     let qsHtml = '';
     if (sec.mode === 'wordgrid') {
@@ -3229,10 +3242,18 @@ function buildQpgPaperContentHtml() {
 
       return `<div class="q-row">${bodyHtml}</div>`;
     }).join('');
-      const canAutoSideBySide = sec.mode === 'standard' && qs.length >= 2 && !sec.passage && ansStyle !== 'ans-line' &&
-        qs.every(q => String(q.text || '').trim().length <= 36 && !(q.image && q.image.dataUrl) && !(q.subQuestions && q.subQuestions.length > 0));
-      if ((sec.mode === 'standard' || sec.mode === 'mcq') && (sec.sideBySide || canAutoSideBySide)) {
-        qsHtml = `<div class="qpg-std-grid2">${qsHtml}</div>`;
+      const isFillBlankSec = sec.mode === 'standard' && /fill in/i.test(sec.questionType || '');
+      if (isFillBlankSec) {
+        const fibCols = Math.min(4, Math.max(1, Number(sec.gridCols) || (sec.sideBySide ? 2 : 1)));
+        if (fibCols >= 2) {
+          qsHtml = `<div class="qpg-std-grid2" style="grid-template-columns: repeat(${fibCols}, minmax(0, 1fr));">${qsHtml}</div>`;
+        }
+      } else {
+        const canAutoSideBySide = sec.mode === 'standard' && qs.length >= 2 && !sec.passage && ansStyle !== 'ans-line' &&
+          qs.every(q => String(q.text || '').trim().length <= 36 && !(q.image && q.image.dataUrl) && !(q.subQuestions && q.subQuestions.length > 0));
+        if ((sec.mode === 'standard' || sec.mode === 'mcq') && (sec.sideBySide || canAutoSideBySide)) {
+          qsHtml = `<div class="qpg-std-grid2">${qsHtml}</div>`;
+        }
       }
     }
 
@@ -3322,6 +3343,7 @@ function buildQpgPaperContentHtml() {
     .qpg-paper-sheet .q-text-line { display: flex; align-items: flex-start; gap: 7px; font-weight: 400; font-size: ${pt}pt; white-space: pre-line; }
     .qpg-paper-sheet .q-num { font-weight: 700; font-size: ${boldPt}pt; min-width: 19px; color: #000000; }
     .qpg-paper-sheet .qpg-blank-6cm { display: inline-block; width: 6cm; max-width: 100%; border-bottom: 1.4px solid #0f172a; vertical-align: baseline; margin: 0 3px; height: 0.95em; }
+    .qpg-paper-sheet .qpg-blank-cm { display: inline-block; max-width: 100%; border-bottom: 1.4px solid #0f172a; vertical-align: baseline; margin: 0 3px; height: 0.95em; }
     .qpg-paper-sheet .qpg-word-grid { display: grid; gap: 10px 26px; padding: 4px 6px 8px 34px; font-size: ${pt}pt; }
     .qpg-paper-sheet .qpg-word-item { display: flex; align-items: flex-end; gap: 8px; min-width: 0; }
     .qpg-paper-sheet .qpg-word-txt { font-weight: 600; white-space: nowrap; }
