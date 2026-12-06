@@ -213,10 +213,10 @@ function applyQpgPermissionState() {
     scanBtn.style.display = ro ? 'none' : '';
     scanBtn.disabled = ro;
   }
-  const pasteBtn = document.getElementById('qpgAiPasteBtn');
-  if (pasteBtn) {
-    pasteBtn.style.display = ro ? 'none' : '';
-    pasteBtn.disabled = ro;
+  const grammarBtn = document.getElementById('qpgGrammarBtn');
+  if (grammarBtn) {
+    grammarBtn.style.display = ro ? 'none' : '';
+    grammarBtn.disabled = ro;
   }
   updateQpgSaveButtonLabel();
 }
@@ -4080,18 +4080,21 @@ async function runQpgAiHandwritingScan() {
   try {
     const typeSel = document.getElementById('qpgAiSectionType');
     const headInp = document.getElementById('qpgAiHeadingInp');
+    const autoGrammarFix = Boolean((document.getElementById('qpgAiAutoGrammar') || {}).checked);
     const payload = qpgAiInputMode === 'paste'
       ? {
           rawText: pastedText,
           subject: qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '',
           className: qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || '',
-          sectionTypeHint: ''
+          sectionTypeHint: '',
+          autoGrammarFix
         }
       : {
           imageDataUrl: qpgAiScanImageDataUrl,
           subject: qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '',
           className: qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || '',
-          sectionTypeHint: ''
+          sectionTypeHint: '',
+          autoGrammarFix
         };
     const res = await apiCall('/api/examination/generator/scan', 'POST', payload);
 
@@ -4439,6 +4442,77 @@ function applyQpgAiScannedQuestions() {
   renderQpgSections();
   scheduleQpgPreviewRefresh();
   showStatus(`Added ${addedCount} scanned question(s) to the paper!`, 'success');
+}
+
+async function runQpgAiGrammarCheck() {
+  if (qpgIsReadOnly()) {
+    showStatus('View-only mode: Only the assigned subject teacher can edit this paper.', 'error');
+    return;
+  }
+  readQpgMetaInputs();
+  if (!qpgPaper.sections || qpgPaper.sections.length === 0) {
+    showStatus('Please add at least one section with questions first.', 'warning');
+    return;
+  }
+  const btn = document.getElementById('qpgGrammarBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Checking Grammar...';
+  }
+  try {
+    const res = await apiCall('/api/examination/generator/grammar', 'POST', {
+      instructions: qpgPaper.instructions || '',
+      subject: qpgPaper.subject || '',
+      className: qpgPaper.className || '',
+      sections: qpgPaper.sections
+    });
+    if (res && res.status === 'success') {
+      if (res.instructions) qpgPaper.instructions = res.instructions;
+      (res.sections || []).forEach(fixSec => {
+        const targetSec = qpgPaper.sections[fixSec.sIdx];
+        if (!targetSec) return;
+        if (fixSec.heading) targetSec.heading = fixSec.heading;
+        if (fixSec.passage !== undefined && targetSec.passage) targetSec.passage = fixSec.passage;
+        (fixSec.questions || []).forEach(fixQ => {
+          const targetQ = targetSec.questions && targetSec.questions[fixQ.qIdx];
+          if (!targetQ) return;
+          if (fixQ.text !== undefined) targetQ.text = fixQ.text;
+          if (Array.isArray(fixQ.subQuestions) && Array.isArray(targetQ.subQuestions)) {
+            fixQ.subQuestions.forEach((sqTxt, i) => {
+              if (targetQ.subQuestions[i] && sqTxt) targetQ.subQuestions[i].text = sqTxt;
+            });
+          }
+          if (Array.isArray(fixQ.options) && Array.isArray(targetQ.options)) {
+            fixQ.options.forEach((optTxt, i) => {
+              if (targetQ.options[i] && optTxt !== undefined) targetQ.options[i].text = optTxt;
+            });
+          }
+          if (Array.isArray(fixQ.pairs) && Array.isArray(targetQ.pairs)) {
+            fixQ.pairs.forEach((p, i) => {
+              if (targetQ.pairs[i]) {
+                if (p.leftText !== undefined) targetQ.pairs[i].leftText = p.leftText;
+                if (p.rightText !== undefined) targetQ.pairs[i].rightText = p.rightText;
+              }
+            });
+          }
+        });
+      });
+      syncQpgMetaInputs();
+      renderQpgSections();
+      scheduleQpgPreviewRefresh();
+      const cnt = Number(res.changesCount || 0);
+      showStatus(cnt > 0 ? `AI Grammar Check fixed ${cnt} item(s)!` : 'AI Grammar Check complete — no issues found!', 'success');
+    } else {
+      showStatus((res && res.message) || 'AI grammar check failed.', 'error');
+    }
+  } catch (err) {
+    showStatus('Grammar check error: ' + err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-spell-check"></i> AI Fix Grammar';
+    }
+  }
 }
 
 function printGeneratedQuestionPaper() {
