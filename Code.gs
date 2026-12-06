@@ -157,6 +157,8 @@ function doPost(e) {
       res = getGeneratedQuestionPaperFromDrive(contents);
     } else if (action === 'deleteGeneratedQuestionPaper') {
       res = deleteGeneratedQuestionPaperInDrive(contents);
+    } else if (action === 'saveClassStudents') {
+      res = saveClassStudentsInSheet(contents);
     } else if (action === 'getSecretChatMessages') {
       res = getSecretChatMessagesGAS(contents);
     } else if (action === 'sendSecretChatMessage') {
@@ -2190,7 +2192,17 @@ function ensureHomeworkSheetsGAS() {
   secretChatSheet.getRange('C:C').setNumberFormat('@');
   secretChatSheet.getRange('E:E').setNumberFormat('@');
 
-  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet, pushSheet: pushSheet, customQSheet: customQSheet, savedQpSheet: savedQpSheet, secretChatSheet: secretChatSheet };
+  var classStudentsSheet = ss.getSheetByName('ClassStudents');
+  if (!classStudentsSheet) {
+    classStudentsSheet = ss.insertSheet('ClassStudents');
+  }
+  if (classStudentsSheet.getLastRow() === 0) {
+    classStudentsSheet.getRange(1, 1, 1, 4).setValues([
+      ['Class', 'StudentsJson', 'UpdatedBy', 'UpdatedAt']
+    ]);
+  }
+
+  return { ss: ss, wgSheet: wgSheet, hwSheet: hwSheet, sentSheet: sentSheet, bellSheet: bellSheet, attSheet: attSheet, strengthSheet: strengthSheet, subSheet: subSheet, examPatSheet: examPatSheet, examPaperSheet: examPaperSheet, pushSheet: pushSheet, customQSheet: customQSheet, savedQpSheet: savedQpSheet, secretChatSheet: secretChatSheet, classStudentsSheet: classStudentsSheet };
 }
 
 function getHomeworkBundle() {
@@ -2518,6 +2530,18 @@ function getHomeworkBundle() {
       });
     }
 
+    var csData = sheetsObj.classStudentsSheet.getDataRange().getValues();
+    var classStudentsMap = {};
+    for (var cs = 1; cs < csData.length; cs++) {
+      var csr = csData[cs];
+      var clsN = csr[0] ? csr[0].toString().trim() : '';
+      if (!clsN) continue;
+      try {
+        var parsedSt = JSON.parse(csr[1] || '[]');
+        if (Array.isArray(parsedSt)) classStudentsMap[clsN] = parsedSt;
+      } catch (e) {}
+    }
+
     return {
       status: 'success',
       source: 'google-sheet',
@@ -2535,7 +2559,8 @@ function getHomeworkBundle() {
       examQuestionPapers: examQuestionPapers,
       pushSubscriptions: pushSubscriptions,
       customQuestionTypes: customQuestionTypes,
-      savedQuestionPapers: savedQuestionPapers
+      savedQuestionPapers: savedQuestionPapers,
+      classStudentsMap: classStudentsMap
     };
   } catch (err) {
     return { status: 'error', message: err.message };
@@ -3836,6 +3861,30 @@ function deleteGeneratedQuestionPaperInDrive(p) {
       }
     }
     return { status: 'error', message: 'Saved question paper not found.' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function saveClassStudentsInSheet(p) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var sheet = sheetsObj.classStudentsSheet;
+    var className = (p.className || '').toString().trim();
+    var students = Array.isArray(p.students) ? p.students : [];
+    var updatedBy = (p.updatedBy || '').toString().trim();
+    var updatedAt = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm') + ' IST';
+    if (!className) return { status: 'error', message: 'Class name is required.' };
+    var jsonStr = JSON.stringify(students);
+    var data = sheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      if (String(data[i][0] || '').trim().toLowerCase() === className.toLowerCase()) {
+        sheet.getRange(i + 1, 1, 1, 4).setValues([[className, jsonStr, updatedBy, updatedAt]]);
+        return { status: 'success', className: className, count: students.length };
+      }
+    }
+    sheet.appendRow([className, jsonStr, updatedBy, updatedAt]);
+    return { status: 'success', className: className, count: students.length };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
