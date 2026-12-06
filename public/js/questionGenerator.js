@@ -463,7 +463,7 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
     questionType: qType,
     heading: qpgDefaultHeading(qType),
     passage: '',
-    answerStyle: isFillBlank ? 'none' : (isRearrSent ? 'inline-blank' : (isVeryShort ? 'inline-ans' : (mode === 'standard' ? 'ans-line' : 'none'))),
+    answerStyle: 'none',
     ansLines: isEssay ? 8 : (isLongAns ? 5 : (isTwoThree ? 3 : (mode === 'letterwriting' ? 6 : 1))),
     showLetterFormat: mode === 'letterwriting' ? true : undefined,
     gridCols: mode === 'pictures' || mode === 'mathvertical' || mode === 'mathcompare' || mode === 'mathlongdiv' || mode === 'letterbeforeafter' || mode === 'mathtables' ? 3 : (mode === 'lettergrid' ? 13 : (isAfterNum || (qTypeLow.includes('before') && qTypeLow.includes('after')) ? 4 : ((isSentence || isFillBlank) ? 1 : 2))),
@@ -683,6 +683,54 @@ function qpgMoveSection(fromIdx, toIdx) {
   if (fromIdx < 0 || toIdx < 0 || fromIdx >= list.length || toIdx >= list.length || fromIdx === toIdx) return;
   const [moved] = list.splice(fromIdx, 1);
   list.splice(toIdx, 0, moved);
+  renderQpgSections();
+  scheduleQpgPreviewRefresh();
+}
+
+function qpgBuildTypeSelectOptions(currentType) {
+  const picker = document.getElementById('qpgAddSectionType');
+  const opts = picker
+    ? Array.from(picker.options).map(o => o.value).filter(Boolean)
+    : ['MCQ', 'Fill in the Blanks', 'True / False', 'Match the Following', 'Short Answer', 'Long Answer'];
+  const cur = String(currentType || '').trim();
+  if (cur && !opts.some(o => o.toLowerCase() === cur.toLowerCase())) {
+    opts.unshift(cur);
+  }
+  return opts.map(o => `<option value="${qpgEscape(o)}" ${o.toLowerCase() === cur.toLowerCase() ? 'selected' : ''}>${qpgEscape(o)}</option>`).join('');
+}
+
+function qpgChangeSectionType(secIdx, newType) {
+  const sec = qpgPaper.sections && qpgPaper.sections[secIdx];
+  if (!sec || !newType) return;
+  const oldType = sec.questionType;
+  const oldDefHeading = qpgDefaultHeading(oldType);
+  const newMode = qpgDetectSectionMode(newType);
+  sec.questionType = newType;
+  sec.mode = newMode;
+  if (!sec.heading || sec.heading.trim() === oldDefHeading) {
+    sec.heading = qpgDefaultHeading(newType);
+  }
+  const qtLow = String(newType).toLowerCase();
+  if (newMode === 'mcq') {
+    (sec.questions || []).forEach(q => {
+      if (!Array.isArray(q.options) || q.options.length === 0) {
+        q.options = [
+          { label: 'A', text: '', image: null },
+          { label: 'B', text: '', image: null },
+          { label: 'C', text: '', image: null },
+          { label: 'D', text: '', image: null }
+        ];
+      }
+    });
+  } else if (newMode === 'match') {
+    (sec.questions || []).forEach(q => {
+      if (!Array.isArray(q.pairs) || q.pairs.length === 0) {
+        q.pairs = [{ leftText: q.text || '', leftImage: null, rightText: '', rightImage: null }];
+      }
+    });
+  } else if (newMode === 'mathvertical') {
+    sec.mathOp = qtLow.includes('sub') ? '–' : (qtLow.includes('mul') ? '×' : '+');
+  }
   renderQpgSections();
   scheduleQpgPreviewRefresh();
 }
@@ -1343,14 +1391,14 @@ function renderQpgSections() {
             ${!sec.collapsed && sec.mode === 'standard' ? `
               <select onchange="qpgPaper.sections[${secIdx}].answerStyle = this.value; renderQpgSections(); scheduleQpgPreviewRefresh();" title="Answer line / box style"
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
-                <option value="ans-line" ${(sec.answerStyle || 'ans-line') === 'ans-line' ? 'selected' : ''}>Ans. : _____</option>
+                <option value="ans-line" ${(sec.answerStyle || 'none') === 'ans-line' ? 'selected' : ''}>Ans. : _____</option>
                 <option value="inline-ans" ${sec.answerStyle === 'inline-ans' ? 'selected' : ''}>Inline Ans.: _____</option>
                 <option value="right-box" ${sec.answerStyle === 'right-box' ? 'selected' : ''}>Right Box [  ]</option>
                 <option value="right-2cm-line" ${sec.answerStyle === 'right-2cm-line' ? 'selected' : ''}>Right Line (2cm)</option>
                 <option value="inline-blank" ${sec.answerStyle === 'inline-blank' ? 'selected' : ''}>Inline Blank [____]</option>
-                <option value="none" ${sec.answerStyle === 'none' ? 'selected' : ''}>Question Only</option>
+                <option value="none" ${(sec.answerStyle || 'none') === 'none' ? 'selected' : ''}>Question Only</option>
               </select>
-              ${(sec.answerStyle || 'ans-line') === 'ans-line' ? `
+              ${(sec.answerStyle || 'none') === 'ans-line' ? `
                 <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;">
                   Lines:
                   <input type="number" min="1" max="20" value="${Number(sec.ansLines) || 1}"
@@ -1478,7 +1526,14 @@ function renderQpgSections() {
                 <option value="4" ${Number(sec.expandBoxes || 3) === 4 ? 'selected' : ''}>4 Boxes (Th + H + T + O)</option>
               </select>
             ` : ''}
-            <span class="qpg-type-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${qpgEscape(sec.questionType)} (${qCount})</span>
+            ${sec.collapsed ? `
+              <span class="qpg-type-tag" style="padding:2px 7px;font-size:0.68rem;">${qpgEscape(sec.questionType)} (${qCount})</span>
+            ` : `
+              <select onchange="qpgChangeSectionType(${secIdx}, this.value)" title="Change Section Type"
+                style="padding:3px 8px;border:1px solid #ddd6fe;border-radius:999px;background:#ede9fe;color:#5b21b6;font-size:0.72rem;font-weight:700;cursor:pointer;max-width:190px;">
+                ${qpgBuildTypeSelectOptions(sec.questionType)}
+              </select>
+            `}
             ${!sec.collapsed ? `
               <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#475569;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;cursor:pointer;" title="Arrange questions / consecutive sections side-by-side when space allows">
                 <input type="checkbox" ${sec.sideBySide ? 'checked' : ''} onchange="qpgPaper.sections[${secIdx}].sideBySide = this.checked; scheduleQpgPreviewRefresh();" style="width:auto!important;height:auto!important;margin:0!important;padding:0!important;">
@@ -2718,7 +2773,7 @@ function buildQpgPaperContentHtml() {
       markFormula = `${allQs.length} × ${qpgFormatMarkFrac(each)} = ${secMarks}`;
     }
 
-    const ansStyle = sec.answerStyle || 'ans-line';
+    const ansStyle = sec.answerStyle || 'none';
     const useRational = isMathPaper || String(sec.mode || '').startsWith('math');
     const formatMathEscaped = (raw) => {
       const esc = qpgEscape(raw || '');
