@@ -979,17 +979,32 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
     }
     const mimeType = match[1];
     const base64Data = match[2];
+    const supportedTypes = [
+      'MCQ', 'Statement MCQ', 'Fill in the Blanks', 'True / False', 'Match the Following',
+      'Very Short / One Word', 'Short Answer', '2 or 3 Sentence Answer', 'Long Answer', 'Essay',
+      'Letter Writing', 'Poem Writing (Complete the Poem)', 'Opposite Words', 'Plurals',
+      'Make Own Sentence', 'Re-arrange Letters', 'Re-arrange Sentences', 'Odd One Out',
+      'Addition (Vertical)', 'Subtraction (Vertical)', 'Multiplication (Vertical)',
+      'Addition (Horizontal)', 'Subtraction (Horizontal)', 'Multiply (Horizontal)', 'Division (Horizontal)',
+      'Long Division', 'Between Numbers', 'Before / After Numbers', 'Ascending / Descending Order',
+      'Greater / Less / Equal (<, >, =)', 'Expand Numbers', 'Number Names', 'Missing Numbers',
+      'Complete the Tables', 'Squares and Square Roots'
+    ];
     const promptText = [
       'You are an expert school teacher assistant transcribing handwritten or printed exam questions from an image.',
       subject ? `Subject: ${subject}.` : '',
       className ? `Class: ${className}.` : '',
-      sectionTypeHint ? `Preferred question type: ${sectionTypeHint}.` : '',
-      'Transcribe ALL questions visible in the image accurately.',
-      'Preserve the original language/script (English, Kannada, Hindi, etc.).',
+      sectionTypeHint ? `Hinted question type (override if image clearly shows another type): ${sectionTypeHint}.` : '',
+      `Auto-identify the best matching "sectionType" from this exact list: ${supportedTypes.join(', ')}.`,
+      'Extract the section "heading" if written (e.g. "I. Fill in the blanks:", "Choose the correct answer:"), or leave "" if none.',
+      'Transcribe ALL questions visible in the image accurately, preserving the original language/script (English, Kannada, Hindi, etc.).',
+      'If a main question has sub-questions (like a), b), i), ii)), put them in "subQuestions": [{"text": "..."}] (strip leading a)/i) labels).',
+      'If a question is an MCQ with choices (like (a)... (b)... (c)... (d)...), set "sectionType": "MCQ" (or "Statement MCQ") and put all choices in "options": [{"label": "A", "text": "..."}].',
+      'If it is Match the Following, set "sectionType": "Match the Following" and put pairs in "pairs": [{"leftText": "...", "rightText": "..."}].',
       'For Mathematics: format fractions/rational numbers as a/b (e.g. 3/4, -5/7, 2 1/3), powers/squares as ^2 or ^3 (e.g. 5^2, x^2), square roots as √25 or √(3/4), cube roots as ∛27, angles as ∠ABC, triangles as △ABC, and fill-in-the-blanks as _____.',
-      'Return ONLY valid JSON with this exact schema (no markdown fences, no extra commentary):',
-      '{"sectionType":"Short Answer","heading":"","questions":[{"text":"Question text here","options":[{"label":"A","text":"opt1"}],"marks":1}]}',
-      'If a question is NOT an MCQ, set "options": []. Strip leading question numbers like "1." or "Q1." from each question text.'
+      'Return ONLY valid JSON with this exact schema (no markdown fences):',
+      '{"sectionType":"Short Answer","heading":"","questions":[{"text":"Question text","subQuestions":[{"text":"Sub-question text"}],"options":[{"label":"A","text":"opt1"}],"pairs":[{"leftText":"","rightText":""}],"marks":1}]}',
+      'Strip leading question numbers like "1." or "Q1." from each question text.'
     ].filter(Boolean).join('\n');
 
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -1024,18 +1039,29 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
       parsed = {
         sectionType: sectionTypeHint || 'Short Answer',
         heading: '',
-        questions: lines.map(t => ({ text: t, options: [], marks: 1 }))
+        questions: lines.map(t => ({ text: t, subQuestions: [], options: [], pairs: [], marks: 1 }))
       };
     }
     const questions = Array.isArray(parsed.questions)
       ? parsed.questions.map(q => ({
           text: String(q.text || '').trim(),
-          options: Array.isArray(q.options) ? q.options.map((o, i) => ({
-            label: String(o.label || String.fromCharCode(65 + i)).toUpperCase(),
-            text: String(o.text || '').trim()
-          })) : [],
+          subQuestions: Array.isArray(q.subQuestions)
+            ? q.subQuestions.map(sq => ({ text: String(sq && sq.text ? sq.text : sq || '').trim() })).filter(sq => sq.text)
+            : [],
+          options: Array.isArray(q.options)
+            ? q.options.map((o, i) => ({
+                label: String(o.label || String.fromCharCode(65 + i)).toUpperCase(),
+                text: String(o.text || '').trim()
+              })).filter(o => o.text)
+            : [],
+          pairs: Array.isArray(q.pairs)
+            ? q.pairs.map(p => ({
+                leftText: String(p.leftText || '').trim(),
+                rightText: String(p.rightText || '').trim()
+              })).filter(p => p.leftText || p.rightText)
+            : [],
           marks: Number(q.marks) > 0 ? Number(q.marks) : 1
-        })).filter(q => q.text)
+        })).filter(q => q.text || q.pairs.length > 0 || q.subQuestions.length > 0)
       : [];
     return res.json({
       status: 'success',
