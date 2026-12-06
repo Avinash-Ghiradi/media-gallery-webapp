@@ -969,7 +969,7 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
     if (!imageDataUrl || typeof imageDataUrl !== 'string' || !imageDataUrl.startsWith('data:image/')) {
       return res.status(400).json({ status: 'error', message: 'Valid image data is required.' });
     }
-    const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+    const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
     if (!apiKey) {
       return res.json({ status: 'no_api_key', message: 'GEMINI_API_KEY not configured on server.' });
     }
