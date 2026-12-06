@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=259">
+  <link rel="stylesheet" href="/css/styles.css?v=260">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1818,8 +1818,11 @@
                 <button type="button" class="btn-secondary lc-inline-btn" onclick="qpgImportFromBlueprint()" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700;">
                   <i class="fas fa-download"></i> Import Blueprint
                 </button>
-                <button type="button" id="qpgAiScanBtn" class="btn-secondary lc-inline-btn" onclick="openQpgAiScanModal()" style="background:#f5f3ff;border-color:#ddd6fe;color:#6d28d9;font-weight:700;">
+                <button type="button" id="qpgAiScanBtn" class="btn-secondary lc-inline-btn" onclick="openQpgAiScanModal('photo')" style="background:#f5f3ff;border-color:#ddd6fe;color:#6d28d9;font-weight:700;">
                   <i class="fas fa-camera"></i> AI Scan Handwriting
+                </button>
+                <button type="button" id="qpgAiPasteBtn" class="btn-secondary lc-inline-btn" onclick="openQpgAiScanModal('paste')" style="background:#eef2ff;border-color:#c7d2fe;color:#4338ca;font-weight:700;">
+                  <i class="fas fa-paste"></i> Paste Paper (AI)
                 </button>
                 <button type="button" class="btn-secondary lc-inline-btn" onclick="printQpgBlankWriteSheet()" style="background:#fdf2f8;border-color:#fbcfe8;color:#be185d;font-weight:700;" title="Print / Save PDF blank format for teachers to handwrite questions">
                   <i class="fas fa-file-pdf"></i> Blank Format (PDF)
@@ -2388,28 +2391,50 @@
       </div>
 
       <div style="padding:16px;overflow-y:auto;flex:1;background:#ffffff;color:#1e293b;">
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
-          <label style="display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:10px;background:#6d28d9;color:#ffffff;font-weight:700;font-size:0.84rem;cursor:pointer;margin:0;box-shadow:0 2px 6px rgba(109,40,217,0.28);">
-            <i class="fas fa-camera"></i>
-            <span>Take Photo</span>
-            <input type="file" id="qpgAiCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleQpgAiFileSelected(event)">
-          </label>
-          <label style="display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:10px;background:#f8fafc;color:#1e293b;border:1.5px solid #cbd5e1;font-weight:700;font-size:0.84rem;cursor:pointer;margin:0;">
-            <i class="fas fa-images" style="color:#4f46e5;"></i>
-            <span>Choose Gallery</span>
-            <input type="file" id="qpgAiGalInput" accept="image/*" style="display:none;" onchange="handleQpgAiFileSelected(event)">
-          </label>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:#f1f5f9;padding:4px;border-radius:10px;margin-bottom:12px;">
+          <button type="button" id="qpgAiTabPhoto" onclick="switchQpgAiMode('photo')"
+            style="padding:8px 10px;border:none;border-radius:8px;font-weight:700;font-size:0.82rem;cursor:pointer;background:#ffffff;color:#5b21b6;box-shadow:0 1px 3px rgba(15,23,42,0.1);">
+            <i class="fas fa-camera"></i> Scan Photo
+          </button>
+          <button type="button" id="qpgAiTabPaste" onclick="switchQpgAiMode('paste')"
+            style="padding:8px 10px;border:none;border-radius:8px;font-weight:700;font-size:0.82rem;cursor:pointer;background:transparent;color:#475569;">
+            <i class="fas fa-paste"></i> Paste Text (AI)
+          </button>
         </div>
 
-        <div style="font-size:0.74rem;color:#475569;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:9px 12px;margin-bottom:12px;line-height:1.45;">
-          <div style="font-weight:800;color:#5b21b6;margin-bottom:3px;"><i class="fas fa-lightbulb" style="color:#d97706;"></i> Quick Writing Guide</div>
-          <div>• <strong>Main Sections:</strong> Start with <code>I.</code>, <code>II.</code> or heading (e.g. <em>Choose the correct answer:</em>)</div>
-          <div>• <strong>Questions:</strong> Number each as <code>1.</code>, <code>2.</code>, <code>3.</code></div>
-          <div>• <strong>Options / Sub-Q:</strong> Write <code>(a) (b) (c) (d)</code> for MCQ or <code>i) ii)</code> for sub-questions</div>
+        <div id="qpgAiPhotoPane">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
+            <label style="display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:10px;background:#6d28d9;color:#ffffff;font-weight:700;font-size:0.84rem;cursor:pointer;margin:0;box-shadow:0 2px 6px rgba(109,40,217,0.28);">
+              <i class="fas fa-camera"></i>
+              <span>Take Photo</span>
+              <input type="file" id="qpgAiCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleQpgAiFileSelected(event)">
+            </label>
+            <label style="display:flex;align-items:center;justify-content:center;gap:8px;padding:11px 12px;border-radius:10px;background:#f8fafc;color:#1e293b;border:1.5px solid #cbd5e1;font-weight:700;font-size:0.84rem;cursor:pointer;margin:0;">
+              <i class="fas fa-images" style="color:#4f46e5;"></i>
+              <span>Choose Gallery</span>
+              <input type="file" id="qpgAiGalInput" accept="image/*" style="display:none;" onchange="handleQpgAiFileSelected(event)">
+            </label>
+          </div>
+
+          <div style="font-size:0.74rem;color:#475569;background:#f5f3ff;border:1px solid #ddd6fe;border-radius:10px;padding:9px 12px;margin-bottom:12px;line-height:1.45;">
+            <div style="font-weight:800;color:#5b21b6;margin-bottom:3px;"><i class="fas fa-lightbulb" style="color:#d97706;"></i> Quick Writing Guide</div>
+            <div>• <strong>Main Sections:</strong> Start with <code>I.</code>, <code>II.</code> or heading (e.g. <em>Choose the correct answer:</em>)</div>
+            <div>• <strong>Questions:</strong> Number each as <code>1.</code>, <code>2.</code>, <code>3.</code></div>
+            <div>• <strong>Options / Sub-Q:</strong> Write <code>(a) (b) (c) (d)</code> for MCQ or <code>i) ii)</code> for sub-questions</div>
+          </div>
+
+          <div id="qpgAiPreviewWrap" style="display:none;text-align:center;margin-bottom:12px;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:10px;padding:10px;">
+            <img id="qpgAiPreviewImg" alt="Handwritten question preview" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:6px;">
+          </div>
         </div>
 
-        <div id="qpgAiPreviewWrap" style="display:none;text-align:center;margin-bottom:12px;background:#f8fafc;border:1.5px dashed #cbd5e1;border-radius:10px;padding:10px;">
-          <img id="qpgAiPreviewImg" alt="Handwritten question preview" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:6px;">
+        <div id="qpgAiPastePane" style="display:none;margin-bottom:12px;">
+          <label for="qpgAiPasteInput" style="display:block;font-size:0.76rem;font-weight:700;color:#334155;margin-bottom:4px;">
+            Paste Full Question Paper Text (Exam Name, Class, Subject, MCQs, Match, Blanks, Q&amp;A)
+          </label>
+          <textarea id="qpgAiPasteInput" rows="7" oninput="onQpgAiPasteInput()"
+            placeholder="Paste your question paper text here from Word, WhatsApp, PDF, or ChatGPT..."
+            style="width:100%;padding:10px;border:1.5px solid #cbd5e1;border-radius:10px;font-size:0.82rem;line-height:1.4;background:#f8fafc;color:#0f172a;resize:vertical;"></textarea>
         </div>
 
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px;">
