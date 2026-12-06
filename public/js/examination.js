@@ -188,9 +188,14 @@ function switchExaminationView(view) {
   if (exActiveView === 'send') loadConsolidatedExamination();
 }
 
-async function loadExaminationData() {
+async function loadExaminationData(isManualRefresh = false) {
+  const btn = document.getElementById('exRefreshBtn');
+  if (btn && isManualRefresh) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Refreshing...';
+  }
   try {
-    const res = await apiCall('/api/examination');
+    const res = await apiCall(`/api/examination?_t=${Date.now()}`);
     if (!res || res.status !== 'success') {
       showStatus((res && res.message) || 'Failed to load examination data.', 'error');
       return;
@@ -202,9 +207,18 @@ async function loadExaminationData() {
     renderExamTimetable();
     renderExamQuestionPapers();
     if (typeof renderQpgSavedList === 'function') renderQpgSavedList();
+    if (exActiveView === 'generator' && typeof initQuestionPaperGenerator === 'function') {
+      initQuestionPaperGenerator();
+    }
     if (exActiveView === 'send') loadConsolidatedExamination();
+    if (isManualRefresh) showStatus('Examination data refreshed!', 'success');
   } catch (err) {
     showStatus('Error loading examination data.', 'error');
+  } finally {
+    if (btn && isManualRefresh) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-sync-alt"></i> Refresh';
+    }
   }
 }
 
