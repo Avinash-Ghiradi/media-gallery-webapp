@@ -2733,7 +2733,7 @@ function scheduleQpgPreviewRefresh() {
   }, 120);
 }
 
-function buildQpgPaperContentHtml() {
+function buildQpgPaperContentHtml(studentOverride = null) {
   readQpgMetaInputs();
   const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
   const subLetters = 'abcdefghijklmnopqrstuvwxyz';
@@ -3550,6 +3550,9 @@ function buildQpgPaperContentHtml() {
   `;
 
   const logoSrc = qpgPaper.logoDataUrl || examLogoSrc || photoLogoSrc;
+  const stName = studentOverride && studentOverride.name ? String(studentOverride.name).trim() : '';
+  const stRoll = studentOverride && studentOverride.rollNo ? String(studentOverride.rollNo).trim() : '';
+  const stClass = (studentOverride && studentOverride.className) ? String(studentOverride.className).trim() : (qpgPaper.className || '');
   const page1HeaderHtml = `
         <div class="school-hdr">
           <img src="${logoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
@@ -3563,13 +3566,13 @@ function buildQpgPaperContentHtml() {
             <td style="width:12%;">Subject</td>
             <td class="val-bold" style="width:33%;">: ${qpgPaper.subject ? `<span class="val-u">${qpgEscape(qpgPaper.subject)}</span>` : ''}</td>
             <td style="width:13%;">Name</td>
-            <td style="width:42%;">: ___________________________</td>
+            <td style="width:42%;" class="${stName ? 'val-bold' : ''}">: ${stName ? `<span class="val-u">${qpgEscape(stName)}</span>` : '___________________________'}</td>
           </tr>
           <tr>
             <td>Class</td>
-            <td class="val-bold">: ${qpgPaper.className ? `<span class="val-u">${qpgEscape(qpgPaper.className)}</span>` : ''}</td>
+            <td class="val-bold">: ${stClass ? `<span class="val-u">${qpgEscape(stClass)}</span>` : ''}</td>
             <td>Roll No</td>
-            <td><div style="display:flex;justify-content:space-between;align-items:center;width:100%;"><span>: _______</span><span>Invg. Sign : _________</span></div></td>
+            <td><div style="display:flex;justify-content:space-between;align-items:center;width:100%;"><span>: ${stRoll ? `<span class="val-u" style="font-weight:700;">${qpgEscape(stRoll)}</span>` : '_______'}</span><span>Invg. Sign : _________</span></div></td>
           </tr>
           <tr>
             <td>Date</td>
@@ -4464,6 +4467,211 @@ function resetQpgPaper() {
   renderQpgSections();
   scheduleQpgPreviewRefresh();
   showStatus('Question paper reset. Ready to prepare a fresh paper.', 'info');
+}
+
+/* ==========================================================================
+   CLASS STUDENTS LIST & PER-STUDENT PERSONALIZED QUESTION PAPER PRINTING
+   ========================================================================== */
+
+let qpgModalStudents = [];
+
+function getQpgStudentsForClass(className) {
+  const clsKey = String(className || '').trim().toLowerCase();
+  if (!clsKey) return [];
+  const serverList = exData && exData.classStudentsMap && exData.classStudentsMap[clsKey];
+  if (Array.isArray(serverList) && serverList.length > 0) {
+    return serverList.map((s, i) => ({
+      rollNo: String(s.rollNo != null ? s.rollNo : (i + 1)),
+      name: String(s.name || '').trim(),
+      selected: s.selected !== false
+    })).filter(s => s.name);
+  }
+  try {
+    const localRaw = localStorage.getItem(`qpg_students_${clsKey}`);
+    if (localRaw) {
+      const parsed = JSON.parse(localRaw);
+      if (Array.isArray(parsed)) {
+        return parsed.map((s, i) => ({
+          rollNo: String(s.rollNo != null ? s.rollNo : (i + 1)),
+          name: String(s.name || '').trim(),
+          selected: s.selected !== false
+        })).filter(s => s.name);
+      }
+    }
+  } catch (e) {}
+  return [];
+}
+
+function openQpgStudentsModal() {
+  const modal = document.getElementById('qpgStudentsModal');
+  const clsSel = document.getElementById('qpgStudentsClassSel');
+  if (clsSel && exData) {
+    const classes = exData.classes || [];
+    clsSel.innerHTML = classes.map(c => `<option value="${qpgEscape(c)}">${qpgEscape(c)}</option>`).join('');
+    const curCls = qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || classes[0] || '';
+    if (curCls && classes.includes(curCls)) clsSel.value = curCls;
+  }
+  onQpgStudentsClassChange();
+  if (modal) modal.style.display = 'flex';
+}
+
+function closeQpgStudentsModal() {
+  const modal = document.getElementById('qpgStudentsModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function onQpgStudentsClassChange() {
+  const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || '';
+  qpgModalStudents = getQpgStudentsForClass(cls);
+  renderQpgStudentsList();
+}
+
+function renderQpgStudentsList() {
+  const container = document.getElementById('qpgStudentsListContainer');
+  const badge = document.getElementById('qpgStudentsCountBadge');
+  if (badge) badge.textContent = `${qpgModalStudents.length} Student${qpgModalStudents.length === 1 ? '' : 's'}`;
+  if (!container) return;
+  if (qpgModalStudents.length === 0) {
+    container.innerHTML = '<div style="text-align:center;padding:16px;color:#64748b;font-size:0.82rem;border:1px dashed #cbd5e1;border-radius:8px;">No students added for this class yet. Paste names above or click Add 1 Student.</div>';
+    return;
+  }
+  container.innerHTML = qpgModalStudents.map((st, idx) => `
+    <div style="display:flex;gap:6px;align-items:center;padding:5px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
+      <input type="checkbox" ${st.selected !== false ? 'checked' : ''} onchange="qpgModalStudents[${idx}].selected=this.checked;"
+        style="width:auto!important;height:auto!important;margin:0!important;">
+      <input type="text" value="${qpgEscape(st.rollNo)}" placeholder="Roll"
+        oninput="qpgModalStudents[${idx}].rollNo=this.value;"
+        style="width:56px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;text-align:center;font-weight:700;background:#fff;">
+      <input type="text" value="${qpgEscape(st.name)}" placeholder="Student Name"
+        oninput="qpgModalStudents[${idx}].name=this.value;"
+        style="flex:1;padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.82rem;background:#fff;">
+      <button type="button" onclick="qpgModalStudents.splice(${idx},1);renderQpgStudentsList();" title="Remove"
+        style="width:auto!important;flex-shrink:0;padding:4px 7px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;">
+        <i class="fas fa-times"></i>
+      </button>
+    </div>
+  `).join('');
+}
+
+function addQpgStudentsFromBulk() {
+  const inp = document.getElementById('qpgStudentsBulkInput');
+  const raw = (inp && inp.value) || '';
+  const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+  if (lines.length === 0) {
+    showStatus('Please paste at least one student name.', 'warning');
+    return;
+  }
+  lines.forEach(line => {
+    const m = line.match(/^(\d+)\s*[.):,\-\t]\s*(.+)$/);
+    if (m) {
+      qpgModalStudents.push({ rollNo: m[1].trim(), name: m[2].trim(), selected: true });
+    } else {
+      qpgModalStudents.push({ rollNo: String(qpgModalStudents.length + 1), name: line, selected: true });
+    }
+  });
+  if (inp) inp.value = '';
+  renderQpgStudentsList();
+}
+
+function addQpgSingleStudentRow() {
+  qpgModalStudents.push({ rollNo: String(qpgModalStudents.length + 1), name: '', selected: true });
+  renderQpgStudentsList();
+}
+
+function toggleAllQpgStudents(checked) {
+  qpgModalStudents.forEach(s => { s.selected = checked; });
+  renderQpgStudentsList();
+}
+
+async function saveQpgClassStudents() {
+  const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || '';
+  if (!cls) return;
+  const clean = qpgModalStudents
+    .map((s, i) => ({ rollNo: String(s.rollNo || (i + 1)).trim(), name: String(s.name || '').trim() }))
+    .filter(s => s.name);
+  const clsKey = cls.trim().toLowerCase();
+  try { localStorage.setItem(`qpg_students_${clsKey}`, JSON.stringify(clean)); } catch (e) {}
+  if (exData) {
+    if (!exData.classStudentsMap) exData.classStudentsMap = {};
+    exData.classStudentsMap[clsKey] = clean;
+  }
+  const btn = document.getElementById('qpgSaveStudentsBtn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...'; }
+  try {
+    const res = await apiCall('/api/examination/generator/students', 'POST', { className: cls, students: clean });
+    if (res && res.status === 'success') {
+      showStatus(`Saved ${clean.length} student(s) for ${cls}!`, 'success');
+    } else {
+      showStatus(`Saved ${clean.length} student(s) locally for ${cls}.`, 'info');
+    }
+  } catch (err) {
+    showStatus(`Saved ${clean.length} student(s) locally for ${cls}.`, 'info');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save List'; }
+  }
+}
+
+function printQpgForSelectedStudents() {
+  readQpgMetaInputs();
+  const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || qpgPaper.className || '';
+  const selected = qpgModalStudents.filter(s => s.selected !== false && String(s.name || '').trim());
+  if (selected.length === 0) {
+    showStatus('Please add and select at least one student.', 'warning');
+    return;
+  }
+  if (!qpgPaper.sections || qpgPaper.sections.length === 0) {
+    showStatus('Please add sections & questions to the question paper first.', 'warning');
+    return;
+  }
+
+  let sharedCss = '';
+  const allCopiesHtml = selected.map((st, idx) => {
+    const { css, bodyHtml } = buildQpgPaperContentHtml({
+      name: st.name,
+      rollNo: st.rollNo,
+      className: cls
+    });
+    if (!sharedCss) sharedCss = css;
+    const brk = idx < selected.length - 1 ? 'page-break-after:always;break-after:page;' : '';
+    return `<div class="qpg-student-copy" style="${brk}">${bodyHtml}</div>`;
+  }).join('');
+
+  const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(cls)} - ${qpgEscape(qpgPaper.subject)} (${selected.length} Students)</title>
+    <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+      @page { size: A4; margin: 0.8cm 1.2cm; }
+      html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      ${sharedCss}
+    </style>
+  </head><body>${allCopiesHtml}</body></html>`;
+
+  closeQpgStudentsModal();
+  const oldFrame = document.getElementById('qpgHiddenPrintFrame');
+  if (oldFrame) oldFrame.remove();
+  const iframe = document.createElement('iframe');
+  iframe.id = 'qpgHiddenPrintFrame';
+  iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:210mm;height:297mm;border:0;opacity:0;pointer-events:none;';
+  document.body.appendChild(iframe);
+  const iDoc = iframe.contentWindow.document;
+  iDoc.open();
+  iDoc.write(printHtml);
+  iDoc.close();
+  iframe.onload = () => {
+    const reqPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
+    if (reqPages >= 1) {
+      const maxPx = Math.round(274 * (96 / 25.4));
+      iDoc.querySelectorAll('.page-frame').forEach(pf => {
+        const h = pf.scrollHeight;
+        if (h > maxPx) {
+          pf.style.zoom = String(Math.max(0.72, Math.floor((maxPx / h) * 1000) / 1000));
+        }
+      });
+    }
+    setTimeout(() => {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    }, 300);
+  };
 }
 
 async function runQpgAiGrammarCheck() {
