@@ -4459,6 +4459,13 @@ select:disabled {
   opacity: 0.78;
 }
 
+#qpgSectionsContainer button,
+#qpgAiResultsList button,
+#qpgAiScanModal .qpg-mini-btn {
+  width: auto !important;
+  flex-shrink: 0;
+}
+
 .qpg-sec-grip,
 .qpg-q-grip {
   touch-action: none;
