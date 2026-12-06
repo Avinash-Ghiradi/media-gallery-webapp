@@ -1002,8 +1002,9 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
       'If a question is an MCQ with choices (like (a)... (b)... (c)... (d)...), set "sectionType": "MCQ" (or "Statement MCQ") and put all choices in "options": [{"label": "A", "text": "..."}].',
       'If it is Match the Following, set "sectionType": "Match the Following" and put pairs in "pairs": [{"leftText": "...", "rightText": "..."}].',
       'For Mathematics: format fractions/rational numbers as a/b (e.g. 3/4, -5/7, 2 1/3), powers/squares as ^2 or ^3 (e.g. 5^2, x^2), square roots as √25 or √(3/4), cube roots as ∛27, angles as ∠ABC, triangles as △ABC, and fill-in-the-blanks as _____.',
+      'Also extract metadata if visible at the top of the paper: "examName" (e.g. Formative Assessment - 1/2/3/4, Summative Assessment - 1/2), "className" (e.g. Nursery, LKG A, 1st Standard, 6th Standard), "subject" (e.g. English, Kannada, Hindi, Mathematics, Science, Social, EVS), "maxMarks" (number or null), "duration" (e.g. "1 Hour" or ""), and "instructions" (if any Note/Instructions line is printed). Leave "" or null if not mentioned.',
       'Return ONLY valid JSON with this exact multi-section schema (no markdown fences). If the image has 1 section, put 1 item in "sections"; if it has multiple sections (e.g. A, B, C, D, E or I, II, III), put ALL of them in "sections":',
-      '{"sections":[{"sectionType":"Short Answer","heading":"Answer the following:","questions":[{"text":"Question text","subQuestions":[{"text":"Sub-question text"}],"options":[{"label":"A","text":"opt1"}],"pairs":[{"leftText":"","rightText":""}],"marks":1}]}]}',
+      '{"examName":"","className":"","subject":"","maxMarks":null,"duration":"","instructions":"","sections":[{"sectionType":"Short Answer","heading":"Answer the following:","questions":[{"text":"Question text","subQuestions":[{"text":"Sub-question text"}],"options":[{"label":"A","text":"opt1"}],"pairs":[{"leftText":"","rightText":""}],"marks":1}]}]}',
       'Strip leading question numbers like "1." or "Q1." from each question text.'
     ].filter(Boolean).join('\n');
 
@@ -1100,6 +1101,12 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
     return res.json({
       status: 'success',
       engine: 'gemini',
+      examName: String((parsed && parsed.examName) || '').trim(),
+      className: String((parsed && parsed.className) || '').trim(),
+      subject: String((parsed && parsed.subject) || '').trim(),
+      maxMarks: (parsed && Number(parsed.maxMarks) > 0) ? Number(parsed.maxMarks) : null,
+      duration: String((parsed && parsed.duration) || '').trim(),
+      instructions: String((parsed && parsed.instructions) || '').trim(),
       sections,
       sectionType: firstSec.sectionType,
       heading: firstSec.heading,
