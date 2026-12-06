@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=244">
+  <link rel="stylesheet" href="/css/styles.css?v=245">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2412,11 +2412,15 @@
         <div id="qpgAiScanStatus" style="display:none;padding:8px 10px;border-radius:7px;font-size:0.8rem;font-weight:600;margin-bottom:10px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"></div>
 
         <div id="qpgAiResultsWrap" style="display:none;">
+          <div style="margin-bottom:8px;">
+            <label style="display:block;font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:3px;">Section Heading (Auto-Detected)</label>
+            <input type="text" id="qpgAiHeadingInp" placeholder="e.g. Answer the following:" style="width:100%;padding:6px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.82rem;font-weight:600;">
+          </div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
             <span style="font-size:0.8rem;font-weight:800;color:#1e293b;">Review &amp; Edit Scanned Questions</span>
             <button type="button" class="qpg-mini-btn" onclick="qpgAiAddBlankRow()"><i class="fas fa-plus"></i> Add Row</button>
           </div>
-          <div id="qpgAiResultsList" style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;"></div>
+          <div id="qpgAiResultsList" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto;"></div>
         </div>
 
         <div class="modal-actions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px;">
