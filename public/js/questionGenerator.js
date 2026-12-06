@@ -218,6 +218,11 @@ function applyQpgPermissionState() {
     grammarBtn.style.display = ro ? 'none' : '';
     grammarBtn.disabled = ro;
   }
+  const resetBtn = document.getElementById('qpgResetBtn');
+  if (resetBtn) {
+    resetBtn.style.display = ro ? 'none' : '';
+    resetBtn.disabled = ro;
+  }
   updateQpgSaveButtonLabel();
 }
 
@@ -4442,6 +4447,23 @@ function applyQpgAiScannedQuestions() {
   renderQpgSections();
   scheduleQpgPreviewRefresh();
   showStatus(`Added ${addedCount} scanned question(s) to the paper!`, 'success');
+}
+
+function resetQpgPaper() {
+  if (qpgIsReadOnly()) {
+    showStatus('View-only mode: Only the assigned subject teacher can reset this paper.', 'error');
+    return;
+  }
+  if (!confirm('Reset all sections and questions on screen? (Saved papers will not be deleted.)')) return;
+  qpgPaper.sections = [];
+  qpgPaper.numPages = 0;
+  qpgEditingPaperMeta = null;
+  updateQpgSaveButtonLabel();
+  syncQpgMetaInputs();
+  renderQpgSavedList();
+  renderQpgSections();
+  scheduleQpgPreviewRefresh();
+  showStatus('Question paper reset. Ready to prepare a fresh paper.', 'info');
 }
 
 async function runQpgAiGrammarCheck() {
