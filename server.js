@@ -1002,8 +1002,8 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
       'If a question is an MCQ with choices (like (a)... (b)... (c)... (d)...), set "sectionType": "MCQ" (or "Statement MCQ") and put all choices in "options": [{"label": "A", "text": "..."}].',
       'If it is Match the Following, set "sectionType": "Match the Following" and put pairs in "pairs": [{"leftText": "...", "rightText": "..."}].',
       'For Mathematics: format fractions/rational numbers as a/b (e.g. 3/4, -5/7, 2 1/3), powers/squares as ^2 or ^3 (e.g. 5^2, x^2), square roots as √25 or √(3/4), cube roots as ∛27, angles as ∠ABC, triangles as △ABC, and fill-in-the-blanks as _____.',
-      'Return ONLY valid JSON with this exact schema (no markdown fences):',
-      '{"sectionType":"Short Answer","heading":"","questions":[{"text":"Question text","subQuestions":[{"text":"Sub-question text"}],"options":[{"label":"A","text":"opt1"}],"pairs":[{"leftText":"","rightText":""}],"marks":1}]}',
+      'Return ONLY valid JSON with this exact multi-section schema (no markdown fences). If the image has 1 section, put 1 item in "sections"; if it has multiple sections (e.g. A, B, C, D, E or I, II, III), put ALL of them in "sections":',
+      '{"sections":[{"sectionType":"Short Answer","heading":"Answer the following:","questions":[{"text":"Question text","subQuestions":[{"text":"Sub-question text"}],"options":[{"label":"A","text":"opt1"}],"pairs":[{"leftText":"","rightText":""}],"marks":1}]}]}',
       'Strip leading question numbers like "1." or "Q1." from each question text.'
     ].filter(Boolean).join('\n');
 
@@ -1037,38 +1037,73 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
     } catch (parseErr) {
       const lines = cleaned.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
       parsed = {
-        sectionType: sectionTypeHint || 'Short Answer',
-        heading: '',
-        questions: lines.map(t => ({ text: t, subQuestions: [], options: [], pairs: [], marks: 1 }))
+        sections: [{
+          sectionType: sectionTypeHint || 'Short Answer',
+          heading: '',
+          questions: lines.map(t => ({ text: t, subQuestions: [], options: [], pairs: [], marks: 1 }))
+        }]
       };
     }
-    const questions = Array.isArray(parsed.questions)
-      ? parsed.questions.map(q => ({
-          text: String(q.text || '').trim(),
-          subQuestions: Array.isArray(q.subQuestions)
-            ? q.subQuestions.map(sq => ({ text: String(sq && sq.text ? sq.text : sq || '').trim() })).filter(sq => sq.text)
-            : [],
-          options: Array.isArray(q.options)
-            ? q.options.map((o, i) => ({
-                label: String(o.label || String.fromCharCode(65 + i)).toUpperCase(),
-                text: String(o.text || '').trim()
-              })).filter(o => o.text)
-            : [],
-          pairs: Array.isArray(q.pairs)
-            ? q.pairs.map(p => ({
-                leftText: String(p.leftText || '').trim(),
-                rightText: String(p.rightText || '').trim()
-              })).filter(p => p.leftText || p.rightText)
-            : [],
-          marks: Number(q.marks) > 0 ? Number(q.marks) : 1
-        })).filter(q => q.text || q.pairs.length > 0 || q.subQuestions.length > 0)
-      : [];
+
+    const normalizeSecType = (rawType, qs) => {
+      const t = String(rawType || '').trim();
+      const l = t.toLowerCase();
+      if (l === 'match' || l.includes('match')) return 'Match the Following';
+      if (l === 'fillintheblanks' || l.includes('fill in')) return 'Fill in the Blanks';
+      if (l === 'truefalse' || (l.includes('true') && l.includes('false'))) return 'True / False';
+      if (l === 'subjective' || l === 'short') return 'Short Answer';
+      if (l.includes('statement') && l.includes('mcq')) return 'Statement MCQ';
+      if (l.includes('mcq') || l.includes('multiple') || l.includes('choose')) return 'MCQ';
+      const exact = supportedTypes.find(st => st.toLowerCase() === l);
+      if (exact) return exact;
+      if (Array.isArray(qs) && qs.some(q => Array.isArray(q.pairs) && q.pairs.length > 0)) return 'Match the Following';
+      if (Array.isArray(qs) && qs.some(q => Array.isArray(q.options) && q.options.length >= 2)) return 'MCQ';
+      return t || sectionTypeHint || 'Short Answer';
+    };
+
+    const normalizeQuestions = (rawQs) => (Array.isArray(rawQs) ? rawQs : []).map(q => ({
+      text: String(q.text || '').replace(/^\d+\s*[.):\-]\s*/, '').trim(),
+      subQuestions: Array.isArray(q.subQuestions)
+        ? q.subQuestions.map(sq => ({ text: String(sq && sq.text ? sq.text : sq || '').trim() })).filter(sq => sq.text)
+        : [],
+      options: Array.isArray(q.options)
+        ? q.options.map((o, i) => ({
+            label: String(o.label || String.fromCharCode(65 + i)).toUpperCase(),
+            text: String(o.text || '').trim()
+          })).filter(o => o.text)
+        : [],
+      pairs: Array.isArray(q.pairs)
+        ? q.pairs.map(p => ({
+            leftText: String(p.leftText ?? p.left ?? '').replace(/^\d+\s*[.):\-]\s*/, '').trim(),
+            rightText: String(p.rightText ?? p.right ?? '').trim()
+          })).filter(p => p.leftText || p.rightText)
+        : [],
+      marks: Number(q.marks) > 0 ? Number(q.marks) : 1
+    })).filter(q => q.text || q.pairs.length > 0 || q.subQuestions.length > 0);
+
+    const rawSections = Array.isArray(parsed)
+      ? parsed
+      : (Array.isArray(parsed && parsed.sections)
+          ? parsed.sections
+          : [{ sectionType: parsed && parsed.sectionType, heading: parsed && parsed.heading, questions: parsed && parsed.questions }]);
+
+    const sections = rawSections.map(s => {
+      const qs = normalizeQuestions(s && s.questions);
+      return {
+        sectionType: normalizeSecType(s && s.sectionType, qs),
+        heading: String((s && s.heading) || '').trim(),
+        questions: qs
+      };
+    }).filter(s => s.questions.length > 0);
+
+    const firstSec = sections[0] || { sectionType: sectionTypeHint || 'Short Answer', heading: '', questions: [] };
     return res.json({
       status: 'success',
       engine: 'gemini',
-      sectionType: String(parsed.sectionType || sectionTypeHint || 'Short Answer').trim(),
-      heading: String(parsed.heading || '').trim(),
-      questions
+      sections,
+      sectionType: firstSec.sectionType,
+      heading: firstSec.heading,
+      questions: firstSec.questions
     });
   } catch (err) {
     res.status(500).json({ status: 'error', message: 'AI scan failed: ' + err.message });
