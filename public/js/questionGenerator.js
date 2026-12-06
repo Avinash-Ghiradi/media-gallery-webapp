@@ -3363,13 +3363,14 @@ function buildQpgPaperContentHtml() {
   const fontFam = getQpgResolvedFontFamily();
 
   const css = `
-    .qpg-paper-sheet { font-family: ${fontFam}; color: #000000; font-size: ${pt}pt; line-height: 1.44; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .qpg-paper-sheet { font-family: ${fontFam}; color: #000000; font-size: ${pt}pt; line-height: 1.44; text-align: left; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    .qpg-paper-sheet *, .qpg-paper-sheet *::before, .qpg-paper-sheet *::after { box-sizing: border-box; }
     .qpg-paper-sheet strong, .qpg-paper-sheet b, .qpg-paper-sheet th { font-size: ${boldPt}pt; font-weight: 700; }
-    .qpg-paper-sheet .page-frame { border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; min-height: 279mm; display: flex; flex-direction: column; box-sizing: border-box; background: #fff; }
+    .qpg-paper-sheet .page-frame { border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; min-height: 274mm; display: flex; flex-direction: column; box-sizing: border-box; background: #fff; }
     .qpg-paper-sheet .qpg-page-break { page-break-before: always; break-before: page; border-top: 2px dashed #94a3b8; margin: 14px 0; text-align: center; position: relative; height: 10px; }
     .qpg-paper-sheet .qpg-page-break span { position: relative; top: -10px; background: #fff; padding: 0 10px; font-size: 8.5pt; color: #64748b; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; }
     @media print {
-      .qpg-paper-sheet .page-frame { min-height: 279mm; border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; display: flex; flex-direction: column; box-sizing: border-box; }
+      .qpg-paper-sheet .page-frame { min-height: 274mm; margin-bottom: 0 !important; border: 2.6px solid #000000; outline: 1px solid #000000; outline-offset: -5px; padding: 6px; display: flex; flex-direction: column; box-sizing: border-box; }
       .qpg-paper-sheet .qpg-page-break { border: none; margin: 0; height: 0; }
       .qpg-paper-sheet .qpg-page-break span { display: none; }
     }
@@ -3608,7 +3609,7 @@ function buildQpgPaperContentHtml() {
           </div>
           <div class="body-area">
         `;
-      const breakStyle = !isLast ? 'page-break-after:always;break-after:page;margin-bottom:18px;' : '';
+      const breakStyle = !isLast ? 'page-break-after:always;break-after:page;margin-bottom:24px;' : '';
       return `
         <div class="page-frame" style="${breakStyle}">
           ${hdrHtml}
