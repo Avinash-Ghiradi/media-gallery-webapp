@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=243">
+  <link rel="stylesheet" href="/css/styles.css?v=244">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1825,6 +1825,9 @@
                 <button type="button" class="btn-secondary lc-inline-btn" onclick="document.getElementById('qpgExcelFile').click()" style="background:#fefce8;border-color:#fde68a;color:#a16207;font-weight:700;">
                   <i class="fas fa-file-upload"></i> Upload Excel (.xlsx)
                 </button>
+                <button type="button" id="qpgAiScanBtn" class="btn-secondary lc-inline-btn" onclick="openQpgAiScanModal()" style="background:#f5f3ff;border-color:#ddd6fe;color:#6d28d9;font-weight:700;">
+                  <i class="fas fa-camera"></i> AI Scan Handwriting
+                </button>
               </div>
             </div>
 
@@ -2362,6 +2365,65 @@
           <button type="button" class="btn-secondary" onclick="closeQpgImageModal()">Cancel</button>
           <button type="button" id="qpgUseFullBtn" class="btn-secondary" disabled onclick="applyQpgCroppedImage(true)">Use Full Image</button>
           <button type="button" id="qpgUseCroppedBtn" class="btn-primary" disabled onclick="applyQpgCroppedImage(false)">Use Cropped Image</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Handwriting Question Scanner Modal -->
+  <div id="qpgAiScanModal" class="confirmation-modal" style="display: none;">
+    <div class="confirmation-content" style="max-width:540px;width:95%;max-height:92vh;overflow-y:auto;">
+      <div class="confirmation-header" style="background:linear-gradient(135deg,#6d28d9,#4f46e5);color:#fff;">
+        <h3 style="margin:0;font-size:1rem;"><i class="fas fa-magic"></i> AI Scan Handwritten Questions</h3>
+      </div>
+      <div class="confirmation-body" style="padding:14px;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <label class="btn-primary" style="flex:1;min-width:140px;text-align:center;cursor:pointer;margin:0;background:#6d28d9;">
+            <i class="fas fa-camera"></i> Take Photo (Camera)
+            <input type="file" id="qpgAiCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleQpgAiFileSelected(event)">
+          </label>
+          <label class="btn-secondary" style="flex:1;min-width:140px;text-align:center;cursor:pointer;margin:0;">
+            <i class="fas fa-images"></i> Choose Photo (Gallery)
+            <input type="file" id="qpgAiGalInput" accept="image/*" style="display:none;" onchange="handleQpgAiFileSelected(event)">
+          </label>
+        </div>
+
+        <div id="qpgAiPreviewWrap" style="display:none;text-align:center;margin-bottom:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:8px;">
+          <img id="qpgAiPreviewImg" alt="Handwritten question preview" style="max-width:100%;max-height:200px;object-fit:contain;border-radius:6px;">
+        </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;">
+          <div style="flex:1;min-width:160px;">
+            <label style="display:block;font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:3px;">Add To</label>
+            <select id="qpgAiTargetSec" onchange="document.getElementById('qpgAiNewTypeWrap').style.display=(this.value==='new')?'block':'none';" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.82rem;"></select>
+          </div>
+          <div id="qpgAiNewTypeWrap" style="flex:1;min-width:160px;">
+            <label style="display:block;font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:3px;">Question Type</label>
+            <select id="qpgAiSectionType" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.82rem;"></select>
+          </div>
+        </div>
+
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px;">
+          <button type="button" id="qpgAiRunScanBtn" class="btn-primary" disabled onclick="runQpgAiHandwritingScan()" style="flex:1;background:#0284c7;">
+            <i class="fas fa-wand-magic-sparkles"></i> Scan Handwriting
+          </button>
+        </div>
+
+        <div id="qpgAiScanStatus" style="display:none;padding:8px 10px;border-radius:7px;font-size:0.8rem;font-weight:600;margin-bottom:10px;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;"></div>
+
+        <div id="qpgAiResultsWrap" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:0.8rem;font-weight:800;color:#1e293b;">Review &amp; Edit Scanned Questions</span>
+            <button type="button" class="qpg-mini-btn" onclick="qpgAiAddBlankRow()"><i class="fas fa-plus"></i> Add Row</button>
+          </div>
+          <div id="qpgAiResultsList" style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto;"></div>
+        </div>
+
+        <div class="modal-actions" style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:12px;">
+          <button type="button" class="btn-secondary" onclick="closeQpgAiScanModal()">Cancel</button>
+          <button type="button" id="qpgAiApplyBtn" class="btn-primary" disabled onclick="applyQpgAiScannedQuestions()" style="background:#15803d;">
+            <i class="fas fa-plus-circle"></i> Add to Question Paper
+          </button>
         </div>
       </div>
     </div>
