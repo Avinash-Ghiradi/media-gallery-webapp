@@ -3573,11 +3573,44 @@ function buildQpgPaperContentHtml() {
 
   let bodyHtml = '';
   if (requestedPages >= 2 && sections.length > 0) {
+    const estimateSecMm = (sec) => {
+      let mm = 14 + (sec.passage ? 16 : 0);
+      const qs = sec.questions || [];
+      if (sec.mode === 'match') {
+        const pCnt = (qs[0] && Array.isArray(qs[0].pairs)) ? qs[0].pairs.length : 4;
+        return mm + 10 + pCnt * 8;
+      }
+      if (sec.mode === 'mcq') {
+        const cols = sec.mcqLayout === 'inline' ? 4 : (sec.mcqLayout === 'vertical' ? 1 : 2);
+        return mm + qs.length * (cols === 1 ? 28 : (cols === 4 ? 14 : 20));
+      }
+      if (sec.mode === 'drawdiagram') {
+        return mm + qs.reduce((s, q) => s + (Number(q.boxHeightCm || 5) * 10 + 6), 0);
+      }
+      if (sec.mode === 'fullpageimage') return 240;
+      const cols = Math.max(1, Number(sec.gridCols) || (sec.sideBySide ? 2 : 1));
+      const rows = Math.ceil(qs.length / cols);
+      const hasAns = (sec.answerStyle || 'none') === 'ans-line';
+      const lineExtra = hasAns ? (Number(sec.ansLines || 1) * 7) : 0;
+      const subExtra = qs.reduce((s, q) => s + ((q.subQuestions && q.subQuestions.length) ? q.subQuestions.length * 7 : 0), 0);
+      return mm + rows * (10 + lineExtra) + subExtra;
+    };
+
     const pageBuckets = Array.from({ length: requestedPages }, () => []);
     if (sections.length >= requestedPages) {
+      const pageHeights = Array.from({ length: requestedPages }, (_, i) => (i === 0 ? 82 : 14));
+      const targetMaxMm = 266;
+      let curPage = 0;
       sections.forEach((sec, sIdx) => {
-        const pIdx = Math.min(requestedPages - 1, Math.floor((sIdx * requestedPages) / sections.length));
-        pageBuckets[pIdx].push({ sec, sIdx, qStartOffset: 0, qsSlice: null });
+        const est = estimateSecMm(sec);
+        const remSecs = sections.length - sIdx;
+        const remPages = requestedPages - curPage - 1;
+        if (curPage < requestedPages - 1 && pageBuckets[curPage].length > 0 &&
+            (pageHeights[curPage] + est > targetMaxMm || remSecs <= remPages)) {
+          curPage++;
+        }
+        pageBuckets[curPage].push({ sec, sIdx, qStartOffset: 0, qsSlice: null });
+        pageHeights[curPage] += est;
       });
     } else if (sections.length === 1) {
       const sec = sections[0];
@@ -3644,6 +3677,20 @@ function buildQpgPaperContentHtml() {
   return { css, bodyHtml };
 }
 
+function qpgFitPagesToA4(rootEl, requestedPages) {
+  if (!rootEl || !requestedPages || requestedPages < 1) return;
+  const maxPx = Math.round(274 * (96 / 25.4)); // 274mm in CSS px (~1035px)
+  const frames = rootEl.querySelectorAll('.page-frame');
+  frames.forEach(pf => {
+    pf.style.zoom = '';
+    const h = pf.scrollHeight;
+    if (h > maxPx) {
+      const z = Math.max(0.72, Math.floor((maxPx / h) * 1000) / 1000);
+      pf.style.zoom = String(z);
+    }
+  });
+}
+
 function renderQpgLivePreview() {
   const el = document.getElementById('qpgLivePreview');
   if (!el) return;
@@ -3656,6 +3703,9 @@ function renderQpgLivePreview() {
       </div>
     </div>
   `;
+
+  const reqPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
+  qpgFitPagesToA4(el, reqPages);
 
   const outer = document.getElementById('qpgA4Outer');
   const frame = document.getElementById('qpgA4Frame');
@@ -4275,6 +4325,16 @@ function printGeneratedQuestionPaper() {
   w.document.write(printHtml);
   w.document.close();
   w.onload = () => {
+    const reqPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
+    if (reqPages >= 1) {
+      const maxPx = Math.round(274 * (96 / 25.4));
+      w.document.querySelectorAll('.page-frame').forEach(pf => {
+        const h = pf.scrollHeight;
+        if (h > maxPx) {
+          pf.style.zoom = String(Math.max(0.72, Math.floor((maxPx / h) * 1000) / 1000));
+        }
+      });
+    }
     setTimeout(() => w.print(), 250);
   };
 }
