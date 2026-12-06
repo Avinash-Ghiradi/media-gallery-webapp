@@ -4198,7 +4198,7 @@ function renderQpgAiScannedResults() {
                 oninput="qpgAiScannedSections[${sIdx}].questions[${idx}].marks=parseFloat(this.value)||0;"
                 style="width:52px;padding:5px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
               <button type="button" onclick="qpgAiScannedSections[${sIdx}].questions.splice(${idx},1);renderQpgAiScannedResults();" title="Remove"
-                style="padding:5px 7px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;">
+                style="width:auto!important;flex-shrink:0;padding:5px 8px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;">
                 <i class="fas fa-trash"></i>
               </button>
             </div>
