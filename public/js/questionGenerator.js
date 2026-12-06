@@ -3732,6 +3732,7 @@ if (!window._qpgResizeWired) {
 let qpgAiScanImageDataUrl = '';
 let qpgAiScannedQuestions = [];
 let qpgAiScannedSections = [];
+let qpgAiDetectedMeta = null;
 let qpgTesseractLoading = null;
 
 function openQpgAiScanModal() {
@@ -3742,6 +3743,7 @@ function openQpgAiScanModal() {
   qpgAiScanImageDataUrl = '';
   qpgAiScannedQuestions = [];
   qpgAiScannedSections = [];
+  qpgAiDetectedMeta = null;
   const modal = document.getElementById('qpgAiScanModal');
   const prevWrap = document.getElementById('qpgAiPreviewWrap');
   const prevImg = document.getElementById('qpgAiPreviewImg');
@@ -4027,6 +4029,14 @@ async function runQpgAiHandwritingScan() {
             : []);
       qpgAiScannedSections = secs;
       qpgAiScannedQuestions = secs.length > 0 ? secs[0].questions : [];
+      qpgAiDetectedMeta = {
+        examName: res.examName || '',
+        className: res.className || '',
+        subject: res.subject || '',
+        maxMarks: res.maxMarks || null,
+        duration: res.duration || '',
+        instructions: res.instructions || ''
+      };
       const detectedType = (secs[0] && secs[0].sectionType) || res.sectionType || 'Short Answer';
       if (detectedType && typeSel) {
         const matchOpt = Array.from(typeSel.options).find(o => o.value.toLowerCase() === detectedType.toLowerCase());
@@ -4035,10 +4045,12 @@ async function runQpgAiHandwritingScan() {
       qpgAiDetectedHeading = (secs[0] && secs[0].heading) || res.heading || '';
       if (headInp) headInp.value = qpgAiDetectedHeading;
       const totalQs = secs.reduce((sum, s) => sum + ((s.questions && s.questions.length) || 0), 0);
+      const metaBits = [qpgAiDetectedMeta.examName, qpgAiDetectedMeta.className, qpgAiDetectedMeta.subject].filter(Boolean);
+      const metaInfo = metaBits.length > 0 ? ` [${metaBits.join(' • ')}]` : '';
       setQpgAiStatus(
         secs.length > 1
-          ? `Auto-detected ${secs.length} sections (${totalQs} questions) using Gemini AI.`
-          : `Auto-detected "${detectedType}" with ${totalQs} question(s) using Gemini AI.`,
+          ? `Auto-detected ${secs.length} sections (${totalQs} questions)${metaInfo} using Gemini AI.`
+          : `Auto-detected "${detectedType}" with ${totalQs} question(s)${metaInfo} using Gemini AI.`,
         totalQs === 0
       );
       renderQpgAiScannedResults();
@@ -4297,6 +4309,43 @@ function applyQpgAiScannedQuestions() {
   if (addedCount === 0) {
     showStatus('Please enter or scan at least one question.', 'warning');
     return;
+  }
+
+  if (qpgAiDetectedMeta) {
+    const matchSelOpt = (sel, rawVal) => {
+      if (!sel || !rawVal) return '';
+      const v = String(rawVal).trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+      const opts = Array.from(sel.options).map(o => o.value).filter(Boolean);
+      const exact = opts.find(o => o.toLowerCase() === String(rawVal).trim().toLowerCase());
+      if (exact) return exact;
+      return opts.find(o => {
+        const ov = o.toLowerCase().replace(/[^a-z0-9]/g, '');
+        return ov === v || ov.includes(v) || v.includes(ov);
+      }) || '';
+    };
+    const examSel = document.getElementById('qpgExamName');
+    const clsSel = document.getElementById('qpgClassName');
+    const subSel = document.getElementById('qpgSubject');
+    const mExam = matchSelOpt(examSel, qpgAiDetectedMeta.examName);
+    if (mExam && examSel) {
+      examSel.value = mExam;
+      qpgPaper.examName = mExam;
+    }
+    const mCls = matchSelOpt(clsSel, qpgAiDetectedMeta.className);
+    if (mCls && clsSel) {
+      clsSel.value = mCls;
+      qpgPaper.className = mCls;
+      populateQpgSubjects(qpgPaper.subject);
+    }
+    const mSub = matchSelOpt(subSel, qpgAiDetectedMeta.subject);
+    if (mSub && subSel && qpgCanEditClassSubject(qpgPaper.className, mSub)) {
+      subSel.value = mSub;
+      qpgPaper.subject = mSub;
+    }
+    if (qpgAiDetectedMeta.maxMarks) qpgPaper.maxMarks = qpgAiDetectedMeta.maxMarks;
+    if (qpgAiDetectedMeta.duration) qpgPaper.duration = qpgAiDetectedMeta.duration;
+    if (qpgAiDetectedMeta.instructions) qpgPaper.instructions = qpgAiDetectedMeta.instructions;
+    syncQpgMetaInputs();
   }
 
   closeQpgAiScanModal();
