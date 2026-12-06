@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=263">
+  <link rel="stylesheet" href="/css/styles.css?v=264">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1872,6 +1872,9 @@
               </button>
               <button type="button" class="btn-primary" style="flex:1;min-width:150px;background:#1e293b;" onclick="printGeneratedQuestionPaper()">
                 <i class="fas fa-print"></i> Print / Save PDF
+              </button>
+              <button type="button" id="qpgResetBtn" class="btn-secondary" style="flex:0 1 auto;min-width:130px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;font-weight:700;" onclick="resetQpgPaper()" title="Clear current sections &amp; start fresh">
+                <i class="fas fa-undo-alt"></i> Reset Paper
               </button>
             </div>
           </div>
