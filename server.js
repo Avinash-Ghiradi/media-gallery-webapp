@@ -825,6 +825,50 @@ function getIndianPanchangDetails(dateObj = new Date()) {
   };
 }
 
+const SCHOOL_YT_CHANNEL_ID = 'UCDKTbZ696JstoaSfJUEzuHQ';
+let ytChannelVideosCache = { fetchedAt: 0, videos: [] };
+
+app.get('/api/public/channel-videos', async (req, res) => {
+  const now = Date.now();
+  if (ytChannelVideosCache.videos.length > 0 && now - ytChannelVideosCache.fetchedAt < 3600000) {
+    return res.json({ status: 'success', channelId: SCHOOL_YT_CHANNEL_ID, videos: ytChannelVideosCache.videos, cached: true });
+  }
+  try {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 5000);
+    const resp = await fetch(`https://www.youtube.com/feeds/videos.xml?channel_id=${SCHOOL_YT_CHANNEL_ID}`, {
+      signal: ctrl.signal,
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    });
+    clearTimeout(t);
+    if (resp.ok) {
+      const xml = await resp.text();
+      const entries = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(m => {
+        const block = m[1];
+        const idM = block.match(/<yt:videoId>([^<]+)<\/yt:videoId>/);
+        const titleM = block.match(/<title>([^<]+)<\/title>/);
+        return idM ? { id: idM[1].trim(), title: titleM ? titleM[1].trim() : 'Success School, Indi' } : null;
+      }).filter(Boolean);
+      if (entries.length > 0) {
+        ytChannelVideosCache = { fetchedAt: now, videos: entries };
+        return res.json({ status: 'success', channelId: SCHOOL_YT_CHANNEL_ID, videos: entries, cached: false });
+      }
+    }
+  } catch (e) {}
+  if (ytChannelVideosCache.videos.length > 0) {
+    return res.json({ status: 'success', channelId: SCHOOL_YT_CHANNEL_ID, videos: ytChannelVideosCache.videos, cached: true });
+  }
+  res.json({
+    status: 'success',
+    channelId: SCHOOL_YT_CHANNEL_ID,
+    videos: [
+      { id: 'dPru49-tzNw', title: 'Success School, Indi' },
+      { id: 'YN1vfEIn5Yo', title: 'Success School, Indi' },
+      { id: '6MccMowkJH0', title: 'Success School, Indi' }
+    ]
+  });
+});
+
 app.get('/api/public/quote', async (req, res) => {
   const panchang = getIndianPanchangDetails(new Date());
   const fetchWithTimeout = async (url) => {
