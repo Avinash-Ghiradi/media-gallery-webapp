@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=275">
+  <link rel="stylesheet" href="/css/styles.css?v=276">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1696,7 +1696,7 @@
                   </div>
                   <div class="form-col">
                     <label style="font-size:0.75rem;font-weight:700;">Exam Name *</label>
-                    <input type="text" id="exTtEditExam" list="exTtExamSuggestions" placeholder="e.g. Formative Assessment - 3" />
+                    <input type="text" id="exTtEditExam" list="exTtExamSuggestions" placeholder="e.g. Formative Assessment - 3" oninput="refreshAllExTtTimingSelects()" />
                     <datalist id="exTtExamSuggestions"></datalist>
                   </div>
                   <div class="form-col" style="max-width:110px;">
