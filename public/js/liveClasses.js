@@ -309,6 +309,31 @@ function resetGlobalIdleLiveKioskTimer(e) {
   globalIdleLiveKioskTimer = setTimeout(triggerGlobalIdleLiveKiosk, GLOBAL_IDLE_LIVE_KIOSK_MS);
 }
 
+let lcCurrentQuote = {
+  quote: 'Education is the most powerful weapon which you can use to change the world.',
+  author: 'Nelson Mandela'
+};
+
+async function fetchLiveQuoteFromInternet() {
+  try {
+    const resp = await fetch('/api/public/quote?_t=' + Date.now());
+    const data = await resp.json();
+    if (data && data.status === 'success' && data.quote) {
+      lcCurrentQuote = {
+        quote: data.quote,
+        author: data.author || 'Unknown'
+      };
+      const qEl = document.getElementById('lcSpotlightQuoteText');
+      const aEl = document.getElementById('lcSpotlightQuoteAuthor');
+      if (qEl) qEl.textContent = lcCurrentQuote.quote;
+      if (aEl) aEl.innerHTML = `&mdash; ${escapeLcHtml(lcCurrentQuote.author)}`;
+    }
+  } catch (e) {}
+}
+
+fetchLiveQuoteFromInternet();
+setInterval(fetchLiveQuoteFromInternet, 60000);
+
 ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel', 'click'].forEach(evtName => {
   window.addEventListener(evtName, resetGlobalIdleLiveKioskTimer, { passive: true });
 });
@@ -766,6 +791,14 @@ function renderLiveClassesCarousel() {
               ${escapeLcHtml(badgeText)}
             </span>
             ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
+          </div>
+        </div>
+
+        <div class="lc-spotlight-quote" id="lcSpotlightQuoteBox">
+          <i class="fas fa-quote-left lc-quote-icon"></i>
+          <div class="lc-quote-body">
+            <div class="lc-quote-text" id="lcSpotlightQuoteText">${escapeLcHtml(lcCurrentQuote.quote)}</div>
+            <div class="lc-quote-author" id="lcSpotlightQuoteAuthor">&mdash; ${escapeLcHtml(lcCurrentQuote.author)}</div>
           </div>
         </div>
 
