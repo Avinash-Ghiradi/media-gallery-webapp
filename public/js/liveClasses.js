@@ -315,6 +315,75 @@ let lcCurrentQuote = {
 };
 let lcCurrentPanchang = null;
 let lcChannelVideos = [];
+let lcYtVideoIndex = 0;
+let lcYtPlayer = null;
+let lcYtLastStateLabel = 'After School';
+let lcYtApiRequested = false;
+
+function playNextLcChannelVideo() {
+  if (!lcChannelVideos || lcChannelVideos.length === 0) return;
+  lcYtVideoIndex = (lcYtVideoIndex + 1) % lcChannelVideos.length;
+  const vid = lcChannelVideos[lcYtVideoIndex];
+  const titleEl = document.getElementById('lcYtTitleText');
+  const cntEl = document.getElementById('lcYtCounterText');
+  if (titleEl) titleEl.innerHTML = `<i class="fab fa-youtube" style="color:#ef4444;"></i> ${escapeLcHtml(vid.title || 'Success School, Indi')}`;
+  if (cntEl) cntEl.innerHTML = `${lcYtLastStateLabel} &bull; ${lcYtVideoIndex + 1}/${lcChannelVideos.length}`;
+  if (lcYtPlayer && typeof lcYtPlayer.loadVideoById === 'function') {
+    lcYtPlayer.loadVideoById(vid.id);
+  }
+}
+
+function createLcYtPlayerInstance() {
+  const host = document.getElementById('lcYtPlayerHost');
+  if (!host || !lcChannelVideos.length || typeof YT === 'undefined' || !YT.Player) return;
+  const vid = lcChannelVideos[lcYtVideoIndex % lcChannelVideos.length];
+  try {
+    if (lcYtPlayer && typeof lcYtPlayer.destroy === 'function') lcYtPlayer.destroy();
+  } catch (e) {}
+  lcYtPlayer = new YT.Player('lcYtPlayerHost', {
+    width: '100%',
+    height: '100%',
+    videoId: vid.id,
+    playerVars: {
+      autoplay: 1,
+      mute: 1,
+      rel: 0,
+      modestbranding: 1,
+      playsinline: 1,
+      enablejsapi: 1
+    },
+    events: {
+      onReady: (ev) => {
+        try { ev.target.mute(); ev.target.playVideo(); } catch (e) {}
+      },
+      onStateChange: (ev) => {
+        if (ev.data === 0) playNextLcChannelVideo(); // YT.PlayerState.ENDED
+      },
+      onError: () => {
+        playNextLcChannelVideo();
+      }
+    }
+  });
+}
+
+function initOrMountLcYouTubePlayer(state) {
+  lcYtLastStateLabel = state === 'before' ? 'Before School' : 'After School';
+  if (typeof YT !== 'undefined' && YT.Player) {
+    createLcYtPlayerInstance();
+    return;
+  }
+  const prevReady = window.onYouTubeIframeAPIReady;
+  window.onYouTubeIframeAPIReady = () => {
+    if (typeof prevReady === 'function') try { prevReady(); } catch (e) {}
+    createLcYtPlayerInstance();
+  };
+  if (!lcYtApiRequested) {
+    lcYtApiRequested = true;
+    const tag = document.createElement('script');
+    tag.src = 'https://www.youtube.com/iframe_api';
+    document.head.appendChild(tag);
+  }
+}
 
 async function fetchChannelYouTubeVideos() {
   try {
@@ -748,18 +817,15 @@ function renderLiveClassesCarousel() {
       </div>
     `;
   } else if (showChannelVideo) {
-    const firstId = lcChannelVideos[0].id;
-    const playlistStr = lcChannelVideos.map(v => v.id).join(',');
-    const embedSrc = `https://www.youtube.com/embed/${encodeURIComponent(firstId)}?autoplay=1&mute=1&loop=1&playlist=${encodeURIComponent(playlistStr)}&rel=0&modestbranding=1&playsinline=1`;
+    const firstVid = lcChannelVideos[lcYtVideoIndex % lcChannelVideos.length] || lcChannelVideos[0];
     heroLeftHtml = `
       <div class="lc-hero-panel lc-hero-video" id="lcYtVideoPanel">
         <div class="lc-yt-header">
-          <span><i class="fab fa-youtube" style="color:#ef4444;"></i> Success School, Indi</span>
-          <span class="lc-yt-sub">${state === 'before' ? 'Before School' : 'After School'}</span>
+          <span id="lcYtTitleText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72%;"><i class="fab fa-youtube" style="color:#ef4444;"></i> ${escapeLcHtml(firstVid.title || 'Success School, Indi')}</span>
+          <span class="lc-yt-sub" id="lcYtCounterText">${state === 'before' ? 'Before School' : 'After School'} &bull; ${(lcYtVideoIndex % lcChannelVideos.length) + 1}/${lcChannelVideos.length}</span>
         </div>
         <div class="lc-yt-frame-wrap">
-          <iframe id="lcYtPlayerFrame" src="${embedSrc}" title="Success School Indi YouTube"
-            allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+          <div id="lcYtPlayerHost"></div>
         </div>
       </div>
     `;
@@ -910,6 +976,9 @@ function renderLiveClassesCarousel() {
       ${hasPhotos ? buildSidePhotoCardHtml(rightPhoto, 'right') : ''}
     </div>
   `;
+  if (showChannelVideo) {
+    initOrMountLcYouTubePlayer(state);
+  }
 
   if (dotsEl) {
     dotsEl.innerHTML = list.map((_, idx) =>
