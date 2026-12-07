@@ -320,9 +320,22 @@ let lcYtPlayer = null;
 let lcYtLastStateLabel = 'After School';
 let lcYtApiRequested = false;
 
+function shuffleLcVideos(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
 function playNextLcChannelVideo() {
   if (!lcChannelVideos || lcChannelVideos.length === 0) return;
-  lcYtVideoIndex = (lcYtVideoIndex + 1) % lcChannelVideos.length;
+  lcYtVideoIndex = lcYtVideoIndex + 1;
+  if (lcYtVideoIndex >= lcChannelVideos.length) {
+    lcChannelVideos = shuffleLcVideos(lcChannelVideos);
+    lcYtVideoIndex = 0;
+  }
   const vid = lcChannelVideos[lcYtVideoIndex];
   const titleEl = document.getElementById('lcYtTitleText');
   const cntEl = document.getElementById('lcYtCounterText');
@@ -390,8 +403,9 @@ async function fetchChannelYouTubeVideos() {
     const resp = await fetch('/api/public/channel-videos?_t=' + Date.now());
     const data = await resp.json();
     if (data && data.status === 'success' && Array.isArray(data.videos) && data.videos.length > 0) {
-      lcChannelVideos = data.videos;
-      renderLiveClassesDisplay();
+      lcChannelVideos = shuffleLcVideos(data.videos);
+      lcYtVideoIndex = 0;
+      renderLiveClassesCarousel();
     }
   } catch (e) {}
 }
@@ -965,7 +979,7 @@ function renderLiveClassesCarousel() {
           </div>
         </div>
 
-        <div class="lc-spotlight-grid">
+        <div class="lc-spotlight-grid${showChannelVideo ? ' has-video' : ''}">
           ${heroLeftHtml}
           <div class="lc-spotlight-side">
             ${nextHtml}
