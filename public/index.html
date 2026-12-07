@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=282">
+  <link rel="stylesheet" href="/css/styles.css?v=283">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1863,20 +1863,20 @@
                 <input type="text" id="qpgInstructions" value="Answer all questions. Neatness carries marks." oninput="scheduleQpgPreviewRefresh()">
               </div>
 
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
-                <button type="button" class="btn-secondary lc-inline-btn" onclick="qpgImportFromBlueprint()" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700;">
+              <div style="display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;align-items:center;margin-top:8px;">
+                <button type="button" class="btn-secondary lc-inline-btn" onclick="qpgImportFromBlueprint()" style="background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;">
                   <i class="fas fa-download"></i> Import Blueprint
                 </button>
-                <button type="button" id="qpgAiScanBtn" class="btn-secondary lc-inline-btn" onclick="openQpgAiScanModal('photo')" style="background:#f5f3ff;border-color:#ddd6fe;color:#6d28d9;font-weight:700;">
+                <button type="button" id="qpgAiScanBtn" class="btn-secondary lc-inline-btn" onclick="openQpgAiScanModal('photo')" style="background:#f5f3ff;border-color:#ddd6fe;color:#6d28d9;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;">
                   <i class="fas fa-magic"></i> AI Scan / Paste Paper
                 </button>
-                <button type="button" id="qpgGrammarBtn" class="btn-secondary lc-inline-btn" onclick="runQpgAiGrammarCheck()" style="background:#ecfdf5;border-color:#a7f3d0;color:#047857;font-weight:700;" title="Check and auto-fix spelling &amp; grammar in all questions using AI">
+                <button type="button" id="qpgGrammarBtn" class="btn-secondary lc-inline-btn" onclick="runQpgAiGrammarCheck()" style="background:#ecfdf5;border-color:#a7f3d0;color:#047857;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Check and auto-fix spelling &amp; grammar in all questions using AI">
                   <i class="fas fa-spell-check"></i> AI Fix Grammar
                 </button>
-                <button type="button" class="btn-secondary lc-inline-btn" onclick="printQpgBlankWriteSheet()" style="background:#fdf2f8;border-color:#fbcfe8;color:#be185d;font-weight:700;" title="Print / Save PDF blank format for teachers to handwrite questions">
+                <button type="button" class="btn-secondary lc-inline-btn" onclick="printQpgBlankWriteSheet()" style="background:#fdf2f8;border-color:#fbcfe8;color:#be185d;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Print / Save PDF blank format for teachers to handwrite questions">
                   <i class="fas fa-file-pdf"></i> Blank Format (PDF)
                 </button>
-                <button type="button" id="qpgStudentsBtn" class="btn-secondary lc-inline-btn" onclick="openQpgStudentsModal()" style="background:#f0f9ff;border-color:#bae6fd;color:#0369a1;font-weight:700;" title="Manage class students &amp; print personalized papers with student Name &amp; Class">
+                <button type="button" id="qpgStudentsBtn" class="btn-secondary lc-inline-btn" onclick="openQpgStudentsModal()" style="background:#f0f9ff;border-color:#bae6fd;color:#0369a1;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Manage class students &amp; print personalized papers with student Name &amp; Class">
                   <i class="fas fa-user-graduate"></i> Students List
                 </button>
               </div>
