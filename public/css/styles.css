@@ -771,6 +771,34 @@ body.lc-fullscreen-mode .lc-quote-body {
   min-width: 0;
 }
 
+body.lc-fullscreen-mode .lc-panchang-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+body.lc-fullscreen-mode .lc-panchang-tag {
+  font-size: clamp(0.72rem, 0.9vw, 0.86rem);
+  font-weight: 800;
+  color: #b45309;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+body.lc-fullscreen-mode .lc-panchang-pill {
+  background: rgba(254, 243, 199, 0.78);
+  border: 1px solid rgba(217, 119, 6, 0.3);
+  color: #78350f;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: clamp(0.68rem, 0.85vw, 0.82rem);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 body.lc-fullscreen-mode .lc-quote-text {
   font-size: clamp(1rem, 1.45vw, 1.38rem);
   font-weight: 600;
