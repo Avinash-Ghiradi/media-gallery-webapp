@@ -227,7 +227,10 @@ function triggerGlobalIdleLiveKiosk() {
   if (window._isAttendanceOnly) return;
   if (document.body.classList.contains('lc-fullscreen-mode')) return;
   const loginOv = document.getElementById('loginOverlay');
-  if (loginOv && window.getComputedStyle(loginOv).display !== 'none') return;
+  if (loginOv && window.getComputedStyle(loginOv).display !== 'none') {
+    if (typeof openPublicLiveView === 'function') openPublicLiveView();
+    return;
+  }
   if (typeof switchAppSection === 'function') switchAppSection('liveClasses');
   if (typeof switchLiveClassesView === 'function') switchLiveClassesView('live');
   setLiveClassesFullscreen(true);
