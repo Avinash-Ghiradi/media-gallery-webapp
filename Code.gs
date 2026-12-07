@@ -2177,8 +2177,8 @@ function ensureHomeworkSheetsGAS() {
     savedQpSheet = ss.insertSheet('SavedQuestionPapers');
   }
   if (savedQpSheet.getLastRow() === 0) {
-    savedQpSheet.getRange(1, 1, 1, 8).setValues([
-      ['PaperID', 'ExamName', 'Class', 'Subject', 'Title', 'FileId', 'UpdatedBy', 'UpdatedAt']
+    savedQpSheet.getRange(1, 1, 1, 9).setValues([
+      ['PaperID', 'ExamName', 'Class', 'Subject', 'Title', 'FileId', 'UpdatedBy', 'UpdatedAt', 'Status']
     ]);
   }
 
@@ -2538,7 +2538,8 @@ function getHomeworkBundle() {
         title: sqr[4] ? sqr[4].toString().trim() : '',
         fileId: sqr[5] ? sqr[5].toString().trim() : '',
         updatedBy: sqr[6] ? sqr[6].toString().trim() : '',
-        updatedAt: sqr[7] ? sqr[7].toString().trim() : ''
+        updatedAt: sqr[7] ? sqr[7].toString().trim() : '',
+        paperStatus: sqr[8] ? sqr[8].toString().trim().toLowerCase() : 'submitted'
       });
     }
 
@@ -3754,6 +3755,7 @@ function saveGeneratedQuestionPaperInDrive(p) {
     var title = (p.title || (examName + ' - ' + className + ' ' + subject)).toString().trim();
     var updatedBy = (p.updatedBy || '').toString().trim();
     var updatedAt = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'dd/MM/yyyy HH:mm') + ' IST';
+    var paperStatus = (p.paperStatus || 'draft').toString().trim().toLowerCase() === 'submitted' ? 'submitted' : 'draft';
     var paperData = p.paperData || {};
 
     if (!examName || !className || !subject) {
@@ -3802,12 +3804,12 @@ function saveGeneratedQuestionPaperInDrive(p) {
 
     if (!paperId) paperId = 'QPG-' + new Date().getTime();
     if (matchRow > 0) {
-      sheet.getRange(matchRow, 1, 1, 8).setValues([[paperId, examName, className, subject, title, fileId, updatedBy, updatedAt]]);
+      sheet.getRange(matchRow, 1, 1, 9).setValues([[paperId, examName, className, subject, title, fileId, updatedBy, updatedAt, paperStatus]]);
     } else {
-      sheet.appendRow([paperId, examName, className, subject, title, fileId, updatedBy, updatedAt]);
+      sheet.appendRow([paperId, examName, className, subject, title, fileId, updatedBy, updatedAt, paperStatus]);
     }
 
-    return { status: 'success', paperId: paperId, fileId: fileId, updatedAt: updatedAt };
+    return { status: 'success', paperId: paperId, fileId: fileId, updatedAt: updatedAt, paperStatus: paperStatus };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
