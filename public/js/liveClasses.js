@@ -219,6 +219,30 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// Global 10-minute idle timer: open Live Class Periods Full Screen whenever system is unused for 10+ minutes
+const GLOBAL_IDLE_LIVE_KIOSK_MS = 10 * 60 * 1000;
+let globalIdleLiveKioskTimer = null;
+
+function triggerGlobalIdleLiveKiosk() {
+  if (window._isAttendanceOnly) return;
+  if (document.body.classList.contains('lc-fullscreen-mode')) return;
+  const loginOv = document.getElementById('loginOverlay');
+  if (loginOv && window.getComputedStyle(loginOv).display !== 'none') return;
+  if (typeof switchAppSection === 'function') switchAppSection('liveClasses');
+  if (typeof switchLiveClassesView === 'function') switchLiveClassesView('live');
+  setLiveClassesFullscreen(true);
+}
+
+function resetGlobalIdleLiveKioskTimer() {
+  if (globalIdleLiveKioskTimer) clearTimeout(globalIdleLiveKioskTimer);
+  globalIdleLiveKioskTimer = setTimeout(triggerGlobalIdleLiveKiosk, GLOBAL_IDLE_LIVE_KIOSK_MS);
+}
+
+['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'wheel', 'click'].forEach(evtName => {
+  window.addEventListener(evtName, resetGlobalIdleLiveKioskTimer, { passive: true });
+});
+resetGlobalIdleLiveKioskTimer();
+
 document.addEventListener('fullscreenchange', () => {
   if (!document.fullscreenElement && document.body.classList.contains('lc-fullscreen-mode')) {
     setLiveClassesFullscreen(false);
