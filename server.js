@@ -930,6 +930,15 @@ app.post('/api/examination/generator/delete', auth.requireAuth, async (req, res)
   }
 });
 
+app.post('/api/examination/timetable', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.saveExamTimetable(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.post('/api/examination/generator/students', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.saveClassStudents(req.session.user, req.body || {});
