@@ -199,24 +199,32 @@ function applyQpgPermissionState() {
       banner.innerHTML = '';
     }
   }
+  const isSubmittedLocked = Boolean(qpgEditingPaperMeta && qpgEditingPaperMeta.paperStatus === 'submitted' && !(exData && exData.isAdmin));
+  const effRo = ro || isSubmittedLocked;
   const container = document.getElementById('qpgSectionsContainer');
-  if (container) container.classList.toggle('qpg-readonly', ro);
+  if (container) container.classList.toggle('qpg-readonly', effRo);
   const addBar = document.getElementById('qpgAddSectionBar');
-  if (addBar) addBar.style.display = ro ? 'none' : '';
+  if (addBar) addBar.style.display = effRo ? 'none' : '';
   const saveBtn = document.getElementById('qpgSaveBtn');
   if (saveBtn) {
-    saveBtn.style.display = ro ? 'none' : '';
-    saveBtn.disabled = ro;
+    saveBtn.style.display = effRo ? 'none' : '';
+    saveBtn.disabled = effRo;
+  }
+  const submitBtn = document.getElementById('qpgSubmitBtn');
+  if (submitBtn) {
+    const alreadySubmitted = Boolean(qpgEditingPaperMeta && qpgEditingPaperMeta.paperStatus === 'submitted');
+    submitBtn.style.display = ro ? 'none' : '';
+    submitBtn.disabled = ro || alreadySubmitted;
   }
   const scanBtn = document.getElementById('qpgAiScanBtn');
   if (scanBtn) {
-    scanBtn.style.display = ro ? 'none' : '';
-    scanBtn.disabled = ro;
+    scanBtn.style.display = effRo ? 'none' : '';
+    scanBtn.disabled = effRo;
   }
   const grammarBtn = document.getElementById('qpgGrammarBtn');
   if (grammarBtn) {
-    grammarBtn.style.display = ro ? 'none' : '';
-    grammarBtn.disabled = ro;
+    grammarBtn.style.display = effRo ? 'none' : '';
+    grammarBtn.disabled = effRo;
   }
   const resetBtn = document.getElementById('qpgResetBtn');
   if (resetBtn) {
@@ -2521,15 +2529,52 @@ function applyQpgCroppedImage(useFull = false) {
 
 function updateQpgSaveButtonLabel() {
   const btn = document.getElementById('qpgSaveBtn');
-  if (!btn) return;
-  if (qpgEditingPaperMeta) {
-    btn.innerHTML = '<i class="fas fa-sync-alt"></i> Update Saved Paper';
-  } else {
-    btn.innerHTML = '<i class="fas fa-save"></i> Save All Questions';
+  const subBtn = document.getElementById('qpgSubmitBtn');
+  const isSubmitted = Boolean(qpgEditingPaperMeta && qpgEditingPaperMeta.paperStatus === 'submitted');
+  if (btn) {
+    if (isSubmitted) {
+      btn.innerHTML = '<i class="fas fa-sync-alt"></i> Update Submitted Paper';
+    } else if (qpgEditingPaperMeta) {
+      btn.innerHTML = '<i class="fas fa-sync-alt"></i> Update Draft';
+    } else {
+      btn.innerHTML = '<i class="fas fa-save"></i> Save as Draft';
+    }
+  }
+  if (subBtn) {
+    if (isSubmitted) {
+      subBtn.innerHTML = '<i class="fas fa-check-circle"></i> Submitted ✓';
+      subBtn.style.background = '#16a34a';
+    } else {
+      subBtn.innerHTML = '<i class="fas fa-paper-plane"></i> Finalize &amp; Submit';
+      subBtn.style.background = '#7c3aed';
+    }
   }
 }
 
-async function saveGeneratedQuestionPaper() {
+async function finalizeAndSubmitQuestionPaper() {
+  readQpgMetaInputs();
+  if (!qpgPaper.examName || !qpgPaper.className || !qpgPaper.subject) {
+    showStatus('Please select Exam Name, Class, and Subject first.', 'error');
+    return;
+  }
+  if (!qpgCanEditClassSubject(qpgPaper.className, qpgPaper.subject)) {
+    showStatus('Permission denied: Only the assigned subject teacher or Admin can submit this paper.', 'error');
+    return;
+  }
+  if (!qpgPaper.sections || qpgPaper.sections.length === 0) {
+    showStatus('Please add at least one section with questions before submitting.', 'warning');
+    return;
+  }
+  const typed = prompt('To finalize this question paper and send it to Class Teachers & Admin for printing, type SUBMIT in capital letters:');
+  if (typed === null) return;
+  if (typed.trim() !== 'SUBMIT') {
+    showStatus('Submission cancelled. You must type SUBMIT (exact capital letters) to finalize.', 'warning');
+    return;
+  }
+  await saveGeneratedQuestionPaper('submitted');
+}
+
+async function saveGeneratedQuestionPaper(targetStatus = 'draft') {
   readQpgMetaInputs();
   if (!qpgPaper.examName || !qpgPaper.className || !qpgPaper.subject) {
     showStatus('Please select Exam Name, Class, and Subject first.', 'error');
@@ -2539,13 +2584,16 @@ async function saveGeneratedQuestionPaper() {
     showStatus('Permission denied: You can only generate, edit, or update question papers for your assigned classes and subjects.', 'error');
     return;
   }
+  const finalStatus = targetStatus === 'submitted'
+    ? 'submitted'
+    : ((qpgEditingPaperMeta && qpgEditingPaperMeta.paperStatus === 'submitted') ? 'submitted' : 'draft');
   const isUpdate = Boolean(qpgEditingPaperMeta && (qpgEditingPaperMeta.paperId || qpgEditingPaperMeta.fileId));
-  const btn = document.getElementById('qpgSaveBtn');
+  const btn = finalStatus === 'submitted' ? document.getElementById('qpgSubmitBtn') : document.getElementById('qpgSaveBtn');
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = isUpdate
-      ? '<i class="fas fa-spinner fa-spin"></i> Updating...'
-      : '<i class="fas fa-spinner fa-spin"></i> Saving...';
+    btn.innerHTML = finalStatus === 'submitted'
+      ? '<i class="fas fa-spinner fa-spin"></i> Submitting...'
+      : (isUpdate ? '<i class="fas fa-spinner fa-spin"></i> Updating Draft...' : '<i class="fas fa-spinner fa-spin"></i> Saving Draft...');
   }
   try {
     const res = await apiCall('/api/examination/generator/save', 'POST', {
@@ -2555,7 +2603,8 @@ async function saveGeneratedQuestionPaper() {
       className: qpgPaper.className,
       subject: qpgPaper.subject,
       title: `${qpgPaper.examName} - ${qpgPaper.className} ${qpgPaper.subject}`,
-      paperData: qpgPaper
+      paperStatus: finalStatus,
+      paperData: { ...qpgPaper, paperStatus: finalStatus }
     });
     if (res && res.status === 'success') {
       if (exData) {
@@ -2574,7 +2623,8 @@ async function saveGeneratedQuestionPaper() {
           subject: qpgPaper.subject,
           title: `${qpgPaper.examName} - ${qpgPaper.className} ${qpgPaper.subject}`,
           fileId: res.fileId,
-          updatedAt: res.updatedAt
+          updatedAt: res.updatedAt,
+          paperStatus: finalStatus
         };
         if (idx >= 0) exData.savedQuestionPapers[idx] = meta;
         else exData.savedQuestionPapers.unshift(meta);
@@ -2584,10 +2634,16 @@ async function saveGeneratedQuestionPaper() {
         fileId: res.fileId || '',
         examName: qpgPaper.examName,
         className: qpgPaper.className,
-        subject: qpgPaper.subject
+        subject: qpgPaper.subject,
+        paperStatus: finalStatus
       };
       renderQpgSavedList();
-      showStatus(`${isUpdate ? 'Updated' : 'Saved'} question paper for ${qpgPaper.className} ${qpgPaper.subject}!`, 'success');
+      updateQpgReadOnlyUI();
+      if (finalStatus === 'submitted') {
+        showStatus(`Submitted & finalized ${qpgPaper.className} ${qpgPaper.subject} — ready for Class Teacher & Admin printing!`, 'success');
+      } else {
+        showStatus(`${isUpdate ? 'Updated draft' : 'Saved draft'} for ${qpgPaper.className} ${qpgPaper.subject}. Type SUBMIT when ready to finalize.`, 'success');
+      }
     } else {
       showStatus((res && res.message) || 'Failed to save question paper.', 'error');
     }
@@ -2596,8 +2652,8 @@ async function saveGeneratedQuestionPaper() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      updateQpgSaveButtonLabel();
     }
+    updateQpgReadOnlyUI();
   }
 }
 
@@ -2607,12 +2663,22 @@ async function loadSavedQuestionPaperByMeta(examName, className, subject, fileId
     const res = await apiCall(`/api/examination/generator/load?${q.toString()}`);
     if (res && res.status === 'success' && res.paperData) {
       qpgPaper = res.paperData;
+      const metaList = (exData && Array.isArray(exData.savedQuestionPapers)) ? exData.savedQuestionPapers : [];
+      const metaMatch = metaList.find(s =>
+        (paperId && s.paperId === paperId) ||
+        (fileId && s.fileId === fileId) ||
+        (String(s.examName || '').toLowerCase() === String(qpgPaper.examName || examName).toLowerCase() &&
+         String(s.className || '').toLowerCase() === String(qpgPaper.className || className).toLowerCase() &&
+         String(s.subject || '').toLowerCase() === String(qpgPaper.subject || subject).toLowerCase())
+      );
+      const loadedStatus = (metaMatch && metaMatch.paperStatus) || res.paperData.paperStatus || 'submitted';
       qpgEditingPaperMeta = {
-        paperId: paperId || '',
+        paperId: paperId || (metaMatch && metaMatch.paperId) || '',
         fileId: res.fileId || fileId || '',
         examName: qpgPaper.examName || examName,
         className: qpgPaper.className || className,
-        subject: qpgPaper.subject || subject
+        subject: qpgPaper.subject || subject,
+        paperStatus: loadedStatus
       };
       const examSel = document.getElementById('qpgExamName');
       const clsSel = document.getElementById('qpgClassName');
@@ -2623,7 +2689,7 @@ async function loadSavedQuestionPaperByMeta(examName, className, subject, fileId
       if (subSel) subSel.value = qpgPaper.subject || subject;
       syncQpgMetaInputs();
       renderQpgSections();
-      updateQpgSaveButtonLabel();
+      updateQpgReadOnlyUI();
       renderQpgSavedList();
       if (!silent) showStatus(`Loaded saved paper for ${className} ${subject}.`, 'success');
     }
@@ -2695,10 +2761,13 @@ function renderQpgSavedList() {
        String(qpgEditingPaperMeta.className || '').toLowerCase() === String(s.className || '').toLowerCase() &&
        String(qpgEditingPaperMeta.subject || '').toLowerCase() === String(s.subject || '').toLowerCase())
     ));
+    const statusBadge = s.paperStatus === 'draft'
+      ? '<span style="background:#fef3c7;color:#92400e;border:1px solid #fcd34d;padding:1px 6px;border-radius:999px;font-size:0.65rem;font-weight:800;margin-left:4px;">DRAFT</span>'
+      : '<span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:1px 6px;border-radius:999px;font-size:0.65rem;font-weight:800;margin-left:4px;">SUBMITTED</span>';
     return `
       <div class="qpg-saved-item${isActive ? ' active' : ''}">
         <button type="button" class="qpg-saved-chip" onclick="loadSavedQuestionPaperByMeta('${qpgEscape(s.examName)}','${qpgEscape(s.className)}','${qpgEscape(s.subject)}','${qpgEscape(s.fileId || '')}', false, '${qpgEscape(s.paperId || '')}')">
-          <i class="fas fa-file-alt"></i> ${qpgEscape(s.className)} • ${qpgEscape(s.subject)} <span style="opacity:0.7;">(${qpgEscape(s.examName)})</span>
+          <i class="fas fa-file-alt"></i> ${qpgEscape(s.className)} • ${qpgEscape(s.subject)} <span style="opacity:0.7;">(${qpgEscape(s.examName)})</span> ${statusBadge}
         </button>
         ${canEdit ? `
           <button type="button" class="qpg-saved-action-btn edit" title="Load & Update" onclick="editSavedQuestionPaper(${idx})">
@@ -4693,7 +4762,11 @@ function updateQpgStudentsPaperStatus() {
   }
   const savedMatch = findMatchingSavedPaperForModal(examName, className, subject);
   if (savedMatch) {
-    statusEl.innerHTML = '<span style="color:#047857;"><i class="fas fa-check-circle"></i> Saved question paper ready to print</span>';
+    if (savedMatch.paperStatus === 'draft') {
+      statusEl.innerHTML = '<span style="color:#b45309;"><i class="fas fa-edit"></i> Paper is in DRAFT — Subject Teacher must type SUBMIT to finalize before Class Teacher prints</span>';
+    } else {
+      statusEl.innerHTML = '<span style="color:#047857;"><i class="fas fa-check-circle"></i> Submitted &amp; ready to print</span>';
+    }
     return;
   }
   const curMatches = qpgPaper.sections && qpgPaper.sections.length > 0 &&
@@ -4852,6 +4925,10 @@ async function printQpgForSelectedStudents() {
   try {
     const savedMatch = findMatchingSavedPaperForModal(examName, cls, subject);
     if (savedMatch) {
+      if (savedMatch.paperStatus === 'draft' && !(exData && exData.isAdmin)) {
+        setModalErr(`This paper is still in DRAFT. The Subject Teacher must finalize it by typing SUBMIT before printing.`);
+        return;
+      }
       const alreadyLoaded = qpgPaper.sections && qpgPaper.sections.length > 0 &&
         String(qpgPaper.examName || '').trim().toLowerCase() === examName.trim().toLowerCase() &&
         String(qpgPaper.className || '').trim().toLowerCase() === cls.trim().toLowerCase() &&
