@@ -320,13 +320,13 @@ function formatPanchangHtml(p) {
   const items = [
     p.vaar,
     p.sakaDate ? `${p.sakaDate} (${p.vikramSamvat || ''})` : '',
-    p.paksha && p.tithi ? `${p.paksha} • ${p.tithi}` : '',
+    p.paksha && p.tithi ? `${p.paksha} ${p.tithi}` : '',
     p.nakshatra ? `${p.nakshatra} Nakshatra` : '',
     p.ritu
   ].filter(Boolean);
   if (items.length === 0) return '';
-  return `<span class="lc-panchang-tag"><i class="fas fa-om"></i> Panchang:</span> ` +
-    items.map(it => `<span class="lc-panchang-pill">${escapeLcHtml(it)}</span>`).join('');
+  return `<span class="lc-panchang-tag"><i class="fas fa-om"></i> Panchang</span>` +
+    `<span class="lc-panchang-line">${items.map(it => escapeLcHtml(it)).join(' &bull; ')}</span>`;
 }
 
 async function fetchLiveQuoteFromInternet() {
