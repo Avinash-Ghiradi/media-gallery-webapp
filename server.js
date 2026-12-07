@@ -733,7 +733,97 @@ const FALLBACK_SCHOOL_QUOTES = [
   { quote: 'Arise, awake, and stop not until the goal is reached.', author: 'Swami Vivekananda' }
 ];
 
+function getIndianPanchangDetails(dateObj = new Date()) {
+  const istParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).formatToParts(dateObj);
+  const y = Number(istParts.find(p => p.type === 'year')?.value || dateObj.getFullYear());
+  const m = Number(istParts.find(p => p.type === 'month')?.value || (dateObj.getMonth() + 1));
+  const d = Number(istParts.find(p => p.type === 'day')?.value || dateObj.getDate());
+
+  const sakaFormatted = new Intl.DateTimeFormat('en-IN-u-ca-indian', {
+    timeZone: 'Asia/Kolkata',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric'
+  }).format(dateObj);
+
+  // Sunrise ~06:00 IST = 00:30 UTC
+  const utcSunrise = Date.UTC(y, m - 1, d, 0, 30, 0);
+  const jd = utcSunrise / 86400000 + 2440587.5;
+  const T = (jd - 2451545.0) / 36525.0;
+  const norm360 = (deg) => ((deg % 360) + 360) % 360;
+  const rad = Math.PI / 180;
+
+  // Mean & true longitudes (Meeus)
+  const L0 = norm360(280.46646 + 36000.76983 * T + 0.0003032 * T * T);
+  const M = norm360(357.52911 + 35999.05029 * T - 0.0001537 * T * T);
+  const C = (1.914602 - 0.004817 * T - 0.000014 * T * T) * Math.sin(M * rad)
+    + (0.019993 - 0.000101 * T) * Math.sin(2 * M * rad)
+    + 0.000289 * Math.sin(3 * M * rad);
+  const sunLon = norm360(L0 + C);
+
+  const Lp = norm360(218.3164477 + 481267.88123421 * T - 0.0015786 * T * T);
+  const D = norm360(297.8501921 + 445267.1114034 * T - 0.0018819 * T * T);
+  const Mm = norm360(134.9633964 + 477198.8675055 * T + 0.0087414 * T * T);
+  const F = norm360(93.2720950 + 483202.0175233 * T - 0.0036539 * T * T);
+  const moonLon = norm360(
+    Lp + 6.288774 * Math.sin(Mm * rad)
+    + 1.274027 * Math.sin((2 * D - Mm) * rad)
+    + 0.658314 * Math.sin(2 * D * rad)
+    + 0.213618 * Math.sin(2 * Mm * rad)
+    - 0.185116 * Math.sin(M * rad)
+    - 0.114332 * Math.sin(2 * F * rad)
+  );
+
+  // Lahiri Ayanamsa (~24.22 deg around 2026)
+  const ayanamsa = 23.85 + 0.01396 * (y - 2000);
+  const sunSid = norm360(sunLon - ayanamsa);
+  const moonSid = norm360(moonLon - ayanamsa);
+
+  const tithiIdx = Math.floor(norm360(moonLon - sunLon) / 12); // 0..29
+  const paksha = tithiIdx < 15 ? 'Shukla Paksha' : 'Krishna Paksha';
+  const tithiNames = [
+    'Pratipada', 'Dwitiya', 'Tritiya', 'Chaturthi', 'Panchami',
+    'Shashthi', 'Saptami', 'Ashtami', 'Navami', 'Dashami',
+    'Ekadashi', 'Dwadashi', 'Trayodashi', 'Chaturdashi', 'Purnima',
+    'Pratipada', 'Dwitiya', 'Tritiya', 'Chaturthi', 'Panchami',
+    'Shashthi', 'Saptami', 'Ashtami', 'Navami', 'Dashami',
+    'Ekadashi', 'Dwadashi', 'Trayodashi', 'Chaturdashi', 'Amavasya'
+  ];
+  const nakshatras = [
+    'Ashwini', 'Bharani', 'Krittika', 'Rohini', 'Mrigashirsha', 'Ardra',
+    'Punarvasu', 'Pushya', 'Ashlesha', 'Magha', 'Purva Phalguni', 'Uttara Phalguni',
+    'Hasta', 'Chitra', 'Swati', 'Vishakha', 'Anuradha', 'Jyeshtha',
+    'Mula', 'Purva Ashadha', 'Uttara Ashadha', 'Shravana', 'Dhanishta', 'Shatabhisha',
+    'Purva Bhadrapada', 'Uttara Bhadrapada', 'Revati'
+  ];
+  const nakIdx = Math.floor(moonSid / (360 / 27)) % 27;
+
+  const rashiIdx = Math.floor(sunSid / 30);
+  const rituList = ['Shishira', 'Shishira', 'Vasanta', 'Vasanta', 'Grishma', 'Grishma', 'Varsha', 'Varsha', 'Sharad', 'Sharad', 'Hemanta', 'Hemanta'];
+  const ritu = rituList[(rashiIdx + 10) % 12] + ' Ritu';
+
+  const vaarNames = ['Ravivara', 'Somavara', 'Mangalavara', 'Budhavara', 'Guruvara', 'Shukravara', 'Shanivara'];
+  const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const vikramSamvat = (m < 4) ? (y + 56) : (y + 57);
+
+  return {
+    sakaDate: sakaFormatted,
+    vikramSamvat: `VS ${vikramSamvat}`,
+    vaar: vaarNames[wd],
+    paksha,
+    tithi: tithiNames[tithiIdx % 30],
+    nakshatra: nakshatras[nakIdx],
+    ritu
+  };
+}
+
 app.get('/api/public/quote', async (req, res) => {
+  const panchang = getIndianPanchangDetails(new Date());
   const fetchWithTimeout = async (url) => {
     const ctrl = new AbortController();
     const t = setTimeout(() => ctrl.abort(), 3500);
@@ -750,15 +840,15 @@ app.get('/api/public/quote', async (req, res) => {
   try {
     const d1 = await fetchWithTimeout('https://dummyjson.com/quotes/random');
     if (d1 && d1.quote) {
-      return res.json({ status: 'success', quote: String(d1.quote).trim(), author: String(d1.author || 'Unknown').trim(), source: 'dummyjson' });
+      return res.json({ status: 'success', quote: String(d1.quote).trim(), author: String(d1.author || 'Unknown').trim(), panchang, source: 'dummyjson' });
     }
     const d2 = await fetchWithTimeout('https://zenquotes.io/api/random');
     if (Array.isArray(d2) && d2[0] && d2[0].q) {
-      return res.json({ status: 'success', quote: String(d2[0].q).trim(), author: String(d2[0].a || 'Unknown').trim(), source: 'zenquotes' });
+      return res.json({ status: 'success', quote: String(d2[0].q).trim(), author: String(d2[0].a || 'Unknown').trim(), panchang, source: 'zenquotes' });
     }
   } catch (e) {}
   const pick = FALLBACK_SCHOOL_QUOTES[Math.floor(Math.random() * FALLBACK_SCHOOL_QUOTES.length)];
-  res.json({ status: 'success', quote: pick.quote, author: pick.author, source: 'fallback' });
+  res.json({ status: 'success', quote: pick.quote, author: pick.author, panchang, source: 'fallback' });
 });
 
 app.post('/api/live-classes/timings', auth.requireAuth, async (req, res) => {
