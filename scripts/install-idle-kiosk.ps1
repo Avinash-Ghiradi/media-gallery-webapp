@@ -13,4 +13,4 @@ schtasks.exe /Create /TN "MySuccessLiveKioskIdle" /SC ONLOGON /TR $actionCmd /F 
 
 # Start immediately in the background
 Start-Process -FilePath "powershell.exe" -WindowStyle Hidden -ArgumentList '-NoProfile', '-WindowStyle', 'Hidden', '-ExecutionPolicy', 'Bypass', '-File', "`"$scriptPath`""
-Write-Host "Installed & started MySuccess 1-minute idle watcher!"
+Write-Host "Installed & started MySuccess 30-second idle watcher!"
