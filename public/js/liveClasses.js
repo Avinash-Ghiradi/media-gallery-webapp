@@ -219,8 +219,8 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Global 10-minute idle timer: open Live Class Periods Full Screen whenever system is unused for 10+ minutes
-const GLOBAL_IDLE_LIVE_KIOSK_MS = 10 * 60 * 1000;
+// Global 2-minute idle timer: open Live Class Periods Full Screen whenever system is unused for 2+ minutes
+const GLOBAL_IDLE_LIVE_KIOSK_MS = 2 * 60 * 1000;
 let globalIdleLiveKioskTimer = null;
 
 function triggerGlobalIdleLiveKiosk() {
