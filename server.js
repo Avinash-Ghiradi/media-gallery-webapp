@@ -725,6 +725,42 @@ app.get('/api/public/photos/random', async (req, res) => {
   }
 });
 
+const FALLBACK_SCHOOL_QUOTES = [
+  { quote: 'Education is the most powerful weapon which you can use to change the world.', author: 'Nelson Mandela' },
+  { quote: 'The roots of education are bitter, but the fruit is sweet.', author: 'Aristotle' },
+  { quote: 'Live as if you were to die tomorrow. Learn as if you were to live forever.', author: 'Mahatma Gandhi' },
+  { quote: 'Dream, dream, dream. Dreams transform into thoughts and thoughts result in action.', author: 'A. P. J. Abdul Kalam' },
+  { quote: 'Arise, awake, and stop not until the goal is reached.', author: 'Swami Vivekananda' }
+];
+
+app.get('/api/public/quote', async (req, res) => {
+  const fetchWithTimeout = async (url) => {
+    const ctrl = new AbortController();
+    const t = setTimeout(() => ctrl.abort(), 3500);
+    try {
+      const r = await fetch(url, { signal: ctrl.signal });
+      clearTimeout(t);
+      if (!r.ok) return null;
+      return await r.json();
+    } catch (e) {
+      clearTimeout(t);
+      return null;
+    }
+  };
+  try {
+    const d1 = await fetchWithTimeout('https://dummyjson.com/quotes/random');
+    if (d1 && d1.quote) {
+      return res.json({ status: 'success', quote: String(d1.quote).trim(), author: String(d1.author || 'Unknown').trim(), source: 'dummyjson' });
+    }
+    const d2 = await fetchWithTimeout('https://zenquotes.io/api/random');
+    if (Array.isArray(d2) && d2[0] && d2[0].q) {
+      return res.json({ status: 'success', quote: String(d2[0].q).trim(), author: String(d2[0].a || 'Unknown').trim(), source: 'zenquotes' });
+    }
+  } catch (e) {}
+  const pick = FALLBACK_SCHOOL_QUOTES[Math.floor(Math.random() * FALLBACK_SCHOOL_QUOTES.length)];
+  res.json({ status: 'success', quote: pick.quote, author: pick.author, source: 'fallback' });
+});
+
 app.post('/api/live-classes/timings', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.saveBellTimings(req.session.user, req.body || {});
