@@ -9,6 +9,8 @@ public static class IdleTimeHelper {
   }
   [DllImport("user32.dll")]
   public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+  [DllImport("user32.dll")]
+  public static extern bool IsIconic(IntPtr hWnd);
   public static uint GetIdleMs() {
     LASTINPUTINFO lii = new LASTINPUTINFO();
     lii.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
@@ -35,6 +37,15 @@ function Get-KioskBrowserProcs {
   }
 }
 
+function Test-MySuccessAppVisible {
+  $wins = Get-Process chrome, msedge -ErrorAction SilentlyContinue | Where-Object {
+    $_.MainWindowHandle -ne [IntPtr]::Zero -and
+    $_.MainWindowTitle -match "MySuccess|SUCCESS SCHOOL|Live Class" -and
+    -not [IdleTimeHelper]::IsIconic($_.MainWindowHandle)
+  }
+  return ($null -ne $wins -and @($wins).Count -gt 0)
+}
+
 while ($true) {
   $idleMs = [IdleTimeHelper]::GetIdleMs()
 
@@ -50,16 +61,19 @@ while ($true) {
   } elseif ($idleMs -ge $idleThresholdMs -and -not $launchedForThisIdle) {
     $launchedForThisIdle = $true
     $kioskLaunchedAt = [DateTime]::UtcNow
-    $existing = Get-KioskBrowserProcs
-    if (-not $existing) {
-      Start-Process -FilePath $chromePath -WindowStyle Maximized -ArgumentList @(
-        "--user-data-dir=$kioskProfile",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--start-maximized",
-        "--kiosk",
-        "https://successschoolindi.live/?kiosk=1"
-      )
+    # If MySuccess web app / PWA is already open and visible, let its own 1-minute idle handler switch it to Full Screen
+    if (-not (Test-MySuccessAppVisible)) {
+      $existing = Get-KioskBrowserProcs
+      if (-not $existing) {
+        Start-Process -FilePath $chromePath -WindowStyle Maximized -ArgumentList @(
+          "--user-data-dir=$kioskProfile",
+          "--no-first-run",
+          "--no-default-browser-check",
+          "--start-maximized",
+          "--app=https://successschoolindi.live/?kiosk=1",
+          "--kiosk"
+        )
+      }
     }
   }
 
