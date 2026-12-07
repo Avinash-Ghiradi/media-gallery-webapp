@@ -2734,7 +2734,7 @@ function scheduleQpgPreviewRefresh() {
 }
 
 function buildQpgPaperContentHtml(studentOverride = null) {
-  readQpgMetaInputs();
+  if (!studentOverride) readQpgMetaInputs();
   const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
   const subLetters = 'abcdefghijklmnopqrstuvwxyz';
 
@@ -4662,10 +4662,18 @@ function findMatchingSavedPaperForModal(examName, className, subject) {
   const clLow = String(className || '').trim().toLowerCase();
   const sbLow = String(subject || '').trim().toLowerCase();
   if (!exLow || !clLow || !sbLow) return null;
-  return exData.savedQuestionPapers.find(s =>
+  const exact = exData.savedQuestionPapers.find(s =>
     String(s.examName || '').trim().toLowerCase() === exLow &&
     String(s.className || '').trim().toLowerCase() === clLow &&
     String(s.subject || '').trim().toLowerCase() === sbLow
+  );
+  if (exact) return exact;
+  const clNorm = (typeof normalizeExClassKey === 'function') ? normalizeExClassKey(className) : clLow;
+  const sbNorm = (typeof qpgNormSubjAlias === 'function') ? qpgNormSubjAlias(subject) : sbLow;
+  return exData.savedQuestionPapers.find(s =>
+    String(s.examName || '').trim().toLowerCase() === exLow &&
+    ((typeof normalizeExClassKey === 'function' ? normalizeExClassKey(s.className) : String(s.className || '').trim().toLowerCase()) === clNorm) &&
+    ((typeof qpgNormSubjAlias === 'function' ? qpgNormSubjAlias(s.subject) : String(s.subject || '').trim().toLowerCase()) === sbNorm)
   ) || null;
 }
 
@@ -4813,116 +4821,145 @@ async function saveQpgClassStudents() {
 }
 
 async function printQpgForSelectedStudents() {
+  const statusEl = document.getElementById('qpgStudentsPaperStatus');
+  const setModalErr = (msg) => {
+    if (statusEl) statusEl.innerHTML = `<span style="color:#dc2626;"><i class="fas fa-exclamation-circle"></i> ${qpgEscape(msg)}</span>`;
+    showStatus(msg, 'warning');
+  };
+
   const examName = (document.getElementById('qpgStudentsExamSel') || {}).value || '';
   const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || qpgPaper.className || '';
   const subject = (document.getElementById('qpgStudentsSubjectSel') || {}).value || '';
   const selected = qpgModalStudents.filter(s => s.selected !== false && String(s.name || '').trim());
   if (selected.length === 0) {
-    showStatus('Please add and select at least one student.', 'warning');
+    setModalErr('Please add and select at least one student.');
     return;
   }
   if (!examName || !cls || !subject) {
-    showStatus('Please select Exam, Class, and Subject.', 'warning');
+    setModalErr('Please select Exam, Class, and Subject.');
     return;
   }
 
-  const savedMatch = findMatchingSavedPaperForModal(examName, cls, subject);
-  if (savedMatch) {
-    const alreadyLoaded = qpgPaper.sections && qpgPaper.sections.length > 0 &&
-      String(qpgPaper.examName || '').trim().toLowerCase() === examName.trim().toLowerCase() &&
-      String(qpgPaper.className || '').trim().toLowerCase() === cls.trim().toLowerCase() &&
-      String(qpgPaper.subject || '').trim().toLowerCase() === subject.trim().toLowerCase();
-    if (!alreadyLoaded) {
-      await loadSavedQuestionPaperByMeta(examName, cls, subject, savedMatch.fileId || '', true, savedMatch.paperId || '');
+  const printBtn = document.getElementById('qpgPrintStudentsBtn');
+  if (printBtn) {
+    printBtn.disabled = true;
+    printBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparing...';
+  }
+
+  try {
+    const savedMatch = findMatchingSavedPaperForModal(examName, cls, subject);
+    if (savedMatch) {
+      const alreadyLoaded = qpgPaper.sections && qpgPaper.sections.length > 0 &&
+        String(qpgPaper.examName || '').trim().toLowerCase() === examName.trim().toLowerCase() &&
+        String(qpgPaper.className || '').trim().toLowerCase() === cls.trim().toLowerCase() &&
+        String(qpgPaper.subject || '').trim().toLowerCase() === subject.trim().toLowerCase();
+      if (!alreadyLoaded) {
+        await loadSavedQuestionPaperByMeta(examName, cls, subject, savedMatch.fileId || '', true, savedMatch.paperId || '');
+      }
+    } else {
+      readQpgMetaInputs();
+      const curMatches = qpgPaper.sections && qpgPaper.sections.length > 0 &&
+        String(qpgPaper.examName || '').trim().toLowerCase() === examName.trim().toLowerCase() &&
+        String(qpgPaper.className || '').trim().toLowerCase() === cls.trim().toLowerCase() &&
+        String(qpgPaper.subject || '').trim().toLowerCase() === subject.trim().toLowerCase();
+      if (!curMatches) {
+        setModalErr(`No saved paper found for ${examName} - ${cls} - ${subject}. Please save the paper first.`);
+        return;
+      }
     }
-  } else {
-    readQpgMetaInputs();
-    const curMatches = qpgPaper.sections && qpgPaper.sections.length > 0 &&
-      String(qpgPaper.examName || '').trim().toLowerCase() === examName.trim().toLowerCase() &&
-      String(qpgPaper.className || '').trim().toLowerCase() === cls.trim().toLowerCase() &&
-      String(qpgPaper.subject || '').trim().toLowerCase() === subject.trim().toLowerCase();
-    if (!curMatches) {
-      showStatus(`No saved question paper found for ${examName} - ${cls} - ${subject}. Please create and save the paper first.`, 'warning');
+
+    if (!qpgPaper.sections || qpgPaper.sections.length === 0) {
+      setModalErr('Selected question paper has no questions yet.');
       return;
     }
-  }
 
-  if (!qpgPaper.sections || qpgPaper.sections.length === 0) {
-    showStatus('Selected question paper has no questions yet.', 'warning');
-    return;
-  }
-
-  let sharedCss = '';
-  const allCopiesHtml = selected.map((st, idx) => {
-    const { css, bodyHtml } = buildQpgPaperContentHtml({
-      name: st.name,
-      rollNo: st.rollNo,
-      className: cls
-    });
-    if (!sharedCss) sharedCss = css;
-    const brk = idx < selected.length - 1 ? 'page-break-after:always;break-after:page;' : '';
-    return `<div class="qpg-student-copy" style="${brk}">${bodyHtml}</div>`;
-  }).join('');
-
-  const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(cls)} - ${qpgEscape(subject)} (${selected.length} Students)</title>
-    <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <style>
-      @page { size: A4; margin: 0.8cm 1.2cm; }
-      html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-      ${sharedCss}
-    </style>
-  </head><body>${allCopiesHtml}</body></html>`;
-
-  closeQpgStudentsModal();
-  const oldFrame = document.getElementById('qpgHiddenPrintFrame');
-  if (oldFrame) oldFrame.remove();
-  const iframe = document.createElement('iframe');
-  iframe.id = 'qpgHiddenPrintFrame';
-  iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:210mm;height:297mm;border:0;opacity:0;pointer-events:none;';
-  document.body.appendChild(iframe);
-  const iDoc = iframe.contentWindow.document;
-  iDoc.open();
-  iDoc.write(printHtml);
-  iDoc.close();
-  iframe.onload = () => {
-    const reqPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
-    setTimeout(() => {
-      qpgFitPagesToA4(iDoc, reqPages);
-      const A4_PRINT_PX = Math.round(281 * (96 / 25.4));
-      const copies = Array.from(iDoc.querySelectorAll('.qpg-student-copy'));
-      let maxPagesPerStudent = 1;
-      copies.forEach((copyEl, idx) => {
-        let pCount = 1;
-        if (reqPages >= 1) {
-          pCount = Math.max(1, copyEl.querySelectorAll('.page-frame').length || reqPages);
-        } else {
-          pCount = Math.max(1, Math.ceil((copyEl.scrollHeight - 6) / A4_PRINT_PX));
-        }
-        if (pCount > maxPagesPerStudent) maxPagesPerStudent = pCount;
-        // For back-to-back (duplex) printing when pages >= 2 and odd (3, 5, ...), add a blank back page before next student
-        if (pCount >= 2 && pCount % 2 === 1 && idx < copies.length - 1) {
-          const pad = iDoc.createElement('div');
-          pad.className = 'qpg-duplex-blank';
-          pad.style.cssText = 'page-break-before:always;break-before:page;height:1px;visibility:hidden;';
-          pad.innerHTML = '&nbsp;';
-          copyEl.appendChild(pad);
-        }
+    let sharedCss = '';
+    const allCopiesHtml = selected.map((st, idx) => {
+      const { css, bodyHtml } = buildQpgPaperContentHtml({
+        name: st.name,
+        rollNo: st.rollNo,
+        className: cls
       });
+      if (!sharedCss) sharedCss = css;
+      const brk = idx < selected.length - 1 ? 'page-break-after:always;break-after:page;' : '';
+      return `<div class="qpg-student-copy" style="${brk}">${bodyHtml}</div>`;
+    }).join('');
 
-      const sheetsPerStudent = maxPagesPerStudent === 1 ? 1 : Math.ceil(maxPagesPerStudent / 2);
-      const totalSheets = sheetsPerStudent * copies.length;
-      if (maxPagesPerStudent === 1) {
-        showStatus(`Print Mode: Single-Sided (1 page/student, ${totalSheets} sheet${totalSheets === 1 ? '' : 's'} total).`, 'info');
-      } else {
-        showStatus(`Print Mode: Back-to-Back Duplex (${maxPagesPerStudent} pages/student = ${sheetsPerStudent} sheet${sheetsPerStudent === 1 ? '' : 's'}/student, ${totalSheets} sheets total).`, 'info');
-      }
+    const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(cls)} - ${qpgEscape(subject)} (${selected.length} Students)</title>
+      <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+      <style>
+        @page { size: A4; margin: 0.8cm 1.2cm; }
+        html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        ${sharedCss}
+      </style>
+    </head><body>${allCopiesHtml}</body></html>`;
 
+    closeQpgStudentsModal();
+    const oldFrame = document.getElementById('qpgHiddenPrintFrame');
+    if (oldFrame) oldFrame.remove();
+    const iframe = document.createElement('iframe');
+    iframe.id = 'qpgHiddenPrintFrame';
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:210mm;height:297mm;border:0;opacity:0;pointer-events:none;';
+    document.body.appendChild(iframe);
+
+    let printTriggered = false;
+    const doBatchPrint = () => {
+      if (printTriggered) return;
+      printTriggered = true;
+      const iDoc = iframe.contentWindow && iframe.contentWindow.document;
+      if (!iDoc) return;
+      const reqPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
       setTimeout(() => {
-        iframe.contentWindow.focus();
-        iframe.contentWindow.print();
+        qpgFitPagesToA4(iDoc, reqPages);
+        const A4_PRINT_PX = Math.round(281 * (96 / 25.4));
+        const copies = Array.from(iDoc.querySelectorAll('.qpg-student-copy'));
+        let maxPagesPerStudent = 1;
+        copies.forEach((copyEl, idx) => {
+          let pCount = 1;
+          if (reqPages >= 1) {
+            pCount = Math.max(1, copyEl.querySelectorAll('.page-frame').length || reqPages);
+          } else {
+            pCount = Math.max(1, Math.ceil((copyEl.scrollHeight - 6) / A4_PRINT_PX));
+          }
+          if (pCount > maxPagesPerStudent) maxPagesPerStudent = pCount;
+          if (pCount >= 2 && pCount % 2 === 1 && idx < copies.length - 1) {
+            const pad = iDoc.createElement('div');
+            pad.className = 'qpg-duplex-blank';
+            pad.style.cssText = 'page-break-before:always;break-before:page;height:1px;visibility:hidden;';
+            pad.innerHTML = '&nbsp;';
+            copyEl.appendChild(pad);
+          }
+        });
+
+        const sheetsPerStudent = maxPagesPerStudent === 1 ? 1 : Math.ceil(maxPagesPerStudent / 2);
+        const totalSheets = sheetsPerStudent * copies.length;
+        if (maxPagesPerStudent === 1) {
+          showStatus(`Print Mode: Single-Sided (1 page/student, ${totalSheets} sheet${totalSheets === 1 ? '' : 's'} total).`, 'info');
+        } else {
+          showStatus(`Print Mode: Back-to-Back Duplex (${maxPagesPerStudent} pages/student = ${sheetsPerStudent} sheet${sheetsPerStudent === 1 ? '' : 's'}/student, ${totalSheets} sheets total).`, 'info');
+        }
+
+        setTimeout(() => {
+          iframe.contentWindow.focus();
+          iframe.contentWindow.print();
+        }, 150);
       }, 150);
-    }, 150);
-  };
+    };
+
+    iframe.onload = doBatchPrint;
+    const iDoc = iframe.contentWindow.document;
+    iDoc.open();
+    iDoc.write(printHtml);
+    iDoc.close();
+    setTimeout(doBatchPrint, 700);
+  } catch (err) {
+    setModalErr('Print error: ' + (err && err.message ? err.message : 'Failed to prepare papers.'));
+  } finally {
+    if (printBtn) {
+      printBtn.disabled = false;
+      printBtn.innerHTML = '<i class="fas fa-print"></i> Print Papers for Selected';
+    }
+  }
 }
 
 function exportQpgStudentsExcel() {
@@ -5105,12 +5142,10 @@ function printGeneratedQuestionPaper() {
   iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:210mm;height:297mm;border:0;opacity:0;pointer-events:none;';
   document.body.appendChild(iframe);
 
-  const iDoc = iframe.contentWindow.document;
-  iDoc.open();
-  iDoc.write(printHtml);
-  iDoc.close();
-
+  let singlePrintDone = false;
   const doPrint = () => {
+    if (singlePrintDone) return;
+    singlePrintDone = true;
     const reqPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
     setTimeout(() => {
       qpgFitPagesToA4(iDoc, reqPages);
@@ -5122,6 +5157,11 @@ function printGeneratedQuestionPaper() {
   };
 
   iframe.onload = doPrint;
+  const iDoc = iframe.contentWindow.document;
+  iDoc.open();
+  iDoc.write(printHtml);
+  iDoc.close();
+  setTimeout(doPrint, 700);
 }
 
 function printQpgBlankWriteSheet() {
