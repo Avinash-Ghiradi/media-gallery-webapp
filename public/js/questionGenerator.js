@@ -2111,14 +2111,14 @@ function renderQpgSections() {
               if (sec.mode === 'fullpageimage') {
                 const hasImg = !!(q.image && q.image.dataUrl);
                 const wCm = hasImg ? Number(q.image.widthCm || 18) : 18;
-                const hCm = hasImg ? Number(q.image.heightCm || 21) : 21;
+                const hCm = hasImg ? Number(q.image.heightCm || 18.5) : 18.5;
                 return `
                   <div class="qpg-question-box">
                     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                       <span style="font-weight:800;color:#1e293b;">${qIdx + 1}.</span>
                       <label class="qpg-mini-btn" style="cursor:pointer;margin:0;background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;">
                         <i class="fas fa-upload"></i> ${hasImg ? 'Change Full-Page Image' : 'Upload Full-Page Image'}
-                        <input type="file" accept="image/*" style="display:none;" onchange="handleQpgDirectImgUpload(this, ${secIdx}, ${qIdx}, 18, 21)">
+                        <input type="file" accept="image/*" style="display:none;" onchange="handleQpgDirectImgUpload(this, ${secIdx}, ${qIdx}, 18, 18.5)">
                       </label>
                       ${hasImg ? `
                         <button type="button" class="qpg-mini-btn" onclick="openQpgImageModal(${qTarget})"><i class="fas fa-crop-alt"></i> Crop</button>
@@ -2129,7 +2129,7 @@ function renderQpgSections() {
                         </label>
                         <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;color:#334155;">H (cm):
                           <input type="number" min="4" max="24" step="0.5" value="${hCm}"
-                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].image.heightCm = Math.max(4, Math.min(24, parseFloat(this.value)||21)); scheduleQpgPreviewRefresh();"
+                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].image.heightCm = Math.max(4, Math.min(24, parseFloat(this.value)||18.5)); scheduleQpgPreviewRefresh();"
                             style="width:52px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
                         </label>
                       ` : ''}
@@ -3245,8 +3245,8 @@ function buildQpgPaperContentHtml(studentOverride = null) {
           return `<div style="height:18cm;border:1.4px dashed #94a3b8;display:flex;align-items:center;justify-content:center;color:#64748b;margin-left:34px;">Upload Full-Page Image</div>`;
         }
         const w = Math.min(18.5, Math.max(4, Number(q.image.widthCm || 18)));
-        const h = Math.min(24, Math.max(4, Number(q.image.heightCm || 21)));
-        return `<div style="text-align:center;margin:4px 0;"><img src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;display:block;margin:0 auto;"></div>`;
+        const h = Math.min(24, Math.max(4, Number(q.image.heightCm || 18.5)));
+        return `<div class="qpg-fullpage-wrap" style="text-align:center;margin:4px 0;break-inside:avoid;page-break-inside:avoid;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;display:block;margin:0 auto;"></div>`;
       }).join('');
     } else {
       qsHtml = qs.map((q, qIdx) => {
@@ -3703,15 +3703,32 @@ function buildQpgPaperContentHtml(studentOverride = null) {
 }
 
 function qpgFitPagesToA4(rootEl, requestedPages) {
-  if (!rootEl || !requestedPages || requestedPages < 1) return;
-  const maxPx = Math.round(274 * (96 / 25.4)); // 274mm in CSS px (~1035px)
+  if (!rootEl) return;
+  const maxPx = Math.round(273 * (96 / 25.4)); // ~273mm in CSS px (fits inside A4 with 0.8cm top/bottom margins)
   const frames = rootEl.querySelectorAll('.page-frame');
   frames.forEach(pf => {
     pf.style.zoom = '';
-    const h = pf.scrollHeight;
-    if (h > maxPx) {
-      const z = Math.max(0.72, Math.floor((maxPx / h) * 1000) / 1000);
-      pf.style.zoom = String(z);
+    const fullImgs = pf.querySelectorAll('.qpg-fullpage-img');
+    fullImgs.forEach(img => { img.style.maxHeight = ''; });
+
+    if (fullImgs.length > 0 && pf.scrollHeight > maxPx) {
+      const overflow = pf.scrollHeight - maxPx;
+      fullImgs.forEach(img => {
+        const curH = img.getBoundingClientRect().height || img.offsetHeight || 0;
+        if (curH > 120) {
+          const targetH = Math.max(120, Math.floor(curH - overflow - 8));
+          img.style.maxHeight = targetH + 'px';
+          img.style.height = 'auto';
+        }
+      });
+    }
+
+    if (requestedPages && requestedPages >= 1) {
+      const h = pf.scrollHeight;
+      if (h > maxPx) {
+        const z = Math.max(0.72, Math.floor((maxPx / h) * 1000) / 1000);
+        pf.style.zoom = String(z);
+      }
     }
   });
 }
@@ -4798,19 +4815,13 @@ async function printQpgForSelectedStudents() {
   iDoc.close();
   iframe.onload = () => {
     const reqPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
-    if (reqPages >= 1) {
-      const maxPx = Math.round(274 * (96 / 25.4));
-      iDoc.querySelectorAll('.page-frame').forEach(pf => {
-        const h = pf.scrollHeight;
-        if (h > maxPx) {
-          pf.style.zoom = String(Math.max(0.72, Math.floor((maxPx / h) * 1000) / 1000));
-        }
-      });
-    }
     setTimeout(() => {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
-    }, 300);
+      qpgFitPagesToA4(iDoc, reqPages);
+      setTimeout(() => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      }, 150);
+    }, 150);
   };
 }
 
@@ -5001,19 +5012,13 @@ function printGeneratedQuestionPaper() {
 
   const doPrint = () => {
     const reqPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
-    if (reqPages >= 1) {
-      const maxPx = Math.round(274 * (96 / 25.4));
-      iDoc.querySelectorAll('.page-frame').forEach(pf => {
-        const h = pf.scrollHeight;
-        if (h > maxPx) {
-          pf.style.zoom = String(Math.max(0.72, Math.floor((maxPx / h) * 1000) / 1000));
-        }
-      });
-    }
     setTimeout(() => {
-      iframe.contentWindow.focus();
-      iframe.contentWindow.print();
-    }, 250);
+      qpgFitPagesToA4(iDoc, reqPages);
+      setTimeout(() => {
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+      }, 150);
+    }, 150);
   };
 
   iframe.onload = doPrint;
