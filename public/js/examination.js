@@ -995,12 +995,14 @@ function getExClassAssignedSubjects(cls) {
   const normKey = normalizeExClassKey(cls);
   const map = exData.classSubjectsMap || {};
   const direct = map[cls] || map[clsKey] || map[normKey];
-  if (Array.isArray(direct) && direct.length > 0) return [...direct];
+  if (Array.isArray(direct) && direct.length > 0) {
+    return direct.filter(s => s && !/\(\s*p\s*\)/i.test(String(s)));
+  }
   const collected = [];
   Object.keys(map).forEach(k => {
     if (normalizeExClassKey(k) === normKey && Array.isArray(map[k])) {
       map[k].forEach(s => {
-        if (s && !collected.some(x => x.toLowerCase() === String(s).toLowerCase())) {
+        if (s && !/\(\s*p\s*\)/i.test(String(s)) && !collected.some(x => x.toLowerCase() === String(s).toLowerCase())) {
           collected.push(s);
         }
       });
