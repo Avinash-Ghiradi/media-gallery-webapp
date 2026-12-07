@@ -750,13 +750,12 @@ body.lc-fullscreen-mode .lc-spotlight-quote {
   position: relative;
   z-index: 2;
   margin: auto 0;
-  padding: 16px 22px;
-  background: rgba(255, 255, 255, 0.86);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(27, 94, 63, 0.18);
-  border-left: 5px solid #1b5e3f;
-  border-radius: 14px;
-  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+  padding: 10px 18px;
+  background: transparent;
+  border: none;
+  border-left: 4px solid #1b5e3f;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 body.lc-fullscreen-mode .lc-quote-icon {
