@@ -922,8 +922,10 @@ function renderLiveClassesCarousel() {
         ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
       `;
     }
+    const gridEl = card.querySelector('.lc-spotlight-grid');
+    if (gridEl) gridEl.classList.add('has-video');
     const sideEl = card.querySelector('.lc-spotlight-side');
-    if (sideEl) sideEl.innerHTML = `${nextHtml}${attHtml}`;
+    if (sideEl) sideEl.remove();
 
     const shellEl = card.querySelector('.lc-stage-shell');
     const spotlightEl = card.querySelector('.lc-spotlight-inner');
@@ -981,10 +983,12 @@ function renderLiveClassesCarousel() {
 
         <div class="lc-spotlight-grid${showChannelVideo ? ' has-video' : ''}">
           ${heroLeftHtml}
-          <div class="lc-spotlight-side">
-            ${nextHtml}
-            ${attHtml}
-          </div>
+          ${!showChannelVideo ? `
+            <div class="lc-spotlight-side">
+              ${nextHtml}
+              ${attHtml}
+            </div>
+          ` : ''}
         </div>
       </div>
       ${hasPhotos ? buildSidePhotoCardHtml(rightPhoto, 'right') : ''}
