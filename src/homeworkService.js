@@ -2259,7 +2259,7 @@ async function getExaminationData(sessionUser) {
       if (typeof p !== 'object') return;
       const subj = String(p.subject || '').replace(/\s+/g, ' ').trim();
       const tName = String(p.teacher || '').replace(/\s+/g, ' ').trim();
-      if (!subj || /^\d+(\.\d+)?$/.test(subj) || IGNORED_EX_TT.has(subj.toLowerCase())) return;
+      if (!subj || /^\d+(\.\d+)?$/.test(subj) || IGNORED_EX_TT.has(subj.toLowerCase()) || /\(\s*p\s*\)/i.test(subj)) return;
       if (!classSubjectsMap[clsKey].some(x => x.toLowerCase() === subj.toLowerCase())) {
         classSubjectsMap[clsKey].push(subj);
       }
