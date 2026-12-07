@@ -9,6 +9,18 @@ public static class IdleTimeHelper {
   }
   [DllImport("user32.dll")]
   public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
+  [DllImport("user32.dll")]
+  public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")]
+  public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")]
+  public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+  public static void BringToTopMost(IntPtr hWnd) {
+    if (hWnd == IntPtr.Zero) return;
+    ShowWindowAsync(hWnd, 3);
+    SetWindowPos(hWnd, new IntPtr(-1), 0, 0, 0, 0, 0x0001 | 0x0002 | 0x0040);
+    SetForegroundWindow(hWnd);
+  }
   public static uint GetIdleMs() {
     LASTINPUTINFO lii = new LASTINPUTINFO();
     lii.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
@@ -35,6 +47,18 @@ function Get-KioskBrowserProcs {
   }
 }
 
+function Focus-KioskWindow {
+  $kioskProcs = Get-KioskBrowserProcs
+  foreach ($kp in $kioskProcs) {
+    try {
+      $p = Get-Process -Id $kp.ProcessId -ErrorAction SilentlyContinue
+      if ($p -and $p.MainWindowHandle -ne [IntPtr]::Zero) {
+        [IdleTimeHelper]::BringToTopMost($p.MainWindowHandle)
+      }
+    } catch {}
+  }
+}
+
 while ($true) {
   $idleMs = [IdleTimeHelper]::GetIdleMs()
 
@@ -47,14 +71,19 @@ while ($true) {
     } elseif (-not $launchedForThisIdle) {
       $launchedForThisIdle = $false
     }
-  } elseif ($idleMs -ge $idleThresholdMs -and -not $launchedForThisIdle) {
-    $launchedForThisIdle = $true
-    $kioskLaunchedAt = [DateTime]::UtcNow
-    $existing = Get-KioskBrowserProcs
-    if (-not $existing) {
-      $argStr = "`"--user-data-dir=$kioskProfile`" --no-first-run --no-default-browser-check --kiosk `"https://successschoolindi.live/?kiosk=1`""
-      Start-Process -FilePath $chromePath -WindowStyle Maximized -ArgumentList $argStr
+  } elseif ($idleMs -ge $idleThresholdMs) {
+    if (-not $launchedForThisIdle) {
+      $launchedForThisIdle = $true
+      $kioskLaunchedAt = [DateTime]::UtcNow
+      $existing = Get-KioskBrowserProcs
+      if (-not $existing) {
+        $argStr = "`"--user-data-dir=$kioskProfile`" --no-first-run --no-default-browser-check --kiosk `"https://successschoolindi.live/?kiosk=1`""
+        Start-Process -FilePath $chromePath -WindowStyle Maximized -ArgumentList $argStr
+        Start-Sleep -Milliseconds 1200
+      }
     }
+    # Keep the kiosk window Always-On-Top in front of all other apps while system is idle
+    Focus-KioskWindow
   }
 
   Start-Sleep -Seconds 2
