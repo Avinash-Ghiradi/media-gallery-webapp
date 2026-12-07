@@ -4209,20 +4209,48 @@ select:disabled {
 
 .qpg-mcq-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 8px;
-  margin-top: 8px;
-  padding-left: 18px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 6px;
+  padding-left: 14px;
+}
+
+@media (max-width: 820px) {
+  .qpg-mcq-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .qpg-mcq-grid {
+    grid-template-columns: 1fr;
+    padding-left: 6px;
+  }
 }
 
 .qpg-mcq-opt {
   display: flex;
-  gap: 6px;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 4px;
   background: #ffffff;
   border: 1px solid #e2e8f0;
   border-radius: 6px;
-  padding: 6px;
+  padding: 5px 6px;
+}
+
+.qpg-mcq-opt-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+}
+
+.qpg-mcq-opt-row .qpg-img-add-btn {
+  padding: 4px 6px !important;
+  font-size: 0.72rem !important;
+  width: auto !important;
+  flex-shrink: 0;
+  margin: 0 !important;
 }
 
 .qpg-opt-badge {
