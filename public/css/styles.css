@@ -766,7 +766,11 @@ body.lc-fullscreen-mode .lc-spotlight-att-val {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  min-height: 210px;
+  min-height: 270px;
+}
+
+.lc-spotlight-grid.has-video {
+  grid-template-columns: 1.6fr 0.95fr !important;
 }
 
 .lc-yt-header {
@@ -791,7 +795,7 @@ body.lc-fullscreen-mode .lc-spotlight-att-val {
   position: relative;
   flex: 1;
   width: 100%;
-  min-height: 170px;
+  min-height: 230px;
   border-radius: 10px;
   overflow: hidden;
   background: #000000;
