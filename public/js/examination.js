@@ -1149,10 +1149,82 @@ function onExTtEditClassChange() {
 
 let exTtVisibleSlotCount = 0;
 
+function getExTtTimingOptions(examName, className, dayStr) {
+  const exLow = String(examName || '').trim().toLowerCase();
+  const isSA = exLow.includes('summative') || /\bsa\b/i.test(exLow);
+  if (isSA) {
+    return {
+      mandatory: true,
+      options: [{ value: '10:30 AM - 12:30 PM', label: '10:30 AM - 12:30 PM (Mandatory)' }]
+    };
+  }
+  if (typeof isPrePrimaryClass === 'function' && isPrePrimaryClass(className)) {
+    return {
+      mandatory: true,
+      options: [{ value: '10:30 AM - 11:30 AM', label: '10:30 AM - 11:30 AM (Mandatory)' }]
+    };
+  }
+  const isSat = String(dayStr || '').trim().toLowerCase().startsWith('sat');
+  const noonVal = isSat ? '12:30 PM - 01:30 PM' : '02:30 PM - 03:30 PM';
+  const noonLabel = isSat ? 'Noon (Sat): 12:30 PM - 01:30 PM' : 'Noon: 02:30 PM - 03:30 PM';
+  return {
+    mandatory: false,
+    options: [
+      { value: '10:30 AM - 11:30 AM', label: 'Morning: 10:30 AM - 11:30 AM' },
+      { value: noonVal, label: noonLabel }
+    ]
+  };
+}
+
+function buildExTtTimingSelectHtml(idx, examName, className, dayStr, currentVal) {
+  const cfg = getExTtTimingOptions(examName, className, dayStr);
+  const opts = [...cfg.options];
+  const cur = String(currentVal || '').trim();
+  const isSat = String(dayStr || '').trim().toLowerCase().startsWith('sat');
+  let selectedVal = cur;
+
+  if (cfg.mandatory) {
+    selectedVal = opts[0].value;
+  } else {
+    // Auto-adapt Noon timing when Day switches to/from Saturday
+    if (isSat && cur === '02:30 PM - 03:30 PM') selectedVal = '12:30 PM - 01:30 PM';
+    else if (!isSat && cur === '12:30 PM - 01:30 PM') selectedVal = '02:30 PM - 03:30 PM';
+    if (!selectedVal || !opts.some(o => o.value.toLowerCase() === selectedVal.toLowerCase())) {
+      selectedVal = cur || opts[0].value;
+      if (cur && !opts.some(o => o.value.toLowerCase() === cur.toLowerCase())) {
+        opts.push({ value: cur, label: cur });
+      }
+    }
+  }
+
+  return opts.map(o =>
+    `<option value="${escapeExHtml(o.value)}" ${o.value.toLowerCase() === String(selectedVal).toLowerCase() ? 'selected' : ''}>${escapeExHtml(o.label)}</option>`
+  ).join('');
+}
+
+function updateExTtSlotTimingSelect(idx) {
+  const timeEl = document.getElementById(`exTtSlotTime${idx}`);
+  if (!timeEl) return;
+  const examName = (document.getElementById('exTtEditExam') || {}).value || '';
+  const className = (document.getElementById('exTtEditClass') || {}).value || '';
+  const dayStr = (document.getElementById(`exTtSlotDay${idx}`) || {}).value || '';
+  const cfg = getExTtTimingOptions(examName, className, dayStr);
+  const prevVal = timeEl.value || '';
+  timeEl.innerHTML = buildExTtTimingSelectHtml(idx, examName, className, dayStr, prevVal);
+  timeEl.disabled = cfg.mandatory;
+}
+
+function refreshAllExTtTimingSelects() {
+  for (let i = 0; i < 8; i++) {
+    updateExTtSlotTimingSelect(i);
+  }
+}
+
 function renderExTtSlotInputs(existingSlots = []) {
   const grid = document.getElementById('exTtSlotsGrid');
   if (!grid) return;
   const cls = (document.getElementById('exTtEditClass') || {}).value || '';
+  const examName = (document.getElementById('exTtEditExam') || {}).value || '';
   const assignedSubs = getExClassAssignedSubjects(cls);
   const badge = document.getElementById('exTtAssignedBadge');
   if (badge) {
@@ -1193,13 +1265,17 @@ function renderExTtSlotInputs(existingSlots = []) {
     } else {
       subControl = `<input type="text" id="exTtSlotSub${i}" value="${escapeExHtml(sl.subject || '')}" placeholder="Subject${i + 1}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">`;
     }
+    const timingCfg = getExTtTimingOptions(examName, cls, sl.day || '');
+    const timingOptsHtml = buildExTtTimingSelectHtml(i, examName, cls, sl.day || '', sl.timings || '');
     html += `
-      <div id="exTtSlotRow${i}" style="${hiddenStyle}grid-template-columns:28px 1.2fr 1fr 0.8fr 1fr;gap:6px;align-items:center;">
+      <div id="exTtSlotRow${i}" style="${hiddenStyle}grid-template-columns:28px 1.15fr 1fr 0.75fr 1.25fr;gap:6px;align-items:center;">
         <span style="font-weight:700;font-size:0.78rem;color:#475569;text-align:center;">${i + 1}.</span>
         ${subControl}
         <input type="date" id="exTtSlotDate${i}" value="${escapeExHtml(sl.date || '')}" onchange="onExTtDateChange(${i})" style="padding:5px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
-        <input type="text" id="exTtSlotDay${i}" value="${escapeExHtml(sl.day || '')}" placeholder="Day${i + 1}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
-        <input type="text" id="exTtSlotTime${i}" value="${escapeExHtml(sl.timings || '')}" placeholder="Timings${i + 1} (e.g. 9:30 - 10:30 AM)" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
+        <input type="text" id="exTtSlotDay${i}" value="${escapeExHtml(sl.day || '')}" placeholder="Day${i + 1}" oninput="updateExTtSlotTimingSelect(${i})" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
+        <select id="exTtSlotTime${i}" ${timingCfg.mandatory ? 'disabled' : ''} style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;background:${timingCfg.mandatory ? '#f1f5f9' : '#fff'};">
+          ${timingOptsHtml}
+        </select>
       </div>
     `;
   }
@@ -1226,6 +1302,7 @@ function onExTtDateChange(idx) {
       dayEl.value = d.toLocaleDateString('en-US', { weekday: 'long' });
     }
   }
+  updateExTtSlotTimingSelect(idx);
 }
 
 function editExamTimetableEntry(className, examName) {
