@@ -739,6 +739,56 @@ body.lc-fullscreen-mode .lc-spotlight-inner {
   box-shadow: 0 18px 42px rgba(15, 23, 42, 0.12);
 }
 
+.lc-spotlight-quote {
+  display: none;
+}
+
+body.lc-fullscreen-mode .lc-spotlight-quote {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  position: relative;
+  z-index: 2;
+  margin: auto 0;
+  padding: 16px 22px;
+  background: rgba(255, 255, 255, 0.86);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(27, 94, 63, 0.18);
+  border-left: 5px solid #1b5e3f;
+  border-radius: 14px;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+}
+
+body.lc-fullscreen-mode .lc-quote-icon {
+  color: #1b5e3f;
+  font-size: clamp(1.2rem, 1.8vw, 1.75rem);
+  opacity: 0.75;
+  margin-top: 2px;
+  flex-shrink: 0;
+}
+
+body.lc-fullscreen-mode .lc-quote-body {
+  flex: 1;
+  min-width: 0;
+}
+
+body.lc-fullscreen-mode .lc-quote-text {
+  font-size: clamp(1rem, 1.45vw, 1.38rem);
+  font-weight: 600;
+  font-style: italic;
+  color: #0f172a;
+  line-height: 1.42;
+}
+
+body.lc-fullscreen-mode .lc-quote-author {
+  margin-top: 6px;
+  font-size: clamp(0.82rem, 1.05vw, 1rem);
+  font-weight: 800;
+  color: #1b5e3f;
+  text-align: right;
+  letter-spacing: 0.02em;
+}
+
 body.lc-fullscreen-mode .lc-spotlight-class {
   font-size: clamp(1.5rem, 2.2vw, 2.25rem) !important;
 }
