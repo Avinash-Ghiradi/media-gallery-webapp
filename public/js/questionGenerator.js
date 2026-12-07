@@ -2187,17 +2187,25 @@ function renderQpgSections() {
 
                 ${sec.mode === 'mcq' && Array.isArray(q.options) ? `
                   <div class="qpg-mcq-grid">
-                    ${q.options.map((opt, optIdx) => `
+                    ${q.options.map((opt, optIdx) => {
+                      const hasOptImg = Boolean(opt.image && opt.image.dataUrl);
+                      const targetExpr = `{secIdx:${secIdx},qIdx:${qIdx},optIdx:${optIdx}}`;
+                      return `
                       <div class="qpg-mcq-opt">
-                        <span class="qpg-opt-badge">${qpgEscape(opt.label || String.fromCharCode(65 + optIdx))}</span>
-                        <div style="flex:1;min-width:0;">
+                        <div class="qpg-mcq-opt-row">
+                          <span class="qpg-opt-badge">${qpgEscape(opt.label || String.fromCharCode(65 + optIdx))}</span>
                           <input type="text" value="${qpgEscape(opt.text)}" placeholder="Option ${qpgEscape(opt.label || '')}..."
                             oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].options[${optIdx}].text = this.value; scheduleQpgPreviewRefresh();"
-                            style="width:100%;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;margin-bottom:4px;">
-                          ${qpgRenderImageWidget(opt.image, `{secIdx:${secIdx},qIdx:${qIdx},optIdx:${optIdx}}`)}
+                            style="flex:1;min-width:0;padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.78rem;margin:0;">
+                          ${!hasOptImg ? `
+                            <button type="button" class="qpg-img-add-btn" title="Add Image (2×2 cm)" onclick="openQpgImageModal(${targetExpr})">
+                              <i class="fas fa-camera"></i>
+                            </button>
+                          ` : ''}
                         </div>
+                        ${hasOptImg ? qpgRenderImageWidget(opt.image, targetExpr) : ''}
                       </div>
-                    `).join('')}
+                    `; }).join('')}
                   </div>
                 ` : ''}
 
