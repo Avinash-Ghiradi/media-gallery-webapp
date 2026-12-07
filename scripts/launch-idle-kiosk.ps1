@@ -25,7 +25,7 @@ if (-not (Test-Path $chromePath)) {
 if (-not (Test-Path $chromePath)) { exit 0 }
 
 $kioskProfile = Join-Path $env:LOCALAPPDATA "MySuccessKioskProfile"
-$idleThresholdMs = 60000 # 1 minute
+$idleThresholdMs = 30000 # 30 seconds
 $launchedForThisIdle = $false
 $kioskLaunchedAt = [DateTime]::MinValue
 
