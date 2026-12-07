@@ -174,6 +174,9 @@ function scheduleLiveViewAutoFullscreen() {
 
 function setLiveClassesFullscreen(enable) {
   const isFull = !!enable;
+  if (!isFull) {
+    window._lcAutoIdleOpened = false;
+  }
   if (!isFull && window._isPublicLiveView && typeof exitPublicLiveViewToLogin === 'function') {
     exitPublicLiveViewToLogin();
     return;
@@ -222,10 +225,57 @@ document.addEventListener('keydown', (e) => {
 // Global 2-minute idle timer: open Live Class Periods Full Screen whenever system is unused for 2+ minutes
 const GLOBAL_IDLE_LIVE_KIOSK_MS = 2 * 60 * 1000;
 let globalIdleLiveKioskTimer = null;
+window._lcAutoIdleOpened = false;
+window._lcAutoIdleOpenedAt = 0;
+window._lcLastCursorPos = null;
+window._lcPrevAppSection = null;
+
+try {
+  const _kioskSp = new URLSearchParams(window.location.search);
+  if (_kioskSp.get('kiosk') === '1' || _kioskSp.get('live') === '1') {
+    window._lcAutoIdleOpened = true;
+    window._lcAutoIdleOpenedAt = Date.now();
+  }
+} catch (e) {}
+
+function getCurrentActiveAppSection() {
+  if (document.getElementById('sectionBtnHomework')?.classList.contains('active')) return 'homework';
+  if (document.getElementById('sectionBtnExamination')?.classList.contains('active')) return 'examination';
+  if (document.getElementById('sectionBtnLiveClasses')?.classList.contains('active')) return 'liveClasses';
+  return 'gallery';
+}
+
+function dismissAutoIdleLiveKiosk() {
+  if (!window._lcAutoIdleOpened) return;
+  window._lcAutoIdleOpened = false;
+  window._lcLastCursorPos = null;
+  const prevSection = window._lcPrevAppSection;
+  window._lcPrevAppSection = null;
+
+  let isKioskWindow = false;
+  try {
+    const sp = new URLSearchParams(window.location.search);
+    isKioskWindow = sp.get('kiosk') === '1' || sp.get('live') === '1';
+  } catch (e) {}
+
+  setLiveClassesFullscreen(false);
+
+  if (isKioskWindow) {
+    try { window.close(); } catch (e) {}
+    try { window.blur(); } catch (e) {}
+  } else if (prevSection && prevSection !== 'liveClasses' && typeof switchAppSection === 'function') {
+    switchAppSection(prevSection);
+  }
+  resetGlobalIdleLiveKioskTimer();
+}
 
 function triggerGlobalIdleLiveKiosk() {
   if (window._isAttendanceOnly) return;
   if (document.body.classList.contains('lc-fullscreen-mode')) return;
+  window._lcPrevAppSection = getCurrentActiveAppSection();
+  window._lcAutoIdleOpened = true;
+  window._lcAutoIdleOpenedAt = Date.now();
+  window._lcLastCursorPos = null;
   const loginOv = document.getElementById('loginOverlay');
   if (loginOv && window.getComputedStyle(loginOv).display !== 'none') {
     if (typeof openPublicLiveView === 'function') openPublicLiveView();
@@ -236,7 +286,25 @@ function triggerGlobalIdleLiveKiosk() {
   setLiveClassesFullscreen(true);
 }
 
-function resetGlobalIdleLiveKioskTimer() {
+function resetGlobalIdleLiveKioskTimer(e) {
+  if (window._lcAutoIdleOpened && document.body.classList.contains('lc-fullscreen-mode')) {
+    if (Date.now() - (window._lcAutoIdleOpenedAt || 0) > 1200) {
+      if (e && e.type === 'mousemove') {
+        if (!window._lcLastCursorPos) {
+          window._lcLastCursorPos = { x: e.clientX, y: e.clientY };
+        } else {
+          const dist = Math.hypot((e.clientX || 0) - window._lcLastCursorPos.x, (e.clientY || 0) - window._lcLastCursorPos.y);
+          if (dist > 8) {
+            dismissAutoIdleLiveKiosk();
+            return;
+          }
+        }
+      } else if (e && (e.type === 'mousedown' || e.type === 'keydown' || e.type === 'touchstart' || e.type === 'click')) {
+        dismissAutoIdleLiveKiosk();
+        return;
+      }
+    }
+  }
   if (globalIdleLiveKioskTimer) clearTimeout(globalIdleLiveKioskTimer);
   globalIdleLiveKioskTimer = setTimeout(triggerGlobalIdleLiveKiosk, GLOBAL_IDLE_LIVE_KIOSK_MS);
 }
