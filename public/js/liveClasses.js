@@ -340,7 +340,7 @@ function playNextLcChannelVideo() {
   const titleEl = document.getElementById('lcYtTitleText');
   const cntEl = document.getElementById('lcYtCounterText');
   if (titleEl) titleEl.innerHTML = `<i class="fab fa-youtube" style="color:#ef4444;"></i> ${escapeLcHtml(vid.title || 'Success School, Indi')}`;
-  if (cntEl) cntEl.innerHTML = `${lcYtLastStateLabel} &bull; ${lcYtVideoIndex + 1}/${lcChannelVideos.length}`;
+  if (cntEl) cntEl.innerHTML = `${lcYtVideoIndex + 1} / ${lcChannelVideos.length}`;
   if (lcYtPlayer && typeof lcYtPlayer.loadVideoById === 'function') {
     lcYtPlayer.loadVideoById(vid.id);
   }
@@ -835,8 +835,8 @@ function renderLiveClassesCarousel() {
     heroLeftHtml = `
       <div class="lc-hero-panel lc-hero-video" id="lcYtVideoPanel">
         <div class="lc-yt-header">
-          <span id="lcYtTitleText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:72%;"><i class="fab fa-youtube" style="color:#ef4444;"></i> ${escapeLcHtml(firstVid.title || 'Success School, Indi')}</span>
-          <span class="lc-yt-sub" id="lcYtCounterText">${state === 'before' ? 'Before School' : 'After School'} &bull; ${(lcYtVideoIndex % lcChannelVideos.length) + 1}/${lcChannelVideos.length}</span>
+          <span id="lcYtTitleText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:78%;"><i class="fab fa-youtube" style="color:#ef4444;"></i> ${escapeLcHtml(firstVid.title || 'Success School, Indi')}</span>
+          <span class="lc-yt-sub" id="lcYtCounterText">${(lcYtVideoIndex % lcChannelVideos.length) + 1} / ${lcChannelVideos.length}</span>
         </div>
         <div class="lc-yt-frame-wrap">
           <div id="lcYtPlayerHost"></div>
@@ -972,6 +972,7 @@ function renderLiveClassesCarousel() {
           </div>
         </div>
 
+        ${!showChannelVideo ? `
         <div class="lc-spotlight-quote" id="lcSpotlightQuoteBox">
           <i class="fas fa-quote-left lc-quote-icon"></i>
           <div class="lc-quote-body">
@@ -980,6 +981,7 @@ function renderLiveClassesCarousel() {
             <div class="lc-quote-author" id="lcSpotlightQuoteAuthor">&mdash; ${escapeLcHtml(lcCurrentQuote.author)}</div>
           </div>
         </div>
+        ` : ''}
 
         <div class="lc-spotlight-grid${showChannelVideo ? ' has-video' : ''}">
           ${heroLeftHtml}
