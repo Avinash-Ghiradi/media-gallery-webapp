@@ -989,10 +989,25 @@ function renderExamTimetable() {
     return;
   }
 
-  el.innerHTML = rows.map(r => `
+  el.innerHTML = rows.map((r, rIdx) => {
+    const marksInfo = [
+      r.maxMarks ? `Mx.Marks: <strong>${escapeExHtml(r.maxMarks)}</strong>` : '',
+      r.writingMarks ? `Writing: <strong>${escapeExHtml(r.writingMarks)}</strong>` : '',
+      r.oralMarks ? `Oral: <strong>${escapeExHtml(r.oralMarks)}</strong>` : ''
+    ].filter(Boolean).join(' &bull; ');
+    return `
     <div style="border:1px solid #e2e8f0;border-radius:10px;padding:12px;margin-bottom:10px;background:#fff;">
-      <div style="font-weight:800;color:#7f1d1d;margin-bottom:8px;">
-        🏫 ${escapeExHtml(r.className)} &mdash; ${escapeExHtml(r.examName)}
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <div>
+          <span style="font-weight:800;color:#7f1d1d;">
+            🏫 ${escapeExHtml(r.className)} &mdash; ${escapeExHtml(r.examName)}
+          </span>
+          ${marksInfo ? `<div style="font-size:0.76rem;color:#475569;margin-top:2px;">${marksInfo}</div>` : ''}
+        </div>
+        <button type="button" class="btn-secondary lc-inline-btn" style="padding:4px 9px;font-size:0.75rem;"
+          onclick="editExamTimetableEntry('${escapeExHtml(r.className)}','${escapeExHtml(r.examName)}')">
+          <i class="fas fa-edit"></i> Edit
+        </button>
       </div>
       <div style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
@@ -1017,7 +1032,140 @@ function renderExamTimetable() {
         </table>
       </div>
     </div>
-  `).join('');
+  `; }).join('');
+}
+
+function openExamTimetableEditor(prefillEntry = null) {
+  const box = document.getElementById('exTtEditorBox');
+  const clsSel = document.getElementById('exTtEditClass');
+  const exInp = document.getElementById('exTtEditExam');
+  const dl = document.getElementById('exTtExamSuggestions');
+  if (!box || !exData) return;
+
+  const classes = exData.classes || [];
+  if (clsSel) {
+    clsSel.innerHTML = '<option value="">Select Class</option>' +
+      classes.map(c => `<option value="${escapeExHtml(c)}">${escapeExHtml(c)}</option>`).join('');
+    clsSel.value = (prefillEntry && prefillEntry.className) || (document.getElementById('exTtFilterClass') || {}).value || classes[0] || '';
+  }
+  if (dl) {
+    dl.innerHTML = (exData.examNames || []).map(e => `<option value="${escapeExHtml(e)}">`).join('');
+  }
+  if (exInp) {
+    exInp.value = (prefillEntry && prefillEntry.examName) || (document.getElementById('exTtFilterExam') || {}).value || (exData.examNames && exData.examNames[exData.examNames.length - 1]) || '';
+  }
+  document.getElementById('exTtEditMaxMarks').value = prefillEntry && prefillEntry.maxMarks != null ? prefillEntry.maxMarks : '';
+  document.getElementById('exTtEditWriting').value = prefillEntry && prefillEntry.writingMarks != null ? prefillEntry.writingMarks : '';
+  document.getElementById('exTtEditOral').value = prefillEntry && prefillEntry.oralMarks != null ? prefillEntry.oralMarks : '';
+
+  renderExTtSlotInputs(prefillEntry ? (prefillEntry.slots || []) : []);
+  box.style.display = 'block';
+}
+
+function closeExamTimetableEditor() {
+  const box = document.getElementById('exTtEditorBox');
+  if (box) box.style.display = 'none';
+}
+
+function onExTtEditClassChange() {
+  const cls = (document.getElementById('exTtEditClass') || {}).value || '';
+  const ex = (document.getElementById('exTtEditExam') || {}).value || '';
+  const match = (exData && exData.examTimetable || []).find(t =>
+    String(t.className || '').toLowerCase() === cls.toLowerCase() &&
+    String(t.examName || '').toLowerCase() === ex.toLowerCase()
+  );
+  if (match) {
+    document.getElementById('exTtEditMaxMarks').value = match.maxMarks || '';
+    document.getElementById('exTtEditWriting').value = match.writingMarks || '';
+    document.getElementById('exTtEditOral').value = match.oralMarks || '';
+    renderExTtSlotInputs(match.slots || []);
+  }
+}
+
+function renderExTtSlotInputs(existingSlots = []) {
+  const grid = document.getElementById('exTtSlotsGrid');
+  if (!grid) return;
+  const cls = (document.getElementById('exTtEditClass') || {}).value || '';
+  const clsKey = cls.trim().toLowerCase();
+  const mapSubs = (exData && exData.classSubjectsMap) ? (exData.classSubjectsMap[cls] || exData.classSubjectsMap[clsKey] || []) : [];
+  const subs = (mapSubs && mapSubs.length > 0) ? mapSubs : (exData && exData.subjects ? exData.subjects : []);
+  const subListId = 'exTtSubSuggestions';
+  let html = `<datalist id="${subListId}">${subs.map(s => `<option value="${escapeExHtml(s)}">`).join('')}</datalist>`;
+
+  for (let i = 0; i < 8; i++) {
+    const sl = existingSlots[i] || {};
+    html += `
+      <div style="display:grid;grid-template-columns:28px 1.2fr 1fr 0.8fr 1fr;gap:6px;align-items:center;">
+        <span style="font-weight:700;font-size:0.78rem;color:#475569;text-align:center;">${i + 1}.</span>
+        <input type="text" id="exTtSlotSub${i}" list="${subListId}" value="${escapeExHtml(sl.subject || '')}" placeholder="Subject${i + 1}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
+        <input type="date" id="exTtSlotDate${i}" value="${escapeExHtml(sl.date || '')}" onchange="onExTtDateChange(${i})" style="padding:5px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
+        <input type="text" id="exTtSlotDay${i}" value="${escapeExHtml(sl.day || '')}" placeholder="Day${i + 1}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
+        <input type="text" id="exTtSlotTime${i}" value="${escapeExHtml(sl.timings || '')}" placeholder="Timings${i + 1} (e.g. 9:30 - 10:30 AM)" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
+      </div>
+    `;
+  }
+  grid.innerHTML = html;
+}
+
+function onExTtDateChange(idx) {
+  const dVal = (document.getElementById(`exTtSlotDate${idx}`) || {}).value || '';
+  const dayEl = document.getElementById(`exTtSlotDay${idx}`);
+  if (dVal && dayEl) {
+    const d = new Date(dVal + 'T00:00:00');
+    if (!isNaN(d.getTime())) {
+      dayEl.value = d.toLocaleDateString('en-US', { weekday: 'long' });
+    }
+  }
+}
+
+function editExamTimetableEntry(className, examName) {
+  const match = (exData && exData.examTimetable || []).find(t =>
+    String(t.className || '') === String(className || '') &&
+    String(t.examName || '') === String(examName || '')
+  );
+  openExamTimetableEditor(match || { className, examName, slots: [] });
+}
+
+async function saveExamTimetableForm() {
+  const className = (document.getElementById('exTtEditClass') || {}).value || '';
+  const examName = ((document.getElementById('exTtEditExam') || {}).value || '').trim();
+  const maxMarks = (document.getElementById('exTtEditMaxMarks') || {}).value || '';
+  const writingMarks = (document.getElementById('exTtEditWriting') || {}).value || '';
+  const oralMarks = (document.getElementById('exTtEditOral') || {}).value || '';
+  if (!className || !examName) {
+    showStatus('Please select Class and enter Exam Name.', 'warning');
+    return;
+  }
+  const slots = [];
+  for (let i = 0; i < 8; i++) {
+    const subject = ((document.getElementById(`exTtSlotSub${i}`) || {}).value || '').trim();
+    const date = ((document.getElementById(`exTtSlotDate${i}`) || {}).value || '').trim();
+    const day = ((document.getElementById(`exTtSlotDay${i}`) || {}).value || '').trim();
+    const timings = ((document.getElementById(`exTtSlotTime${i}`) || {}).value || '').trim();
+    if (subject) slots.push({ subject, date, day, timings });
+  }
+  if (slots.length === 0) {
+    showStatus('Please enter at least one Subject slot.', 'warning');
+    return;
+  }
+  const btn = document.getElementById('exTtSaveBtn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...'; }
+  try {
+    const res = await apiCall('/api/examination/timetable', 'POST', {
+      className, examName, slots, maxMarks, writingMarks, oralMarks
+    });
+    if (res && res.status === 'success') {
+      showStatus(`Saved ${className} — ${examName} timetable to Examination sheet!`, 'success');
+      closeExamTimetableEditor();
+      await loadExaminationData(true);
+    } else {
+      showStatus((res && res.message) || 'Failed to save timetable.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error saving timetable: ' + (err.message || 'Unknown error'), 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save to Examination Sheet'; }
+  }
 }
 
 function buildExamTimetableText() {
