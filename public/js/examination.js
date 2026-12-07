@@ -269,7 +269,22 @@ function populateExamDropdowns() {
   fillSelect('exFilterExam', exData.examNames, 'All Exams', '');
   fillSelect('exFilterClass', exData.classes, 'All Classes', '');
   fillSelect('exTtFilterExam', exData.examNames, 'All Exams', latestExam);
-  fillSelect('exTtFilterClass', exData.classes, 'All Classes', '');
+  const ttClassList = exData.isAdmin
+    ? (exData.classes || [])
+    : ((exData.isClassTeacher && exData.classTeacherOf && exData.classTeacherOf.length > 0) ? exData.classTeacherOf : (exData.classes || []));
+  if (!exData.isAdmin && exData.isClassTeacher && ttClassList.length > 0) {
+    fillSelect('exTtFilterClass', ttClassList, ttClassList.length > 1 ? 'All My Classes' : '', ttClassList[0] || '');
+  } else {
+    fillSelect('exTtFilterClass', ttClassList, 'All Classes', '');
+  }
+  const ttClsEl = document.getElementById('exTtFilterClass');
+  if (ttClsEl) {
+    ttClsEl.disabled = !exData.isAdmin && exData.isClassTeacher && ttClassList.length === 1;
+  }
+  const ttAddBtn = document.getElementById('exTtAddBtn');
+  if (ttAddBtn) {
+    ttAddBtn.style.display = (exData.isAdmin || (exData.isClassTeacher && exData.classTeacherOf && exData.classTeacherOf.length > 0)) ? '' : 'none';
+  }
   fillSelect('exPaperFilterExam', exData.examNames, 'All Exams', latestExam);
   fillSelect('exPaperFilterClass', exData.classes, 'All Classes', '');
 
@@ -974,23 +989,43 @@ async function sendExamPatternWhatsApp(id) {
   window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
 }
 
+function getExClassAssignedSubjects(cls) {
+  if (!exData || !cls) return [];
+  const clsKey = String(cls || '').trim().toLowerCase();
+  const map = exData.classSubjectsMap || {};
+  const direct = map[cls] || map[clsKey];
+  if (Array.isArray(direct) && direct.length > 0) return [...direct];
+  const matchedKey = Object.keys(map).find(k => String(k || '').trim().toLowerCase() === clsKey);
+  if (matchedKey && Array.isArray(map[matchedKey])) return [...map[matchedKey]];
+  return [];
+}
+
 function renderExamTimetable() {
   const el = document.getElementById('exTimetableContainer');
   if (!el || !exData) return;
   const fExam = (document.getElementById('exTtFilterExam') || {}).value || '';
   const fClass = (document.getElementById('exTtFilterClass') || {}).value || '';
-  const rows = (exData.examTimetable || []).filter(t =>
-    (!fExam || t.examName === fExam) &&
-    (!fClass || t.className === fClass)
-  );
+  const isCtOnly = !exData.isAdmin && exData.isClassTeacher && Array.isArray(exData.classTeacherOf) && exData.classTeacherOf.length > 0;
+  const ctSet = new Set((exData.classTeacherOf || []).map(c => String(c || '').trim().toLowerCase()));
+
+  const rows = (exData.examTimetable || []).filter(t => {
+    if (fExam && t.examName !== fExam) return false;
+    if (fClass && t.className !== fClass) return false;
+    if (isCtOnly && !ctSet.has(String(t.className || '').trim().toLowerCase())) return false;
+    return true;
+  });
 
   if (rows.length === 0) {
-    el.innerHTML = '<p style="color:#64748b;">No examination timetable rows found in Google Sheet Examination tab.</p>';
+    el.innerHTML = '<p style="color:#64748b;">No examination timetable rows found for your class.</p>';
     return;
   }
 
-  el.innerHTML = rows.map((r, rIdx) => {
+  el.innerHTML = rows.map(r => {
+    const canEditRow = exData.isAdmin || ctSet.has(String(r.className || '').trim().toLowerCase());
+    const assignedSubs = getExClassAssignedSubjects(r.className);
+    const assignedCount = assignedSubs.length || (r.slots || []).length;
     const marksInfo = [
+      assignedCount ? `Subjects: <strong>${assignedCount}</strong>` : '',
       r.maxMarks ? `Mx.Marks: <strong>${escapeExHtml(r.maxMarks)}</strong>` : '',
       r.writingMarks ? `Writing: <strong>${escapeExHtml(r.writingMarks)}</strong>` : '',
       r.oralMarks ? `Oral: <strong>${escapeExHtml(r.oralMarks)}</strong>` : ''
@@ -1004,10 +1039,12 @@ function renderExamTimetable() {
           </span>
           ${marksInfo ? `<div style="font-size:0.76rem;color:#475569;margin-top:2px;">${marksInfo}</div>` : ''}
         </div>
-        <button type="button" class="btn-secondary lc-inline-btn" style="padding:4px 9px;font-size:0.75rem;"
-          onclick="editExamTimetableEntry('${escapeExHtml(r.className)}','${escapeExHtml(r.examName)}')">
-          <i class="fas fa-edit"></i> Edit
-        </button>
+        ${canEditRow ? `
+          <button type="button" class="btn-secondary lc-inline-btn" style="padding:4px 9px;font-size:0.75rem;"
+            onclick="editExamTimetableEntry('${escapeExHtml(r.className)}','${escapeExHtml(r.examName)}')">
+            <i class="fas fa-edit"></i> Edit
+          </button>
+        ` : ''}
       </div>
       <div style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
@@ -1036,17 +1073,28 @@ function renderExamTimetable() {
 }
 
 function openExamTimetableEditor(prefillEntry = null) {
+  if (!exData) return;
+  const allowedClasses = exData.isAdmin
+    ? (exData.classes || [])
+    : ((exData.isClassTeacher && exData.classTeacherOf && exData.classTeacherOf.length > 0) ? exData.classTeacherOf : []);
+  if (allowedClasses.length === 0) {
+    showStatus('Only Class Teachers (or Admin) can add/edit their class timetable.', 'warning');
+    return;
+  }
+
   const box = document.getElementById('exTtEditorBox');
   const clsSel = document.getElementById('exTtEditClass');
   const exInp = document.getElementById('exTtEditExam');
   const dl = document.getElementById('exTtExamSuggestions');
-  if (!box || !exData) return;
+  if (!box) return;
 
-  const classes = exData.classes || [];
   if (clsSel) {
-    clsSel.innerHTML = '<option value="">Select Class</option>' +
-      classes.map(c => `<option value="${escapeExHtml(c)}">${escapeExHtml(c)}</option>`).join('');
-    clsSel.value = (prefillEntry && prefillEntry.className) || (document.getElementById('exTtFilterClass') || {}).value || classes[0] || '';
+    clsSel.innerHTML = allowedClasses.map(c => `<option value="${escapeExHtml(c)}">${escapeExHtml(c)}</option>`).join('');
+    const targetCls = (prefillEntry && prefillEntry.className && allowedClasses.includes(prefillEntry.className))
+      ? prefillEntry.className
+      : ((document.getElementById('exTtFilterClass') || {}).value || allowedClasses[0] || '');
+    clsSel.value = allowedClasses.includes(targetCls) ? targetCls : (allowedClasses[0] || '');
+    clsSel.disabled = !exData.isAdmin && allowedClasses.length === 1;
   }
   if (dl) {
     dl.innerHTML = (exData.examNames || []).map(e => `<option value="${escapeExHtml(e)}">`).join('');
@@ -1054,11 +1102,19 @@ function openExamTimetableEditor(prefillEntry = null) {
   if (exInp) {
     exInp.value = (prefillEntry && prefillEntry.examName) || (document.getElementById('exTtFilterExam') || {}).value || (exData.examNames && exData.examNames[exData.examNames.length - 1]) || '';
   }
-  document.getElementById('exTtEditMaxMarks').value = prefillEntry && prefillEntry.maxMarks != null ? prefillEntry.maxMarks : '';
-  document.getElementById('exTtEditWriting').value = prefillEntry && prefillEntry.writingMarks != null ? prefillEntry.writingMarks : '';
-  document.getElementById('exTtEditOral').value = prefillEntry && prefillEntry.oralMarks != null ? prefillEntry.oralMarks : '';
 
-  renderExTtSlotInputs(prefillEntry ? (prefillEntry.slots || []) : []);
+  const curCls = clsSel ? clsSel.value : '';
+  const curEx = exInp ? exInp.value : '';
+  const existingMatch = prefillEntry || (exData.examTimetable || []).find(t =>
+    String(t.className || '').toLowerCase() === curCls.toLowerCase() &&
+    String(t.examName || '').toLowerCase() === curEx.toLowerCase()
+  );
+
+  document.getElementById('exTtEditMaxMarks').value = existingMatch && existingMatch.maxMarks != null ? existingMatch.maxMarks : '';
+  document.getElementById('exTtEditWriting').value = existingMatch && existingMatch.writingMarks != null ? existingMatch.writingMarks : '';
+  document.getElementById('exTtEditOral').value = existingMatch && existingMatch.oralMarks != null ? existingMatch.oralMarks : '';
+
+  renderExTtSlotInputs(existingMatch ? (existingMatch.slots || []) : []);
   box.style.display = 'block';
 }
 
@@ -1074,28 +1130,49 @@ function onExTtEditClassChange() {
     String(t.className || '').toLowerCase() === cls.toLowerCase() &&
     String(t.examName || '').toLowerCase() === ex.toLowerCase()
   );
-  if (match) {
-    document.getElementById('exTtEditMaxMarks').value = match.maxMarks || '';
-    document.getElementById('exTtEditWriting').value = match.writingMarks || '';
-    document.getElementById('exTtEditOral').value = match.oralMarks || '';
-    renderExTtSlotInputs(match.slots || []);
-  }
+  document.getElementById('exTtEditMaxMarks').value = match && match.maxMarks != null ? match.maxMarks : '';
+  document.getElementById('exTtEditWriting').value = match && match.writingMarks != null ? match.writingMarks : '';
+  document.getElementById('exTtEditOral').value = match && match.oralMarks != null ? match.oralMarks : '';
+  renderExTtSlotInputs(match ? (match.slots || []) : []);
 }
+
+let exTtVisibleSlotCount = 0;
 
 function renderExTtSlotInputs(existingSlots = []) {
   const grid = document.getElementById('exTtSlotsGrid');
   if (!grid) return;
   const cls = (document.getElementById('exTtEditClass') || {}).value || '';
-  const clsKey = cls.trim().toLowerCase();
-  const mapSubs = (exData && exData.classSubjectsMap) ? (exData.classSubjectsMap[cls] || exData.classSubjectsMap[clsKey] || []) : [];
-  const subs = (mapSubs && mapSubs.length > 0) ? mapSubs : (exData && exData.subjects ? exData.subjects : []);
+  const assignedSubs = getExClassAssignedSubjects(cls);
+  const subs = assignedSubs.length > 0 ? assignedSubs : (exData && exData.subjects ? exData.subjects : []);
+  const badge = document.getElementById('exTtAssignedBadge');
+  if (badge) {
+    badge.textContent = `${assignedSubs.length} Subject${assignedSubs.length === 1 ? '' : 's'} Assigned${cls ? ' to ' + cls : ''}`;
+  }
+
+  // Merge existing saved slots with assigned subjects for this class (up to 8)
+  const mergedSlots = [];
+  const usedSubLow = new Set();
+  (existingSlots || []).forEach(sl => {
+    if (!sl || !sl.subject) return;
+    mergedSlots.push({ ...sl });
+    usedSubLow.add(String(sl.subject).trim().toLowerCase());
+  });
+  assignedSubs.forEach(sub => {
+    if (!usedSubLow.has(String(sub).trim().toLowerCase()) && mergedSlots.length < 8) {
+      mergedSlots.push({ subject: sub, date: '', day: '', timings: '' });
+      usedSubLow.add(String(sub).trim().toLowerCase());
+    }
+  });
+
+  exTtVisibleSlotCount = Math.min(8, Math.max(mergedSlots.length, assignedSubs.length > 0 ? assignedSubs.length : 1));
   const subListId = 'exTtSubSuggestions';
   let html = `<datalist id="${subListId}">${subs.map(s => `<option value="${escapeExHtml(s)}">`).join('')}</datalist>`;
 
   for (let i = 0; i < 8; i++) {
-    const sl = existingSlots[i] || {};
+    const sl = mergedSlots[i] || {};
+    const hiddenStyle = i >= exTtVisibleSlotCount ? 'display:none;' : 'display:grid;';
     html += `
-      <div style="display:grid;grid-template-columns:28px 1.2fr 1fr 0.8fr 1fr;gap:6px;align-items:center;">
+      <div id="exTtSlotRow${i}" style="${hiddenStyle}grid-template-columns:28px 1.2fr 1fr 0.8fr 1fr;gap:6px;align-items:center;">
         <span style="font-weight:700;font-size:0.78rem;color:#475569;text-align:center;">${i + 1}.</span>
         <input type="text" id="exTtSlotSub${i}" list="${subListId}" value="${escapeExHtml(sl.subject || '')}" placeholder="Subject${i + 1}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
         <input type="date" id="exTtSlotDate${i}" value="${escapeExHtml(sl.date || '')}" onchange="onExTtDateChange(${i})" style="padding:5px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
@@ -1105,6 +1182,17 @@ function renderExTtSlotInputs(existingSlots = []) {
     `;
   }
   grid.innerHTML = html;
+  const addBtn = document.getElementById('exTtAddExtraSlotBtn');
+  if (addBtn) addBtn.style.display = exTtVisibleSlotCount < 8 ? '' : 'none';
+}
+
+function addExTtExtraSlot() {
+  if (exTtVisibleSlotCount >= 8) return;
+  const row = document.getElementById(`exTtSlotRow${exTtVisibleSlotCount}`);
+  if (row) row.style.display = 'grid';
+  exTtVisibleSlotCount++;
+  const addBtn = document.getElementById('exTtAddExtraSlotBtn');
+  if (addBtn && exTtVisibleSlotCount >= 8) addBtn.style.display = 'none';
 }
 
 function onExTtDateChange(idx) {
