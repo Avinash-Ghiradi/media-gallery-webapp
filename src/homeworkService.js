@@ -97,7 +97,7 @@ async function callGasBridge(action, payload = {}) {
     if (gasBundleInFlight) {
       return gasBundleCache || gasBundleInFlight;
     }
-  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'saveCustomQuestionType', 'saveGeneratedQuestionPaper', 'deleteGeneratedQuestionPaper', 'saveClassStudents', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
+  } else if (['saveHomeworkInSheet', 'deleteHomeworkInSheet', 'markHomeworkSent', 'saveBellTimings', 'saveAttendance', 'saveClassStrengths', 'saveSubstitutions', 'deleteSubstitution', 'saveExamPattern', 'deleteExamPattern', 'uploadExamPaperPdf', 'markExamPaperPrinted', 'updateExamPaperPrintType', 'saveCustomQuestionType', 'saveGeneratedQuestionPaper', 'deleteGeneratedQuestionPaper', 'saveClassStudents', 'saveExamTimetable', 'savePushSubscription', 'removePushSubscription'].includes(action)) {
     invalidateGasBundleCache();
   }
 
@@ -2681,6 +2681,50 @@ async function deleteGeneratedQuestionPaper(sessionUser, payload = {}) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to delete question paper.' };
 }
 
+async function saveExamTimetable(sessionUser, payload = {}) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const className = normalizeExamClass(payload.className || '');
+  const examName = String(payload.examName || '').trim();
+  const slots = Array.isArray(payload.slots)
+    ? payload.slots.slice(0, 8).map(sl => ({
+        subject: String(sl.subject || '').trim(),
+        date: String(sl.date || '').trim(),
+        day: String(sl.day || '').trim(),
+        timings: String(sl.timings || '').trim()
+      })).filter(sl => sl.subject)
+    : [];
+  if (!className || !examName) {
+    return { status: 'error', message: 'Class and Exam Name are required.' };
+  }
+  if (!config.gasWebAppUrl) {
+    return { status: 'error', message: 'Google Apps Script URL not configured.' };
+  }
+  const gasRes = await callGasBridge('saveExamTimetable', {
+    className,
+    examName,
+    slots,
+    maxMarks: payload.maxMarks !== undefined && payload.maxMarks !== null ? String(payload.maxMarks).trim() : '',
+    writingMarks: payload.writingMarks !== undefined && payload.writingMarks !== null ? String(payload.writingMarks).trim() : '',
+    oralMarks: payload.oralMarks !== undefined && payload.oralMarks !== null ? String(payload.oralMarks).trim() : '',
+    updatedBy: profile.teacherName || profile.username || ''
+  });
+  if (gasRes && gasRes.status === 'success') {
+    examinationCacheData = null;
+    return {
+      ...gasRes,
+      entry: {
+        className,
+        examName,
+        slots,
+        maxMarks: payload.maxMarks !== undefined && payload.maxMarks !== null ? String(payload.maxMarks).trim() : '',
+        writingMarks: payload.writingMarks !== undefined && payload.writingMarks !== null ? String(payload.writingMarks).trim() : '',
+        oralMarks: payload.oralMarks !== undefined && payload.oralMarks !== null ? String(payload.oralMarks).trim() : ''
+      }
+    };
+  }
+  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save examination timetable.' };
+}
+
 async function saveClassStudents(sessionUser, payload = {}) {
   const profile = await resolveTeacherProfile(sessionUser);
   const className = normalizeExamClass(payload.className || '');
@@ -3763,6 +3807,7 @@ module.exports = {
   getGeneratedQuestionPaper,
   deleteGeneratedQuestionPaper,
   saveClassStudents,
+  saveExamTimetable,
   getSecretChatPeers,
   getSecretChatUnreadStatus,
   getSecretChatMessages,
