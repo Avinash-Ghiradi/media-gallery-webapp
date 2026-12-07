@@ -4709,6 +4709,9 @@ async function printSubmittedGeneratedPaper(examName, className, subject, fileId
     if (!qpgPaper.className && className) qpgPaper.className = className;
     if (!qpgPaper.subject && subject) qpgPaper.subject = subject;
     printGeneratedQuestionPaper(true);
+    if (typeof markSubmittedGenPaperPrinted === 'function') {
+      markSubmittedGenPaperPrinted(examName, className, subject);
+    }
   } catch (err) {
     showStatus('Failed to load submitted paper for printing.', 'error');
   } finally {
@@ -5052,6 +5055,9 @@ async function printQpgForSelectedStudents() {
         setTimeout(() => {
           iframe.contentWindow.focus();
           iframe.contentWindow.print();
+          if (typeof markSubmittedGenPaperPrinted === 'function') {
+            markSubmittedGenPaperPrinted(examName, cls, subject);
+          }
         }, 150);
       }, 150);
     };
