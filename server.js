@@ -803,9 +803,12 @@ function getIndianPanchangDetails(dateObj = new Date()) {
   ];
   const nakIdx = Math.floor(moonSid / (360 / 27)) % 27;
 
-  const rashiIdx = Math.floor(sunSid / 30);
-  const rituList = ['Shishira', 'Shishira', 'Vasanta', 'Vasanta', 'Grishma', 'Grishma', 'Varsha', 'Varsha', 'Sharad', 'Sharad', 'Hemanta', 'Hemanta'];
-  const ritu = rituList[(rashiIdx + 10) % 12] + ' Ritu';
+  const rashiIdx = Math.floor(sunSid / 30) % 12;
+  const rituByRashi = [
+    'Vasanta', 'Grishma', 'Grishma', 'Varsha', 'Varsha', 'Sharad',
+    'Sharad', 'Hemanta', 'Hemanta', 'Shishira', 'Shishira', 'Vasanta'
+  ];
+  const ritu = rituByRashi[rashiIdx] + ' Ritu';
 
   const vaarNames = ['Ravivara', 'Somavara', 'Mangalavara', 'Budhavara', 'Guruvara', 'Shukravara', 'Shanivara'];
   const wd = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -837,14 +840,15 @@ app.get('/api/public/quote', async (req, res) => {
       return null;
     }
   };
+  const isSchoolAppropriate = (q) => q && !/\b(politician|election|war|kill|murder|alcohol|wine|beer|drug|sex|hell|damn)\b/i.test(q);
   try {
-    const d1 = await fetchWithTimeout('https://dummyjson.com/quotes/random');
-    if (d1 && d1.quote) {
-      return res.json({ status: 'success', quote: String(d1.quote).trim(), author: String(d1.author || 'Unknown').trim(), panchang, source: 'dummyjson' });
-    }
     const d2 = await fetchWithTimeout('https://zenquotes.io/api/random');
-    if (Array.isArray(d2) && d2[0] && d2[0].q) {
+    if (Array.isArray(d2) && d2[0] && d2[0].q && isSchoolAppropriate(d2[0].q)) {
       return res.json({ status: 'success', quote: String(d2[0].q).trim(), author: String(d2[0].a || 'Unknown').trim(), panchang, source: 'zenquotes' });
+    }
+    const d1 = await fetchWithTimeout('https://dummyjson.com/quotes/random');
+    if (d1 && d1.quote && isSchoolAppropriate(d1.quote)) {
+      return res.json({ status: 'success', quote: String(d1.quote).trim(), author: String(d1.author || 'Unknown').trim(), panchang, source: 'dummyjson' });
     }
   } catch (e) {}
   const pick = FALLBACK_SCHOOL_QUOTES[Math.floor(Math.random() * FALLBACK_SCHOOL_QUOTES.length)];
