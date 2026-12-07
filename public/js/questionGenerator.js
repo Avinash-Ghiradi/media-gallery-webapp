@@ -3407,7 +3407,8 @@ function buildQpgPaperContentHtml(studentOverride = null) {
     .qpg-paper-sheet .qpg-frac { display: inline-flex; flex-direction: column; align-items: center; vertical-align: middle; line-height: 1.05; margin: 0 3px; font-weight: 700; }
     .qpg-paper-sheet .qpg-frac .top { display: block; width: 32px; border-bottom: 1.4px solid #000000; height: 18px; }
     .qpg-paper-sheet .qpg-frac .bot { display: block; font-size: inherit; padding-top: 1px; }
-    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; padding: 5px 10px; margin: 6px 0 6px; font-weight: 700; font-size: ${pt}pt; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; white-space: nowrap; color: #0f172a; font-family: Cambria, 'Times New Roman', serif !important; }
+    .qpg-paper-sheet .sign-strip { display: flex; justify-content: space-between; gap: 10px; padding: 5px 10px; margin: 6px 0 6px; font-weight: 700; font-size: ${pt}pt; border: 1px solid #cbd5e1; border-radius: 4px; background: #f8fafc; white-space: nowrap; color: #0f172a; font-family: Cambria, 'Times New Roman', serif !important; }
+    .qpg-paper-sheet .sign-line { display: inline-block; width: 2.8cm; border-bottom: 1.2px solid #0f172a; height: 0.9em; vertical-align: baseline; margin-left: 4px; }
     .qpg-paper-sheet .hdr-end-rule { border-bottom: 1.5px solid #000000; margin: 0 0 6px; }
     .qpg-paper-sheet .m-box { display: inline-block; width: 25px; height: 15px; border: 1.2px solid #0f172a; border-radius: 3px; vertical-align: middle; margin: 0 2px; background: #fff; }
     .qpg-paper-sheet .body-area { padding: 10px 14px; flex: 1; }
@@ -3554,7 +3555,9 @@ function buildQpgPaperContentHtml(studentOverride = null) {
   const stName = studentOverride && studentOverride.name ? String(studentOverride.name).trim() : '';
   const stRoll = studentOverride && studentOverride.rollNo ? String(studentOverride.rollNo).trim() : '';
   const stClass = (studentOverride && studentOverride.className) ? String(studentOverride.className).trim() : (qpgPaper.className || '');
-  const barcodeCode = qpgBuildPaperBarcodeCode(qpgPaper.examName, stClass, qpgPaper.subject, stRoll);
+  const effExamName = (studentOverride && studentOverride.examName) ? String(studentOverride.examName).trim() : (qpgPaper.examName || '');
+  const effSubject = (studentOverride && studentOverride.subject) ? String(studentOverride.subject).trim() : (qpgPaper.subject || '');
+  const barcodeCode = qpgBuildPaperBarcodeCode(effExamName, stClass, effSubject, stRoll);
   const barcodeHtml = qpgBuildBarcodeSvg(barcodeCode);
   const page1HeaderHtml = `
         <div class="school-hdr">
@@ -3564,11 +3567,11 @@ function buildQpgPaperContentHtml(studentOverride = null) {
 
         <table class="exam-grid">
           <tr>
-            <td colspan="4" class="exam-banner">${qpgEscape(qpgPaper.examName || 'Examination')}</td>
+            <td colspan="4" class="exam-banner">${qpgEscape(effExamName || 'Examination')}</td>
           </tr>
           <tr>
             <td style="width:12%;">Subject</td>
-            <td class="val-bold" style="width:33%;">: ${qpgPaper.subject ? `<span class="val-u">${qpgEscape(qpgPaper.subject)}</span>` : ''}</td>
+            <td class="val-bold" style="width:33%;">: ${effSubject ? `<span class="val-u">${qpgEscape(effSubject)}</span>` : ''}</td>
             <td style="width:13%;">Name</td>
             <td style="width:42%;" class="${stName ? 'val-bold' : ''}">: ${stName ? `<span class="val-u">${qpgEscape(stName)}</span>` : '___________________________'}</td>
           </tr>
@@ -3576,7 +3579,7 @@ function buildQpgPaperContentHtml(studentOverride = null) {
             <td>Class</td>
             <td class="val-bold">: ${stClass ? `<span class="val-u">${qpgEscape(stClass)}</span>` : ''}</td>
             <td>Roll No</td>
-            <td><div style="display:flex;justify-content:space-between;align-items:center;width:100%;"><span>: ${stRoll ? `<span class="val-u" style="font-weight:700;">${qpgEscape(stRoll)}</span>` : '_______'}</span><span>Invg. Sign : _________</span></div></td>
+            <td><div style="display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px;"><span>: ${stRoll ? `<span class="val-u" style="font-weight:700;">${qpgEscape(stRoll)}</span>` : '_______'}</span><span>Invg. Sign :<span class="sign-line" style="width:3cm;"></span></span></div></td>
           </tr>
           <tr>
             <td>Date</td>
@@ -3590,9 +3593,9 @@ function buildQpgPaperContentHtml(studentOverride = null) {
         </table>
 
         <div class="sign-strip">
-          <span>C.T. Sign &nbsp;&nbsp;&nbsp;:</span>
-          <span>Parent's Sign &nbsp;&nbsp;&nbsp;:</span>
-          <span>H.M. Sign &nbsp;&nbsp;&nbsp;: &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>
+          <span>C.T. Sign :<span class="sign-line"></span></span>
+          <span>Parent's Sign :<span class="sign-line"></span></span>
+          <span>H.M. Sign :<span class="sign-line"></span></span>
         </div>
         <div class="hdr-end-rule"></div>
 
@@ -4878,7 +4881,9 @@ async function printQpgForSelectedStudents() {
       const { css, bodyHtml } = buildQpgPaperContentHtml({
         name: st.name,
         rollNo: st.rollNo,
-        className: cls
+        className: cls,
+        examName,
+        subject
       });
       if (!sharedCss) sharedCss = css;
       const brk = idx < selected.length - 1 ? 'page-break-after:always;break-after:page;' : '';
