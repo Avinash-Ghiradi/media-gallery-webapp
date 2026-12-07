@@ -849,7 +849,7 @@ function renderLiveClassesCarousel() {
     const spotlightEl = card.querySelector('.lc-spotlight-inner');
     if (shellEl) shellEl.classList.toggle('has-photos', hasPhotos);
 
-    const leftPhotoEl = card.querySelector('.lc-side-photo-card.left');
+    const leftPhotoEl = card.querySelector('.lc-side-photo-left');
     if (leftPhoto) {
       const htmlL = buildSidePhotoCardHtml(leftPhoto, 'left');
       if (leftPhotoEl) leftPhotoEl.outerHTML = htmlL;
@@ -858,7 +858,7 @@ function renderLiveClassesCarousel() {
       leftPhotoEl.remove();
     }
 
-    const rightPhotoEl = card.querySelector('.lc-side-photo-card.right');
+    const rightPhotoEl = card.querySelector('.lc-side-photo-right');
     if (rightPhoto) {
       const htmlR = buildSidePhotoCardHtml(rightPhoto, 'right');
       if (rightPhotoEl) rightPhotoEl.outerHTML = htmlR;
