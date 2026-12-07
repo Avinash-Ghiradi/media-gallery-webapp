@@ -7,15 +7,37 @@ public static class IdleTimeHelper {
     public uint cbSize;
     public uint dwTime;
   }
+  [StructLayout(LayoutKind.Sequential)]
+  public struct RECT {
+    public int Left;
+    public int Top;
+    public int Right;
+    public int Bottom;
+  }
   [DllImport("user32.dll")]
   public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
   [DllImport("user32.dll")]
   public static extern bool IsIconic(IntPtr hWnd);
+  [DllImport("user32.dll")]
+  public static extern bool ShowWindowAsync(IntPtr hWnd, int nCmdShow);
+  [DllImport("user32.dll")]
+  public static extern bool SetForegroundWindow(IntPtr hWnd);
+  [DllImport("user32.dll")]
+  public static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
+  [DllImport("user32.dll")]
+  public static extern int GetSystemMetrics(int nIndex);
   public static uint GetIdleMs() {
     LASTINPUTINFO lii = new LASTINPUTINFO();
     lii.cbSize = (uint)Marshal.SizeOf(typeof(LASTINPUTINFO));
     if (!GetLastInputInfo(ref lii)) return 0;
     return unchecked((uint)Environment.TickCount - lii.dwTime);
+  }
+  public static bool IsCoveringFullScreen(IntPtr hWnd) {
+    RECT r;
+    if (!GetWindowRect(hWnd, out r)) return false;
+    int sw = GetSystemMetrics(0);
+    int sh = GetSystemMetrics(1);
+    return (r.Right - r.Left) >= sw && (r.Bottom - r.Top) >= sh;
   }
 }
 "@
@@ -30,6 +52,8 @@ $kioskProfile = Join-Path $env:LOCALAPPDATA "MySuccessKioskProfile"
 $idleThresholdMs = 60000 # 1 minute
 $launchedForThisIdle = $false
 $kioskLaunchedAt = [DateTime]::MinValue
+$f11Hwnd = [IntPtr]::Zero
+$wsh = New-Object -ComObject WScript.Shell
 
 function Get-KioskBrowserProcs {
   Get-CimInstance Win32_Process -Filter "Name = 'chrome.exe' OR Name = 'msedge.exe'" -ErrorAction SilentlyContinue | Where-Object {
@@ -37,13 +61,13 @@ function Get-KioskBrowserProcs {
   }
 }
 
-function Test-MySuccessAppVisible {
+function Get-VisibleMySuccessWindow {
   $wins = Get-Process chrome, msedge -ErrorAction SilentlyContinue | Where-Object {
     $_.MainWindowHandle -ne [IntPtr]::Zero -and
     $_.MainWindowTitle -match "MySuccess|SUCCESS SCHOOL|Live Class" -and
     -not [IdleTimeHelper]::IsIconic($_.MainWindowHandle)
   }
-  return ($null -ne $wins -and @($wins).Count -gt 0)
+  return ($wins | Select-Object -First 1)
 }
 
 while ($true) {
@@ -51,6 +75,14 @@ while ($true) {
 
   if ($idleMs -lt 2000) {
     if ($launchedForThisIdle -and ([DateTime]::UtcNow - $kioskLaunchedAt).TotalSeconds -ge 3) {
+      if ($f11Hwnd -ne [IntPtr]::Zero) {
+        if ([IdleTimeHelper]::IsCoveringFullScreen($f11Hwnd)) {
+          [IdleTimeHelper]::SetForegroundWindow($f11Hwnd) | Out-Null
+          Start-Sleep -Milliseconds 100
+          $wsh.SendKeys("{F11}")
+        }
+        $f11Hwnd = [IntPtr]::Zero
+      }
       Get-KioskBrowserProcs | ForEach-Object {
         Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
       }
@@ -61,8 +93,17 @@ while ($true) {
   } elseif ($idleMs -ge $idleThresholdMs -and -not $launchedForThisIdle) {
     $launchedForThisIdle = $true
     $kioskLaunchedAt = [DateTime]::UtcNow
-    # If MySuccess web app / PWA is already open and visible, let its own 1-minute idle handler switch it to Full Screen
-    if (-not (Test-MySuccessAppVisible)) {
+    $visWin = Get-VisibleMySuccessWindow
+    if ($visWin) {
+      $h = $visWin.MainWindowHandle
+      [IdleTimeHelper]::ShowWindowAsync($h, 3) | Out-Null
+      [IdleTimeHelper]::SetForegroundWindow($h) | Out-Null
+      Start-Sleep -Milliseconds 250
+      if (-not [IdleTimeHelper]::IsCoveringFullScreen($h)) {
+        $wsh.SendKeys("{F11}")
+        $f11Hwnd = $h
+      }
+    } else {
       $existing = Get-KioskBrowserProcs
       if (-not $existing) {
         Start-Process -FilePath $chromePath -WindowStyle Maximized -ArgumentList @(
