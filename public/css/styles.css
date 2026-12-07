@@ -729,14 +729,34 @@ body.lc-fullscreen-mode .lc-side-photo-caption {
 
 body.lc-fullscreen-mode .lc-spotlight-inner {
   max-width: none;
-  height: clamp(360px, 56vh, 620px);
+  min-height: clamp(360px, 56vh, 620px);
+  height: auto;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 26px 32px;
+  gap: 8px;
+  padding: 20px 26px;
   border-radius: 22px;
   border-top-width: 5px;
   box-shadow: 0 18px 42px rgba(15, 23, 42, 0.12);
+}
+
+body.lc-fullscreen-mode .lc-spotlight-hero,
+body.lc-fullscreen-mode .lc-spotlight-next,
+body.lc-fullscreen-mode .lc-spotlight-att {
+  padding: 13px 16px !important;
+}
+
+body.lc-fullscreen-mode .lc-spotlight-side {
+  gap: 10px !important;
+}
+
+body.lc-fullscreen-mode .lc-spotlight-grid {
+  gap: 14px !important;
+}
+
+body.lc-fullscreen-mode .lc-spotlight-att-val {
+  font-size: clamp(1.25rem, 1.8vw, 1.75rem) !important;
 }
 
 .lc-spotlight-quote {
