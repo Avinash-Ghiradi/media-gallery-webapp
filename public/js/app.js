@@ -327,6 +327,13 @@ function switchTab(tabName) {
 async function checkAuthentication() {
   console.log('Checking authentication...');
   try {
+    const sp = new URLSearchParams(window.location.search);
+    if (sp.get('kiosk') === '1' || sp.get('live') === '1') {
+      openPublicLiveView();
+      return;
+    }
+  } catch (e) {}
+  try {
     const authStatus = await apiCall('/api/auth/status');
     if (authStatus && authStatus.isAuthenticated) {
       showMainApp(
