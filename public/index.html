@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=272">
+  <link rel="stylesheet" href="/css/styles.css?v=273">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1673,7 +1673,7 @@
               <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
                 <span><i class="fas fa-calendar-alt"></i> Examination Timetable</span>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                  <button type="button" class="btn-primary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;background:#7f1d1d;" onclick="openExamTimetableEditor()">
+                  <button type="button" id="exTtAddBtn" class="btn-primary lc-inline-btn" style="display:none;padding:5px 10px;font-size:0.78rem;background:#7f1d1d;" onclick="openExamTimetableEditor()">
                     <i class="fas fa-plus"></i> Add / Edit Timetable
                   </button>
                   <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.78rem;" onclick="copyExamTimetableWhatsApp()">
@@ -1711,6 +1711,12 @@
                     <label style="font-size:0.75rem;font-weight:700;">Oral</label>
                     <input type="number" id="exTtEditOral" min="0" placeholder="5" />
                   </div>
+                </div>
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;flex-wrap:wrap;gap:6px;">
+                  <span id="exTtAssignedBadge" style="background:#e0f2fe;color:#0369a1;padding:4px 10px;border-radius:999px;font-size:0.75rem;font-weight:800;">0 Subjects Assigned</span>
+                  <button type="button" id="exTtAddExtraSlotBtn" onclick="addExTtExtraSlot()" class="btn-secondary lc-inline-btn" style="padding:4px 10px;font-size:0.75rem;">
+                    <i class="fas fa-plus"></i> Add Extra Subject
+                  </button>
                 </div>
                 <div id="exTtSlotsGrid" style="display:flex;flex-direction:column;gap:6px;margin-bottom:10px;"></div>
                 <div style="display:flex;gap:8px;justify-content:flex-end;">
