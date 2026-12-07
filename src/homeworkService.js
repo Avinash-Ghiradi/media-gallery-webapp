@@ -2635,6 +2635,7 @@ async function saveGeneratedQuestionPaper(sessionUser, payload = {}) {
   if (!allowed) {
     return { status: 'error', message: 'Permission denied: You can only generate, edit, or update question papers for your assigned classes and subjects.' };
   }
+  const paperStatus = String(payload.paperStatus || 'draft').trim().toLowerCase() === 'submitted' ? 'submitted' : 'draft';
   const gasRes = await callGasBridge('saveGeneratedQuestionPaper', {
     paperId: String(payload.paperId || '').trim(),
     fileId: String(payload.fileId || '').trim(),
@@ -2643,9 +2644,10 @@ async function saveGeneratedQuestionPaper(sessionUser, payload = {}) {
     subject,
     title: String(payload.title || `${examName} - ${className} ${subject}`).trim(),
     updatedBy: profile.teacherName || profile.username || '',
+    paperStatus,
     paperData: payload.paperData || {}
   });
-  if (gasRes && gasRes.status === 'success') return gasRes;
+  if (gasRes && gasRes.status === 'success') return { ...gasRes, paperStatus };
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save question paper.' };
 }
 
