@@ -3396,8 +3396,9 @@ function buildQpgPaperContentHtml(studentOverride = null) {
       .qpg-paper-sheet .qpg-page-break { border: none; margin: 0; height: 0; }
       .qpg-paper-sheet .qpg-page-break span { display: none; }
     }
-    .qpg-paper-sheet .school-hdr { display: flex; align-items: center; justify-content: center; padding: 2px 4px 4px; border-bottom: none; background: #ffffff; }
+    .qpg-paper-sheet .school-hdr { position: relative; display: flex; align-items: center; justify-content: center; padding: 2px 4px 4px; border-bottom: none; background: #ffffff; }
     .qpg-paper-sheet .school-hdr img { width: 18.5cm; height: 2cm; max-width: 100%; object-fit: contain; display: block; margin: 0 auto; }
+    .qpg-paper-sheet .qpg-hdr-barcode { position: absolute; top: 2px; right: 4px; background: #ffffff; padding: 1px 3px; text-align: center; line-height: 1; z-index: 2; }
     .qpg-paper-sheet .exam-grid { width: 100%; border-collapse: collapse; font-size: ${pt}pt; border: none; font-family: Cambria, 'Times New Roman', serif !important; }
     .qpg-paper-sheet .exam-grid td { padding: 2px 6px; border: none; vertical-align: middle; white-space: nowrap; font-family: Cambria, 'Times New Roman', serif !important; }
     .qpg-paper-sheet .exam-grid td.val-bold { font-size: ${boldPt}pt; font-weight: 700; }
@@ -3553,9 +3554,12 @@ function buildQpgPaperContentHtml(studentOverride = null) {
   const stName = studentOverride && studentOverride.name ? String(studentOverride.name).trim() : '';
   const stRoll = studentOverride && studentOverride.rollNo ? String(studentOverride.rollNo).trim() : '';
   const stClass = (studentOverride && studentOverride.className) ? String(studentOverride.className).trim() : (qpgPaper.className || '');
+  const barcodeCode = qpgBuildPaperBarcodeCode(qpgPaper.examName, stClass, qpgPaper.subject, stRoll);
+  const barcodeHtml = qpgBuildBarcodeSvg(barcodeCode);
   const page1HeaderHtml = `
         <div class="school-hdr">
           <img src="${logoSrc}" onerror="if(this.src!=='${publicLogoSrc}'&&!this.dataset.triedPub){this.dataset.triedPub='1';this.src='${publicLogoSrc}';}else{this.onerror=null;this.src='${fallbackLogo}';}" alt="School Logo">
+          <div class="qpg-hdr-barcode">${barcodeHtml}</div>
         </div>
 
         <table class="exam-grid">
@@ -3700,6 +3704,73 @@ function buildQpgPaperContentHtml(studentOverride = null) {
   }
 
   return { css, bodyHtml };
+}
+
+function qpgBuildPaperBarcodeCode(examName, className, subject, rollNo) {
+  const shortClass = (s) => {
+    const t = String(s || '').trim().toUpperCase();
+    if (!t) return 'CLS';
+    if (t.includes('NUR')) return 'NUR';
+    if (t.includes('LKG')) return 'LKG';
+    if (t.includes('UKG')) return 'UKG';
+    const num = t.match(/\d+/);
+    if (num) return 'C' + num[0];
+    return t.replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'CLS';
+  };
+  const shortExam = (s) => {
+    const t = String(s || '').trim().toUpperCase();
+    if (!t) return 'EXM';
+    const fa = t.match(/FORMATIVE.*?(\d+)|FA[\s-]*(\d+)/);
+    if (fa) return 'FA' + (fa[1] || fa[2]);
+    const sa = t.match(/SUMMATIVE.*?(\d+)|SA[\s-]*(\d+)/);
+    if (sa) return 'SA' + (sa[1] || sa[2]);
+    return t.replace(/[^A-Z0-9]/g, '').slice(0, 4) || 'EXM';
+  };
+  const shortSub = (s) => {
+    const t = String(s || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+    return (t || 'SUB').slice(0, 3);
+  };
+  const parts = [shortClass(className), shortExam(examName), shortSub(subject)];
+  const r = String(rollNo || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+  if (r) parts.push('R' + r);
+  return parts.join('-');
+}
+
+function qpgBuildBarcodeSvg(codeText) {
+  const CODE39 = {
+    '0': 'nnnwwnwnn', '1': 'wnnwnnnnw', '2': 'nnwwnnnnw', '3': 'wnwwnnnnn',
+    '4': 'nnnwwnnnw', '5': 'wnnwwnnnn', '6': 'nnwwwnnnn', '7': 'nnnwnnwnw',
+    '8': 'wnnwnnwnn', '9': 'nnwwnnwnn', 'A': 'wnnnnwnnw', 'B': 'nnwnnwnnw',
+    'C': 'wnwnnwnnn', 'D': 'nnnnwwnnw', 'E': 'wnnnwwnnn', 'F': 'nnwnwwnnn',
+    'G': 'nnnnnwwnw', 'H': 'wnnnnwwnn', 'I': 'nnwnnwwnn', 'J': 'nnnnwwwnn',
+    'K': 'wnnnnnnww', 'L': 'nnwnnnnww', 'M': 'wnwnnnnwn', 'N': 'nnnnwnnww',
+    'O': 'wnnnwnnwn', 'P': 'nnwnwnnwn', 'Q': 'nnnnnnwww', 'R': 'wnnnnnwwn',
+    'S': 'nnwnnnwwn', 'T': 'nnnnwnwwn', 'U': 'wwnnnnnnw', 'V': 'nwwnnnnnw',
+    'W': 'wwwnnnnnn', 'X': 'nwnnwnnnw', 'Y': 'wwnnwnnnn', 'Z': 'nwwnwnnnn',
+    '-': 'nwnnnnwnw', '.': 'wwnnnnwnn', ' ': 'nwwnnnwnn', '$': 'nwnwnwnnn',
+    '/': 'nwnwnnnwn', '+': 'nwnnnwnwn', '%': 'nnnwnwnwn', '*': 'nwnnwnwnn'
+  };
+  const clean = String(codeText || 'PAPER').toUpperCase().replace(/[^0-9A-Z\-. $/+%]/g, '') || 'PAPER';
+  const full = `*${clean}*`;
+  const narrow = 1;
+  const wide = 2.6;
+  const gap = 1;
+  let x = 0;
+  const rects = [];
+  for (let i = 0; i < full.length; i++) {
+    const pat = CODE39[full[i]] || CODE39['-'];
+    for (let j = 0; j < pat.length; j++) {
+      const w = pat[j] === 'w' ? wide : narrow;
+      if (j % 2 === 0) {
+        rects.push(`<rect x="${x.toFixed(1)}" y="0" width="${w.toFixed(1)}" height="22" fill="#000000"/>`);
+      }
+      x += w;
+    }
+    x += gap;
+  }
+  const totalW = Math.max(10, Math.ceil(x));
+  return `<svg viewBox="0 0 ${totalW} 22" preserveAspectRatio="none" style="width:110px;height:22px;display:block;margin:0 auto;">${rects.join('')}</svg>` +
+    `<div style="font-size:6.5pt;font-weight:700;letter-spacing:0.6px;font-family:monospace;color:#0f172a;margin-top:1px;">${qpgEscape(clean)}</div>`;
 }
 
 function qpgFitPagesToA4(rootEl, requestedPages) {
@@ -4817,6 +4888,35 @@ async function printQpgForSelectedStudents() {
     const reqPages = Math.max(0, parseInt(qpgPaper.numPages, 10) || 0);
     setTimeout(() => {
       qpgFitPagesToA4(iDoc, reqPages);
+      const A4_PRINT_PX = Math.round(281 * (96 / 25.4));
+      const copies = Array.from(iDoc.querySelectorAll('.qpg-student-copy'));
+      let maxPagesPerStudent = 1;
+      copies.forEach((copyEl, idx) => {
+        let pCount = 1;
+        if (reqPages >= 1) {
+          pCount = Math.max(1, copyEl.querySelectorAll('.page-frame').length || reqPages);
+        } else {
+          pCount = Math.max(1, Math.ceil((copyEl.scrollHeight - 6) / A4_PRINT_PX));
+        }
+        if (pCount > maxPagesPerStudent) maxPagesPerStudent = pCount;
+        // For back-to-back (duplex) printing when pages >= 2 and odd (3, 5, ...), add a blank back page before next student
+        if (pCount >= 2 && pCount % 2 === 1 && idx < copies.length - 1) {
+          const pad = iDoc.createElement('div');
+          pad.className = 'qpg-duplex-blank';
+          pad.style.cssText = 'page-break-before:always;break-before:page;height:1px;visibility:hidden;';
+          pad.innerHTML = '&nbsp;';
+          copyEl.appendChild(pad);
+        }
+      });
+
+      const sheetsPerStudent = maxPagesPerStudent === 1 ? 1 : Math.ceil(maxPagesPerStudent / 2);
+      const totalSheets = sheetsPerStudent * copies.length;
+      if (maxPagesPerStudent === 1) {
+        showStatus(`Print Mode: Single-Sided (1 page/student, ${totalSheets} sheet${totalSheets === 1 ? '' : 's'} total).`, 'info');
+      } else {
+        showStatus(`Print Mode: Back-to-Back Duplex (${maxPagesPerStudent} pages/student = ${sheetsPerStudent} sheet${sheetsPerStudent === 1 ? '' : 's'}/student, ${totalSheets} sheets total).`, 'info');
+      }
+
       setTimeout(() => {
         iframe.contentWindow.focus();
         iframe.contentWindow.print();
