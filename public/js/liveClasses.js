@@ -313,20 +313,42 @@ let lcCurrentQuote = {
   quote: 'Education is the most powerful weapon which you can use to change the world.',
   author: 'Nelson Mandela'
 };
+let lcCurrentPanchang = null;
+
+function formatPanchangHtml(p) {
+  if (!p) return '';
+  const items = [
+    p.vaar,
+    p.sakaDate ? `${p.sakaDate} (${p.vikramSamvat || ''})` : '',
+    p.paksha && p.tithi ? `${p.paksha} • ${p.tithi}` : '',
+    p.nakshatra ? `${p.nakshatra} Nakshatra` : '',
+    p.ritu
+  ].filter(Boolean);
+  if (items.length === 0) return '';
+  return `<span class="lc-panchang-tag"><i class="fas fa-om"></i> Panchang:</span> ` +
+    items.map(it => `<span class="lc-panchang-pill">${escapeLcHtml(it)}</span>`).join('');
+}
 
 async function fetchLiveQuoteFromInternet() {
   try {
     const resp = await fetch('/api/public/quote?_t=' + Date.now());
     const data = await resp.json();
-    if (data && data.status === 'success' && data.quote) {
-      lcCurrentQuote = {
-        quote: data.quote,
-        author: data.author || 'Unknown'
-      };
-      const qEl = document.getElementById('lcSpotlightQuoteText');
-      const aEl = document.getElementById('lcSpotlightQuoteAuthor');
-      if (qEl) qEl.textContent = lcCurrentQuote.quote;
-      if (aEl) aEl.innerHTML = `&mdash; ${escapeLcHtml(lcCurrentQuote.author)}`;
+    if (data && data.status === 'success') {
+      if (data.panchang) {
+        lcCurrentPanchang = data.panchang;
+        const pEl = document.getElementById('lcSpotlightPanchang');
+        if (pEl) pEl.innerHTML = formatPanchangHtml(lcCurrentPanchang);
+      }
+      if (data.quote) {
+        lcCurrentQuote = {
+          quote: data.quote,
+          author: data.author || 'Unknown'
+        };
+        const qEl = document.getElementById('lcSpotlightQuoteText');
+        const aEl = document.getElementById('lcSpotlightQuoteAuthor');
+        if (qEl) qEl.textContent = lcCurrentQuote.quote;
+        if (aEl) aEl.innerHTML = `&mdash; ${escapeLcHtml(lcCurrentQuote.author)}`;
+      }
     }
   } catch (e) {}
 }
@@ -797,6 +819,7 @@ function renderLiveClassesCarousel() {
         <div class="lc-spotlight-quote" id="lcSpotlightQuoteBox">
           <i class="fas fa-quote-left lc-quote-icon"></i>
           <div class="lc-quote-body">
+            <div class="lc-panchang-strip" id="lcSpotlightPanchang">${formatPanchangHtml(lcCurrentPanchang)}</div>
             <div class="lc-quote-text" id="lcSpotlightQuoteText">${escapeLcHtml(lcCurrentQuote.quote)}</div>
             <div class="lc-quote-author" id="lcSpotlightQuoteAuthor">&mdash; ${escapeLcHtml(lcCurrentQuote.author)}</div>
           </div>
