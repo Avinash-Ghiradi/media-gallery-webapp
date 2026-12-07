@@ -159,6 +159,8 @@ function doPost(e) {
       res = deleteGeneratedQuestionPaperInDrive(contents);
     } else if (action === 'saveClassStudents') {
       res = saveClassStudentsInSheet(contents);
+    } else if (action === 'saveExamTimetable') {
+      res = saveExamTimetableInSheet(contents);
     } else if (action === 'getSecretChatMessages') {
       res = getSecretChatMessagesGAS(contents);
     } else if (action === 'sendSecretChatMessage') {
@@ -2406,6 +2408,13 @@ function getHomeworkBundle() {
         var exCls = exr[0] ? exr[0].toString().replace(/\s+/g, ' ').trim() : '';
         var exName = exr[1] ? exr[1].toString().replace(/\s+/g, ' ').trim() : '';
         if (!exCls && !exName) continue;
+        var mxCol = -1, wrCol = -1, orCol = -1;
+        for (var hc = 0; hc < exHeaders.length; hc++) {
+          var hLow = String(exHeaders[hc] || '').trim().toLowerCase();
+          if (hLow === 'mx.marks' || hLow === 'max marks' || hLow === 'maxmarks') mxCol = hc;
+          else if (hLow === 'writing' || hLow === 'written') wrCol = hc;
+          else if (hLow === 'oral') orCol = hc;
+        }
         var slots = [];
         for (var c = 2; c < exr.length; c += 4) {
           var hdr = exHeaders[c] ? exHeaders[c].toString().trim().toLowerCase() : '';
@@ -2423,7 +2432,10 @@ function getHomeworkBundle() {
           examTimetable.push({
             className: exCls,
             examName: exName,
-            slots: slots
+            slots: slots,
+            maxMarks: mxCol >= 0 && exr[mxCol] !== '' ? exr[mxCol].toString().trim() : '',
+            writingMarks: wrCol >= 0 && exr[wrCol] !== '' ? exr[wrCol].toString().trim() : '',
+            oralMarks: orCol >= 0 && exr[orCol] !== '' ? exr[orCol].toString().trim() : ''
           });
         }
       }
@@ -3861,6 +3873,80 @@ function deleteGeneratedQuestionPaperInDrive(p) {
       }
     }
     return { status: 'error', message: 'Saved question paper not found.' };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function saveExamTimetableInSheet(p) {
+  try {
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var ss = sheetsObj.ss;
+    var sheet = null;
+    var allSheets = ss.getSheets();
+    for (var s = 0; s < allSheets.length; s++) {
+      if (allSheets[s].getName().toLowerCase() === 'examination') {
+        sheet = allSheets[s];
+        break;
+      }
+    }
+    var expectedHeaders = [
+      'Class', 'Exam Name',
+      'Subject1', 'Date1', 'Day1', 'Timings1',
+      'Subject2', 'Date2', 'Day2', 'Timings2',
+      'Subject3', 'Date3', 'Day3', 'Timings3',
+      'Subject4', 'Date4', 'Day4', 'Timings4',
+      'Subject5', 'Date5', 'Day5', 'Timings5',
+      'Subject6', 'Date6', 'Day6', 'Timings6',
+      'Subject7', 'Date7', 'Day7', 'Timings7',
+      'Subject8', 'Date8', 'Day8', 'Timings8',
+      'Mx.Marks', 'Writing', 'Oral'
+    ];
+    if (!sheet) {
+      sheet = ss.insertSheet('Examination');
+      sheet.appendRow(expectedHeaders);
+      sheet.setFrozenRows(1);
+    } else if (sheet.getLastRow() === 0) {
+      sheet.appendRow(expectedHeaders);
+      sheet.setFrozenRows(1);
+    }
+
+    var className = String(p.className || '').trim();
+    var examName = String(p.examName || '').trim();
+    if (!className || !examName) {
+      return { status: 'error', message: 'Class and Exam Name are required.' };
+    }
+    var slots = Array.isArray(p.slots) ? p.slots : [];
+    var fmtDateForSheet = function(val) {
+      var str = String(val || '').trim();
+      var iso = str.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+      if (iso) return "'" + iso[3] + '/' + iso[2] + '/' + iso[1];
+      return str;
+    };
+
+    var rowVals = [className, examName];
+    for (var idx = 0; idx < 8; idx++) {
+      var sl = slots[idx] || {};
+      rowVals.push(String(sl.subject || '').trim());
+      rowVals.push(fmtDateForSheet(sl.date));
+      rowVals.push(String(sl.day || '').trim());
+      rowVals.push(String(sl.timings || '').trim());
+    }
+    rowVals.push(p.maxMarks !== undefined && p.maxMarks !== null ? String(p.maxMarks).trim() : '');
+    rowVals.push(p.writingMarks !== undefined && p.writingMarks !== null ? String(p.writingMarks).trim() : '');
+    rowVals.push(p.oralMarks !== undefined && p.oralMarks !== null ? String(p.oralMarks).trim() : '');
+
+    var data = sheet.getDataRange().getValues();
+    for (var r = 1; r < data.length; r++) {
+      var rCls = String(data[r][0] || '').trim().toLowerCase();
+      var rEx = String(data[r][1] || '').trim().toLowerCase();
+      if (rCls === className.toLowerCase() && rEx === examName.toLowerCase()) {
+        sheet.getRange(r + 1, 1, 1, rowVals.length).setValues([rowVals]);
+        return { status: 'success', updated: true, className: className, examName: examName };
+      }
+    }
+    sheet.appendRow(rowVals);
+    return { status: 'success', updated: false, className: className, examName: examName };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
