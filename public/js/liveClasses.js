@@ -402,31 +402,7 @@ async function loadLiveClasses(silent = false) {
     const res = await apiCall(url);
     if (!res || res.status !== 'success') {
       if (card && !silent) {
-        // Preserve active YouTube iframe without restarting on every class carousel tick
-  const existingYtWrap = showChannelVideo ? card.querySelector('#lcYtVideoPanel') : null;
-  if (existingYtWrap) {
-    const clsNameEl = card.querySelector('.lc-class-name');
-    if (clsNameEl) clsNameEl.textContent = cls.className || '';
-    const statusEl = card.querySelector('.lc-spotlight-status');
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <span class="lc-status-pill ${badgeClass}">
-          ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
-          ${escapeLcHtml(badgeText)}
-        </span>
-        ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
-      `;
-    }
-    const sideEl = card.querySelector('.lc-spotlight-side');
-    if (sideEl) sideEl.innerHTML = `${nextHtml}${attHtml}`;
-    const leftPhotoEl = card.querySelector('.lc-side-photo-card.left');
-    if (leftPhotoEl && leftPhoto) leftPhotoEl.outerHTML = buildSidePhotoCardHtml(leftPhoto, 'left');
-    const rightPhotoEl = card.querySelector('.lc-side-photo-card.right');
-    if (rightPhotoEl && rightPhoto) rightPhotoEl.outerHTML = buildSidePhotoCardHtml(rightPhoto, 'right');
-    return;
-  }
-
-  card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">${escapeLcHtml((res && res.message) || 'Failed to load live timetable.')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
+        card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">${escapeLcHtml((res && res.message) || 'Failed to load live timetable.')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
       }
       return;
     }
@@ -452,31 +428,7 @@ async function loadLiveClasses(silent = false) {
   } catch (err) {
     console.error('loadLiveClasses error:', err);
     if (card) {
-      // Preserve active YouTube iframe without restarting on every class carousel tick
-  const existingYtWrap = showChannelVideo ? card.querySelector('#lcYtVideoPanel') : null;
-  if (existingYtWrap) {
-    const clsNameEl = card.querySelector('.lc-class-name');
-    if (clsNameEl) clsNameEl.textContent = cls.className || '';
-    const statusEl = card.querySelector('.lc-spotlight-status');
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <span class="lc-status-pill ${badgeClass}">
-          ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
-          ${escapeLcHtml(badgeText)}
-        </span>
-        ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
-      `;
-    }
-    const sideEl = card.querySelector('.lc-spotlight-side');
-    if (sideEl) sideEl.innerHTML = `${nextHtml}${attHtml}`;
-    const leftPhotoEl = card.querySelector('.lc-side-photo-card.left');
-    if (leftPhotoEl && leftPhoto) leftPhotoEl.outerHTML = buildSidePhotoCardHtml(leftPhoto, 'left');
-    const rightPhotoEl = card.querySelector('.lc-side-photo-card.right');
-    if (rightPhotoEl && rightPhoto) rightPhotoEl.outerHTML = buildSidePhotoCardHtml(rightPhoto, 'right');
-    return;
-  }
-
-  card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">Error loading live classes: ${escapeLcHtml(err.message || '')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
+      card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">Error loading live classes: ${escapeLcHtml(err.message || '')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
     }
   }
 }
@@ -892,10 +844,28 @@ function renderLiveClassesCarousel() {
     }
     const sideEl = card.querySelector('.lc-spotlight-side');
     if (sideEl) sideEl.innerHTML = `${nextHtml}${attHtml}`;
+
+    const shellEl = card.querySelector('.lc-stage-shell');
+    const spotlightEl = card.querySelector('.lc-spotlight-inner');
+    if (shellEl) shellEl.classList.toggle('has-photos', hasPhotos);
+
     const leftPhotoEl = card.querySelector('.lc-side-photo-card.left');
-    if (leftPhotoEl && leftPhoto) leftPhotoEl.outerHTML = buildSidePhotoCardHtml(leftPhoto, 'left');
+    if (leftPhoto) {
+      const htmlL = buildSidePhotoCardHtml(leftPhoto, 'left');
+      if (leftPhotoEl) leftPhotoEl.outerHTML = htmlL;
+      else if (spotlightEl) spotlightEl.insertAdjacentHTML('beforebegin', htmlL);
+    } else if (leftPhotoEl) {
+      leftPhotoEl.remove();
+    }
+
     const rightPhotoEl = card.querySelector('.lc-side-photo-card.right');
-    if (rightPhotoEl && rightPhoto) rightPhotoEl.outerHTML = buildSidePhotoCardHtml(rightPhoto, 'right');
+    if (rightPhoto) {
+      const htmlR = buildSidePhotoCardHtml(rightPhoto, 'right');
+      if (rightPhotoEl) rightPhotoEl.outerHTML = htmlR;
+      else if (spotlightEl) spotlightEl.insertAdjacentHTML('afterend', htmlR);
+    } else if (rightPhotoEl) {
+      rightPhotoEl.remove();
+    }
     return;
   }
 
@@ -1189,30 +1159,6 @@ function addStrengthsCustomClass() {
 
   const card = document.createElement('div');
   card.style.cssText = 'background:#fff;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;';
-  // Preserve active YouTube iframe without restarting on every class carousel tick
-  const existingYtWrap = showChannelVideo ? card.querySelector('#lcYtVideoPanel') : null;
-  if (existingYtWrap) {
-    const clsNameEl = card.querySelector('.lc-class-name');
-    if (clsNameEl) clsNameEl.textContent = cls.className || '';
-    const statusEl = card.querySelector('.lc-spotlight-status');
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <span class="lc-status-pill ${badgeClass}">
-          ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
-          ${escapeLcHtml(badgeText)}
-        </span>
-        ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
-      `;
-    }
-    const sideEl = card.querySelector('.lc-spotlight-side');
-    if (sideEl) sideEl.innerHTML = `${nextHtml}${attHtml}`;
-    const leftPhotoEl = card.querySelector('.lc-side-photo-card.left');
-    if (leftPhotoEl && leftPhoto) leftPhotoEl.outerHTML = buildSidePhotoCardHtml(leftPhoto, 'left');
-    const rightPhotoEl = card.querySelector('.lc-side-photo-card.right');
-    if (rightPhotoEl && rightPhoto) rightPhotoEl.outerHTML = buildSidePhotoCardHtml(rightPhoto, 'right');
-    return;
-  }
-
   card.innerHTML = `
     <label style="display:block;font-size:0.78rem;font-weight:700;color:#475569;margin-bottom:4px;">${escapeLcHtml(rawName)}</label>
     <input type="number" min="0" class="lc-strength-input" data-cls="${escapeLcHtml(rawName)}" value="0" placeholder="Total" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;">
