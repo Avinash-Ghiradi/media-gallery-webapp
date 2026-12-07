@@ -972,6 +972,40 @@ app.post('/api/examination/generator/logo', auth.requireAuth, async (req, res) =
   }
 });
 
+async function callGeminiWithFallback(apiKey, requestBody) {
+  const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  let lastErr = 'Gemini API request failed';
+
+  for (let mIdx = 0; mIdx < models.length; mIdx++) {
+    const model = models[mIdx];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const resp = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(requestBody)
+        });
+        const json = await resp.json();
+        if (resp.ok) {
+          return { ok: true, json, model };
+        }
+        const errMsg = (json && json.error && json.error.message) || `Gemini API HTTP ${resp.status}`;
+        lastErr = errMsg;
+        const isTransient = resp.status === 503 || resp.status === 429 || /high demand|overloaded|unavailable|try again/i.test(errMsg);
+        if (resp.status === 404 || (!isTransient && attempt === 0)) break;
+        if (isTransient && attempt === 0) {
+          await new Promise(r => setTimeout(r, 900));
+        }
+      } catch (e) {
+        lastErr = e.message || 'Network error calling Gemini API';
+        if (attempt === 0) await new Promise(r => setTimeout(r, 700));
+      }
+    }
+  }
+  return { ok: false, error: lastErr };
+}
+
 app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) => {
   try {
     const { imageDataUrl, rawText: pastedText, subject, className, sectionTypeHint, autoGrammarFix } = req.body || {};
@@ -1037,25 +1071,19 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
           { text: `${promptText}\n\n--- PASTED QUESTION PAPER TEXT ---\n${pastedText.trim()}` }
         ];
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const gResp = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{
-          parts: contentParts
-        }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: 'application/json'
-        }
-      })
+    const gResult = await callGeminiWithFallback(apiKey, {
+      contents: [{
+        parts: contentParts
+      }],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: 'application/json'
+      }
     });
-    const gJson = await gResp.json();
-    if (!gResp.ok) {
-      const errMsg = (gJson && gJson.error && gJson.error.message) || `Gemini API HTTP ${gResp.status}`;
-      return res.status(502).json({ status: 'error', message: errMsg });
+    if (!gResult.ok) {
+      return res.status(502).json({ status: 'error', message: gResult.error });
     }
+    const gJson = gResult.json;
     const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
     let parsed = null;
@@ -1182,20 +1210,14 @@ app.post('/api/examination/generator/grammar', auth.requireAuth, async (req, res
       '\nInput JSON:\n' + JSON.stringify({ instructions: String(instructions || ''), sections: compactSections })
     ].filter(Boolean).join('\n');
 
-    const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const gResp = await fetch(geminiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: promptText }] }],
-        generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
-      })
+    const gResult = await callGeminiWithFallback(apiKey, {
+      contents: [{ parts: [{ text: promptText }] }],
+      generationConfig: { temperature: 0.1, responseMimeType: 'application/json' }
     });
-    const gJson = await gResp.json();
-    if (!gResp.ok) {
-      const errMsg = (gJson && gJson.error && gJson.error.message) || `Gemini API HTTP ${gResp.status}`;
-      return res.status(502).json({ status: 'error', message: errMsg });
+    if (!gResult.ok) {
+      return res.status(502).json({ status: 'error', message: gResult.error });
     }
+    const gJson = gResult.json;
     const rawText = gJson?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
     const parsed = JSON.parse(cleaned);
