@@ -4662,7 +4662,7 @@ function getQpgStudentsForClass(className) {
   return [];
 }
 
-function openQpgStudentsModal() {
+function openQpgStudentsModal(presetExam = '', presetClass = '', presetSubject = '') {
   const modal = document.getElementById('qpgStudentsModal');
   const examSel = document.getElementById('qpgStudentsExamSel');
   const clsSel = document.getElementById('qpgStudentsClassSel');
@@ -4676,19 +4676,47 @@ function openQpgStudentsModal() {
     });
     examSel.innerHTML = '<option value="">Select Exam</option>' +
       exams.map(e => `<option value="${qpgEscape(e)}">${qpgEscape(e)}</option>`).join('');
-    const curExam = qpgPaper.examName || (document.getElementById('qpgExamName') || {}).value || exams[exams.length - 1] || '';
-    if (curExam) examSel.value = curExam;
+    const curExam = presetExam || qpgPaper.examName || (document.getElementById('qpgExamName') || {}).value || exams[exams.length - 1] || '';
+    if (curExam) {
+      const exactEx = exams.find(e => e.toLowerCase() === curExam.toLowerCase());
+      examSel.value = exactEx || curExam;
+    }
   }
 
   if (clsSel && exData) {
     const classes = exData.classes || [];
     clsSel.innerHTML = classes.map(c => `<option value="${qpgEscape(c)}">${qpgEscape(c)}</option>`).join('');
-    const curCls = qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || classes[0] || '';
-    if (curCls && classes.includes(curCls)) clsSel.value = curCls;
+    const curCls = presetClass || qpgPaper.className || (document.getElementById('qpgClassName') || {}).value || classes[0] || '';
+    if (curCls) {
+      const exactCls = classes.find(c => c.toLowerCase() === curCls.toLowerCase());
+      if (exactCls) clsSel.value = exactCls;
+    }
   }
 
-  onQpgStudentsClassChange();
+  onQpgStudentsClassChange(presetSubject);
   if (modal) modal.style.display = 'flex';
+}
+
+async function printSubmittedGeneratedPaper(examName, className, subject, fileId = '', paperId = '', btnEl = null) {
+  const prevHtml = btnEl ? btnEl.innerHTML : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
+  }
+  try {
+    await loadSavedQuestionPaperByMeta(examName, className, subject, fileId, true, paperId);
+    if (!qpgPaper.examName && examName) qpgPaper.examName = examName;
+    if (!qpgPaper.className && className) qpgPaper.className = className;
+    if (!qpgPaper.subject && subject) qpgPaper.subject = subject;
+    printGeneratedQuestionPaper(true);
+  } catch (err) {
+    showStatus('Failed to load submitted paper for printing.', 'error');
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = prevHtml;
+    }
+  }
 }
 
 function closeQpgStudentsModal() {
@@ -4696,7 +4724,7 @@ function closeQpgStudentsModal() {
   if (modal) modal.style.display = 'none';
 }
 
-function populateQpgStudentsSubjects() {
+function populateQpgStudentsSubjects(presetSubject = '') {
   const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || '';
   const subSel = document.getElementById('qpgStudentsSubjectSel');
   if (!subSel || !exData) return;
@@ -4717,7 +4745,7 @@ function populateQpgStudentsSubjects() {
     }
   });
 
-  const prev = subSel.value || qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '';
+  const prev = presetSubject || subSel.value || qpgPaper.subject || (document.getElementById('qpgSubject') || {}).value || '';
   subSel.innerHTML = '<option value="">Select Subject</option>' +
     subs.map(s => `<option value="${qpgEscape(s)}">${qpgEscape(s)}</option>`).join('');
   if (prev && subs.some(s => s.toLowerCase() === prev.toLowerCase())) {
@@ -4780,10 +4808,10 @@ function updateQpgStudentsPaperStatus() {
   }
 }
 
-function onQpgStudentsClassChange() {
+function onQpgStudentsClassChange(presetSubject = '') {
   const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || '';
   qpgModalStudents = getQpgStudentsForClass(cls);
-  populateQpgStudentsSubjects();
+  populateQpgStudentsSubjects(presetSubject);
   updateQpgStudentsPaperStatus();
   renderQpgStudentsList();
 }
@@ -5205,8 +5233,10 @@ async function runQpgAiGrammarCheck() {
   }
 }
 
-function printGeneratedQuestionPaper() {
-  const { css, bodyHtml } = buildQpgPaperContentHtml();
+function printGeneratedQuestionPaper(skipMetaRead = false) {
+  const { css, bodyHtml } = skipMetaRead
+    ? buildQpgPaperContentHtml({ examName: qpgPaper.examName, className: qpgPaper.className, subject: qpgPaper.subject })
+    : buildQpgPaperContentHtml();
   const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(qpgPaper.className)} - ${qpgEscape(qpgPaper.subject)}</title>
     <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
