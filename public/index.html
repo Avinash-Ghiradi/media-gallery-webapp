@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=278">
+  <link rel="stylesheet" href="/css/styles.css?v=279">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -1916,10 +1916,13 @@
             </div>
 
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;">
-              <button type="button" id="qpgSaveBtn" class="btn-primary" style="flex:1;min-width:150px;background:#15803d;" onclick="saveGeneratedQuestionPaper()">
-                <i class="fas fa-save"></i> Save All Questions
+              <button type="button" id="qpgSaveBtn" class="btn-primary" style="flex:1;min-width:140px;background:#0f766e;" onclick="saveGeneratedQuestionPaper('draft')">
+                <i class="fas fa-save"></i> Save as Draft
               </button>
-              <button type="button" id="qpgDocxBtn" class="btn-primary" style="flex:1;min-width:150px;background:#1d4ed8;" onclick="downloadGeneratedQuestionPaperDocx()">
+              <button type="button" id="qpgSubmitBtn" class="btn-primary" style="flex:1;min-width:155px;background:#7c3aed;" onclick="finalizeAndSubmitQuestionPaper()" title="Type SUBMIT to finalize and send to Class Teachers &amp; Admin for printing">
+                <i class="fas fa-paper-plane"></i> Finalize &amp; Submit
+              </button>
+              <button type="button" id="qpgDocxBtn" class="btn-primary" style="flex:1;min-width:140px;background:#1d4ed8;" onclick="downloadGeneratedQuestionPaperDocx()">
                 <i class="fas fa-file-word"></i> Download .docx
               </button>
               <button type="button" class="btn-primary" style="flex:1;min-width:150px;background:#1e293b;" onclick="printGeneratedQuestionPaper()">
