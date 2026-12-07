@@ -1488,6 +1488,8 @@ function renderExamQuestionPapers() {
   const fExam = (document.getElementById('exPaperFilterExam') || {}).value || '';
   const fClass = (document.getElementById('exPaperFilterClass') || {}).value || '';
   const papers = exData.examQuestionPapers || [];
+  const genPapers = exData.savedQuestionPapers || [];
+  const normExName = (s) => String(s || '').replace(/,\s*\d{4}(-\d{2,4})?$/i, '').trim().toLowerCase();
   const ttRows = (exData.examTimetable || []).filter(t =>
     (!fExam || t.examName === fExam) &&
     (!fClass || t.className === fClass)
@@ -1536,9 +1538,16 @@ function renderExamQuestionPapers() {
           p.className.toLowerCase() === r.className.toLowerCase() &&
           p.subject.toLowerCase() === r.subject.toLowerCase()
         );
+        const submittedGen = genPapers.find(gp =>
+          gp.paperStatus !== 'draft' &&
+          (String(gp.examName || '').trim().toLowerCase() === r.examName.toLowerCase() ||
+           normExName(gp.examName) === normExName(r.examName)) &&
+          normalizeExClassKey(gp.className) === normalizeExClassKey(r.className) &&
+          normalizeExSubjectKey(gp.subject) === normalizeExSubjectKey(r.subject)
+        );
         const isPrinted = Boolean(uploaded && uploaded.printedAt);
         if (isPrinted) printedCount++;
-        return { r, uploaded, isPrinted };
+        return { r, uploaded, submittedGen, isPrinted };
       });
       const visibleRows = exShowPrintedPapers
         ? enrichedRows
@@ -1585,13 +1594,21 @@ function renderExamQuestionPapers() {
               </tr>
             </thead>
             <tbody>
-              ${visibleRows.map(({ r, uploaded }) => {
+              ${visibleRows.map(({ r, uploaded, submittedGen }) => {
                 const locked = isExamDateLocked(r.date);
                 return `
                   <tr>
                     <td><span class="ex-class-pill">${escapeExHtml(r.className)}</span></td>
                     <td style="font-weight:700;color:#0f172a;">${escapeExHtml(r.subject)}</td>
                     <td>
+                      ${submittedGen ? `
+                        <div style="margin-bottom:5px;display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                          <span style="background:#dcfce7;color:#166534;border:1px solid #86efac;padding:3px 9px;border-radius:999px;font-size:0.74rem;font-weight:800;display:inline-flex;align-items:center;gap:5px;">
+                            <i class="fas fa-check-circle"></i> Submitted Paper
+                          </span>
+                          ${submittedGen.updatedBy ? `<span style="font-size:0.72rem;color:#475569;">by ${escapeExHtml(submittedGen.updatedBy)}</span>` : ''}
+                        </div>
+                      ` : ''}
                       ${uploaded ? `
                         <div style="margin-bottom:5px;">
                           <a href="${escapeExHtml(uploaded.fileUrl)}" target="_blank" rel="noopener" class="ex-file-link">
@@ -1603,18 +1620,18 @@ function renderExamQuestionPapers() {
                           : `<button type="button" class="ex-replace-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}', this)">
                               <i class="fas fa-sync-alt"></i> Replace
                             </button>`}
-                      ` : (locked
+                      ` : (!submittedGen ? (locked
                         ? '<span style="font-size:0.74rem;color:#64748b;font-weight:600;"><i class="fas fa-lock"></i> Exam Passed (Locked)</span>'
                         : `<button type="button" class="ex-upload-btn lc-inline-btn" onclick="triggerExamPaperUpload('${escapeExHtml(r.examName)}','${escapeExHtml(r.className)}','${escapeExHtml(r.subject)}','${escapeExHtml(r.date)}', this)">
                             <i class="fas fa-upload"></i> Upload PDF
-                          </button>`)}
+                          </button>`) : '')}
                     </td>
                     <td>
                       ${uploaded ? `
                         <button type="button" class="ex-print-type-btn ${uploaded.printType === 'Both Sides' ? 'is-both' : 'is-single'}" data-print-type="${uploaded.printType === 'Both Sides' ? 'Both Sides' : 'Single Side'}" onclick="flipExamPaperPrintType('${escapeExHtml(uploaded.id)}','${escapeExHtml(uploaded.examName)}','${escapeExHtml(uploaded.className)}','${escapeExHtml(uploaded.subject)}', this)" title="Click to flip Single Side / Both Sides">
                           <i class="fas ${uploaded.printType === 'Both Sides' ? 'fa-copy' : 'fa-file'}"></i> ${uploaded.printType === 'Both Sides' ? 'Both Sides' : 'Single Side'}
                         </button>
-                      ` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`}
+                      ` : (submittedGen ? `<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:3px 9px;border-radius:999px;font-size:0.73rem;font-weight:700;">Auto (1p / Duplex)</span>` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`)}
                     </td>
                     <td style="text-align:right;">
                       ${uploaded ? `
@@ -1624,7 +1641,16 @@ function renderExamQuestionPapers() {
                             <i class="fas fa-print"></i> Print
                           </button>
                         </div>
-                      ` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`}
+                      ` : (submittedGen ? `
+                        <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                          <button type="button" class="ex-print-btn lc-inline-btn" onclick="printSubmittedGeneratedPaper('${escapeExHtml(submittedGen.examName)}','${escapeExHtml(submittedGen.className)}','${escapeExHtml(submittedGen.subject)}','${escapeExHtml(submittedGen.fileId || '')}','${escapeExHtml(submittedGen.paperId || '')}', this)">
+                            <i class="fas fa-print"></i> Print
+                          </button>
+                          <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.76rem;background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700;" onclick="openQpgStudentsModal('${escapeExHtml(submittedGen.examName)}','${escapeExHtml(submittedGen.className)}','${escapeExHtml(submittedGen.subject)}')">
+                            <i class="fas fa-user-graduate"></i> Print Students
+                          </button>
+                        </div>
+                      ` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`)}
                     </td>
                   </tr>
                 `;
