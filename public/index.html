@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=280">
+  <link rel="stylesheet" href="/css/styles.css?v=281">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2589,26 +2589,26 @@
           </label>
           <textarea id="qpgStudentsBulkInput" rows="2" placeholder="1. Aarav Sharma&#10;2. Ananya Patil&#10;3. Rohan Kulkarni"
             style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;background:#ffffff;color:#0f172a;margin-bottom:8px;"></textarea>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-            <button type="button" onclick="addQpgStudentsFromBulk()" class="qpg-mini-btn" style="background:#0284c7;color:#fff;border-color:#0284c7;padding:6px 10px;">
+          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+            <button type="button" onclick="addQpgStudentsFromBulk()" class="qpg-mini-btn" style="background:#0284c7;color:#fff;border-color:#0284c7;padding:4px 8px;font-size:0.72rem;white-space:nowrap;">
               <i class="fas fa-plus"></i> Add Pasted
             </button>
-            <button type="button" onclick="addQpgSingleStudentRow()" class="qpg-mini-btn" style="padding:6px 10px;">
+            <button type="button" onclick="addQpgSingleStudentRow()" class="qpg-mini-btn" style="padding:4px 8px;font-size:0.72rem;white-space:nowrap;">
               <i class="fas fa-user-plus"></i> Add 1 Student
             </button>
             <input type="file" id="qpgStudentsExcelInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="importQpgStudentsExcel(this)">
-            <button type="button" onclick="document.getElementById('qpgStudentsExcelInput').click()" class="qpg-mini-btn" style="background:#ecfdf5;border-color:#a7f3d0;color:#047857;padding:6px 10px;font-weight:700;">
+            <button type="button" onclick="document.getElementById('qpgStudentsExcelInput').click()" class="qpg-mini-btn" style="background:#ecfdf5;border-color:#a7f3d0;color:#047857;padding:4px 8px;font-size:0.72rem;font-weight:700;white-space:nowrap;">
               <i class="fas fa-file-excel"></i> Import Excel
             </button>
-            <button type="button" onclick="exportQpgStudentsExcel()" class="qpg-mini-btn" style="background:#f0fdf4;border-color:#86efac;color:#15803d;padding:6px 10px;font-weight:700;">
-              <i class="fas fa-download"></i> Save Excel (.xlsx)
+            <button type="button" onclick="exportQpgStudentsExcel()" class="qpg-mini-btn" style="background:#f0fdf4;border-color:#86efac;color:#15803d;padding:4px 8px;font-size:0.72rem;font-weight:700;white-space:nowrap;">
+              <i class="fas fa-download"></i> Save Excel
             </button>
-            <button type="button" onclick="toggleAllQpgStudents(true)" class="qpg-mini-btn" style="padding:6px 9px;">Select All</button>
-            <button type="button" onclick="toggleAllQpgStudents(false)" class="qpg-mini-btn" style="padding:6px 9px;">Unselect All</button>
-            <button type="button" onclick="deleteSelectedQpgStudents()" class="qpg-mini-btn" style="background:#fef2f2;border-color:#fecaca;color:#dc2626;padding:6px 10px;font-weight:700;">
+            <button type="button" onclick="toggleAllQpgStudents(true)" class="qpg-mini-btn" style="padding:4px 8px;font-size:0.72rem;white-space:nowrap;">Select All</button>
+            <button type="button" onclick="toggleAllQpgStudents(false)" class="qpg-mini-btn" style="padding:4px 8px;font-size:0.72rem;white-space:nowrap;">Unselect All</button>
+            <button type="button" onclick="deleteSelectedQpgStudents()" class="qpg-mini-btn" style="background:#fef2f2;border-color:#fecaca;color:#dc2626;padding:4px 8px;font-size:0.72rem;font-weight:700;white-space:nowrap;">
               <i class="fas fa-trash-alt"></i> Delete Selected
             </button>
-            <button type="button" onclick="clearAllQpgStudents()" class="qpg-mini-btn" style="background:#fff1f2;border-color:#fda4af;color:#be123c;padding:6px 10px;font-weight:700;">
+            <button type="button" onclick="clearAllQpgStudents()" class="qpg-mini-btn" style="background:#fff1f2;border-color:#fda4af;color:#be123c;padding:4px 8px;font-size:0.72rem;font-weight:700;white-space:nowrap;">
               <i class="fas fa-broom"></i> Clear All
             </button>
           </div>
