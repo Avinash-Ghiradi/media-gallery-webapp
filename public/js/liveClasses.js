@@ -314,6 +314,21 @@ let lcCurrentQuote = {
   author: 'Nelson Mandela'
 };
 let lcCurrentPanchang = null;
+let lcChannelVideos = [];
+
+async function fetchChannelYouTubeVideos() {
+  try {
+    const resp = await fetch('/api/public/channel-videos?_t=' + Date.now());
+    const data = await resp.json();
+    if (data && data.status === 'success' && Array.isArray(data.videos) && data.videos.length > 0) {
+      lcChannelVideos = data.videos;
+      renderLiveClassesDisplay();
+    }
+  } catch (e) {}
+}
+
+fetchChannelYouTubeVideos();
+setInterval(fetchChannelYouTubeVideos, 3600000);
 
 function formatPanchangHtml(p) {
   if (!p) return '';
@@ -387,7 +402,31 @@ async function loadLiveClasses(silent = false) {
     const res = await apiCall(url);
     if (!res || res.status !== 'success') {
       if (card && !silent) {
-        card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">${escapeLcHtml((res && res.message) || 'Failed to load live timetable.')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
+        // Preserve active YouTube iframe without restarting on every class carousel tick
+  const existingYtWrap = showChannelVideo ? card.querySelector('#lcYtVideoPanel') : null;
+  if (existingYtWrap) {
+    const clsNameEl = card.querySelector('.lc-class-name');
+    if (clsNameEl) clsNameEl.textContent = cls.className || '';
+    const statusEl = card.querySelector('.lc-spotlight-status');
+    if (statusEl) {
+      statusEl.innerHTML = `
+        <span class="lc-status-pill ${badgeClass}">
+          ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
+          ${escapeLcHtml(badgeText)}
+        </span>
+        ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
+      `;
+    }
+    const sideEl = card.querySelector('.lc-spotlight-side');
+    if (sideEl) sideEl.innerHTML = `${nextHtml}${attHtml}`;
+    const leftPhotoEl = card.querySelector('.lc-side-photo-card.left');
+    if (leftPhotoEl && leftPhoto) leftPhotoEl.outerHTML = buildSidePhotoCardHtml(leftPhoto, 'left');
+    const rightPhotoEl = card.querySelector('.lc-side-photo-card.right');
+    if (rightPhotoEl && rightPhoto) rightPhotoEl.outerHTML = buildSidePhotoCardHtml(rightPhoto, 'right');
+    return;
+  }
+
+  card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">${escapeLcHtml((res && res.message) || 'Failed to load live timetable.')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
       }
       return;
     }
@@ -413,7 +452,31 @@ async function loadLiveClasses(silent = false) {
   } catch (err) {
     console.error('loadLiveClasses error:', err);
     if (card) {
-      card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">Error loading live classes: ${escapeLcHtml(err.message || '')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
+      // Preserve active YouTube iframe without restarting on every class carousel tick
+  const existingYtWrap = showChannelVideo ? card.querySelector('#lcYtVideoPanel') : null;
+  if (existingYtWrap) {
+    const clsNameEl = card.querySelector('.lc-class-name');
+    if (clsNameEl) clsNameEl.textContent = cls.className || '';
+    const statusEl = card.querySelector('.lc-spotlight-status');
+    if (statusEl) {
+      statusEl.innerHTML = `
+        <span class="lc-status-pill ${badgeClass}">
+          ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
+          ${escapeLcHtml(badgeText)}
+        </span>
+        ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
+      `;
+    }
+    const sideEl = card.querySelector('.lc-spotlight-side');
+    if (sideEl) sideEl.innerHTML = `${nextHtml}${attHtml}`;
+    const leftPhotoEl = card.querySelector('.lc-side-photo-card.left');
+    if (leftPhotoEl && leftPhoto) leftPhotoEl.outerHTML = buildSidePhotoCardHtml(leftPhoto, 'left');
+    const rightPhotoEl = card.querySelector('.lc-side-photo-card.right');
+    if (rightPhotoEl && rightPhoto) rightPhotoEl.outerHTML = buildSidePhotoCardHtml(rightPhoto, 'right');
+    return;
+  }
+
+  card.innerHTML = `<p style="color:#ef4444;margin-bottom:10px;">Error loading live classes: ${escapeLcHtml(err.message || '')}</p><button type="button" class="btn-secondary" onclick="loadLiveClasses()"><i class="fas fa-sync-alt"></i> Retry</button>`;
     }
   }
 }
@@ -721,6 +784,7 @@ function renderLiveClassesCarousel() {
     }
   }
 
+  const showChannelVideo = (state === 'before' || state === 'ended') && lcChannelVideos.length > 0;
   let heroLeftHtml = '';
   if (liveCurrentPeriod) {
     heroLeftHtml = `
@@ -729,6 +793,22 @@ function renderLiveClassesCarousel() {
         <div class="lc-hero-subject">${escapeLcHtml(liveCurrentPeriod.subject)}</div>
         ${liveCurrentPeriod.teacher ? `<div class="lc-hero-teacher"><span class="lc-teacher-chip"><i class="fas fa-chalkboard-teacher"></i> ${escapeLcHtml(liveCurrentPeriod.teacher)}</span></div>` : ''}
         ${progressHtml}
+      </div>
+    `;
+  } else if (showChannelVideo) {
+    const firstId = lcChannelVideos[0].id;
+    const playlistStr = lcChannelVideos.map(v => v.id).join(',');
+    const embedSrc = `https://www.youtube.com/embed/${encodeURIComponent(firstId)}?autoplay=1&mute=1&loop=1&playlist=${encodeURIComponent(playlistStr)}&rel=0&modestbranding=1&playsinline=1`;
+    heroLeftHtml = `
+      <div class="lc-hero-panel lc-hero-video" id="lcYtVideoPanel">
+        <div class="lc-yt-header">
+          <span><i class="fab fa-youtube" style="color:#ef4444;"></i> Success School, Indi</span>
+          <span class="lc-yt-sub">${state === 'before' ? 'Before School' : 'After School'}</span>
+        </div>
+        <div class="lc-yt-frame-wrap">
+          <iframe id="lcYtPlayerFrame" src="${embedSrc}" title="Success School Indi YouTube"
+            allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+        </div>
       </div>
     `;
   } else {
@@ -794,6 +874,30 @@ function renderLiveClassesCarousel() {
 
   const [leftPhoto, rightPhoto] = pickTwoRandomPhotos();
   const hasPhotos = !!(leftPhoto || rightPhoto);
+
+  // Preserve active YouTube iframe without restarting on every class carousel tick
+  const existingYtWrap = showChannelVideo ? card.querySelector('#lcYtVideoPanel') : null;
+  if (existingYtWrap) {
+    const clsNameEl = card.querySelector('.lc-class-name');
+    if (clsNameEl) clsNameEl.textContent = cls.className || '';
+    const statusEl = card.querySelector('.lc-spotlight-status');
+    if (statusEl) {
+      statusEl.innerHTML = `
+        <span class="lc-status-pill ${badgeClass}">
+          ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
+          ${escapeLcHtml(badgeText)}
+        </span>
+        ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
+      `;
+    }
+    const sideEl = card.querySelector('.lc-spotlight-side');
+    if (sideEl) sideEl.innerHTML = `${nextHtml}${attHtml}`;
+    const leftPhotoEl = card.querySelector('.lc-side-photo-card.left');
+    if (leftPhotoEl && leftPhoto) leftPhotoEl.outerHTML = buildSidePhotoCardHtml(leftPhoto, 'left');
+    const rightPhotoEl = card.querySelector('.lc-side-photo-card.right');
+    if (rightPhotoEl && rightPhoto) rightPhotoEl.outerHTML = buildSidePhotoCardHtml(rightPhoto, 'right');
+    return;
+  }
 
   card.innerHTML = `
     <div class="lc-stage-shell ${hasPhotos ? 'has-photos' : ''}">
@@ -1085,6 +1189,30 @@ function addStrengthsCustomClass() {
 
   const card = document.createElement('div');
   card.style.cssText = 'background:#fff;border:1px solid #fde68a;border-radius:8px;padding:8px 10px;';
+  // Preserve active YouTube iframe without restarting on every class carousel tick
+  const existingYtWrap = showChannelVideo ? card.querySelector('#lcYtVideoPanel') : null;
+  if (existingYtWrap) {
+    const clsNameEl = card.querySelector('.lc-class-name');
+    if (clsNameEl) clsNameEl.textContent = cls.className || '';
+    const statusEl = card.querySelector('.lc-spotlight-status');
+    if (statusEl) {
+      statusEl.innerHTML = `
+        <span class="lc-status-pill ${badgeClass}">
+          ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
+          ${escapeLcHtml(badgeText)}
+        </span>
+        ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
+      `;
+    }
+    const sideEl = card.querySelector('.lc-spotlight-side');
+    if (sideEl) sideEl.innerHTML = `${nextHtml}${attHtml}`;
+    const leftPhotoEl = card.querySelector('.lc-side-photo-card.left');
+    if (leftPhotoEl && leftPhoto) leftPhotoEl.outerHTML = buildSidePhotoCardHtml(leftPhoto, 'left');
+    const rightPhotoEl = card.querySelector('.lc-side-photo-card.right');
+    if (rightPhotoEl && rightPhoto) rightPhotoEl.outerHTML = buildSidePhotoCardHtml(rightPhoto, 'right');
+    return;
+  }
+
   card.innerHTML = `
     <label style="display:block;font-size:0.78rem;font-weight:700;color:#475569;margin-bottom:4px;">${escapeLcHtml(rawName)}</label>
     <input type="number" min="0" class="lc-strength-input" data-cls="${escapeLcHtml(rawName)}" value="0" placeholder="Total" style="width:100%;padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;">
