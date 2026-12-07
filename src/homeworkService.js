@@ -2226,7 +2226,11 @@ async function getExaminationData(sessionUser) {
       }));
 
     visibleExamTimetable = examTimetable
-      .filter(t => allowedClsSet.has(normalizeExamClass(t.className).toLowerCase()))
+      .filter(t => {
+        const clsLow = normalizeExamClass(t.className).toLowerCase();
+        if (ctSet.size > 0) return ctSet.has(clsLow);
+        return allowedClsSet.has(clsLow);
+      })
       .map(t => {
         if (ctSet.has(normalizeExamClass(t.className).toLowerCase())) return t;
         const filteredSlots = (t.slots || []).filter(s => teachesSubjectInClass(t.className, s.subject));
@@ -2695,6 +2699,12 @@ async function saveExamTimetable(sessionUser, payload = {}) {
     : [];
   if (!className || !examName) {
     return { status: 'error', message: 'Class and Exam Name are required.' };
+  }
+  if (!profile.isAdmin) {
+    const ctClasses = uniqueList((profile.classTeacherOf || []).map(normalizeExamClass)).map(c => c.toLowerCase());
+    if (!ctClasses.includes(className.toLowerCase())) {
+      return { status: 'error', message: 'Only the Class Teacher (or Admin) can enter/edit the timetable for this class.' };
+    }
   }
   if (!config.gasWebAppUrl) {
     return { status: 'error', message: 'Google Apps Script URL not configured.' };
