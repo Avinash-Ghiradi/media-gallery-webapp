@@ -52,13 +52,8 @@ while ($true) {
     $kioskLaunchedAt = [DateTime]::UtcNow
     $existing = Get-KioskBrowserProcs
     if (-not $existing) {
-      Start-Process -FilePath $chromePath -WindowStyle Maximized -ArgumentList @(
-        "--user-data-dir=$kioskProfile",
-        "--no-first-run",
-        "--no-default-browser-check",
-        "--kiosk",
-        "https://successschoolindi.live/?kiosk=1"
-      )
+      $argStr = "`"--user-data-dir=$kioskProfile`" --no-first-run --no-default-browser-check --kiosk `"https://successschoolindi.live/?kiosk=1`""
+      Start-Process -FilePath $chromePath -WindowStyle Maximized -ArgumentList $argStr
     }
   }
 
