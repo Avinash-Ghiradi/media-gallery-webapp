@@ -992,12 +992,21 @@ async function sendExamPatternWhatsApp(id) {
 function getExClassAssignedSubjects(cls) {
   if (!exData || !cls) return [];
   const clsKey = String(cls || '').trim().toLowerCase();
+  const normKey = normalizeExClassKey(cls);
   const map = exData.classSubjectsMap || {};
-  const direct = map[cls] || map[clsKey];
+  const direct = map[cls] || map[clsKey] || map[normKey];
   if (Array.isArray(direct) && direct.length > 0) return [...direct];
-  const matchedKey = Object.keys(map).find(k => String(k || '').trim().toLowerCase() === clsKey);
-  if (matchedKey && Array.isArray(map[matchedKey])) return [...map[matchedKey]];
-  return [];
+  const collected = [];
+  Object.keys(map).forEach(k => {
+    if (normalizeExClassKey(k) === normKey && Array.isArray(map[k])) {
+      map[k].forEach(s => {
+        if (s && !collected.some(x => x.toLowerCase() === String(s).toLowerCase())) {
+          collected.push(s);
+        }
+      });
+    }
+  });
+  return collected;
 }
 
 function renderExamTimetable() {
@@ -1143,7 +1152,6 @@ function renderExTtSlotInputs(existingSlots = []) {
   if (!grid) return;
   const cls = (document.getElementById('exTtEditClass') || {}).value || '';
   const assignedSubs = getExClassAssignedSubjects(cls);
-  const subs = assignedSubs.length > 0 ? assignedSubs : (exData && exData.subjects ? exData.subjects : []);
   const badge = document.getElementById('exTtAssignedBadge');
   if (badge) {
     badge.textContent = `${assignedSubs.length} Subject${assignedSubs.length === 1 ? '' : 's'} Assigned${cls ? ' to ' + cls : ''}`;
@@ -1165,16 +1173,28 @@ function renderExTtSlotInputs(existingSlots = []) {
   });
 
   exTtVisibleSlotCount = Math.min(8, Math.max(mergedSlots.length, assignedSubs.length > 0 ? assignedSubs.length : 1));
-  const subListId = 'exTtSubSuggestions';
-  let html = `<datalist id="${subListId}">${subs.map(s => `<option value="${escapeExHtml(s)}">`).join('')}</datalist>`;
+  let html = '';
 
   for (let i = 0; i < 8; i++) {
     const sl = mergedSlots[i] || {};
     const hiddenStyle = i >= exTtVisibleSlotCount ? 'display:none;' : 'display:grid;';
+    let subControl = '';
+    if (assignedSubs.length > 0) {
+      const opts = [...assignedSubs];
+      if (sl.subject && !opts.some(s => s.toLowerCase() === String(sl.subject).trim().toLowerCase())) {
+        opts.push(sl.subject);
+      }
+      subControl = `<select id="exTtSlotSub${i}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;background:#fff;">
+        <option value="">Select Subject</option>
+        ${opts.map(s => `<option value="${escapeExHtml(s)}" ${sl.subject && s.toLowerCase() === String(sl.subject).trim().toLowerCase() ? 'selected' : ''}>${escapeExHtml(s)}</option>`).join('')}
+      </select>`;
+    } else {
+      subControl = `<input type="text" id="exTtSlotSub${i}" value="${escapeExHtml(sl.subject || '')}" placeholder="Subject${i + 1}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">`;
+    }
     html += `
       <div id="exTtSlotRow${i}" style="${hiddenStyle}grid-template-columns:28px 1.2fr 1fr 0.8fr 1fr;gap:6px;align-items:center;">
         <span style="font-weight:700;font-size:0.78rem;color:#475569;text-align:center;">${i + 1}.</span>
-        <input type="text" id="exTtSlotSub${i}" list="${subListId}" value="${escapeExHtml(sl.subject || '')}" placeholder="Subject${i + 1}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
+        ${subControl}
         <input type="date" id="exTtSlotDate${i}" value="${escapeExHtml(sl.date || '')}" onchange="onExTtDateChange(${i})" style="padding:5px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
         <input type="text" id="exTtSlotDay${i}" value="${escapeExHtml(sl.day || '')}" placeholder="Day${i + 1}" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
         <input type="text" id="exTtSlotTime${i}" value="${escapeExHtml(sl.timings || '')}" placeholder="Timings${i + 1} (e.g. 9:30 - 10:30 AM)" style="padding:6px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;">
