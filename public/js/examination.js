@@ -1481,6 +1481,40 @@ function toggleShowPrintedPapers() {
   renderExamQuestionPapers();
 }
 
+function getGenPaperPrintKey(examName, className, subject) {
+  const normEx = String(examName || '').replace(/,\s*\d{4}(-\d{2,4})?$/i, '').trim().toLowerCase();
+  const normCl = normalizeExClassKey(className || '');
+  const normSb = normalizeExSubjectKey(subject || '');
+  return `qpg_printed_${normEx}__${normCl}__${normSb}`;
+}
+
+function isGenPaperPrinted(gp) {
+  if (!gp) return false;
+  if (gp.printedAt) return true;
+  try {
+    return Boolean(localStorage.getItem(getGenPaperPrintKey(gp.examName, gp.className, gp.subject)));
+  } catch (e) { return false; }
+}
+
+function markSubmittedGenPaperPrinted(examName, className, subject) {
+  const nowStr = new Date().toLocaleString('en-IN');
+  try {
+    localStorage.setItem(getGenPaperPrintKey(examName, className, subject), nowStr);
+  } catch (e) {}
+  if (exData && Array.isArray(exData.savedQuestionPapers)) {
+    const normEx = String(examName || '').replace(/,\s*\d{4}(-\d{2,4})?$/i, '').trim().toLowerCase();
+    const normCl = normalizeExClassKey(className || '');
+    const normSb = normalizeExSubjectKey(subject || '');
+    exData.savedQuestionPapers.forEach(gp => {
+      const gpEx = String(gp.examName || '').replace(/,\s*\d{4}(-\d{2,4})?$/i, '').trim().toLowerCase();
+      if (gpEx === normEx && normalizeExClassKey(gp.className) === normCl && normalizeExSubjectKey(gp.subject) === normSb) {
+        gp.printedAt = nowStr;
+      }
+    });
+  }
+  if (typeof renderExamQuestionPapers === 'function') renderExamQuestionPapers();
+}
+
 function renderExamQuestionPapers() {
   const el = document.getElementById('exPapersContainer');
   if (!el || !exData) return;
@@ -1545,7 +1579,7 @@ function renderExamQuestionPapers() {
           normalizeExClassKey(gp.className) === normalizeExClassKey(r.className) &&
           normalizeExSubjectKey(gp.subject) === normalizeExSubjectKey(r.subject)
         );
-        const isPrinted = Boolean(uploaded && uploaded.printedAt);
+        const isPrinted = Boolean((uploaded && uploaded.printedAt) || (submittedGen && isGenPaperPrinted(submittedGen)));
         if (isPrinted) printedCount++;
         return { r, uploaded, submittedGen, isPrinted };
       });
@@ -1631,22 +1665,23 @@ function renderExamQuestionPapers() {
                         <button type="button" class="ex-print-type-btn ${uploaded.printType === 'Both Sides' ? 'is-both' : 'is-single'}" data-print-type="${uploaded.printType === 'Both Sides' ? 'Both Sides' : 'Single Side'}" onclick="flipExamPaperPrintType('${escapeExHtml(uploaded.id)}','${escapeExHtml(uploaded.examName)}','${escapeExHtml(uploaded.className)}','${escapeExHtml(uploaded.subject)}', this)" title="Click to flip Single Side / Both Sides">
                           <i class="fas ${uploaded.printType === 'Both Sides' ? 'fa-copy' : 'fa-file'}"></i> ${uploaded.printType === 'Both Sides' ? 'Both Sides' : 'Single Side'}
                         </button>
-                      ` : (submittedGen ? `<span style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:3px 9px;border-radius:999px;font-size:0.73rem;font-weight:700;">Auto (1p / Duplex)</span>` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`)}
+                      ` : (submittedGen ? `<span style="display:inline-block;white-space:nowrap;background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:3px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;">Auto (1p / Duplex)</span>` : `<span style="color:#94a3b8;font-size:0.78rem;">-</span>`)}
                     </td>
-                    <td style="text-align:right;">
+                    <td style="text-align:right;white-space:nowrap;">
                       ${uploaded ? `
-                        <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                        <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap;justify-content:flex-end;">
                           ${uploaded.printedAt ? `<span title="Printed by ${escapeExHtml(uploaded.printedBy || '')} at ${escapeExHtml(uploaded.printedAt)}" style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:3px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;white-space:nowrap;"><i class="fas fa-check-circle"></i> Printed</span>` : ''}
-                          <button type="button" class="ex-print-btn lc-inline-btn" onclick="printExamQuestionPaper('${escapeExHtml(uploaded.id)}','${escapeExHtml(uploaded.examName)}','${escapeExHtml(uploaded.className)}','${escapeExHtml(uploaded.subject)}','${escapeExHtml(uploaded.fileUrl)}')">
+                          <button type="button" class="ex-print-btn lc-inline-btn" style="padding:4px 9px;font-size:0.74rem;white-space:nowrap;" onclick="printExamQuestionPaper('${escapeExHtml(uploaded.id)}','${escapeExHtml(uploaded.examName)}','${escapeExHtml(uploaded.className)}','${escapeExHtml(uploaded.subject)}','${escapeExHtml(uploaded.fileUrl)}')">
                             <i class="fas fa-print"></i> Print
                           </button>
                         </div>
                       ` : (submittedGen ? `
-                        <div style="display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
-                          <button type="button" class="ex-print-btn lc-inline-btn" onclick="printSubmittedGeneratedPaper('${escapeExHtml(submittedGen.examName)}','${escapeExHtml(submittedGen.className)}','${escapeExHtml(submittedGen.subject)}','${escapeExHtml(submittedGen.fileId || '')}','${escapeExHtml(submittedGen.paperId || '')}', this)">
+                        <div style="display:inline-flex;align-items:center;gap:5px;flex-wrap:nowrap;justify-content:flex-end;">
+                          ${isGenPaperPrinted(submittedGen) ? `<span style="background:#dcfce7;color:#15803d;border:1px solid #86efac;padding:3px 7px;border-radius:999px;font-size:0.7rem;font-weight:700;white-space:nowrap;"><i class="fas fa-check-circle"></i> Printed</span>` : ''}
+                          <button type="button" class="ex-print-btn lc-inline-btn" style="padding:4px 9px;font-size:0.74rem;white-space:nowrap;" onclick="printSubmittedGeneratedPaper('${escapeExHtml(submittedGen.examName)}','${escapeExHtml(submittedGen.className)}','${escapeExHtml(submittedGen.subject)}','${escapeExHtml(submittedGen.fileId || '')}','${escapeExHtml(submittedGen.paperId || '')}', this)">
                             <i class="fas fa-print"></i> Print
                           </button>
-                          <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.76rem;background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700;" onclick="openQpgStudentsModal('${escapeExHtml(submittedGen.examName)}','${escapeExHtml(submittedGen.className)}','${escapeExHtml(submittedGen.subject)}')">
+                          <button type="button" class="btn-secondary lc-inline-btn" style="padding:4px 9px;font-size:0.74rem;white-space:nowrap;background:#eff6ff;border-color:#bfdbfe;color:#1d4ed8;font-weight:700;" onclick="openQpgStudentsModal('${escapeExHtml(submittedGen.examName)}','${escapeExHtml(submittedGen.className)}','${escapeExHtml(submittedGen.subject)}')">
                             <i class="fas fa-user-graduate"></i> Print Students
                           </button>
                         </div>
