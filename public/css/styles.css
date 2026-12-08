@@ -3626,7 +3626,7 @@ select:disabled {
   }
 
   .header {
-    padding: 0.875rem 1rem;
+    padding: calc(0.875rem + env(safe-area-inset-top)) 1rem 0.875rem;
     flex-wrap: wrap;
     gap: 0.65rem;
   }
