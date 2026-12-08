@@ -432,6 +432,75 @@ function applyAssignedClassLock() {
   }
 }
 
+function getTimeBasedGreetingInfo(date = new Date()) {
+  const hour = date.getHours();
+  if (hour >= 5 && hour < 12) {
+    return { greeting: 'Good Morning', icon: 'fas fa-sun', subtitle: 'Have a bright and productive morning!' };
+  }
+  if (hour >= 12 && hour < 17) {
+    return { greeting: 'Good Afternoon', icon: 'fas fa-cloud-sun', subtitle: 'Wishing you a great afternoon!' };
+  }
+  if (hour >= 17 && hour < 21) {
+    return { greeting: 'Good Evening', icon: 'fas fa-moon', subtitle: 'Hope you are having a wonderful evening!' };
+  }
+  return { greeting: 'Good Night', icon: 'fas fa-star', subtitle: 'Working late? Wishing you a peaceful night!' };
+}
+
+function updateHeaderUserGreeting(displayName, assignedClass = '') {
+  const userNameEl = document.getElementById('user-name');
+  if (!userNameEl) return;
+  const { greeting } = getTimeBasedGreetingInfo();
+  const classNote = assignedClass ? ` (${assignedClass})` : '';
+  userNameEl.textContent = `${greeting}, ${displayName}${classNote}`;
+}
+
+function showLoginGreetingToast(displayName) {
+  const existing = document.querySelector('.login-greeting-toast');
+  if (existing) existing.remove();
+
+  const { greeting, icon, subtitle } = getTimeBasedGreetingInfo();
+  const toast = document.createElement('div');
+  toast.className = 'login-greeting-toast';
+  toast.setAttribute('role', 'status');
+  toast.setAttribute('aria-live', 'polite');
+
+  const iconWrap = document.createElement('div');
+  iconWrap.className = 'login-greeting-icon';
+  const iconEl = document.createElement('i');
+  iconEl.className = icon;
+  iconWrap.appendChild(iconEl);
+
+  const textWrap = document.createElement('div');
+  textWrap.className = 'login-greeting-text';
+  const titleEl = document.createElement('div');
+  titleEl.className = 'login-greeting-title';
+  titleEl.textContent = `${greeting}, ${displayName}!`;
+  const subEl = document.createElement('div');
+  subEl.className = 'login-greeting-subtitle';
+  subEl.textContent = subtitle;
+  textWrap.appendChild(titleEl);
+  textWrap.appendChild(subEl);
+
+  const closeBtn = document.createElement('button');
+  closeBtn.type = 'button';
+  closeBtn.className = 'login-greeting-close';
+  closeBtn.setAttribute('aria-label', 'Dismiss greeting');
+  closeBtn.innerHTML = '<i class="fas fa-times"></i>';
+  closeBtn.onclick = () => toast.remove();
+
+  toast.appendChild(iconWrap);
+  toast.appendChild(textWrap);
+  toast.appendChild(closeBtn);
+  document.body.appendChild(toast);
+
+  setTimeout(() => {
+    toast.classList.add('hide');
+    setTimeout(() => {
+      if (toast.parentNode) toast.remove();
+    }, 350);
+  }, 4500);
+}
+
 function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = '', fullName = '', mustChangePassword = false, details = '', secretChatAllowed = false) {
   currentUserAssignedClass = assignedClass || '';
   currentUserProfile = {
@@ -442,8 +511,15 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
     photoUrl: photoUrl || ''
   };
   const displayName = fullName || username || 'Admin';
-  const classNote = currentUserAssignedClass ? ` (${currentUserAssignedClass})` : '';
-  document.getElementById('user-name').textContent = 'Welcome, ' + displayName + classNote;
+  updateHeaderUserGreeting(displayName, currentUserAssignedClass);
+  if (!window._greetingSyncInterval) {
+    window._greetingSyncInterval = setInterval(() => {
+      if (currentUserProfile) {
+        const name = currentUserProfile.fullName || currentUserProfile.username || 'Admin';
+        updateHeaderUserGreeting(name, currentUserProfile.assignedClass);
+      }
+    }, 5 * 60 * 1000);
+  }
   const headerAvatar = document.getElementById('headerUserAvatar');
   if (headerAvatar) {
     headerAvatar.innerHTML = photoUrl
@@ -478,6 +554,10 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
     initRealtimeLiveSync();
   }
 
+  if (!isLiveViewOnly && window._justLoggedIn) {
+    window._justLoggedIn = false;
+    showLoginGreetingToast(displayName);
+  }
   if (isLiveViewOnly) {
     const galBtn = document.getElementById('sectionBtnGallery');
     const hwBtn = document.getElementById('sectionBtnHomework');
@@ -847,6 +927,7 @@ async function login() {
     if (loginBtn) loginBtn.disabled = false;
 
     if (result && result.status === 'success') {
+      window._justLoggedIn = true;
       showLoginStatus('Login successful! Loading application...', 'success');
       setTimeout(() => checkAuthentication(), 1000);
     } else {
@@ -3814,8 +3895,7 @@ async function saveMyProfile() {
       currentUserProfile.photoUrl = updated.photoUrl !== undefined ? updated.photoUrl : myProfilePendingPhoto;
 
       const displayName = currentUserProfile.fullName || currentUserProfile.username || 'Admin';
-      const classNote = currentUserProfile.assignedClass ? ` (${currentUserProfile.assignedClass})` : '';
-      document.getElementById('user-name').textContent = 'Welcome, ' + displayName + classNote;
+      updateHeaderUserGreeting(displayName, currentUserProfile.assignedClass);
 
       const headerAvatar = document.getElementById('headerUserAvatar');
       if (headerAvatar) {
