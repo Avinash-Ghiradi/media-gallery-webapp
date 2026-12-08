@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
 const cors = require('cors');
@@ -2658,6 +2659,311 @@ app.delete('/api/suggestions/:id', auth.requireSuperAdmin, (req, res) => {
     writeSuggestionsStore(next);
     broadcastLiveSync('suggestions', req.originalUrl || req.url, '');
     res.json({ status: 'success', message: 'Suggestion deleted.' });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+/* ==========================================================================
+   WEBAUTHN DEVICE LOCK UNLOCK (FINGERPRINT / FACE / PIN / WINDOWS HELLO)
+   ========================================================================== */
+
+const WEBAUTHN_CREDS_FILE = path.join(SUGGESTIONS_DATA_DIR, 'webauthn_creds.json');
+const webauthnChallengeStore = new Map();
+
+function readWebAuthnCreds() {
+  try {
+    if (fs.existsSync(WEBAUTHN_CREDS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(WEBAUTHN_CREDS_FILE, 'utf8'));
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {
+    console.error('Error reading WebAuthn credentials:', e.message);
+  }
+  return [];
+}
+
+function writeWebAuthnCreds(creds) {
+  try {
+    if (!fs.existsSync(SUGGESTIONS_DATA_DIR)) {
+      fs.mkdirSync(SUGGESTIONS_DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(WEBAUTHN_CREDS_FILE, JSON.stringify(creds, null, 2));
+  } catch (e) {
+    console.error('Error writing WebAuthn credentials:', e.message);
+  }
+}
+
+function getWebAuthnRpId(req) {
+  const hostHeader = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').split(',')[0].trim();
+  const hostOnly = hostHeader.replace(/:\d+$/, '').toLowerCase();
+  return hostOnly || String(req.hostname || 'localhost').toLowerCase();
+}
+
+function issueWebAuthnChallenge(extra = {}) {
+  const now = Date.now();
+  for (const [k, v] of webauthnChallengeStore.entries()) {
+    if (!v || now - v.createdAt > 120000) webauthnChallengeStore.delete(k);
+  }
+  const challenge = crypto.randomBytes(32).toString('base64url');
+  webauthnChallengeStore.set(challenge, { ...extra, createdAt: now });
+  return challenge;
+}
+
+function consumeWebAuthnChallenge(challenge) {
+  const entry = webauthnChallengeStore.get(challenge);
+  if (!entry) return null;
+  webauthnChallengeStore.delete(challenge);
+  if (Date.now() - entry.createdAt > 120000) return null;
+  return entry;
+}
+
+app.get('/api/auth/webauthn/status', auth.requireAuth, (req, res) => {
+  const meLower = String((req.session.user && req.session.user.username) || '').trim().toLowerCase();
+  const creds = readWebAuthnCreds().filter(c => String(c.username || '').trim().toLowerCase() === meLower);
+  res.json({
+    status: 'success',
+    enrolledCount: creds.length,
+    credentialIds: creds.map(c => c.credentialId)
+  });
+});
+
+app.post('/api/auth/webauthn/register-options', auth.requireAuth, (req, res) => {
+  try {
+    const user = req.session.user;
+    const rpId = getWebAuthnRpId(req);
+    const challenge = issueWebAuthnChallenge({ mode: 'register', username: user.username, rpId });
+    const existingCredIds = readWebAuthnCreds()
+      .filter(c => String(c.username || '').trim().toLowerCase() === String(user.username).trim().toLowerCase())
+      .map(c => ({ type: 'public-key', id: c.credentialId, transports: ['internal'] }));
+
+    res.json({
+      status: 'success',
+      options: {
+        challenge,
+        rp: { name: 'MySuccess', id: rpId },
+        user: {
+          id: Buffer.from(String(user.username), 'utf8').toString('base64url'),
+          name: String(user.username),
+          displayName: String(user.fullName || user.username)
+        },
+        pubKeyCredParams: [
+          { type: 'public-key', alg: -7 },
+          { type: 'public-key', alg: -257 }
+        ],
+        authenticatorSelection: {
+          authenticatorAttachment: 'platform',
+          userVerification: 'required',
+          residentKey: 'preferred'
+        },
+        excludeCredentials: existingCredIds,
+        timeout: 60000,
+        attestation: 'none'
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/auth/webauthn/register-verify', auth.requireAuth, (req, res) => {
+  try {
+    const { credentialId, clientDataJSON, authenticatorData, publicKeySpki, alg, deviceLabel } = req.body || {};
+    if (!credentialId || !clientDataJSON || !authenticatorData || !publicKeySpki) {
+      return res.status(400).json({ status: 'error', message: 'Incomplete device lock registration payload.' });
+    }
+    const clientDataBuf = Buffer.from(clientDataJSON, 'base64url');
+    const clientData = JSON.parse(clientDataBuf.toString('utf8'));
+    if (clientData.type !== 'webauthn.create') {
+      return res.status(400).json({ status: 'error', message: 'Invalid WebAuthn registration type.' });
+    }
+    const chEntry = consumeWebAuthnChallenge(clientData.challenge);
+    if (!chEntry || chEntry.mode !== 'register' || chEntry.username !== req.session.user.username) {
+      return res.status(400).json({ status: 'error', message: 'Registration challenge expired. Please try again.' });
+    }
+
+    const authDataBuf = Buffer.from(authenticatorData, 'base64url');
+    if (authDataBuf.length < 37) {
+      return res.status(400).json({ status: 'error', message: 'Invalid authenticator data.' });
+    }
+    const rpIdHash = authDataBuf.subarray(0, 32);
+    const expectedRpHash = crypto.createHash('sha256').update(chEntry.rpId).digest();
+    if (!crypto.timingSafeEqual(rpIdHash, expectedRpHash)) {
+      return res.status(400).json({ status: 'error', message: 'Domain mismatch for device lock credential.' });
+    }
+    const flags = authDataBuf[32];
+    if ((flags & 0x01) === 0 || (flags & 0x04) === 0) {
+      return res.status(400).json({ status: 'error', message: 'Device lock user verification is required.' });
+    }
+
+    const spkiBuf = Buffer.from(publicKeySpki, 'base64url');
+    crypto.createPublicKey({ key: spkiBuf, format: 'der', type: 'spki' });
+
+    const signCount = authDataBuf.readUInt32BE(33);
+    const allCreds = readWebAuthnCreds().filter(c => c.credentialId !== credentialId);
+    allCreds.push({
+      credentialId: String(credentialId),
+      username: String(req.session.user.username),
+      fullName: String(req.session.user.fullName || req.session.user.username),
+      publicKeySpki: String(publicKeySpki),
+      alg: Number(alg) || -7,
+      signCount,
+      deviceLabel: String(deviceLabel || 'This Device').slice(0, 80),
+      createdAt: new Date().toISOString()
+    });
+    writeWebAuthnCreds(allCreds);
+
+    res.json({
+      status: 'success',
+      credentialId: String(credentialId),
+      message: 'Device lock unlock enabled on this device!'
+    });
+  } catch (err) {
+    res.status(400).json({ status: 'error', message: err.message || 'Device lock registration failed.' });
+  }
+});
+
+app.post('/api/auth/webauthn/login-options', (req, res) => {
+  try {
+    const { credentialId, username } = req.body || {};
+    const allCreds = readWebAuthnCreds();
+    let matched = [];
+    if (credentialId) {
+      matched = allCreds.filter(c => c.credentialId === String(credentialId));
+    } else if (username) {
+      const uLow = String(username).trim().toLowerCase();
+      matched = allCreds.filter(c => String(c.username || '').trim().toLowerCase() === uLow);
+    }
+    if (matched.length === 0) {
+      return res.status(404).json({ status: 'error', message: 'No device lock registered for this account on this server. Please sign in with password.' });
+    }
+    const rpId = getWebAuthnRpId(req);
+    const challenge = issueWebAuthnChallenge({ mode: 'login', rpId });
+    res.json({
+      status: 'success',
+      options: {
+        challenge,
+        rpId,
+        allowCredentials: matched.map(c => ({
+          type: 'public-key',
+          id: c.credentialId,
+          transports: ['internal']
+        })),
+        userVerification: 'required',
+        timeout: 60000
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/auth/webauthn/login-verify', async (req, res) => {
+  try {
+    const { credentialId, clientDataJSON, authenticatorData, signature } = req.body || {};
+    if (!credentialId || !clientDataJSON || !authenticatorData || !signature) {
+      return res.status(400).json({ status: 'error', message: 'Incomplete device lock assertion.' });
+    }
+
+    const allCreds = readWebAuthnCreds();
+    const cred = allCreds.find(c => c.credentialId === String(credentialId));
+    if (!cred) {
+      return res.status(404).json({ status: 'error', message: 'Device lock credential not found. Please sign in with password.' });
+    }
+
+    const clientDataBuf = Buffer.from(clientDataJSON, 'base64url');
+    const clientData = JSON.parse(clientDataBuf.toString('utf8'));
+    if (clientData.type !== 'webauthn.get') {
+      return res.status(400).json({ status: 'error', message: 'Invalid WebAuthn login type.' });
+    }
+    const chEntry = consumeWebAuthnChallenge(clientData.challenge);
+    if (!chEntry || chEntry.mode !== 'login') {
+      return res.status(400).json({ status: 'error', message: 'Device lock challenge expired. Please try again.' });
+    }
+
+    const authDataBuf = Buffer.from(authenticatorData, 'base64url');
+    if (authDataBuf.length < 37) {
+      return res.status(400).json({ status: 'error', message: 'Invalid authenticator data.' });
+    }
+    const rpIdHash = authDataBuf.subarray(0, 32);
+    const expectedRpHash = crypto.createHash('sha256').update(chEntry.rpId).digest();
+    if (!crypto.timingSafeEqual(rpIdHash, expectedRpHash)) {
+      return res.status(400).json({ status: 'error', message: 'Domain mismatch for device lock.' });
+    }
+    const flags = authDataBuf[32];
+    if ((flags & 0x01) === 0 || (flags & 0x04) === 0) {
+      return res.status(400).json({ status: 'error', message: 'Device lock verification was not completed.' });
+    }
+
+    const clientDataHash = crypto.createHash('sha256').update(clientDataBuf).digest();
+    const signedPayload = Buffer.concat([authDataBuf, clientDataHash]);
+    const pubKeyObj = crypto.createPublicKey({
+      key: Buffer.from(cred.publicKeySpki, 'base64url'),
+      format: 'der',
+      type: 'spki'
+    });
+    const sigBuf = Buffer.from(signature, 'base64url');
+    const isValid = crypto.createVerify('SHA256').update(signedPayload).verify(pubKeyObj, sigBuf);
+    if (!isValid) {
+      return res.status(401).json({ status: 'error', message: 'Device lock signature verification failed.' });
+    }
+
+    const newCount = authDataBuf.readUInt32BE(33);
+    if (newCount > 0 && cred.signCount > 0 && newCount <= cred.signCount) {
+      return res.status(401).json({ status: 'error', message: 'Device lock counter check failed.' });
+    }
+    cred.signCount = newCount;
+    cred.lastUsedAt = new Date().toISOString();
+    writeWebAuthnCreds(allCreds);
+
+    const users = await googleService.getUsersFromSheet().catch(() => ({}));
+    let matchedUsername = cred.username;
+    let userRec = null;
+    for (const uKey in users) {
+      if (uKey.toLowerCase() === String(cred.username).trim().toLowerCase()) {
+        matchedUsername = uKey;
+        userRec = users[uKey];
+        break;
+      }
+    }
+
+    const sessionUser = {
+      username: matchedUsername,
+      fullName: (userRec && userRec.fullName) || cred.fullName || '',
+      assignedClass: (userRec && userRec.assignedClass) || '',
+      assignedClasses: (userRec && userRec.assignedClasses) || '',
+      assignedSubjects: (userRec && userRec.assignedSubjects) || '',
+      photoUrl: (userRec && userRec.photoUrl) || '',
+      details: (userRec && userRec.details) || '',
+      mustChangePassword: !!(userRec && userRec.password === 'Success@123'),
+      timestamp: Date.now()
+    };
+    req.session.user = sessionUser;
+    auth.setSignedSessionCookie(res, sessionUser);
+    const secretChatAllowed = await homeworkService.hasSecretChatAccess(sessionUser).catch(() => false);
+
+    return req.session.save((err) => {
+      if (err) console.error('Session save error:', err);
+      res.json({
+        status: 'success',
+        ...sessionUser,
+        secretChatAllowed,
+        message: 'Unlocked with device lock!'
+      });
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.delete('/api/auth/webauthn/:credentialId', auth.requireAuth, (req, res) => {
+  try {
+    const cid = String(req.params.credentialId || '').trim();
+    const meLower = String((req.session.user && req.session.user.username) || '').trim().toLowerCase();
+    const allCreds = readWebAuthnCreds();
+    const next = allCreds.filter(c => !(c.credentialId === cid && String(c.username || '').trim().toLowerCase() === meLower));
+    writeWebAuthnCreds(next);
+    res.json({ status: 'success', message: 'Device lock removed for this device.' });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
   }
