@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=329">
+  <link rel="stylesheet" href="/css/styles.css?v=330">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -115,6 +115,10 @@
             <div class="user-meta-links">
               <a href="#" onclick="openMyProfileModal(); return false;" class="logout-link">
                 <i class="fas fa-user-edit"></i> Profile
+              </a>
+              <span style="opacity: 0.5;">•</span>
+              <a href="#" id="suggestionBoxHeaderBtn" onclick="openSuggestionBoxModal(); return false;" class="logout-link" title="Anonymous Suggestion Box">
+                <i class="fas fa-comment-dots"></i> Suggestions
               </a>
               <span id="secretChatTriggerWrap" style="display:none;">
                 <span style="opacity: 0.5;">•</span>
@@ -2634,10 +2638,107 @@
     </div>
   </div>
 
+  <!-- Anonymous Suggestion Box Modal -->
+  <div id="suggestionBoxModal" class="confirmation-modal" style="display: none;" onclick="if(event.target===this) closeSuggestionBoxModal();">
+    <div class="modal-content sug-modal">
+      <div class="sug-header">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <span class="sug-header-icon"><i class="fas fa-comment-dots"></i></span>
+          <div style="min-width:0;">
+            <h3 style="margin:0;font-size:1rem;color:#fff;font-weight:700;">Suggestion Box</h3>
+            <div style="font-size:0.74rem;color:rgba(255,255,255,0.84);">Anonymous staff feedback &bull; AI moderated</div>
+          </div>
+        </div>
+        <button type="button" class="sug-close-btn" onclick="closeSuggestionBoxModal()" aria-label="Close Suggestion Box">&times;</button>
+      </div>
+
+      <div class="sug-tabs" role="tablist">
+        <button type="button" id="sugTabSendBtn" class="sug-tab-btn active" onclick="switchSuggestionBoxTab('send')">
+          <i class="fas fa-paper-plane"></i> Send
+        </button>
+        <button type="button" id="sugTabInboxBtn" class="sug-tab-btn" onclick="switchSuggestionBoxTab('inbox')">
+          <i class="fas fa-inbox"></i> My Inbox
+        </button>
+        <button type="button" id="sugTabAllBtn" class="sug-tab-btn" style="display:none;" onclick="switchSuggestionBoxTab('all')">
+          <i class="fas fa-user-shield"></i> All Comments (Admin)
+        </button>
+      </div>
+
+      <div class="sug-body">
+        <!-- View 1: Send Anonymous Suggestion -->
+        <div id="sugViewSend">
+          <div class="sug-privacy-banner">
+            <i class="fas fa-user-secret"></i>
+            <div>
+              <strong>100% Anonymous to Staff:</strong> Your name is not shared with the selected staff member. AI strictly blocks bad words, violence, and abusive language.
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="suggestionRecipientSelect">Select Staff Member *</label>
+            <select id="suggestionRecipientSelect">
+              <option value="">Loading staff list...</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="suggestionCategorySelect">Topic / Category</label>
+            <select id="suggestionCategorySelect">
+              <option value="General Suggestion">General Suggestion</option>
+              <option value="Academic &amp; Teaching">Academic &amp; Teaching</option>
+              <option value="Appreciation">Appreciation</option>
+              <option value="Classroom &amp; Discipline">Classroom &amp; Discipline</option>
+              <option value="Operations &amp; Support">Operations &amp; Support</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="suggestionMessageInput">Your Message *</label>
+            <textarea id="suggestionMessageInput" rows="4" maxlength="1000" placeholder="Write constructive feedback or a suggestion respectfully..." oninput="updateSuggestionCharCount()"></textarea>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:0.75rem;color:#64748b;">
+              <span><i class="fas fa-robot"></i> Checked by AI before sending</span>
+              <span id="suggestionCharCount">0 / 1000</span>
+            </div>
+          </div>
+
+          <div id="suggestionSendStatus" class="status-message" style="display:none;margin-bottom:0.85rem;"></div>
+
+          <div style="display:flex;justify-content:flex-end;gap:8px;">
+            <button type="button" id="suggestionSubmitBtn" class="btn-primary" onclick="submitAnonymousSuggestion()">
+              <i class="fas fa-shield-alt"></i> Check &amp; Send Anonymously
+            </button>
+          </div>
+        </div>
+
+        <!-- View 2: Received Anonymous Suggestions -->
+        <div id="sugViewInbox" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+            <div style="font-size:0.8rem;color:#475569;"><i class="fas fa-user-secret"></i> Sender names are hidden for privacy.</div>
+            <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.76rem;" onclick="loadSuggestionInbox()">
+              <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+          </div>
+          <div id="sugInboxList" class="sug-list"></div>
+        </div>
+
+        <!-- View 3: Admin / Super Admin All Comments -->
+        <div id="sugViewAll" style="display:none;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
+            <input type="text" id="sugAdminSearchInput" placeholder="Search sender, staff, or comment..." oninput="renderAllSuggestionsList()" style="flex:1;min-width:180px;padding:7px 10px;font-size:0.82rem;">
+            <button type="button" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.76rem;" onclick="loadAllSuggestionsForAdmin()">
+              <i class="fas fa-sync-alt"></i> Refresh
+            </button>
+          </div>
+          <div id="sugAllList" class="sug-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=329"></script>
+  <script src="/js/app.js?v=330"></script>
   <script src="/js/homework.js"></script>
-  <script src="/js/liveClasses.js?v=329"></script>
+  <script src="/js/liveClasses.js?v=330"></script>
   <script src="/js/examination.js"></script>
   <script src="/js/questionGenerator.js"></script>
 </body>
