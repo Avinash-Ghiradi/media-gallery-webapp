@@ -637,9 +637,7 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   // Detect Super Admin, Attendance-only & Live-View-only roles
   const detailsLower = String(details || '').trim().toLowerCase();
   const isSuperAdmin = detailsLower === 'super admin' || detailsLower === 'superadmin' || detailsLower === 'super administrator';
-  const isAdminOrSuperAdmin = isSuperAdmin || detailsLower === 'admin' || detailsLower === 'administrator';
   window._isSuperAdmin = isSuperAdmin;
-  window._isAdminOrSuperAdmin = isAdminOrSuperAdmin;
   const isAttendanceOnly = !isSuperAdmin && (detailsLower === 'attendance' || detailsLower === 'attendance staff' || detailsLower === 'attendance officer');
   const isLiveViewOnly = !isSuperAdmin && (detailsLower === 'live view' || detailsLower === 'liveview' || detailsLower === 'live display' || detailsLower === 'tv display' || detailsLower === 'display');
   window._currentUsername = username || '';
@@ -5927,7 +5925,7 @@ function openSuggestionBoxModal() {
   if (!modal) return;
   const allBtn = document.getElementById('sugTabAllBtn');
   if (allBtn) {
-    allBtn.style.display = window._isAdminOrSuperAdmin ? 'inline-flex' : 'none';
+    allBtn.style.display = window._isSuperAdmin ? 'inline-flex' : 'none';
   }
   showSuggestionSendStatus('', false);
   modal.style.display = 'flex';
@@ -5952,14 +5950,14 @@ function switchSuggestionBoxTab(tab) {
 
   if (sendView) sendView.style.display = tab === 'send' ? 'block' : 'none';
   if (inboxView) inboxView.style.display = tab === 'inbox' ? 'block' : 'none';
-  if (allView) allView.style.display = (tab === 'all' && window._isAdminOrSuperAdmin) ? 'block' : 'none';
+  if (allView) allView.style.display = (tab === 'all' && window._isSuperAdmin) ? 'block' : 'none';
 
   if (btnSend) btnSend.classList.toggle('active', tab === 'send');
   if (btnInbox) btnInbox.classList.toggle('active', tab === 'inbox');
   if (btnAll) btnAll.classList.toggle('active', tab === 'all');
 
   if (tab === 'inbox') loadSuggestionInbox();
-  if (tab === 'all' && window._isAdminOrSuperAdmin) loadAllSuggestionsForAdmin();
+  if (tab === 'all' && window._isSuperAdmin) loadAllSuggestionsForAdmin();
 }
 
 async function loadSuggestionStaffList() {
@@ -6060,7 +6058,7 @@ async function loadSuggestionInbox() {
 
 async function loadAllSuggestionsForAdmin() {
   const listEl = document.getElementById('sugAllList');
-  if (!listEl || !window._isAdminOrSuperAdmin) return;
+  if (!listEl || !window._isSuperAdmin) return;
   listEl.innerHTML = '<div class="sug-empty"><i class="fas fa-spinner fa-spin"></i> Loading all comments...</div>';
   try {
     const res = await apiCall('/api/suggestions/all');
@@ -6113,7 +6111,7 @@ function renderAllSuggestionsList() {
 }
 
 async function deleteSuggestionAsAdmin(id) {
-  if (!id || !window._isAdminOrSuperAdmin) return;
+  if (!id || !window._isSuperAdmin) return;
   if (!confirm('Delete this suggestion?')) return;
   try {
     const res = await apiCall(`/api/suggestions/${encodeURIComponent(id)}`, 'DELETE');
