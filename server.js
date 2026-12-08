@@ -2567,6 +2567,7 @@ app.post('/api/suggestions', auth.requireAuth, async (req, res) => {
       category: cleanCategory,
       message: cleanMessage,
       moderationEngine: moderation.engine || 'rule-filter',
+      readAt: null,
       createdAt: new Date().toISOString()
     };
 
@@ -2574,6 +2575,17 @@ app.post('/api/suggestions', auth.requireAuth, async (req, res) => {
     all.unshift(record);
     writeSuggestionsStore(all.slice(0, 2000));
     broadcastLiveSync('suggestions', req.originalUrl || req.url, '');
+    if (liveSyncClients.size > 0) {
+      const payload = `data: ${JSON.stringify({
+        domain: 'suggestionNew',
+        recipientUsername: record.recipientUsername,
+        category: record.category,
+        ts: Date.now()
+      })}\n\n`;
+      for (const clientRes of liveSyncClients) {
+        try { clientRes.write(payload); } catch (e) { liveSyncClients.delete(clientRes); }
+      }
+    }
 
     res.json({
       status: 'success',
@@ -2585,19 +2597,41 @@ app.post('/api/suggestions', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.get('/api/suggestions/unread', auth.requireAuth, (req, res) => {
+  try {
+    const meLower = String((req.session.user && req.session.user.username) || '').trim().toLowerCase();
+    const all = readSuggestionsStore();
+    const unreadCount = all.filter(
+      item => String(item.recipientUsername || '').trim().toLowerCase() === meLower && !item.readAt
+    ).length;
+    res.json({ status: 'success', unreadCount });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.get('/api/suggestions/inbox', auth.requireAuth, (req, res) => {
   try {
     const meLower = String((req.session.user && req.session.user.username) || '').trim().toLowerCase();
     const all = readSuggestionsStore();
+    const nowIso = new Date().toISOString();
+    let dirty = false;
     const inbox = all
       .filter(item => String(item.recipientUsername || '').trim().toLowerCase() === meLower)
-      .map(item => ({
-        id: item.id,
-        category: item.category || 'General',
-        message: item.message,
-        createdAt: item.createdAt,
-        senderDisplay: 'Anonymous Staff'
-      }));
+      .map(item => {
+        if (!item.readAt) {
+          item.readAt = nowIso;
+          dirty = true;
+        }
+        return {
+          id: item.id,
+          category: item.category || 'General',
+          message: item.message,
+          createdAt: item.createdAt,
+          senderDisplay: 'Anonymous Staff'
+        };
+      });
+    if (dirty) writeSuggestionsStore(all);
     res.json({ status: 'success', suggestions: inbox });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
