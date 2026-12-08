@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=337">
+  <link rel="stylesheet" href="/css/styles.css?v=338">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -74,6 +74,11 @@
         <button class="login-btn" onclick="login()" id="loginBtn">
           <i class="fas fa-sign-in-alt"></i>
           <span>Sign In</span>
+        </button>
+
+        <button type="button" class="login-device-lock-btn" onclick="loginWithDeviceLock()" id="loginDeviceLockBtn" style="display: none;">
+          <i class="fas fa-fingerprint"></i>
+          <span id="loginDeviceLockBtnLabel">Unlock with Device Lock</span>
         </button>
 
         <div class="login-loading" id="loginLoading">
@@ -2064,6 +2069,23 @@
           <input type="password" id="myProfileNewPassword" placeholder="Min 6 characters (optional)" autocomplete="new-password">
         </div>
 
+        <div class="device-lock-box" id="myProfileDeviceLockBox">
+          <div class="device-lock-box-head">
+            <div>
+              <div class="device-lock-box-title"><i class="fas fa-fingerprint"></i> Device Lock Unlock</div>
+              <div class="device-lock-box-sub" id="deviceLockStatusText">Checking device support...</div>
+            </div>
+            <button type="button" class="btn-secondary lc-inline-btn" id="enableDeviceLockBtn" onclick="enableDeviceLockOnThisDevice()" style="padding:6px 12px;font-size:0.78rem;">
+              <i class="fas fa-lock"></i> Enable
+            </button>
+          </div>
+          <label class="device-lock-toggle-row" id="appLockToggleRow" style="display:none;">
+            <input type="checkbox" id="appLockReopenToggle" onchange="toggleAppLockOnReopen(this.checked)">
+            <span>Require Device Lock when reopening app</span>
+          </label>
+          <div id="deviceLockMsg" class="status-message" style="display:none;margin-top:8px;"></div>
+        </div>
+
         <div id="myProfileError" class="status-message login-status-error" style="display: none; margin-bottom: 1rem;"></div>
 
         <div class="modal-actions">
@@ -2733,10 +2755,27 @@
     </div>
   </div>
 
+  <!-- Full-Screen Device Lock Overlay (App Lock on Reopen) -->
+  <div id="appLockOverlay" class="app-lock-overlay" style="display: none;" role="dialog" aria-modal="true" aria-label="App Locked">
+    <div class="app-lock-card">
+      <div class="app-lock-avatar" id="appLockAvatar"><i class="fas fa-fingerprint"></i></div>
+      <div class="app-lock-kicker"><i class="fas fa-shield-alt"></i> MySuccess Locked</div>
+      <h2 class="app-lock-name" id="appLockUserName">Welcome Back</h2>
+      <p class="app-lock-sub">Verify with your Fingerprint, Face Unlock, or Device PIN to continue.</p>
+      <div id="appLockError" class="status-message login-status-error" style="display:none;margin-bottom:0.9rem;"></div>
+      <button type="button" id="appLockUnlockBtn" class="btn-primary app-lock-btn" onclick="unlockAppWithDeviceLock()">
+        <i class="fas fa-fingerprint"></i> Unlock with Device Lock
+      </button>
+      <button type="button" class="app-lock-fallback-btn" onclick="unlockAppWithPasswordFallback()">
+        Use Password / Switch Account
+      </button>
+    </div>
+  </div>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=337"></script>
+  <script src="/js/app.js?v=338"></script>
   <script src="/js/homework.js"></script>
-  <script src="/js/liveClasses.js?v=337"></script>
+  <script src="/js/liveClasses.js?v=338"></script>
   <script src="/js/examination.js"></script>
   <script src="/js/questionGenerator.js"></script>
 </body>
