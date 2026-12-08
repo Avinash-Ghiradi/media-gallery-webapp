@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=340">
+  <link rel="stylesheet" href="/css/styles.css?v=341">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -52,24 +52,35 @@
 
       <div class="login-container yono-login-card">
         <div class="login-content">
-          <!-- Returning User Pill (shown once registered / password changed) -->
-          <div id="loginSavedUserBar" class="login-saved-user-bar" style="display: none;">
-            <div class="login-saved-avatar" id="loginSavedUserAvatar"><i class="fas fa-user"></i></div>
-            <div class="login-saved-meta">
-              <div class="login-saved-kicker">Welcome back</div>
+          <!-- Unified Returning User Card (shown once registered / password changed) -->
+          <div id="loginSavedUserBar" class="login-saved-user-card" style="display: none;">
+            <button type="button" class="login-switch-btn login-switch-top" onclick="switchLoginAccountMode()">Switch</button>
+            <div class="login-saved-center">
+              <div class="login-saved-avatar-ring">
+                <div class="login-saved-avatar" id="loginSavedUserAvatar"><i class="fas fa-user"></i></div>
+              </div>
+              <div class="login-saved-kicker">Welcome Back</div>
               <div class="login-saved-name" id="loginSavedUserName">Staff Member</div>
               <div class="login-saved-sub" id="loginSavedUserSub"></div>
             </div>
-            <button type="button" class="login-switch-btn" onclick="switchLoginAccountMode()">Switch</button>
+
+            <!-- Compact Quick Unlock inside same card (no repeated name) -->
+            <button type="button" class="login-device-lock-hero" onclick="loginWithDeviceLock()" id="loginDeviceLockBtn" style="display: none;">
+              <span class="login-fp-badge"><i class="fas fa-fingerprint"></i></span>
+              <span class="login-fp-copy">
+                <span class="login-fp-name">Quick Unlock with Device Lock</span>
+                <span class="login-fp-hint">Fingerprint, Face, or PIN</span>
+              </span>
+              <i class="fas fa-chevron-right login-fp-arrow"></i>
+            </button>
           </div>
 
-          <!-- Quick Device Lock Hero Card -->
-          <button type="button" class="login-device-lock-hero" onclick="loginWithDeviceLock()" id="loginDeviceLockBtn" style="display: none;">
+          <!-- Standalone Quick Unlock when no saved user card is shown -->
+          <button type="button" class="login-device-lock-hero" onclick="loginWithDeviceLock()" id="loginDeviceLockStandaloneBtn" style="display: none;">
             <span class="login-fp-badge"><i class="fas fa-fingerprint"></i></span>
             <span class="login-fp-copy">
-              <span class="login-fp-kicker">Quick Unlock</span>
-              <span class="login-fp-name" id="loginDeviceLockBtnLabel">Unlock with Device Lock</span>
-              <span class="login-fp-hint">Tap for Fingerprint / Face / PIN</span>
+              <span class="login-fp-name">Quick Unlock with Device Lock</span>
+              <span class="login-fp-hint" id="loginDeviceLockStandaloneHint">Fingerprint, Face, or PIN</span>
             </span>
             <i class="fas fa-chevron-right login-fp-arrow"></i>
           </button>
@@ -2799,9 +2810,9 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=340"></script>
+  <script src="/js/app.js?v=341"></script>
   <script src="/js/homework.js"></script>
-  <script src="/js/liveClasses.js?v=340"></script>
+  <script src="/js/liveClasses.js?v=341"></script>
   <script src="/js/examination.js"></script>
   <script src="/js/questionGenerator.js"></script>
 </body>
