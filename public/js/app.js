@@ -655,6 +655,9 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   if (!isLiveViewOnly && typeof initDevicePushMapping === 'function') {
     initDevicePushMapping();
   }
+  if (!isLiveViewOnly && typeof checkSuggestionUnread === 'function') {
+    setTimeout(() => checkSuggestionUnread(true), 1200);
+  }
   if (typeof initRealtimeLiveSync === 'function') {
     initRealtimeLiveSync();
   }
@@ -4214,6 +4217,10 @@ function initRealtimeLiveSync() {
           if (typeof refreshSecretChatAccessState === 'function') {
             refreshSecretChatAccessState();
           }
+        } else if (msg && msg.domain === 'suggestionNew') {
+          if (typeof handleSuggestionLiveEvent === 'function') {
+            handleSuggestionLiveEvent(msg);
+          }
         } else if (msg && msg.domain) {
           triggerLiveDomainRefresh(msg.domain);
         }
@@ -5920,7 +5927,7 @@ function showSuggestionSendStatus(msg, isError) {
   el.style.display = 'block';
 }
 
-function openSuggestionBoxModal() {
+function openSuggestionBoxModal(initialTab = 'send') {
   const modal = document.getElementById('suggestionBoxModal');
   if (!modal) return;
   const allBtn = document.getElementById('sugTabAllBtn');
@@ -5930,7 +5937,85 @@ function openSuggestionBoxModal() {
   showSuggestionSendStatus('', false);
   modal.style.display = 'flex';
   loadSuggestionStaffList();
-  switchSuggestionBoxTab('send');
+  switchSuggestionBoxTab(initialTab || 'send');
+}
+
+function updateSuggestionUnreadBadge(count) {
+  const n = Math.max(0, Number(count) || 0);
+  window._sugUnreadCount = n;
+  ['suggestionHeaderBadge', 'sugInboxTabBadge'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    if (n > 0) {
+      el.textContent = n > 99 ? '99+' : String(n);
+      el.style.display = 'inline-flex';
+    } else {
+      el.style.display = 'none';
+    }
+  });
+}
+
+function showSuggestionAlertToast(text) {
+  const existing = document.querySelector('.sug-toast-alert');
+  if (existing) existing.remove();
+
+  const toast = document.createElement('div');
+  toast.className = 'sug-toast-alert';
+  toast.setAttribute('role', 'status');
+  toast.innerHTML = `
+    <span class="sug-toast-icon"><i class="fas fa-comment-dots"></i></span>
+    <div class="sug-toast-body">
+      <div class="sug-toast-title">New Anonymous Suggestion</div>
+      <div class="sug-toast-msg">${escapeSugHtml(text)}</div>
+    </div>
+    <span class="sug-toast-cta">View</span>
+  `;
+  toast.onclick = () => {
+    toast.remove();
+    openSuggestionBoxModal('inbox');
+  };
+  document.body.appendChild(toast);
+
+  setTimeout(() => {
+    toast.classList.add('hide');
+    setTimeout(() => {
+      if (toast.parentNode) toast.remove();
+    }, 300);
+  }, 5500);
+}
+
+async function checkSuggestionUnread(showBanner = false) {
+  try {
+    const res = await apiCall('/api/suggestions/unread');
+    if (res && res.status === 'success') {
+      const count = Number(res.unreadCount) || 0;
+      updateSuggestionUnreadBadge(count);
+      if (showBanner && count > 0) {
+        showSuggestionAlertToast(
+          count === 1
+            ? 'You have 1 unread anonymous suggestion.'
+            : `You have ${count} unread anonymous suggestions.`
+        );
+      }
+    }
+  } catch (e) {}
+}
+
+function handleSuggestionLiveEvent(msg) {
+  const me = String(window._currentUsername || '').trim().toLowerCase();
+  const target = String((msg && msg.recipientUsername) || '').trim().toLowerCase();
+  if (!me || !target || me !== target) return;
+
+  const modal = document.getElementById('suggestionBoxModal');
+  const isOpenInbox = modal && modal.style.display !== 'none' && _sugActiveTab === 'inbox';
+  if (isOpenInbox) {
+    loadSuggestionInbox();
+    return;
+  }
+
+  const nextCount = (Number(window._sugUnreadCount) || 0) + 1;
+  updateSuggestionUnreadBadge(nextCount);
+  showSuggestionAlertToast('You received a new anonymous suggestion!');
 }
 
 function closeSuggestionBoxModal() {
@@ -6036,6 +6121,7 @@ async function loadSuggestionInbox() {
   listEl.innerHTML = '<div class="sug-empty"><i class="fas fa-spinner fa-spin"></i> Loading suggestions...</div>';
   try {
     const res = await apiCall('/api/suggestions/inbox');
+    updateSuggestionUnreadBadge(0);
     const items = (res && res.status === 'success' && Array.isArray(res.suggestions)) ? res.suggestions : [];
     if (items.length === 0) {
       listEl.innerHTML = '<div class="sug-empty">No anonymous suggestions received yet.</div>';
