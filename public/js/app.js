@@ -6054,7 +6054,9 @@ async function loadSuggestionStaffList() {
       const prev = sel.value;
       sel.innerHTML = '<option value="">-- Select Staff Member --</option>' +
         res.staff.map(u => {
-          const role = u.details ? ` (${escapeSugHtml(u.details)})` : '';
+          const cleanRole = String(u.details || '').trim();
+          const hideRole = /^(super\s*admin|superadmin|super\s*administrator)$/i.test(cleanRole);
+          const role = (cleanRole && !hideRole) ? ` (${escapeSugHtml(cleanRole)})` : '';
           return `<option value="${escapeSugHtml(u.username)}">${escapeSugHtml(u.fullName)}${role}</option>`;
         }).join('');
       if (prev) sel.value = prev;
