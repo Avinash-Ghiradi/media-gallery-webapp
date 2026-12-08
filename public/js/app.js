@@ -393,14 +393,15 @@ function showLogin() {
   currentUserAssignedClass = '';
   document.getElementById('mainApp').style.display = 'none';
   document.getElementById('loginOverlay').style.display = 'flex';
-  const userEl = document.getElementById('loginUsername');
-  if (userEl) userEl.value = '';
-  document.getElementById('password').value = '';
-  (userEl || document.getElementById('password')).focus();
-
+  const pwEl = document.getElementById('password');
+  if (pwEl) pwEl.value = '';
   const statusMessage = document.getElementById('loginStatusMessage');
   if (statusMessage) statusMessage.style.display = 'none';
-  if (typeof refreshLoginDeviceLockButton === 'function') refreshLoginDeviceLockButton();
+  if (typeof refreshLoginModeUI === 'function') {
+    refreshLoginModeUI();
+  } else if (typeof refreshLoginDeviceLockButton === 'function') {
+    refreshLoginDeviceLockButton();
+  }
 }
 
 function applyAssignedClassLock() {
@@ -617,6 +618,9 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
     photoUrl: photoUrl || ''
   };
   const displayName = fullName || username || 'Admin';
+  if (!mustChangePassword && !isLiveViewOnly && username && typeof saveLastLoggedInUser === 'function') {
+    saveLastLoggedInUser(username, displayName, photoUrl);
+  }
   updateHeaderUserGreeting(displayName, currentUserAssignedClass);
   if (!window._greetingSyncInterval) {
     window._greetingSyncInterval = setInterval(() => {
@@ -6226,6 +6230,88 @@ async function deleteSuggestionAsAdmin(id) {
 
 const DEVICE_LOCK_CRED_KEY = 'sg_device_lock_cred';
 const APP_LOCK_ENABLED_KEY = 'sg_app_lock_enabled';
+const LAST_USER_KEY = 'sg_last_login_user';
+
+function saveLastLoggedInUser(username, displayName, photoUrl = '') {
+  try {
+    if (!username) return;
+    localStorage.setItem(LAST_USER_KEY, JSON.stringify({
+      username: String(username).trim(),
+      displayName: String(displayName || username).trim(),
+      photoUrl: String(photoUrl || '').trim()
+    }));
+  } catch (e) {}
+}
+
+function getLastLoggedInUser() {
+  try {
+    const raw = localStorage.getItem(LAST_USER_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function switchLoginAccountMode() {
+  window._forceFullLoginFields = true;
+  const userGroup = document.getElementById('loginUsernameGroup');
+  const savedBar = document.getElementById('loginSavedUserBar');
+  const userEl = document.getElementById('loginUsername');
+  const pwEl = document.getElementById('password');
+  if (savedBar) savedBar.style.display = 'none';
+  if (userGroup) userGroup.style.display = 'block';
+  if (userEl) {
+    userEl.value = '';
+    userEl.focus();
+  }
+  if (pwEl) pwEl.value = '';
+}
+
+function toggleLoginPasswordVisibility() {
+  const pwEl = document.getElementById('password');
+  const eyeEl = document.getElementById('loginPwEyeIcon');
+  if (!pwEl) return;
+  const isPw = pwEl.type === 'password';
+  pwEl.type = isPw ? 'text' : 'password';
+  if (eyeEl) {
+    eyeEl.className = isPw ? 'fas fa-eye-slash' : 'fas fa-eye';
+  }
+}
+
+function refreshLoginModeUI() {
+  const savedUser = !window._forceFullLoginFields ? getLastLoggedInUser() : null;
+  const savedBar = document.getElementById('loginSavedUserBar');
+  const userGroup = document.getElementById('loginUsernameGroup');
+  const userEl = document.getElementById('loginUsername');
+  const pwEl = document.getElementById('password');
+
+  if (savedUser && savedUser.username) {
+    if (userEl) userEl.value = savedUser.username;
+    if (userGroup) userGroup.style.display = 'none';
+    if (savedBar) {
+      savedBar.style.display = 'flex';
+      const avEl = document.getElementById('loginSavedUserAvatar');
+      const nameEl = document.getElementById('loginSavedUserName');
+      const subEl = document.getElementById('loginSavedUserSub');
+      if (avEl) {
+        avEl.innerHTML = savedUser.photoUrl
+          ? `<img src="${escapeSugHtml(savedUser.photoUrl)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
+          : '<i class="fas fa-user"></i>';
+      }
+      if (nameEl) nameEl.textContent = savedUser.displayName || savedUser.username;
+      if (subEl) subEl.textContent = savedUser.username;
+    }
+    if (pwEl) pwEl.focus();
+  } else {
+    if (savedBar) savedBar.style.display = 'none';
+    if (userGroup) userGroup.style.display = 'block';
+    if (userEl) {
+      userEl.value = '';
+      userEl.focus();
+    }
+  }
+  refreshLoginDeviceLockButton();
+}
 
 function b64UrlToUint8Array(b64url) {
   const pad = '='.repeat((4 - (b64url.length % 4)) % 4);
@@ -6259,17 +6345,18 @@ function isWebAuthnSupportedOnDevice() {
 function refreshLoginDeviceLockButton() {
   const btn = document.getElementById('loginDeviceLockBtn');
   const lbl = document.getElementById('loginDeviceLockBtnLabel');
+  const divEl = document.getElementById('loginOrDivider');
   if (!btn) return;
   const saved = getSavedDeviceLockCred();
   if (saved && saved.credentialId && isWebAuthnSupportedOnDevice()) {
-    btn.style.display = 'inline-flex';
+    btn.style.display = 'flex';
+    if (divEl) divEl.style.display = 'flex';
     if (lbl) {
-      lbl.textContent = saved.displayName
-        ? `Unlock as ${saved.displayName} (Device Lock)`
-        : 'Unlock with Device Lock';
+      lbl.textContent = saved.displayName || saved.username || 'Saved Account';
     }
   } else {
     btn.style.display = 'none';
+    if (divEl) divEl.style.display = 'none';
   }
 }
 
@@ -6541,7 +6628,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', refreshLoginDeviceLockButton);
+  document.addEventListener('DOMContentLoaded', refreshLoginModeUI);
 } else {
-  refreshLoginDeviceLockButton();
+  refreshLoginModeUI();
 }
