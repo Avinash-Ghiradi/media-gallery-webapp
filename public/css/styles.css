@@ -5776,69 +5776,115 @@ textarea:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body, .tab-content.active, .lc-spotlight-inner, .login-card, .confirmation-modal > div, .login-greeting-toast {
+  body, .tab-content.active, .lc-spotlight-inner, .login-card, .confirmation-modal > div, .welcome-splash-overlay, .welcome-splash-card, .welcome-splash-orb {
     animation: none !important;
   }
 }
 
-.login-greeting-toast {
+.welcome-splash-overlay {
   --greet-start: #4f46e5;
   --greet-end: #0ea5e9;
-  --greet-tint: rgba(79, 70, 229, 0.12);
+  --greet-tint: rgba(79, 70, 229, 0.14);
   position: fixed;
-  top: 1.15rem;
-  right: 1.15rem;
-  z-index: 3200;
+  inset: 0;
+  z-index: 3500;
   display: flex;
   align-items: center;
-  gap: 0.9rem;
-  width: min(390px, calc(100vw - 2rem));
-  padding: 0.95rem 1.05rem 1.1rem;
-  border-radius: 20px;
+  justify-content: center;
+  padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+  background: radial-gradient(circle at 20% 20%, rgba(255, 255, 255, 0.86), rgba(241, 245, 249, 0.78));
+  backdrop-filter: blur(28px) saturate(190%);
+  -webkit-backdrop-filter: blur(28px) saturate(190%);
   overflow: hidden;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(248, 250, 252, 0.84));
-  backdrop-filter: blur(26px) saturate(190%);
-  -webkit-backdrop-filter: blur(26px) saturate(190%);
-  border: 1px solid rgba(255, 255, 255, 0.95);
-  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18), 0 4px 14px rgba(79, 70, 229, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
-  color: #0f172a;
-  animation: greetingToastIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transition: opacity 0.32s ease, transform 0.32s ease;
+  animation: welcomeOverlayIn 0.35s ease forwards;
+  transition: opacity 0.35s ease, transform 0.35s ease;
 }
 
-.login-greeting-toast.greeting-theme-morning {
+.welcome-splash-overlay.greeting-theme-morning {
   --greet-start: #f59e0b;
   --greet-end: #f97316;
-  --greet-tint: rgba(245, 158, 11, 0.14);
+  --greet-tint: rgba(245, 158, 11, 0.15);
 }
 
-.login-greeting-toast.greeting-theme-afternoon {
+.welcome-splash-overlay.greeting-theme-afternoon {
   --greet-start: #0ea5e9;
   --greet-end: #6366f1;
-  --greet-tint: rgba(14, 165, 233, 0.14);
+  --greet-tint: rgba(14, 165, 233, 0.15);
 }
 
-.login-greeting-toast.greeting-theme-evening {
+.welcome-splash-overlay.greeting-theme-evening {
   --greet-start: #8b5cf6;
   --greet-end: #ec4899;
-  --greet-tint: rgba(139, 92, 246, 0.14);
+  --greet-tint: rgba(139, 92, 246, 0.15);
 }
 
-.login-greeting-toast.greeting-theme-night {
+.welcome-splash-overlay.greeting-theme-night {
   --greet-start: #312e81;
   --greet-end: #4f46e5;
-  --greet-tint: rgba(79, 70, 229, 0.14);
+  --greet-tint: rgba(79, 70, 229, 0.16);
 }
 
-.login-greeting-toast.hide {
+.welcome-splash-overlay.hide {
   opacity: 0;
-  transform: translateY(-12px) scale(0.96);
+  transform: scale(1.03);
+  pointer-events: none;
 }
 
-@keyframes greetingToastIn {
+@keyframes welcomeOverlayIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.welcome-splash-orb {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(55px);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.welcome-splash-orb-1 {
+  width: 280px;
+  height: 280px;
+  top: -60px;
+  right: -60px;
+  background: var(--greet-start);
+  animation: welcomeOrbFloat 6s ease-in-out infinite alternate;
+}
+
+.welcome-splash-orb-2 {
+  width: 320px;
+  height: 320px;
+  bottom: -90px;
+  left: -80px;
+  background: var(--greet-end);
+  animation: welcomeOrbFloat 7s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes welcomeOrbFloat {
+  from { transform: translate(0, 0) scale(1); }
+  to { transform: translate(18px, -16px) scale(1.08); }
+}
+
+.welcome-splash-card {
+  position: relative;
+  width: min(440px, 100%);
+  padding: 2.35rem 1.85rem 2.1rem;
+  border-radius: 28px;
+  text-align: center;
+  overflow: hidden;
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.72));
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.96);
+  box-shadow: 0 28px 65px rgba(15, 23, 42, 0.16), 0 8px 24px rgba(79, 70, 229, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  animation: welcomeCardPop 0.48s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes welcomeCardPop {
   from {
     opacity: 0;
-    transform: translateY(-18px) scale(0.94);
+    transform: translateY(24px) scale(0.94);
   }
   to {
     opacity: 1;
@@ -5846,108 +5892,166 @@ textarea:focus {
   }
 }
 
-.login-greeting-icon {
-  width: 46px;
-  height: 46px;
-  border-radius: 14px;
+.welcome-splash-media {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 1.25rem;
+}
+
+.welcome-splash-avatar-ring {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  padding: 4px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--greet-start), var(--greet-end));
+  box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18);
+}
+
+.welcome-splash-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 3px solid #ffffff;
+  background: #ffffff;
+}
+
+.welcome-splash-badge-icon {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
-  background: linear-gradient(135deg, var(--greet-start) 0%, var(--greet-end) 100%);
+  background: linear-gradient(135deg, var(--greet-start), var(--greet-end));
   color: #ffffff;
-  font-size: 1.25rem;
-  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16);
+  font-size: 0.95rem;
+  border: 3px solid #ffffff;
+  box-shadow: 0 6px 14px rgba(15, 23, 42, 0.2);
 }
 
-.login-greeting-text {
-  min-width: 0;
-  flex: 1 1 auto;
+.welcome-splash-icon-box {
+  width: 86px;
+  height: 86px;
+  border-radius: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--greet-start), var(--greet-end));
+  color: #ffffff;
+  font-size: 2.25rem;
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.18);
 }
 
-.login-greeting-kicker {
+.welcome-splash-meta-row {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.welcome-splash-kicker {
   display: inline-block;
-  font-size: 0.7rem;
+  font-size: 0.76rem;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  padding: 0.18rem 0.55rem;
+  padding: 0.3rem 0.85rem;
   border-radius: 999px;
   background: var(--greet-tint);
   color: var(--greet-start);
-  margin-bottom: 0.3rem;
 }
 
-.login-greeting-title {
-  font-size: 1.02rem;
+.welcome-splash-time {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #475569;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+}
+
+.welcome-splash-name {
+  margin: 0 0 0.45rem;
+  font-size: clamp(1.45rem, 5vw, 1.9rem);
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.2;
   color: #0f172a;
+  letter-spacing: -0.02em;
   word-break: normal;
   overflow-wrap: break-word;
 }
 
-.login-greeting-subtitle {
-  font-size: 0.79rem;
-  color: #475569;
-  margin-top: 0.18rem;
-  line-height: 1.3;
+.welcome-splash-class-pill {
+  display: inline-block;
+  margin: 0.2rem auto 0.5rem;
+  padding: 0.28rem 0.8rem;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #334155;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.28);
 }
 
-.login-greeting-close {
-  width: 30px !important;
-  height: 30px !important;
-  min-width: 30px !important;
-  min-height: 30px !important;
-  flex: 0 0 30px !important;
-  padding: 0 !important;
+.welcome-splash-subtitle {
+  margin: 0 0 1.45rem;
+  font-size: 0.95rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.welcome-splash-btn {
+  width: auto !important;
+  min-width: 175px;
+  min-height: 44px !important;
+  padding: 0.7rem 1.5rem !important;
+  border-radius: 999px !important;
   border: none !important;
-  background: rgba(15, 23, 42, 0.06) !important;
-  color: #475569 !important;
-  cursor: pointer;
-  border-radius: 50% !important;
-  font-size: 0.85rem;
-  line-height: 1;
+  background: linear-gradient(135deg, var(--greet-start), var(--greet-end)) !important;
+  color: #ffffff !important;
+  font-size: 0.92rem !important;
+  font-weight: 700 !important;
   display: inline-flex !important;
   align-items: center;
   justify-content: center;
-  align-self: flex-start;
+  gap: 0.55rem;
+  box-shadow: 0 12px 24px rgba(15, 23, 42, 0.16);
+  cursor: pointer;
 }
 
-.login-greeting-close:hover {
-  color: #0f172a !important;
-  background: rgba(15, 23, 42, 0.12) !important;
+.welcome-splash-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 16px 28px rgba(15, 23, 42, 0.2);
 }
 
-.login-greeting-progress {
+.welcome-splash-progress-track {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
-  height: 3px;
+  height: 4px;
+  background: rgba(148, 163, 184, 0.2);
+}
+
+.welcome-splash-progress-bar {
+  width: 100%;
+  height: 100%;
   background: linear-gradient(90deg, var(--greet-start), var(--greet-end));
   transform-origin: left center;
-  animation: greetingProgress 4.5s linear forwards;
+  animation: welcomeSplashProgress 3.6s linear forwards;
 }
 
-@keyframes greetingProgress {
-  from {
-    transform: scaleX(1);
-  }
-  to {
-    transform: scaleX(0);
-  }
-}
-
-@media (max-width: 768px) {
-  .login-greeting-toast {
-    top: max(0.85rem, env(safe-area-inset-top));
-    left: 0.85rem;
-    right: 0.85rem;
-    width: auto;
-    padding: 0.9rem 0.95rem 1.05rem;
-    border-radius: 22px;
-  }
+@keyframes welcomeSplashProgress {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
 }
 
 @media print {
