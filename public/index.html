@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=331">
+  <link rel="stylesheet" href="/css/styles.css?v=332">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2668,43 +2668,46 @@
         <!-- View 1: Send Anonymous Suggestion -->
         <div id="sugViewSend">
           <div class="sug-privacy-banner">
-            <i class="fas fa-user-secret"></i>
-            <div>
-              <strong>100% Anonymous to Staff:</strong> Your name is not shared with the selected staff member. AI strictly blocks bad words, violence, and abusive language.
+            <span class="sug-privacy-icon"><i class="fas fa-user-secret"></i></span>
+            <div class="sug-privacy-copy">
+              <div class="sug-privacy-title">100% Anonymous to Staff</div>
+              <div class="sug-privacy-desc">Your name is never shared with the selected staff member. AI strictly blocks bad words, violence, and abusive language.</div>
             </div>
           </div>
 
-          <div class="form-group">
-            <label for="suggestionRecipientSelect">Select Staff Member *</label>
-            <select id="suggestionRecipientSelect">
-              <option value="">Loading staff list...</option>
-            </select>
+          <div class="sug-form-grid">
+            <div class="form-group sug-field">
+              <label for="suggestionRecipientSelect"><i class="fas fa-user-tie"></i> Select Staff Member *</label>
+              <select id="suggestionRecipientSelect">
+                <option value="">Loading staff list...</option>
+              </select>
+            </div>
+
+            <div class="form-group sug-field">
+              <label for="suggestionCategorySelect"><i class="fas fa-tag"></i> Topic / Category</label>
+              <select id="suggestionCategorySelect">
+                <option value="General Suggestion">General Suggestion</option>
+                <option value="Academic &amp; Teaching">Academic &amp; Teaching</option>
+                <option value="Appreciation">Appreciation</option>
+                <option value="Classroom &amp; Discipline">Classroom &amp; Discipline</option>
+                <option value="Operations &amp; Support">Operations &amp; Support</option>
+              </select>
+            </div>
           </div>
 
-          <div class="form-group">
-            <label for="suggestionCategorySelect">Topic / Category</label>
-            <select id="suggestionCategorySelect">
-              <option value="General Suggestion">General Suggestion</option>
-              <option value="Academic &amp; Teaching">Academic &amp; Teaching</option>
-              <option value="Appreciation">Appreciation</option>
-              <option value="Classroom &amp; Discipline">Classroom &amp; Discipline</option>
-              <option value="Operations &amp; Support">Operations &amp; Support</option>
-            </select>
-          </div>
-
-          <div class="form-group">
-            <label for="suggestionMessageInput">Your Message *</label>
-            <textarea id="suggestionMessageInput" rows="4" maxlength="1000" placeholder="Write constructive feedback or a suggestion respectfully..." oninput="updateSuggestionCharCount()"></textarea>
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;font-size:0.75rem;color:#64748b;">
-              <span><i class="fas fa-robot"></i> Checked by AI before sending</span>
-              <span id="suggestionCharCount">0 / 1000</span>
+          <div class="form-group sug-field">
+            <label for="suggestionMessageInput"><i class="fas fa-comment-alt"></i> Your Message *</label>
+            <textarea id="suggestionMessageInput" rows="4" maxlength="1000" placeholder="Write constructive feedback, appreciation, or a suggestion respectfully..." oninput="updateSuggestionCharCount()"></textarea>
+            <div class="sug-msg-footer">
+              <span class="sug-ai-pill"><i class="fas fa-robot"></i> AI Moderation Active</span>
+              <span id="suggestionCharCount" class="sug-char-count">0 / 1000</span>
             </div>
           </div>
 
           <div id="suggestionSendStatus" class="status-message" style="display:none;margin-bottom:0.85rem;"></div>
 
-          <div style="display:flex;justify-content:flex-end;gap:8px;">
-            <button type="button" id="suggestionSubmitBtn" class="btn-primary" onclick="submitAnonymousSuggestion()">
+          <div class="sug-actions">
+            <button type="button" id="suggestionSubmitBtn" class="btn-primary sug-submit-btn" onclick="submitAnonymousSuggestion()">
               <i class="fas fa-shield-alt"></i> Check &amp; Send Anonymously
             </button>
           </div>
@@ -2736,9 +2739,9 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=331"></script>
+  <script src="/js/app.js?v=332"></script>
   <script src="/js/homework.js"></script>
-  <script src="/js/liveClasses.js?v=331"></script>
+  <script src="/js/liveClasses.js?v=332"></script>
   <script src="/js/examination.js"></script>
   <script src="/js/questionGenerator.js"></script>
 </body>
