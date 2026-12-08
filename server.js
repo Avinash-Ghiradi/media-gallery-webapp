@@ -1474,6 +1474,7 @@ function saveSocialConfig(nextCfg) {
     threadsAccessToken: nextCfg.threadsAccessToken ? String(nextCfg.threadsAccessToken).trim() : cur.threadsAccessToken,
     publicBaseUrl: nextCfg.publicBaseUrl ? String(nextCfg.publicBaseUrl).trim().replace(/\/+$/, '') : cur.publicBaseUrl
   };
+  try { fs.mkdirSync(path.dirname(SOCIAL_CONFIG_FILE), { recursive: true }); } catch (e) {}
   fs.writeFileSync(SOCIAL_CONFIG_FILE, JSON.stringify(merged, null, 2), 'utf8');
   return merged;
 }
