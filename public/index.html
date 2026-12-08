@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=338">
+  <link rel="stylesheet" href="/css/styles.css?v=339">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -36,57 +36,83 @@
   </div>
 
   <!-- Login Overlay -->
-  <div id="loginOverlay" class="login-overlay">
-    <div class="login-container">
-      <div class="login-header">
-        <div class="logo-container" onclick="openPublicLiveView()" style="cursor: pointer;" title="Click to open Live View">
+  <div id="loginOverlay" class="login-overlay yono-login-bg">
+    <div class="yono-login-wrap">
+      <!-- Floating Top Brand Hero -->
+      <div class="yono-login-hero">
+        <div class="logo-container yono-crest-ring" onclick="openPublicLiveView()" style="cursor: pointer;" title="Click to open Live View">
           <img id="login-school-logo" class="login-logo" src="https://lh3.googleusercontent.com/d/1stbNALlpjg5CCGlXXX84l29UoolnvrbN" alt="Success School Indi Logo" onerror="handleLoginLogoError()">
           <div class="login-logo-fallback" style="display: none;">
             <i class="fas fa-graduation-cap"></i>
           </div>
         </div>
-        <div class="school-name">MySuccess</div>
-        <div class="school-tagline">SUCCESS SCHOOL INDI</div>
+        <div class="yono-hero-title">MySuccess</div>
+        <div class="yono-hero-sub">SUCCESS SCHOOL INDI</div>
       </div>
 
-      <div class="login-content">
-        <div class="login-title">
-          <i class="fas fa-shield-alt"></i>
-          <span>Admin Portal Login</span>
-        </div>
-
-        <div class="form-group">
-          <label for="loginUsername">Mobile Number / Username</label>
-          <div class="input-wrapper">
-            <i class="fas fa-phone input-icon-left"></i>
-            <input type="text" id="loginUsername" class="has-left-icon" placeholder="Enter mobile number (or admin username)" onkeypress="handleEnterKey(event)" autocomplete="username">
+      <div class="login-container yono-login-card">
+        <div class="login-content">
+          <!-- Returning User Pill (shown once registered / password changed) -->
+          <div id="loginSavedUserBar" class="login-saved-user-bar" style="display: none;">
+            <div class="login-saved-avatar" id="loginSavedUserAvatar"><i class="fas fa-user"></i></div>
+            <div class="login-saved-meta">
+              <div class="login-saved-kicker">Welcome back</div>
+              <div class="login-saved-name" id="loginSavedUserName">Staff Member</div>
+              <div class="login-saved-sub" id="loginSavedUserSub"></div>
+            </div>
+            <button type="button" class="login-switch-btn" onclick="switchLoginAccountMode()">Switch</button>
           </div>
-        </div>
 
-        <div class="form-group">
-          <label for="password">Access Password</label>
-          <div class="input-wrapper">
-            <i class="fas fa-key input-icon-left"></i>
-            <input type="password" id="password" class="has-left-icon" placeholder="Enter your password" onkeypress="handleEnterKey(event)" autocomplete="current-password">
+          <!-- Quick Device Lock Hero Card -->
+          <button type="button" class="login-device-lock-hero" onclick="loginWithDeviceLock()" id="loginDeviceLockBtn" style="display: none;">
+            <span class="login-fp-badge"><i class="fas fa-fingerprint"></i></span>
+            <span class="login-fp-copy">
+              <span class="login-fp-kicker">Quick Unlock</span>
+              <span class="login-fp-name" id="loginDeviceLockBtnLabel">Unlock with Device Lock</span>
+              <span class="login-fp-hint">Tap for Fingerprint / Face / PIN</span>
+            </span>
+            <i class="fas fa-chevron-right login-fp-arrow"></i>
+          </button>
+
+          <div id="loginOrDivider" class="login-or-divider" style="display: none;">
+            <span>Or Sign In with Password</span>
           </div>
+
+          <div class="form-group" id="loginUsernameGroup">
+            <label for="loginUsername">Mobile Number / Username</label>
+            <div class="input-wrapper">
+              <i class="fas fa-phone input-icon-left"></i>
+              <input type="text" id="loginUsername" class="has-left-icon" placeholder="Enter mobile number or username" onkeypress="handleEnterKey(event)" autocomplete="username">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="password">Access Password</label>
+            <div class="input-wrapper">
+              <i class="fas fa-key input-icon-left"></i>
+              <input type="password" id="password" class="has-left-icon has-right-icon" placeholder="Enter your password" onkeypress="handleEnterKey(event)" autocomplete="current-password">
+              <button type="button" class="login-pw-toggle" onclick="toggleLoginPasswordVisibility()" aria-label="Show or hide password">
+                <i id="loginPwEyeIcon" class="fas fa-eye"></i>
+              </button>
+            </div>
+          </div>
+
+          <button class="login-btn" onclick="login()" id="loginBtn">
+            <span>Sign In</span>
+            <i class="fas fa-arrow-right"></i>
+          </button>
+
+          <div class="login-loading" id="loginLoading">
+            <div class="login-spinner"></div>
+            <span>Authenticating...</span>
+          </div>
+
+          <div id="loginStatusMessage" class="status-message"></div>
         </div>
+      </div>
 
-        <button class="login-btn" onclick="login()" id="loginBtn">
-          <i class="fas fa-sign-in-alt"></i>
-          <span>Sign In</span>
-        </button>
-
-        <button type="button" class="login-device-lock-btn" onclick="loginWithDeviceLock()" id="loginDeviceLockBtn" style="display: none;">
-          <i class="fas fa-fingerprint"></i>
-          <span id="loginDeviceLockBtnLabel">Unlock with Device Lock</span>
-        </button>
-
-        <div class="login-loading" id="loginLoading">
-          <div class="login-spinner"></div>
-          <span>Authenticating...</span>
-        </div>
-
-        <div id="loginStatusMessage" class="status-message"></div>
+      <div class="yono-login-footer">
+        <i class="fas fa-shield-alt"></i> Protected by Device Lock &amp; Encrypted Session
       </div>
     </div>
   </div>
@@ -2773,9 +2799,9 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=338"></script>
+  <script src="/js/app.js?v=339"></script>
   <script src="/js/homework.js"></script>
-  <script src="/js/liveClasses.js?v=338"></script>
+  <script src="/js/liveClasses.js?v=339"></script>
   <script src="/js/examination.js"></script>
   <script src="/js/questionGenerator.js"></script>
 </body>
