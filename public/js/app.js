@@ -454,59 +454,124 @@ function updateHeaderUserGreeting(displayName, assignedClass = '') {
   userNameEl.textContent = `${greeting}, ${displayName}${classNote}`;
 }
 
-function showLoginGreetingToast(displayName) {
-  const existing = document.querySelector('.login-greeting-toast');
+function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') {
+  const existing = document.querySelector('.welcome-splash-overlay');
   if (existing) existing.remove();
 
-  const { greeting, icon, theme, subtitle } = getTimeBasedGreetingInfo();
-  const toast = document.createElement('div');
-  toast.className = `login-greeting-toast greeting-theme-${theme}`;
-  toast.setAttribute('role', 'status');
-  toast.setAttribute('aria-live', 'polite');
+  const now = new Date();
+  const { greeting, icon, theme, subtitle } = getTimeBasedGreetingInfo(now);
+  const timeText = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
-  const iconWrap = document.createElement('div');
-  iconWrap.className = 'login-greeting-icon';
-  const iconEl = document.createElement('i');
-  iconEl.className = icon;
-  iconWrap.appendChild(iconEl);
+  const overlay = document.createElement('div');
+  overlay.className = `welcome-splash-overlay greeting-theme-${theme}`;
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', `${greeting}, ${displayName}`);
 
-  const textWrap = document.createElement('div');
-  textWrap.className = 'login-greeting-text';
-  const kickerEl = document.createElement('div');
-  kickerEl.className = 'login-greeting-kicker';
+  const orb1 = document.createElement('div');
+  orb1.className = 'welcome-splash-orb welcome-splash-orb-1';
+  const orb2 = document.createElement('div');
+  orb2.className = 'welcome-splash-orb welcome-splash-orb-2';
+  overlay.appendChild(orb1);
+  overlay.appendChild(orb2);
+
+  const card = document.createElement('div');
+  card.className = 'welcome-splash-card';
+
+  const mediaWrap = document.createElement('div');
+  mediaWrap.className = 'welcome-splash-media';
+  if (photoUrl) {
+    const avatarWrap = document.createElement('div');
+    avatarWrap.className = 'welcome-splash-avatar-ring';
+    const img = document.createElement('img');
+    img.src = photoUrl;
+    img.alt = displayName;
+    img.className = 'welcome-splash-avatar-img';
+    avatarWrap.appendChild(img);
+
+    const badge = document.createElement('div');
+    badge.className = 'welcome-splash-badge-icon';
+    const badgeI = document.createElement('i');
+    badgeI.className = icon;
+    badge.appendChild(badgeI);
+    avatarWrap.appendChild(badge);
+    mediaWrap.appendChild(avatarWrap);
+  } else {
+    const iconBox = document.createElement('div');
+    iconBox.className = 'welcome-splash-icon-box';
+    const iconEl = document.createElement('i');
+    iconEl.className = icon;
+    iconBox.appendChild(iconEl);
+    mediaWrap.appendChild(iconBox);
+  }
+
+  const metaRow = document.createElement('div');
+  metaRow.className = 'welcome-splash-meta-row';
+  const kickerEl = document.createElement('span');
+  kickerEl.className = 'welcome-splash-kicker';
   kickerEl.textContent = greeting;
-  const titleEl = document.createElement('div');
-  titleEl.className = 'login-greeting-title';
-  titleEl.textContent = displayName;
-  const subEl = document.createElement('div');
-  subEl.className = 'login-greeting-subtitle';
+  const timeEl = document.createElement('span');
+  timeEl.className = 'welcome-splash-time';
+  timeEl.textContent = timeText;
+  metaRow.appendChild(kickerEl);
+  metaRow.appendChild(timeEl);
+
+  const nameEl = document.createElement('h2');
+  nameEl.className = 'welcome-splash-name';
+  nameEl.textContent = displayName;
+
+  const subEl = document.createElement('p');
+  subEl.className = 'welcome-splash-subtitle';
   subEl.textContent = subtitle;
-  textWrap.appendChild(kickerEl);
-  textWrap.appendChild(titleEl);
-  textWrap.appendChild(subEl);
 
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'login-greeting-close';
-  closeBtn.setAttribute('aria-label', 'Dismiss greeting');
-  closeBtn.innerHTML = '<i class="fas fa-times"></i>';
-  closeBtn.onclick = () => toast.remove();
+  card.appendChild(mediaWrap);
+  card.appendChild(metaRow);
+  card.appendChild(nameEl);
 
+  if (assignedClass) {
+    const classPill = document.createElement('div');
+    classPill.className = 'welcome-splash-class-pill';
+    classPill.textContent = `Class: ${assignedClass}`;
+    card.appendChild(classPill);
+  }
+
+  card.appendChild(subEl);
+
+  const continueBtn = document.createElement('button');
+  continueBtn.type = 'button';
+  continueBtn.className = 'welcome-splash-btn';
+  continueBtn.innerHTML = '<span>Continue</span><i class="fas fa-arrow-right"></i>';
+
+  const progressTrack = document.createElement('div');
+  progressTrack.className = 'welcome-splash-progress-track';
   const progressBar = document.createElement('div');
-  progressBar.className = 'login-greeting-progress';
+  progressBar.className = 'welcome-splash-progress-bar';
+  progressTrack.appendChild(progressBar);
 
-  toast.appendChild(iconWrap);
-  toast.appendChild(textWrap);
-  toast.appendChild(closeBtn);
-  toast.appendChild(progressBar);
-  document.body.appendChild(toast);
+  card.appendChild(continueBtn);
+  card.appendChild(progressTrack);
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
 
-  setTimeout(() => {
-    toast.classList.add('hide');
+  let dismissed = false;
+  const dismiss = () => {
+    if (dismissed) return;
+    dismissed = true;
+    overlay.classList.add('hide');
     setTimeout(() => {
-      if (toast.parentNode) toast.remove();
-    }, 350);
-  }, 4500);
+      if (overlay.parentNode) overlay.remove();
+    }, 360);
+  };
+
+  continueBtn.onclick = (e) => {
+    e.stopPropagation();
+    dismiss();
+  };
+  overlay.onclick = (e) => {
+    if (e.target === overlay) dismiss();
+  };
+
+  setTimeout(dismiss, 3600);
 }
 
 function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = '', fullName = '', mustChangePassword = false, details = '', secretChatAllowed = false) {
@@ -564,7 +629,7 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
 
   if (!isLiveViewOnly && window._justLoggedIn) {
     window._justLoggedIn = false;
-    showLoginGreetingToast(displayName);
+    showLoginGreetingToast(displayName, photoUrl, currentUserAssignedClass);
   }
   if (isLiveViewOnly) {
     const galBtn = document.getElementById('sectionBtnGallery');
