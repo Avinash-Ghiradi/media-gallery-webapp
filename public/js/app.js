@@ -400,6 +400,7 @@ function showLogin() {
 
   const statusMessage = document.getElementById('loginStatusMessage');
   if (statusMessage) statusMessage.style.display = 'none';
+  if (typeof refreshLoginDeviceLockButton === 'function') refreshLoginDeviceLockButton();
 }
 
 function applyAssignedClassLock() {
@@ -658,6 +659,9 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   if (!isLiveViewOnly && typeof checkSuggestionUnread === 'function') {
     setTimeout(() => checkSuggestionUnread(true), 1200);
   }
+  if (!isLiveViewOnly && typeof maybeShowAppLockOnReopen === 'function') {
+    maybeShowAppLockOnReopen(displayName, photoUrl, username);
+  }
   if (typeof initRealtimeLiveSync === 'function') {
     initRealtimeLiveSync();
   }
@@ -804,6 +808,7 @@ function showForceChangePasswordModal() {
   if (errEl) errEl.style.display = 'none';
   if (newEl) newEl.value = '';
   if (confirmEl) confirmEl.value = '';
+  if (typeof refreshProfileDeviceLockUI === 'function') refreshProfileDeviceLockUI();
   if (modal) modal.style.display = 'flex';
   if (newEl) setTimeout(() => newEl.focus(), 100);
 }
@@ -3956,6 +3961,7 @@ function openMyProfileModal() {
   myProfilePendingPhoto = currentUserProfile.photoUrl || '';
   updateMyProfilePhotoPreview(myProfilePendingPhoto);
 
+  if (typeof refreshProfileDeviceLockUI === 'function') refreshProfileDeviceLockUI();
   if (modal) modal.style.display = 'flex';
 }
 
@@ -4390,6 +4396,7 @@ function openAlbumLightbox(idx) {
   if (idx < 0 || idx >= albumFilteredItems.length) return;
   albumLightboxIndex = idx;
   const modal = document.getElementById('albumLightboxModal');
+  if (typeof refreshProfileDeviceLockUI === 'function') refreshProfileDeviceLockUI();
   if (modal) modal.style.display = 'flex';
   renderAlbumLightboxItem();
 }
@@ -6211,4 +6218,330 @@ async function deleteSuggestionAsAdmin(id) {
   } catch (e) {
     alert(e.message || 'Failed to delete');
   }
+}
+
+/* ==========================================================================
+   WEBAUTHN DEVICE LOCK UNLOCK (FINGERPRINT / FACE / PIN / WINDOWS HELLO)
+   ========================================================================== */
+
+const DEVICE_LOCK_CRED_KEY = 'sg_device_lock_cred';
+const APP_LOCK_ENABLED_KEY = 'sg_app_lock_enabled';
+
+function b64UrlToUint8Array(b64url) {
+  const pad = '='.repeat((4 - (b64url.length % 4)) % 4);
+  const b64 = (b64url + pad).replace(/-/g, '+').replace(/_/g, '/');
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
+function arrayBufferToB64Url(buf) {
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function getSavedDeviceLockCred() {
+  try {
+    const raw = localStorage.getItem(DEVICE_LOCK_CRED_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function isWebAuthnSupportedOnDevice() {
+  return !!(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
+}
+
+function refreshLoginDeviceLockButton() {
+  const btn = document.getElementById('loginDeviceLockBtn');
+  const lbl = document.getElementById('loginDeviceLockBtnLabel');
+  if (!btn) return;
+  const saved = getSavedDeviceLockCred();
+  if (saved && saved.credentialId && isWebAuthnSupportedOnDevice()) {
+    btn.style.display = 'inline-flex';
+    if (lbl) {
+      lbl.textContent = saved.displayName
+        ? `Unlock as ${saved.displayName} (Device Lock)`
+        : 'Unlock with Device Lock';
+    }
+  } else {
+    btn.style.display = 'none';
+  }
+}
+
+function showDeviceLockProfileMsg(msg, isError) {
+  const el = document.getElementById('deviceLockMsg');
+  if (!el) return;
+  if (!msg) {
+    el.style.display = 'none';
+    return;
+  }
+  el.textContent = msg;
+  el.className = `status-message ${isError ? 'login-status-error' : 'login-status-success'}`;
+  el.style.display = 'block';
+}
+
+function refreshProfileDeviceLockUI() {
+  const statusEl = document.getElementById('deviceLockStatusText');
+  const btn = document.getElementById('enableDeviceLockBtn');
+  const toggleRow = document.getElementById('appLockToggleRow');
+  const toggleChk = document.getElementById('appLockReopenToggle');
+  showDeviceLockProfileMsg('', false);
+
+  if (!isWebAuthnSupportedOnDevice()) {
+    if (statusEl) statusEl.textContent = 'Not supported in this browser (requires HTTPS / Chrome / Safari / PWA).';
+    if (btn) btn.style.display = 'none';
+    if (toggleRow) toggleRow.style.display = 'none';
+    return;
+  }
+
+  const saved = getSavedDeviceLockCred();
+  const meLower = String((currentUserProfile && currentUserProfile.username) || '').trim().toLowerCase();
+  const isMine = saved && saved.credentialId && String(saved.username || '').trim().toLowerCase() === meLower;
+
+  if (isMine) {
+    if (statusEl) statusEl.textContent = 'Enabled on this device (Fingerprint / Face / PIN)';
+    if (btn) {
+      btn.style.display = 'inline-flex';
+      btn.innerHTML = '<i class="fas fa-trash-alt"></i> Disable';
+      btn.onclick = disableDeviceLockOnThisDevice;
+    }
+    if (toggleRow) toggleRow.style.display = 'flex';
+    if (toggleChk) toggleChk.checked = localStorage.getItem(APP_LOCK_ENABLED_KEY) === '1';
+  } else {
+    if (statusEl) statusEl.textContent = 'Not enabled on this device yet';
+    if (btn) {
+      btn.style.display = 'inline-flex';
+      btn.innerHTML = '<i class="fas fa-lock"></i> Enable';
+      btn.onclick = enableDeviceLockOnThisDevice;
+    }
+    if (toggleRow) toggleRow.style.display = 'none';
+  }
+}
+
+async function enableDeviceLockOnThisDevice() {
+  if (!isWebAuthnSupportedOnDevice()) {
+    showDeviceLockProfileMsg('Device Lock requires HTTPS and a compatible browser.', true);
+    return;
+  }
+  const btn = document.getElementById('enableDeviceLockBtn');
+  if (btn) btn.disabled = true;
+  showDeviceLockProfileMsg('', false);
+
+  try {
+    const optRes = await apiCall('/api/auth/webauthn/register-options', 'POST', {});
+    if (!optRes || optRes.status !== 'success' || !optRes.options) {
+      throw new Error((optRes && optRes.message) || 'Could not start device lock setup.');
+    }
+    const opts = optRes.options;
+    const publicKey = {
+      challenge: b64UrlToUint8Array(opts.challenge),
+      rp: opts.rp,
+      user: {
+        id: b64UrlToUint8Array(opts.user.id),
+        name: opts.user.name,
+        displayName: opts.user.displayName
+      },
+      pubKeyCredParams: opts.pubKeyCredParams,
+      authenticatorSelection: opts.authenticatorSelection,
+      excludeCredentials: (opts.excludeCredentials || []).map(c => ({
+        type: c.type,
+        id: b64UrlToUint8Array(c.id),
+        transports: c.transports
+      })),
+      timeout: opts.timeout || 60000,
+      attestation: 'none'
+    };
+
+    const cred = await navigator.credentials.create({ publicKey });
+    if (!cred || !cred.response) {
+      throw new Error('Device lock setup was cancelled.');
+    }
+    const spkiBuf = typeof cred.response.getPublicKey === 'function' ? cred.response.getPublicKey() : null;
+    const authDataBuf = typeof cred.response.getAuthenticatorData === 'function' ? cred.response.getAuthenticatorData() : null;
+    if (!spkiBuf || !authDataBuf) {
+      throw new Error('This browser does not expose WebAuthn public key APIs. Please use Chrome, Edge, or Safari.');
+    }
+    const alg = typeof cred.response.getPublicKeyAlgorithm === 'function' ? cred.response.getPublicKeyAlgorithm() : -7;
+
+    const verifyRes = await apiCall('/api/auth/webauthn/register-verify', 'POST', {
+      credentialId: cred.id,
+      clientDataJSON: arrayBufferToB64Url(cred.response.clientDataJSON),
+      authenticatorData: arrayBufferToB64Url(authDataBuf),
+      publicKeySpki: arrayBufferToB64Url(spkiBuf),
+      alg,
+      deviceLabel: navigator.platform || 'Device'
+    });
+    if (!verifyRes || verifyRes.status !== 'success') {
+      throw new Error((verifyRes && verifyRes.message) || 'Verification failed.');
+    }
+
+    localStorage.setItem(DEVICE_LOCK_CRED_KEY, JSON.stringify({
+      credentialId: verifyRes.credentialId || cred.id,
+      username: currentUserProfile.username,
+      displayName: currentUserProfile.fullName || currentUserProfile.username,
+      photoUrl: currentUserProfile.photoUrl || ''
+    }));
+    localStorage.setItem(APP_LOCK_ENABLED_KEY, '1');
+    window._appUnlockedThisLoad = true;
+    refreshProfileDeviceLockUI();
+    refreshLoginDeviceLockButton();
+    showDeviceLockProfileMsg('Device lock unlock enabled on this device!', false);
+  } catch (err) {
+    showDeviceLockProfileMsg(err.message || 'Could not enable device lock.', true);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function disableDeviceLockOnThisDevice() {
+  const saved = getSavedDeviceLockCred();
+  if (saved && saved.credentialId) {
+    try {
+      await apiCall(`/api/auth/webauthn/${encodeURIComponent(saved.credentialId)}`, 'DELETE');
+    } catch (e) {}
+  }
+  localStorage.removeItem(DEVICE_LOCK_CRED_KEY);
+  localStorage.removeItem(APP_LOCK_ENABLED_KEY);
+  refreshProfileDeviceLockUI();
+  refreshLoginDeviceLockButton();
+  showDeviceLockProfileMsg('Device lock disabled on this device.', false);
+}
+
+function toggleAppLockOnReopen(enabled) {
+  localStorage.setItem(APP_LOCK_ENABLED_KEY, enabled ? '1' : '0');
+  showDeviceLockProfileMsg(
+    enabled ? 'App will require Device Lock when reopened.' : 'App Lock on reopen turned off.',
+    false
+  );
+}
+
+async function performWebAuthnAssertion() {
+  const saved = getSavedDeviceLockCred();
+  const usernameInput = document.getElementById('loginUsername');
+  const username = (saved && saved.username) || (usernameInput ? usernameInput.value.trim() : '');
+  const credentialId = saved && saved.credentialId ? saved.credentialId : '';
+
+  const optRes = await apiCall('/api/auth/webauthn/login-options', 'POST', { credentialId, username });
+  if (!optRes || optRes.status !== 'success' || !optRes.options) {
+    throw new Error((optRes && optRes.message) || 'No device lock found.');
+  }
+  const opts = optRes.options;
+  const publicKey = {
+    challenge: b64UrlToUint8Array(opts.challenge),
+    rpId: opts.rpId,
+    allowCredentials: (opts.allowCredentials || []).map(c => ({
+      type: c.type,
+      id: b64UrlToUint8Array(c.id),
+      transports: c.transports
+    })),
+    userVerification: 'required',
+    timeout: opts.timeout || 60000
+  };
+
+  const assertion = await navigator.credentials.get({ publicKey });
+  if (!assertion || !assertion.response) {
+    throw new Error('Device lock unlock was cancelled.');
+  }
+
+  const verifyRes = await apiCall('/api/auth/webauthn/login-verify', 'POST', {
+    credentialId: assertion.id,
+    clientDataJSON: arrayBufferToB64Url(assertion.response.clientDataJSON),
+    authenticatorData: arrayBufferToB64Url(assertion.response.authenticatorData),
+    signature: arrayBufferToB64Url(assertion.response.signature)
+  });
+  if (!verifyRes || verifyRes.status !== 'success') {
+    throw new Error((verifyRes && verifyRes.message) || 'Device lock verification failed.');
+  }
+  return verifyRes;
+}
+
+async function loginWithDeviceLock() {
+  const btn = document.getElementById('loginDeviceLockBtn');
+  if (btn) btn.disabled = true;
+  showLoginStatus('Waiting for device lock verification...', 'success');
+  try {
+    await performWebAuthnAssertion();
+    window._justLoggedIn = true;
+    window._appUnlockedThisLoad = true;
+    showLoginStatus('Unlocked! Loading application...', 'success');
+    setTimeout(() => checkAuthentication(), 400);
+  } catch (err) {
+    showLoginStatus(err.message || 'Device lock failed. Please use your password.', 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function maybeShowAppLockOnReopen(displayName, photoUrl, username) {
+  if (window._appUnlockedThisLoad) return;
+  const saved = getSavedDeviceLockCred();
+  const meLower = String(username || '').trim().toLowerCase();
+  const lockOn = localStorage.getItem(APP_LOCK_ENABLED_KEY) === '1';
+  if (!lockOn || !saved || !saved.credentialId || !isWebAuthnSupportedOnDevice()) return;
+  if (String(saved.username || '').trim().toLowerCase() !== meLower) return;
+
+  const overlay = document.getElementById('appLockOverlay');
+  if (!overlay) return;
+  const avatarEl = document.getElementById('appLockAvatar');
+  const nameEl = document.getElementById('appLockUserName');
+  const errEl = document.getElementById('appLockError');
+  if (avatarEl) {
+    avatarEl.innerHTML = photoUrl
+      ? `<img src="${escapeSugHtml(photoUrl)}" alt="${escapeSugHtml(displayName)}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`
+      : '<i class="fas fa-fingerprint"></i>';
+  }
+  if (nameEl) nameEl.textContent = displayName || username;
+  if (errEl) errEl.style.display = 'none';
+  overlay.style.display = 'flex';
+}
+
+async function unlockAppWithDeviceLock() {
+  const btn = document.getElementById('appLockUnlockBtn');
+  const errEl = document.getElementById('appLockError');
+  const overlay = document.getElementById('appLockOverlay');
+  if (btn) btn.disabled = true;
+  if (errEl) errEl.style.display = 'none';
+  try {
+    await performWebAuthnAssertion();
+    window._appUnlockedThisLoad = true;
+    if (overlay) overlay.style.display = 'none';
+  } catch (err) {
+    if (errEl) {
+      errEl.textContent = err.message || 'Verification failed. Try again.';
+      errEl.style.display = 'block';
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function unlockAppWithPasswordFallback() {
+  const overlay = document.getElementById('appLockOverlay');
+  if (overlay) overlay.style.display = 'none';
+  try { await apiCall('/api/auth/logout', 'POST'); } catch (e) {}
+  showLogin();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    window._appHiddenAt = Date.now();
+  } else if (window._appHiddenAt && Date.now() - window._appHiddenAt > 60000) {
+    window._appHiddenAt = 0;
+    if (currentUserProfile && currentUserProfile.username && !window._isLiveViewOnly) {
+      window._appUnlockedThisLoad = false;
+      const name = currentUserProfile.fullName || currentUserProfile.username;
+      maybeShowAppLockOnReopen(name, currentUserProfile.photoUrl, currentUserProfile.username);
+    }
+  }
+});
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', refreshLoginDeviceLockButton);
+} else {
+  refreshLoginDeviceLockButton();
 }
