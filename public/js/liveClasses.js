@@ -403,9 +403,12 @@ async function fetchChannelYouTubeVideos() {
     const resp = await fetch('/api/public/channel-videos?_t=' + Date.now());
     const data = await resp.json();
     if (data && data.status === 'success' && Array.isArray(data.videos) && data.videos.length > 0) {
+      const wasEmpty = lcChannelVideos.length === 0;
       lcChannelVideos = shuffleLcVideos(data.videos);
-      lcYtVideoIndex = 0;
-      renderLiveClassesCarousel();
+      if (wasEmpty) {
+        lcYtVideoIndex = 0;
+        renderLiveClassesCarousel();
+      }
     }
   } catch (e) {}
 }
@@ -830,20 +833,7 @@ function renderLiveClassesCarousel() {
         ${progressHtml}
       </div>
     `;
-  } else if (showChannelVideo) {
-    const firstVid = lcChannelVideos[lcYtVideoIndex % lcChannelVideos.length] || lcChannelVideos[0];
-    heroLeftHtml = `
-      <div class="lc-hero-panel lc-hero-video" id="lcYtVideoPanel">
-        <div class="lc-yt-header">
-          <span id="lcYtTitleText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:78%;"><i class="fab fa-youtube" style="color:#ef4444;"></i> ${escapeLcHtml(firstVid.title || 'Success School, Indi')}</span>
-          <span class="lc-yt-sub" id="lcYtCounterText">${(lcYtVideoIndex % lcChannelVideos.length) + 1} / ${lcChannelVideos.length}</span>
-        </div>
-        <div class="lc-yt-frame-wrap">
-          <div id="lcYtPlayerHost"></div>
-        </div>
-      </div>
-    `;
-  } else {
+  } else if (!showChannelVideo) {
     const emptyMsg = state === 'holiday'
       ? 'Enjoy your Sunday! Classes resume on Monday.'
       : (state === 'break'
@@ -862,6 +852,21 @@ function renderLiveClassesCarousel() {
       </div>
     `;
   }
+
+  const firstVid = lcChannelVideos.length > 0
+    ? (lcChannelVideos[lcYtVideoIndex % lcChannelVideos.length] || lcChannelVideos[0])
+    : null;
+  const ytPanelHtml = firstVid ? `
+    <div class="lc-hero-panel lc-hero-video" id="lcYtVideoPanel">
+      <div class="lc-yt-header">
+        <span id="lcYtTitleText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:78%;"><i class="fab fa-youtube" style="color:#ef4444;"></i> ${escapeLcHtml(firstVid.title || 'Success School, Indi')}</span>
+        <span class="lc-yt-sub" id="lcYtCounterText">${(lcYtVideoIndex % lcChannelVideos.length) + 1} / ${lcChannelVideos.length}</span>
+      </div>
+      <div class="lc-yt-frame-wrap">
+        <div id="lcYtPlayerHost"></div>
+      </div>
+    </div>
+  ` : '';
 
   const nextHtml = liveNextPeriod
     ? `<div class="lc-side-card lc-side-next">
@@ -907,35 +912,58 @@ function renderLiveClassesCarousel() {
   const [leftPhoto, rightPhoto] = pickTwoRandomPhotos();
   const hasPhotos = !!(leftPhoto || rightPhoto);
 
-  // Preserve active YouTube iframe without restarting on every class carousel tick
-  const existingYtWrap = showChannelVideo ? card.querySelector('#lcYtVideoPanel') : null;
-  if (existingYtWrap) {
-    const clsNameEl = card.querySelector('.lc-class-name');
-    if (clsNameEl) clsNameEl.textContent = cls.className || '';
-    const statusEl = card.querySelector('.lc-spotlight-status');
-    if (statusEl) {
-      statusEl.innerHTML = `
-        <span class="lc-status-pill ${badgeClass}">
-          ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
-          ${escapeLcHtml(badgeText)}
-        </span>
-        ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
-      `;
+  // Keep spotlight shell & YouTube iframe mounted continuously so rotating across classes never restarts playback
+  let spotlightEl = card.querySelector('.lc-spotlight-inner');
+  if (!spotlightEl) {
+    card.innerHTML = `
+      <div class="lc-stage-shell ${hasPhotos ? 'has-photos' : ''}">
+        ${hasPhotos ? buildSidePhotoCardHtml(leftPhoto, 'left') : ''}
+        <div class="lc-carousel-card-inner lc-spotlight-inner">
+          <div class="lc-spotlight-bg-img"></div>
+          <div class="lc-spotlight-top">
+            <div class="lc-spotlight-class">
+              <span class="lc-class-emblem"><i class="fas fa-school"></i></span>
+              <div>
+                <div class="lc-class-name">${escapeLcHtml(cls.className)}</div>
+              </div>
+            </div>
+            <div class="lc-spotlight-status"></div>
+          </div>
+
+          <div class="lc-spotlight-quote" id="lcSpotlightQuoteBox" style="${showChannelVideo ? 'display:none;' : ''}">
+            <i class="fas fa-quote-left lc-quote-icon"></i>
+            <div class="lc-quote-body">
+              <div class="lc-panchang-strip" id="lcSpotlightPanchang">${formatPanchangHtml(lcCurrentPanchang)}</div>
+              <div class="lc-quote-text" id="lcSpotlightQuoteText">${escapeLcHtml(lcCurrentQuote.quote)}</div>
+              <div class="lc-quote-author" id="lcSpotlightQuoteAuthor">&mdash; ${escapeLcHtml(lcCurrentQuote.author)}</div>
+            </div>
+          </div>
+
+          <div class="lc-spotlight-grid${showChannelVideo ? ' has-video' : ''}">
+            <div class="lc-normal-hero-wrap" style="${showChannelVideo ? 'display:none;' : 'display:contents;'}">${heroLeftHtml}</div>
+            <div class="lc-spotlight-side" style="${showChannelVideo ? 'display:none;' : ''}">${nextHtml}${attHtml}</div>
+            ${showChannelVideo ? ytPanelHtml : ''}
+          </div>
+        </div>
+        ${hasPhotos ? buildSidePhotoCardHtml(rightPhoto, 'right') : ''}
+      </div>
+    `;
+    spotlightEl = card.querySelector('.lc-spotlight-inner');
+    if (showChannelVideo && ytPanelHtml) {
+      initOrMountLcYouTubePlayer(state);
     }
-    const gridEl = card.querySelector('.lc-spotlight-grid');
-    if (gridEl) gridEl.classList.add('has-video');
-    const sideEl = card.querySelector('.lc-spotlight-side');
-    if (sideEl) sideEl.remove();
+  } else {
+    const clsNameEl = spotlightEl.querySelector('.lc-class-name');
+    if (clsNameEl) clsNameEl.textContent = cls.className || '';
 
     const shellEl = card.querySelector('.lc-stage-shell');
-    const spotlightEl = card.querySelector('.lc-spotlight-inner');
     if (shellEl) shellEl.classList.toggle('has-photos', hasPhotos);
 
     const leftPhotoEl = card.querySelector('.lc-side-photo-left');
     if (leftPhoto) {
       const htmlL = buildSidePhotoCardHtml(leftPhoto, 'left');
       if (leftPhotoEl) leftPhotoEl.outerHTML = htmlL;
-      else if (spotlightEl) spotlightEl.insertAdjacentHTML('beforebegin', htmlL);
+      else spotlightEl.insertAdjacentHTML('beforebegin', htmlL);
     } else if (leftPhotoEl) {
       leftPhotoEl.remove();
     }
@@ -944,60 +972,63 @@ function renderLiveClassesCarousel() {
     if (rightPhoto) {
       const htmlR = buildSidePhotoCardHtml(rightPhoto, 'right');
       if (rightPhotoEl) rightPhotoEl.outerHTML = htmlR;
-      else if (spotlightEl) spotlightEl.insertAdjacentHTML('afterend', htmlR);
+      else spotlightEl.insertAdjacentHTML('afterend', htmlR);
     } else if (rightPhotoEl) {
       rightPhotoEl.remove();
     }
-    return;
   }
 
-  card.innerHTML = `
-    <div class="lc-stage-shell ${hasPhotos ? 'has-photos' : ''}">
-      ${hasPhotos ? buildSidePhotoCardHtml(leftPhoto, 'left') : ''}
-      <div class="lc-carousel-card-inner lc-spotlight-inner">
-        <div class="lc-spotlight-bg-img"></div>
-        <div class="lc-spotlight-top">
-          <div class="lc-spotlight-class">
-            <span class="lc-class-emblem"><i class="fas fa-school"></i></span>
-            <div>
-              <div class="lc-class-name">${escapeLcHtml(cls.className)}</div>
-            </div>
-          </div>
-          <div class="lc-spotlight-status">
-            <span class="lc-status-pill ${badgeClass}">
-              ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
-              ${escapeLcHtml(badgeText)}
-            </span>
-            ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
-          </div>
-        </div>
+  const statusEl = spotlightEl.querySelector('.lc-spotlight-status');
+  if (statusEl) {
+    statusEl.innerHTML = `
+      <span class="lc-status-pill ${badgeClass}">
+        ${badgeClass === 'lc-badge-live' ? '<span class="lc-live-pulse"></span>' : `<i class="fas ${badgeIcon}"></i>`}
+        ${escapeLcHtml(badgeText)}
+      </span>
+      ${timeRangeText ? `<span class="lc-time-chip"><i class="far fa-clock"></i> ${escapeLcHtml(timeRangeText)}</span>` : ''}
+    `;
+  }
 
-        ${!showChannelVideo ? `
-        <div class="lc-spotlight-quote" id="lcSpotlightQuoteBox">
-          <i class="fas fa-quote-left lc-quote-icon"></i>
-          <div class="lc-quote-body">
-            <div class="lc-panchang-strip" id="lcSpotlightPanchang">${formatPanchangHtml(lcCurrentPanchang)}</div>
-            <div class="lc-quote-text" id="lcSpotlightQuoteText">${escapeLcHtml(lcCurrentQuote.quote)}</div>
-            <div class="lc-quote-author" id="lcSpotlightQuoteAuthor">&mdash; ${escapeLcHtml(lcCurrentQuote.author)}</div>
-          </div>
-        </div>
-        ` : ''}
+  const quoteBox = spotlightEl.querySelector('#lcSpotlightQuoteBox');
+  if (quoteBox) {
+    quoteBox.style.display = showChannelVideo ? 'none' : '';
+    if (!showChannelVideo) {
+      const pEl = quoteBox.querySelector('#lcSpotlightPanchang');
+      const qEl = quoteBox.querySelector('#lcSpotlightQuoteText');
+      const aEl = quoteBox.querySelector('#lcSpotlightQuoteAuthor');
+      if (pEl) pEl.innerHTML = formatPanchangHtml(lcCurrentPanchang);
+      if (qEl) qEl.textContent = lcCurrentQuote.quote;
+      if (aEl) aEl.innerHTML = `&mdash; ${escapeLcHtml(lcCurrentQuote.author)}`;
+    }
+  }
 
-        <div class="lc-spotlight-grid${showChannelVideo ? ' has-video' : ''}">
-          ${heroLeftHtml}
-          ${!showChannelVideo ? `
-            <div class="lc-spotlight-side">
-              ${nextHtml}
-              ${attHtml}
-            </div>
-          ` : ''}
-        </div>
-      </div>
-      ${hasPhotos ? buildSidePhotoCardHtml(rightPhoto, 'right') : ''}
-    </div>
-  `;
-  if (showChannelVideo) {
-    initOrMountLcYouTubePlayer(state);
+  const gridEl = spotlightEl.querySelector('.lc-spotlight-grid');
+  if (gridEl) {
+    gridEl.classList.toggle('has-video', showChannelVideo);
+    const normalHeroWrap = gridEl.querySelector('.lc-normal-hero-wrap');
+    const sideEl = gridEl.querySelector('.lc-spotlight-side');
+    let existingYtWrap = gridEl.querySelector('#lcYtVideoPanel');
+
+    if (showChannelVideo) {
+      if (normalHeroWrap) normalHeroWrap.style.display = 'none';
+      if (sideEl) sideEl.style.display = 'none';
+      if (existingYtWrap) {
+        existingYtWrap.style.display = '';
+      } else if (ytPanelHtml) {
+        gridEl.insertAdjacentHTML('beforeend', ytPanelHtml);
+        initOrMountLcYouTubePlayer(state);
+      }
+    } else {
+      if (existingYtWrap) existingYtWrap.style.display = 'none';
+      if (normalHeroWrap) {
+        normalHeroWrap.innerHTML = heroLeftHtml;
+        normalHeroWrap.style.display = 'contents';
+      }
+      if (sideEl) {
+        sideEl.innerHTML = `${nextHtml}${attHtml}`;
+        sideEl.style.display = '';
+      }
+    }
   }
 
   if (dotsEl) {
