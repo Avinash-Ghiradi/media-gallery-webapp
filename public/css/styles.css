@@ -6580,6 +6580,95 @@ select.lc-day-select:focus {
   font-size: 0.86rem;
 }
 
+.sug-unread-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #ef4444;
+  color: #ffffff;
+  font-size: 0.65rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-left: 3px;
+  box-shadow: 0 2px 6px rgba(239, 68, 68, 0.35);
+}
+
+.sug-toast-alert {
+  position: fixed;
+  bottom: 1.25rem;
+  right: 1.25rem;
+  z-index: 3400;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: min(360px, calc(100vw - 1.5rem));
+  padding: 0.75rem 0.95rem;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(142, 27, 97, 0.25);
+  box-shadow: 0 16px 36px rgba(40, 0, 113, 0.2);
+  cursor: pointer;
+  animation: greetingToastIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.sug-toast-alert.hide {
+  opacity: 0;
+  transform: translateY(8px);
+}
+
+.sug-toast-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #280071, #8e1b61);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.sug-toast-body {
+  min-width: 0;
+  flex: 1;
+}
+
+.sug-toast-title {
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #280071;
+}
+
+.sug-toast-msg {
+  font-size: 0.75rem;
+  color: #475569;
+}
+
+.sug-toast-cta {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(142, 27, 97, 0.12);
+  color: #8e1b61;
+  font-size: 0.74rem;
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+@media (max-width: 768px) {
+  .sug-toast-alert {
+    bottom: calc(74px + env(safe-area-inset-bottom));
+    left: 0.75rem;
+    right: 0.75rem;
+    max-width: none;
+  }
+}
+
 @media print {
   body, .app-shell, .card, .qpg-paper-sheet, .qpg-paper-sheet .page-frame {
     background: #ffffff !important;
