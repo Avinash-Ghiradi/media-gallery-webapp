@@ -2367,18 +2367,6 @@ app.delete('/api/secret-chat/clear', auth.requireAuth, async (req, res) => {
 const SUGGESTIONS_DATA_DIR = path.join(__dirname, 'data');
 const SUGGESTIONS_FILE = path.join(SUGGESTIONS_DATA_DIR, 'suggestions.json');
 
-function isAdminOrSuperAdminUser(user) {
-  if (!user) return false;
-  const d = String(user.details || '').trim().toLowerCase();
-  return (
-    d === 'super admin' ||
-    d === 'superadmin' ||
-    d === 'super administrator' ||
-    d === 'admin' ||
-    d === 'administrator'
-  );
-}
-
 function readSuggestionsStore() {
   try {
     if (fs.existsSync(SUGGESTIONS_FILE)) {
@@ -2616,11 +2604,8 @@ app.get('/api/suggestions/inbox', auth.requireAuth, (req, res) => {
   }
 });
 
-app.get('/api/suggestions/all', auth.requireAuth, (req, res) => {
+app.get('/api/suggestions/all', auth.requireSuperAdmin, (req, res) => {
   try {
-    if (!isAdminOrSuperAdminUser(req.session.user)) {
-      return res.status(403).json({ status: 'error', message: 'Only Admin or Super Admin can view all comments.' });
-    }
     const all = readSuggestionsStore();
     res.json({ status: 'success', suggestions: all });
   } catch (err) {
@@ -2628,11 +2613,8 @@ app.get('/api/suggestions/all', auth.requireAuth, (req, res) => {
   }
 });
 
-app.delete('/api/suggestions/:id', auth.requireAuth, (req, res) => {
+app.delete('/api/suggestions/:id', auth.requireSuperAdmin, (req, res) => {
   try {
-    if (!isAdminOrSuperAdminUser(req.session.user)) {
-      return res.status(403).json({ status: 'error', message: 'Only Admin or Super Admin can delete suggestions.' });
-    }
     const id = String(req.params.id || '').trim();
     const all = readSuggestionsStore();
     const next = all.filter(item => item.id !== id);
