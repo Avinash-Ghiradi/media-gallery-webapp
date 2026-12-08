@@ -5697,6 +5697,15 @@ body {
   box-shadow: none !important;
 }
 
+.tab-button:focus:not(:focus-visible) {
+  outline: none;
+}
+
+.tab-button:focus-visible {
+  outline: 2px solid rgba(40, 0, 113, 0.32);
+  outline-offset: -2px;
+}
+
 .tab-button.active {
   background: rgba(247, 246, 252, 0.96) !important;
   color: #2e2469 !important;
