@@ -5492,9 +5492,9 @@ body {
 }
 
 .app-shell {
-  background: rgba(255, 255, 255, 0.2) !important;
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .tab-content.active {
@@ -5728,6 +5728,34 @@ textarea:focus {
 .confirmation-modal {
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
+}
+
+@media (max-width: 768px) {
+  .tabs-navigation {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    z-index: 950 !important;
+    background: rgba(255, 255, 255, 0.78) !important;
+    backdrop-filter: blur(22px) saturate(180%) !important;
+    -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+    border-top: 1px solid rgba(255, 255, 255, 0.88) !important;
+    border-bottom: none !important;
+    padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom)) !important;
+    box-shadow: 0 -8px 28px rgba(15, 23, 42, 0.1) !important;
+  }
+
+  .tab-button {
+    background: transparent !important;
+    border: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .tab-button:hover {
+    transform: none !important;
+    box-shadow: none !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
