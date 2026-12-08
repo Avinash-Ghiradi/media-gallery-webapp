@@ -5782,35 +5782,63 @@ textarea:focus {
 }
 
 .login-greeting-toast {
+  --greet-start: #4f46e5;
+  --greet-end: #0ea5e9;
+  --greet-tint: rgba(79, 70, 229, 0.12);
   position: fixed;
   top: 1.15rem;
   right: 1.15rem;
   z-index: 3200;
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  max-width: min(380px, calc(100vw - 2rem));
-  padding: 0.85rem 1rem;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(22px) saturate(180%);
-  -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.92);
-  box-shadow: 0 16px 38px rgba(30, 41, 59, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  gap: 0.9rem;
+  width: min(390px, calc(100vw - 2rem));
+  padding: 0.95rem 1.05rem 1.1rem;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(248, 250, 252, 0.84));
+  backdrop-filter: blur(26px) saturate(190%);
+  -webkit-backdrop-filter: blur(26px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18), 0 4px 14px rgba(79, 70, 229, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.95);
   color: #0f172a;
-  animation: greetingToastIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  animation: greetingToastIn 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: opacity 0.32s ease, transform 0.32s ease;
+}
+
+.login-greeting-toast.greeting-theme-morning {
+  --greet-start: #f59e0b;
+  --greet-end: #f97316;
+  --greet-tint: rgba(245, 158, 11, 0.14);
+}
+
+.login-greeting-toast.greeting-theme-afternoon {
+  --greet-start: #0ea5e9;
+  --greet-end: #6366f1;
+  --greet-tint: rgba(14, 165, 233, 0.14);
+}
+
+.login-greeting-toast.greeting-theme-evening {
+  --greet-start: #8b5cf6;
+  --greet-end: #ec4899;
+  --greet-tint: rgba(139, 92, 246, 0.14);
+}
+
+.login-greeting-toast.greeting-theme-night {
+  --greet-start: #312e81;
+  --greet-end: #4f46e5;
+  --greet-tint: rgba(79, 70, 229, 0.14);
 }
 
 .login-greeting-toast.hide {
   opacity: 0;
-  transform: translateY(-10px) scale(0.97);
+  transform: translateY(-12px) scale(0.96);
 }
 
 @keyframes greetingToastIn {
   from {
     opacity: 0;
-    transform: translateY(-14px) scale(0.96);
+    transform: translateY(-18px) scale(0.94);
   }
   to {
     opacity: 1;
@@ -5819,52 +5847,107 @@ textarea:focus {
 }
 
 .login-greeting-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  background: linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%);
+  background: linear-gradient(135deg, var(--greet-start) 0%, var(--greet-end) 100%);
   color: #ffffff;
-  font-size: 1.1rem;
-  box-shadow: 0 6px 14px rgba(79, 70, 229, 0.28);
+  font-size: 1.25rem;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.16);
 }
 
 .login-greeting-text {
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
+}
+
+.login-greeting-kicker {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 0.18rem 0.55rem;
+  border-radius: 999px;
+  background: var(--greet-tint);
+  color: var(--greet-start);
+  margin-bottom: 0.3rem;
 }
 
 .login-greeting-title {
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-size: 1.02rem;
+  font-weight: 800;
   line-height: 1.25;
   color: #0f172a;
-  word-break: break-word;
+  word-break: normal;
+  overflow-wrap: break-word;
 }
 
 .login-greeting-subtitle {
-  font-size: 0.78rem;
+  font-size: 0.79rem;
   color: #475569;
-  margin-top: 0.15rem;
+  margin-top: 0.18rem;
+  line-height: 1.3;
 }
 
 .login-greeting-close {
-  border: none;
-  background: transparent;
-  color: #64748b;
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  flex: 0 0 30px !important;
+  padding: 0 !important;
+  border: none !important;
+  background: rgba(15, 23, 42, 0.06) !important;
+  color: #475569 !important;
   cursor: pointer;
-  padding: 0.25rem;
-  border-radius: 8px;
+  border-radius: 50% !important;
   font-size: 0.85rem;
   line-height: 1;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
 }
 
 .login-greeting-close:hover {
-  color: #0f172a;
-  background: rgba(15, 23, 42, 0.06);
+  color: #0f172a !important;
+  background: rgba(15, 23, 42, 0.12) !important;
+}
+
+.login-greeting-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background: linear-gradient(90deg, var(--greet-start), var(--greet-end));
+  transform-origin: left center;
+  animation: greetingProgress 4.5s linear forwards;
+}
+
+@keyframes greetingProgress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+@media (max-width: 768px) {
+  .login-greeting-toast {
+    top: max(0.85rem, env(safe-area-inset-top));
+    left: 0.85rem;
+    right: 0.85rem;
+    width: auto;
+    padding: 0.9rem 0.95rem 1.05rem;
+    border-radius: 22px;
+  }
 }
 
 @media print {
