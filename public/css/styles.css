@@ -1,8 +1,10 @@
 :root {
-  --primary: #4f46e5;
-  --primary-dark: #312e81;
-  --primary-hover: #4338ca;
-  --primary-light: #eef2ff;
+  --primary: #8e1b61;
+  --primary-dark: #280071;
+  --primary-hover: #6d124c;
+  --primary-light: #fdf2f8;
+  --sbi-blue: #00529b;
+  --sbi-cyan: #00aeef;
   --success: #059669;
   --success-light: #ecfdf5;
   --whatsapp: #16a34a;
@@ -11,12 +13,12 @@
   --error-light: #fef2f2;
   --warning: #d97706;
   --warning-light: #fffbeb;
-  --dark: #0f172a;
-  --slate: #334155;
-  --gray: #64748b;
-  --light-gray: #f8fafc;
-  --bg: #f1f5f9;
-  --border: #e2e8f0;
+  --dark: #1e1035;
+  --slate: #3b2d54;
+  --gray: #6b5e80;
+  --light-gray: #faf8fd;
+  --bg: #f4f1fa;
+  --border: #e5dff0;
   --white: #ffffff;
   --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
   --shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
@@ -5493,11 +5495,11 @@ select:disabled {
 
 body {
   background:
-    radial-gradient(circle at 14% 18%, rgba(99, 102, 241, 0.36) 0%, transparent 45%),
-    radial-gradient(circle at 86% 14%, rgba(16, 185, 129, 0.28) 0%, transparent 42%),
-    radial-gradient(circle at 78% 84%, rgba(236, 72, 153, 0.24) 0%, transparent 45%),
-    radial-gradient(circle at 18% 86%, rgba(56, 189, 248, 0.3) 0%, transparent 45%),
-    linear-gradient(125deg, #dbeafe 0%, #e0e7ff 32%, #d1fae5 66%, #fce7f3 100%) !important;
+    radial-gradient(circle at 12% 16%, rgba(40, 0, 113, 0.24) 0%, transparent 46%),
+    radial-gradient(circle at 86% 14%, rgba(0, 174, 239, 0.22) 0%, transparent 44%),
+    radial-gradient(circle at 80% 84%, rgba(216, 27, 96, 0.22) 0%, transparent 46%),
+    radial-gradient(circle at 18% 86%, rgba(142, 27, 97, 0.2) 0%, transparent 45%),
+    linear-gradient(130deg, #ede9fe 0%, #f5f3ff 35%, #fce7f3 70%, #e0f2fe 100%) !important;
   background-size: 180% 180% !important;
   background-attachment: fixed !important;
   animation: glassAuroraFlow 18s ease-in-out infinite;
@@ -5513,12 +5515,13 @@ body {
   animation: glassFadeSlide 0.32s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.header {
-  background: linear-gradient(135deg, rgba(49, 46, 129, 0.78) 0%, rgba(79, 70, 229, 0.74) 55%, rgba(14, 165, 233, 0.76) 100%) !important;
+.header,
+.login-header {
+  background: linear-gradient(135deg, rgba(40, 0, 113, 0.92) 0%, rgba(142, 27, 97, 0.88) 58%, rgba(0, 82, 155, 0.88) 100%) !important;
   backdrop-filter: blur(22px) saturate(180%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.35);
-  box-shadow: 0 8px 32px rgba(30, 27, 75, 0.18);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow: 0 10px 34px rgba(40, 0, 113, 0.24);
 }
 
 .section-switcher,
@@ -5610,13 +5613,16 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.72) !important;
 }
 
+.section-switch-btn.active,
 .section-btn.active,
 .tab-button.active,
-.album-pill.active {
-  background: linear-gradient(135deg, rgba(79, 70, 229, 0.9), rgba(99, 102, 241, 0.86)) !important;
+.album-pill.active,
+.btn-primary,
+.login-btn {
+  background: linear-gradient(135deg, #280071 0%, #8e1b61 58%, #d81b60 100%) !important;
   color: #ffffff !important;
-  border-color: rgba(255, 255, 255, 0.45) !important;
-  box-shadow: 0 6px 18px rgba(79, 70, 229, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  box-shadow: 0 8px 22px rgba(142, 27, 97, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.32) !important;
 }
 
 .album-pill {
@@ -5688,9 +5694,9 @@ textarea {
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
 select:not(.lc-day-select):focus,
 textarea:focus {
-  background: rgba(255, 255, 255, 0.85) !important;
-  border-color: rgba(79, 70, 229, 0.55);
-  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+  background: rgba(255, 255, 255, 0.88) !important;
+  border-color: rgba(142, 27, 97, 0.58);
+  box-shadow: 0 0 0 3px rgba(142, 27, 97, 0.16);
 }
 
 select.lc-day-select,
