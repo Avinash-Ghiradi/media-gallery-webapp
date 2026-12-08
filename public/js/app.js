@@ -6281,6 +6281,7 @@ function switchLoginAccountMode() {
     userEl.focus();
   }
   if (pwEl) pwEl.value = '';
+  refreshLoginDeviceLockButton();
 }
 
 function toggleLoginPasswordVisibility() {
@@ -6359,19 +6360,32 @@ function isWebAuthnSupportedOnDevice() {
 }
 
 function refreshLoginDeviceLockButton() {
-  const btn = document.getElementById('loginDeviceLockBtn');
-  const lbl = document.getElementById('loginDeviceLockBtnLabel');
+  const cardBtn = document.getElementById('loginDeviceLockBtn');
+  const standaloneBtn = document.getElementById('loginDeviceLockStandaloneBtn');
+  const standaloneHint = document.getElementById('loginDeviceLockStandaloneHint');
+  const savedBar = document.getElementById('loginSavedUserBar');
   const divEl = document.getElementById('loginOrDivider');
-  if (!btn) return;
   const saved = getSavedDeviceLockCred();
-  if (saved && saved.credentialId && isWebAuthnSupportedOnDevice()) {
-    btn.style.display = 'flex';
-    if (divEl) divEl.style.display = 'flex';
-    if (lbl) {
-      lbl.textContent = saved.displayName || saved.username || 'Saved Account';
+  const hasSavedCard = savedBar && savedBar.style.display !== 'none';
+  const supported = !!(saved && saved.credentialId && isWebAuthnSupportedOnDevice());
+
+  if (supported) {
+    if (hasSavedCard) {
+      if (cardBtn) cardBtn.style.display = 'flex';
+      if (standaloneBtn) standaloneBtn.style.display = 'none';
+    } else {
+      if (cardBtn) cardBtn.style.display = 'none';
+      if (standaloneBtn) standaloneBtn.style.display = 'flex';
+      if (standaloneHint) {
+        standaloneHint.textContent = saved.displayName
+          ? `Unlock as ${saved.displayName}`
+          : 'Fingerprint, Face, or PIN';
+      }
     }
+    if (divEl) divEl.style.display = 'flex';
   } else {
-    btn.style.display = 'none';
+    if (cardBtn) cardBtn.style.display = 'none';
+    if (standaloneBtn) standaloneBtn.style.display = 'none';
     if (divEl) divEl.style.display = 'none';
   }
 }
