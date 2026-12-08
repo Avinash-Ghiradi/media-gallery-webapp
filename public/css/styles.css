@@ -60,7 +60,8 @@ body {
   border-radius: 0;
   box-shadow: none;
   border: none;
-  overflow: hidden;
+  overflow-x: clip;
+  overflow-y: visible;
 }
 
 /* Header */
@@ -3615,6 +3616,7 @@ select:disabled {
     border: none;
     box-shadow: none;
     min-height: 100vh;
+    overflow: visible !important;
   }
 
   .app-top-chrome {
