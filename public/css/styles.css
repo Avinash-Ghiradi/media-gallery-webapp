@@ -5663,7 +5663,7 @@ body.lc-fullscreen-mode .lc-live-kpi-grid {
 }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
-select,
+select:not(.lc-day-select),
 textarea {
   background: rgba(255, 255, 255, 0.55) !important;
   backdrop-filter: blur(10px);
@@ -5674,11 +5674,24 @@ textarea {
 }
 
 input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
-select:focus,
+select:not(.lc-day-select):focus,
 textarea:focus {
   background: rgba(255, 255, 255, 0.85) !important;
   border-color: rgba(79, 70, 229, 0.55);
   box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.16);
+}
+
+select.lc-day-select,
+select.lc-day-select:focus {
+  background: transparent !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  color: rgba(255, 255, 255, 0.92) !important;
 }
 
 .btn-primary {
