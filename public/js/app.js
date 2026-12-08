@@ -321,8 +321,6 @@ function switchTab(tabName) {
     loadEventsForDeletion();
   } else if (tabName === 'users') {
     loadUsersForAdmin();
-  } else if (tabName === 'social') {
-    if (typeof initSocialTab === 'function') initSocialTab();
   }
 }
 
