@@ -1236,9 +1236,11 @@ function qpgGetImageObjRef(target) {
 }
 
 function qpgRender8Handles(targetExpr) {
-  return ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(dir =>
-    `<div class="qpg-img-h ${dir}" title="Drag to resize" onmousedown="startQpgImageResize(event, ${targetExpr}, '${dir}')" ontouchstart="startQpgImageResize(event, ${targetExpr}, '${dir}')"></div>`
+  const resizeCircles = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'].map(dir =>
+    `<div class="qpg-img-h ${dir}" title="Drag circle to resize" onmousedown="startQpgImageResize(event, ${targetExpr}, '${dir}')" ontouchstart="startQpgImageResize(event, ${targetExpr}, '${dir}')"></div>`
   ).join('');
+  const rotateHandle = `<div class="qpg-img-rot-stem"></div><div class="qpg-img-rot" title="Drag to rotate" onmousedown="startQpgImageRotate(event, ${targetExpr})" ontouchstart="startQpgImageRotate(event, ${targetExpr})"><i class="fas fa-redo-alt"></i></div>`;
+  return rotateHandle + resizeCircles;
 }
 
 function qpgRenderImageWidget(imgObj, targetExpr) {
@@ -1251,10 +1253,12 @@ function qpgRenderImageWidget(imgObj, targetExpr) {
   }
   const w = Number(imgObj.widthCm || 2).toFixed(2).replace(/\.00$/, '');
   const h = Number(imgObj.heightCm || 2).toFixed(2).replace(/\.00$/, '');
+  const rot = Number(imgObj.rotateDeg || 0);
+  const rotStyle = rot ? `transform:rotate(${rot}deg);` : '';
   return `
-    <div class="qpg-img-box" style="width:${w}cm;height:${h}cm;" data-target='${targetExpr}'>
+    <div class="qpg-img-box" style="width:${w}cm;height:${h}cm;${rotStyle}" data-target='${targetExpr}'>
       <img src="${imgObj.dataUrl}" alt="Question diagram" draggable="false">
-      <span class="qpg-img-size-badge">${w}×${h} cm</span>
+      <span class="qpg-img-size-badge">${w}×${h} cm${rot ? ` • ${rot}°` : ''}</span>
       <div class="qpg-img-actions">
         <button type="button" title="Reset 2×2 cm" onclick="qpgResetImageSize(${targetExpr})">2×2</button>
         <button type="button" title="Change / Crop" onclick="openQpgImageModal(${targetExpr})"><i class="fas fa-crop-alt"></i></button>
@@ -1270,6 +1274,7 @@ function qpgResetImageSize(target) {
   if (!ref || !ref.parent[ref.key]) return;
   ref.parent[ref.key].widthCm = 2;
   ref.parent[ref.key].heightCm = 2;
+  ref.parent[ref.key].rotateDeg = 0;
   renderQpgSections();
 }
 
@@ -1353,16 +1358,74 @@ function startQpgImageResize(ev, target, dir = 'se') {
   const signH = dir.includes('n') ? -1 : 1;
 
   const onMove = (moveEv) => {
+    if (moveEv.cancelable) moveEv.preventDefault();
     const mPt = moveEv.touches ? moveEv.touches[0] : moveEv;
-    const newWpx = chgW ? Math.max(38, Math.min(700, startW + signW * (mPt.clientX - startX))) : startW;
-    const newHpx = chgH ? Math.max(38, Math.min(900, startH + signH * (mPt.clientY - startY))) : startH;
+    const newWpx = chgW ? Math.max(38, Math.min(720, startW + signW * (mPt.clientX - startX))) : startW;
+    const newHpx = chgH ? Math.max(38, Math.min(920, startH + signH * (mPt.clientY - startY))) : startH;
     const wCm = Math.round((newWpx / PX_PER_CM) * 10) / 10;
     const hCm = Math.round((newHpx / PX_PER_CM) * 10) / 10;
     box.style.width = `${wCm}cm`;
     box.style.height = `${hCm}cm`;
     ref.parent[ref.key].widthCm = wCm;
     ref.parent[ref.key].heightCm = hCm;
-    if (badge) badge.textContent = `${wCm}×${hCm} cm`;
+    const rot = Number(ref.parent[ref.key].rotateDeg || 0);
+    if (badge) badge.textContent = `${wCm}×${hCm} cm${rot ? ` • ${rot}°` : ''}`;
+    const qBox = box.closest('.qpg-question-box');
+    if (qBox) {
+      const wInp = qBox.querySelector('.qpg-fp-w-input');
+      const hInp = qBox.querySelector('.qpg-fp-h-input');
+      if (wInp) wInp.value = wCm;
+      if (hInp) hInp.value = hCm;
+    }
+  };
+
+  const onEnd = () => {
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onEnd);
+    document.removeEventListener('touchmove', onMove);
+    document.removeEventListener('touchend', onEnd);
+    scheduleQpgPreviewRefresh();
+  };
+
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onEnd);
+  document.addEventListener('touchmove', onMove, { passive: false });
+  document.addEventListener('touchend', onEnd);
+}
+
+function startQpgImageRotate(ev, target) {
+  ev.preventDefault();
+  ev.stopPropagation();
+  const handle = ev.currentTarget;
+  const box = handle.closest('.qpg-img-box');
+  if (!box) return;
+  const ref = qpgGetImageObjRef(target);
+  if (!ref || !ref.parent[ref.key]) return;
+
+  const rect = box.getBoundingClientRect();
+  const cx = rect.left + rect.width / 2;
+  const cy = rect.top + rect.height / 2;
+  const badge = box.querySelector('.qpg-img-size-badge');
+
+  const onMove = (moveEv) => {
+    if (moveEv.cancelable) moveEv.preventDefault();
+    const mPt = moveEv.touches ? moveEv.touches[0] : moveEv;
+    let deg = Math.round((Math.atan2(mPt.clientY - cy, mPt.clientX - cx) * 180) / Math.PI + 90);
+    if (deg > 180) deg -= 360;
+    if (deg < -180) deg += 360;
+    for (const snap of [0, 90, -90, 180, -180]) {
+      if (Math.abs(deg - snap) <= 4) {
+        deg = snap === -180 ? 180 : snap;
+        break;
+      }
+    }
+    ref.parent[ref.key].rotateDeg = deg;
+    box.style.transform = `rotate(${deg}deg)`;
+    if (badge) {
+      const wCm = Number(ref.parent[ref.key].widthCm || 2);
+      const hCm = Number(ref.parent[ref.key].heightCm || 2);
+      badge.textContent = `${wCm}×${hCm} cm${deg ? ` • ${deg}°` : ''}`;
+    }
   };
 
   const onEnd = () => {
@@ -2120,6 +2183,9 @@ function renderQpgSections() {
                 const hasImg = !!(q.image && q.image.dataUrl);
                 const wCm = hasImg ? Number(q.image.widthCm || 18) : 18;
                 const hCm = hasImg ? Number(q.image.heightCm || 18.5) : 18.5;
+                const rot = hasImg ? Number(q.image.rotateDeg || 0) : 0;
+                const posX = Number(q.imgX ?? 2);
+                const posY = Number(q.imgY ?? 2);
                 return `
                   <div class="qpg-question-box">
                     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -2130,14 +2196,15 @@ function renderQpgSections() {
                       </label>
                       ${hasImg ? `
                         <button type="button" class="qpg-mini-btn" onclick="openQpgImageModal(${qTarget})"><i class="fas fa-crop-alt"></i> Crop</button>
+                        <button type="button" class="qpg-mini-btn" onclick="qpgPaper.sections[${secIdx}].questions[${qIdx}].imgX=2; qpgPaper.sections[${secIdx}].questions[${qIdx}].imgY=2; qpgPaper.sections[${secIdx}].questions[${qIdx}].image.rotateDeg=0; renderQpgSections();"><i class="fas fa-crosshairs"></i> Reset Pos</button>
                         <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;color:#334155;">W (cm):
-                          <input type="number" min="4" max="18.5" step="0.5" value="${wCm}"
-                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].image.widthCm = Math.max(4, Math.min(18.5, parseFloat(this.value)||18)); scheduleQpgPreviewRefresh();"
+                          <input type="number" class="qpg-fp-w-input" min="2" max="19" step="0.5" value="${wCm}"
+                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].image.widthCm = Math.max(2, Math.min(19, parseFloat(this.value)||18)); renderQpgSections(); scheduleQpgPreviewRefresh();"
                             style="width:52px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
                         </label>
                         <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;color:#334155;">H (cm):
-                          <input type="number" min="4" max="24" step="0.5" value="${hCm}"
-                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].image.heightCm = Math.max(4, Math.min(24, parseFloat(this.value)||18.5)); scheduleQpgPreviewRefresh();"
+                          <input type="number" class="qpg-fp-h-input" min="2" max="24" step="0.5" value="${hCm}"
+                            oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].image.heightCm = Math.max(2, Math.min(24, parseFloat(this.value)||18.5)); renderQpgSections(); scheduleQpgPreviewRefresh();"
                             style="width:52px;padding:4px;border:1px solid #cbd5e1;border-radius:6px;text-align:center;font-weight:700;">
                         </label>
                       ` : ''}
@@ -2149,6 +2216,17 @@ function renderQpgSections() {
                       <button type="button" onclick="qpgRemoveQuestion(${secIdx}, ${qIdx})" title="Delete"
                         style="width:24px!important;height:24px;padding:0;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.78rem;">×</button>
                     </div>
+                    ${hasImg ? `
+                      <div style="font-size:0.72rem;color:#475569;margin:8px 0 4px;"><i class="fas fa-arrows-alt"></i> Drag image freely to move, drag circles to resize, or drag top <i class="fas fa-redo-alt"></i> handle to rotate:</div>
+                      <div class="qpg-free-drag-box qpg-fullpage-stage" style="position:relative;width:100%;height:${Math.max(12, Math.min(22, hCm + 2))}cm;border:1.4px dashed #94a3b8;background:#ffffff;overflow:auto;border-radius:8px;">
+                        <div class="qpg-img-box qpg-img-box-active" onmousedown="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})" ontouchstart="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})"
+                          style="position:absolute;left:${posX}%;top:${posY}%;width:${wCm}cm;height:${hCm}cm;cursor:move;${rot ? `transform:rotate(${rot}deg);` : ''}">
+                          <img src="${q.image.dataUrl}" draggable="false" style="width:100%;height:100%;object-fit:contain;">
+                          <span class="qpg-img-size-badge">${wCm}×${hCm} cm${rot ? ` • ${rot}°` : ''}</span>
+                          ${qpgRender8Handles(qTarget)}
+                        </div>
+                      </div>
+                    ` : ''}
                   </div>
                 `;
               }
@@ -3306,8 +3384,9 @@ function buildQpgPaperContentHtml(studentOverride = null) {
       qsHtml = qs.map((q) => {
         const boxH = Math.max(2, Math.min(22, Number(q.boxHeightCm) || 5));
         const hasImg = !!(q.image && q.image.dataUrl);
+        const rot = hasImg ? Number(q.image.rotateDeg || 0) : 0;
         const imgTag = hasImg
-          ? `<img src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 18)}%;width:${Number(q.image.widthCm || 5)}cm;height:${Number(q.image.heightCm || 3.8)}cm;object-fit:contain;">`
+          ? `<img src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 18)}%;width:${Number(q.image.widthCm || 5)}cm;height:${Number(q.image.heightCm || 3.8)}cm;object-fit:contain;${rot ? `transform:rotate(${rot}deg);` : ''}">`
           : '';
         return `
           <div class="qpg-draw-box" style="height:${boxH}cm;">
@@ -3321,9 +3400,14 @@ function buildQpgPaperContentHtml(studentOverride = null) {
         if (!q.image || !q.image.dataUrl) {
           return `<div style="height:18cm;border:1.4px dashed #94a3b8;display:flex;align-items:center;justify-content:center;color:#64748b;margin-left:34px;">Upload Full-Page Image</div>`;
         }
-        const w = Math.min(18.5, Math.max(4, Number(q.image.widthCm || 18)));
-        const h = Math.min(24, Math.max(4, Number(q.image.heightCm || 18.5)));
-        return `<div class="qpg-fullpage-wrap" style="text-align:center;margin:4px 0;break-inside:avoid;page-break-inside:avoid;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;display:block;margin:0 auto;"></div>`;
+        const w = Math.min(19, Math.max(2, Number(q.image.widthCm || 18)));
+        const h = Math.min(24, Math.max(2, Number(q.image.heightCm || 18.5)));
+        const rot = Number(q.image.rotateDeg || 0);
+        const hasPos = q.imgX !== undefined || q.imgY !== undefined;
+        if (hasPos) {
+          return `<div class="qpg-fullpage-wrap" style="position:relative;min-height:${Math.max(h + 0.8, 18.5)}cm;margin:4px 0;break-inside:avoid;page-break-inside:avoid;overflow:hidden;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 2)}%;top:${Number(q.imgY ?? 2)}%;width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;${rot ? `transform:rotate(${rot}deg);` : ''}"></div>`;
+        }
+        return `<div class="qpg-fullpage-wrap" style="text-align:center;margin:4px 0;break-inside:avoid;page-break-inside:avoid;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;display:block;margin:0 auto;${rot ? `transform:rotate(${rot}deg);` : ''}"></div>`;
       }).join('');
     } else {
       qsHtml = qs.map((q, qIdx) => {
