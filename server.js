@@ -869,6 +869,31 @@ app.get('/api/public/channel-videos', async (req, res) => {
   });
 });
 
+app.get('/api/public/drive-media/:fileId', async (req, res) => {
+  try {
+    const fileId = String(req.params.fileId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!fileId) return res.status(400).send('Invalid fileId');
+    const isVideo = req.query.type === 'video';
+    const targetUrl = isVideo
+      ? `https://drive.google.com/uc?export=download&id=${fileId}`
+      : `https://lh3.googleusercontent.com/d/${fileId}=w1600`;
+    const upstream = await fetch(targetUrl, {
+      redirect: 'follow',
+      headers: { 'User-Agent': 'Mozilla/5.0' }
+    });
+    if (!upstream.ok) {
+      return res.status(upstream.status).send('Failed to fetch media');
+    }
+    const ct = upstream.headers.get('content-type') || (isVideo ? 'video/mp4' : 'image/jpeg');
+    res.setHeader('Content-Type', ct);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    const buf = Buffer.from(await upstream.arrayBuffer());
+    return res.send(buf);
+  } catch (err) {
+    return res.status(502).send('Media proxy error');
+  }
+});
+
 app.get('/api/public/quote', async (req, res) => {
   const panchang = getIndianPanchangDetails(new Date());
   const fetchWithTimeout = async (url) => {
@@ -1412,6 +1437,437 @@ app.post('/api/examination/generator/grammar', auth.requireAuth, async (req, res
     });
   } catch (err) {
     res.status(500).json({ status: 'error', message: 'Grammar check failed: ' + err.message });
+  }
+});
+
+/* ============================================================================
+   AI SOCIAL MEDIA CURATOR & AUTO-PUBLISHER (Instagram, Facebook, Threads)
+   ============================================================================ */
+const SOCIAL_CONFIG_FILE = path.join(typeof DATA_DIR !== 'undefined' ? DATA_DIR : __dirname, 'social-config.json');
+
+function getSocialConfig() {
+  let fileCfg = {};
+  try {
+    if (fs.existsSync(SOCIAL_CONFIG_FILE)) {
+      fileCfg = JSON.parse(fs.readFileSync(SOCIAL_CONFIG_FILE, 'utf8') || '{}');
+    }
+  } catch (e) {}
+  return {
+    fbPageId: String(fileCfg.fbPageId || process.env.FB_PAGE_ID || '').trim(),
+    fbAccessToken: String(fileCfg.fbAccessToken || process.env.FB_PAGE_ACCESS_TOKEN || '').trim(),
+    igUserId: String(fileCfg.igUserId || process.env.IG_USER_ID || '').trim(),
+    igAccessToken: String(fileCfg.igAccessToken || process.env.IG_ACCESS_TOKEN || fileCfg.fbAccessToken || process.env.FB_PAGE_ACCESS_TOKEN || '').trim(),
+    threadsUserId: String(fileCfg.threadsUserId || process.env.THREADS_USER_ID || '').trim(),
+    threadsAccessToken: String(fileCfg.threadsAccessToken || process.env.THREADS_ACCESS_TOKEN || '').trim(),
+    publicBaseUrl: String(fileCfg.publicBaseUrl || process.env.PUBLIC_BASE_URL || 'https://successschoolindi.live').replace(/\/+$/, '')
+  };
+}
+
+function saveSocialConfig(nextCfg) {
+  const cur = getSocialConfig();
+  const merged = {
+    fbPageId: nextCfg.fbPageId !== undefined ? String(nextCfg.fbPageId).trim() : cur.fbPageId,
+    fbAccessToken: nextCfg.fbAccessToken ? String(nextCfg.fbAccessToken).trim() : cur.fbAccessToken,
+    igUserId: nextCfg.igUserId !== undefined ? String(nextCfg.igUserId).trim() : cur.igUserId,
+    igAccessToken: nextCfg.igAccessToken ? String(nextCfg.igAccessToken).trim() : cur.igAccessToken,
+    threadsUserId: nextCfg.threadsUserId !== undefined ? String(nextCfg.threadsUserId).trim() : cur.threadsUserId,
+    threadsAccessToken: nextCfg.threadsAccessToken ? String(nextCfg.threadsAccessToken).trim() : cur.threadsAccessToken,
+    publicBaseUrl: nextCfg.publicBaseUrl ? String(nextCfg.publicBaseUrl).trim().replace(/\/+$/, '') : cur.publicBaseUrl
+  };
+  fs.writeFileSync(SOCIAL_CONFIG_FILE, JSON.stringify(merged, null, 2), 'utf8');
+  return merged;
+}
+
+app.get('/api/social/config', auth.requireAdmin, (req, res) => {
+  const cfg = getSocialConfig();
+  res.json({
+    status: 'success',
+    config: {
+      fbPageId: cfg.fbPageId,
+      igUserId: cfg.igUserId,
+      threadsUserId: cfg.threadsUserId,
+      publicBaseUrl: cfg.publicBaseUrl,
+      hasFbToken: Boolean(cfg.fbAccessToken),
+      hasIgToken: Boolean(cfg.igAccessToken),
+      hasThreadsToken: Boolean(cfg.threadsAccessToken)
+    }
+  });
+});
+
+app.post('/api/social/config', auth.requireAdmin, (req, res) => {
+  try {
+    const saved = saveSocialConfig(req.body || {});
+    res.json({
+      status: 'success',
+      config: {
+        fbPageId: saved.fbPageId,
+        igUserId: saved.igUserId,
+        threadsUserId: saved.threadsUserId,
+        publicBaseUrl: saved.publicBaseUrl,
+        hasFbToken: Boolean(saved.fbAccessToken),
+        hasIgToken: Boolean(saved.igAccessToken),
+        hasThreadsToken: Boolean(saved.threadsAccessToken)
+      }
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/social/ai-curate', auth.requireAuth, async (req, res) => {
+  try {
+    const { eventName = '', className = '', maxCount = 6 } = req.body || {};
+    const limit = Math.min(10, Math.max(1, Number(maxCount) || 6));
+    const albumRes = await googleService.getAlbumMedia({ eventName, className });
+    const allItems = Array.isArray(albumRes && albumRes.items) ? albumRes.items : [];
+    if (allItems.length === 0) {
+      return res.json({ status: 'error', message: 'No photos or videos found for the selected event/class.' });
+    }
+
+    const photos = allItems.filter(i => i.mediaType === 'photo');
+    const videos = allItems.filter(i => i.mediaType === 'video');
+    const candidates = [...photos.slice(0, 12), ...videos.slice(0, 4)].slice(0, 16);
+
+    const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
+    const evLabel = eventName || (candidates[0] && candidates[0].eventName) || 'School Activity';
+    const clsLabel = className ? ` (${className})` : '';
+
+    if (apiKey) {
+      const parts = [];
+      const metaLines = [];
+      for (let idx = 0; idx < candidates.length; idx++) {
+        const it = candidates[idx];
+        metaLines.push(`[${idx}] type=${it.mediaType}, event="${it.eventName}", class="${it.className}", file="${it.fileName}"`);
+        if (it.mediaType === 'photo' && it.thumbUrl && idx < 10) {
+          try {
+            const imgResp = await fetch(it.thumbUrl, { redirect: 'follow' });
+            if (imgResp.ok) {
+              const ct = imgResp.headers.get('content-type') || 'image/jpeg';
+              if (ct.startsWith('image/')) {
+                const b64 = Buffer.from(await imgResp.arrayBuffer()).toString('base64');
+                parts.push({ text: `Candidate [${idx}] (${it.eventName} - ${it.className}):` });
+                parts.push({ inline_data: { mime_type: ct.split(';')[0], data: b64 } });
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      const prompt = [
+        'You are a school social media manager for "Success School, Indi" (Karnataka, India).',
+        `Review these ${candidates.length} candidate photos/videos from "${evLabel}${clsLabel}".`,
+        `Pick the best ${Math.min(limit, candidates.length)} items (prefer sharp, bright, smiling, well-framed photos and include good event videos if present; skip blurry or near-duplicate photos).`,
+        'Also write an engaging Title, a warm parent-friendly Description (2-4 sentences + emojis), and 8-12 relevant Hashtags in "tags".',
+        'Candidate list:\n' + metaLines.join('\n'),
+        'Return ONLY valid JSON:',
+        '{"title":"...","description":"...","tags":"#SuccessSchoolIndi #Indi ...","picks":[{"index":0,"score":9,"reason":"Sharp group smile"}]}'
+      ].join('\n');
+
+      parts.unshift({ text: prompt });
+      const gResult = await callGeminiWithFallback(apiKey, {
+        contents: [{ parts }],
+        generationConfig: { temperature: 0.35, responseMimeType: 'application/json' }
+      });
+
+      if (gResult.ok) {
+        try {
+          const rawText = gResult.json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+          const parsed = JSON.parse(cleaned);
+          const pickMap = new Map();
+          (Array.isArray(parsed.picks) ? parsed.picks : []).forEach(pk => {
+            const i = Number(pk.index);
+            if (!Number.isNaN(i) && candidates[i] && !pickMap.has(i)) {
+              pickMap.set(i, {
+                score: Math.min(10, Math.max(1, Number(pk.score) || 8)),
+                reason: String(pk.reason || 'AI selected').trim()
+              });
+            }
+          });
+          if (pickMap.size > 0) {
+            const curated = candidates.map((it, idx) => ({
+              ...it,
+              selected: pickMap.has(idx),
+              aiScore: pickMap.has(idx) ? pickMap.get(idx).score : 6,
+              aiReason: pickMap.has(idx) ? pickMap.get(idx).reason : 'Candidate'
+            }));
+            return res.json({
+              status: 'success',
+              aiUsed: true,
+              title: String(parsed.title || `${evLabel}${clsLabel} at Success School, Indi`).trim(),
+              description: String(parsed.description || '').trim(),
+              tags: String(parsed.tags || '#SuccessSchoolIndi #Indi #SchoolLife #Learning').trim(),
+              items: curated
+            });
+          }
+        } catch (e) {}
+      }
+    }
+
+    const curated = candidates.map((it, idx) => ({
+      ...it,
+      selected: idx < limit,
+      aiScore: idx < limit ? 9 : 7,
+      aiReason: it.mediaType === 'video' ? 'Event video clip' : 'Featured event photo'
+    }));
+    const safeTag = evLabel.replace(/[^a-zA-Z0-9]+/g, '');
+    return res.json({
+      status: 'success',
+      aiUsed: false,
+      title: `${evLabel}${clsLabel} — Success School, Indi`,
+      description: `Wonderful moments from ${evLabel}${clsLabel} at Success School, Indi! Our students showcased great enthusiasm, creativity, and teamwork.`,
+      tags: `#SuccessSchoolIndi #${safeTag || 'SchoolEvent'} #Indi #Vijayapur #Education #Students`,
+      items: curated
+    });
+  } catch (err) {
+    return res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+async function publishToFacebookPage(cfg, mediaItems, caption) {
+  if (!cfg.fbPageId || !cfg.fbAccessToken) {
+    return { ok: false, error: 'Facebook Page ID & Access Token not configured in Meta API Settings.' };
+  }
+  const base = 'https://graph.facebook.com/v21.0';
+  const videos = mediaItems.filter(m => m.mediaType === 'video');
+  const photos = mediaItems.filter(m => m.mediaType !== 'video');
+
+  if (videos.length > 0 && photos.length === 0) {
+    const vUrl = videos[0].publicMediaUrl;
+    const r = await fetch(`${base}/${cfg.fbPageId}/videos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ file_url: vUrl, description: caption, access_token: cfg.fbAccessToken })
+    });
+    const j = await r.json();
+    if (!r.ok || j.error) return { ok: false, error: (j.error && j.error.message) || `HTTP ${r.status}` };
+    return { ok: true, id: j.id };
+  }
+
+  if (photos.length === 1) {
+    const r = await fetch(`${base}/${cfg.fbPageId}/photos`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: photos[0].publicMediaUrl, caption, access_token: cfg.fbAccessToken })
+    });
+    const j = await r.json();
+    if (!r.ok || j.error) return { ok: false, error: (j.error && j.error.message) || `HTTP ${r.status}` };
+    return { ok: true, id: j.post_id || j.id };
+  }
+
+  if (photos.length > 1) {
+    const attachedMedia = [];
+    for (const ph of photos.slice(0, 10)) {
+      const ur = await fetch(`${base}/${cfg.fbPageId}/photos`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: ph.publicMediaUrl, published: false, access_token: cfg.fbAccessToken })
+      });
+      const uj = await ur.json();
+      if (ur.ok && uj.id) attachedMedia.push({ media_fbid: uj.id });
+    }
+    if (attachedMedia.length === 0) return { ok: false, error: 'Failed to upload photos to Facebook.' };
+    const fr = await fetch(`${base}/${cfg.fbPageId}/feed`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: caption, attached_media: attachedMedia, access_token: cfg.fbAccessToken })
+    });
+    const fj = await fr.json();
+    if (!fr.ok || fj.error) return { ok: false, error: (fj.error && fj.error.message) || `HTTP ${fr.status}` };
+    return { ok: true, id: fj.id };
+  }
+
+  const r = await fetch(`${base}/${cfg.fbPageId}/feed`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: caption, access_token: cfg.fbAccessToken })
+  });
+  const j = await r.json();
+  if (!r.ok || j.error) return { ok: false, error: (j.error && j.error.message) || `HTTP ${r.status}` };
+  return { ok: true, id: j.id };
+}
+
+async function waitForIgContainer(base, creationId, token) {
+  for (let i = 0; i < 15; i++) {
+    await new Promise(r => setTimeout(r, 2000));
+    const sr = await fetch(`${base}/${creationId}?fields=status_code&access_token=${encodeURIComponent(token)}`);
+    const sj = await sr.json();
+    if (sj.status_code === 'FINISHED') return true;
+    if (sj.status_code === 'ERROR') return false;
+  }
+  return true;
+}
+
+async function publishToInstagram(cfg, mediaItems, caption) {
+  if (!cfg.igUserId || !cfg.igAccessToken) {
+    return { ok: false, error: 'Instagram Business User ID & Access Token not configured in Meta API Settings.' };
+  }
+  if (mediaItems.length === 0) return { ok: false, error: 'Instagram requires at least 1 photo or video.' };
+  const base = 'https://graph.facebook.com/v21.0';
+  let creationId = '';
+
+  if (mediaItems.length === 1) {
+    const it = mediaItems[0];
+    const body = it.mediaType === 'video'
+      ? { media_type: 'REELS', video_url: it.publicMediaUrl, caption, access_token: cfg.igAccessToken }
+      : { image_url: it.publicMediaUrl, caption, access_token: cfg.igAccessToken };
+    const r = await fetch(`${base}/${cfg.igUserId}/media`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if (!r.ok || !j.id) return { ok: false, error: (j.error && j.error.message) || `Container HTTP ${r.status}` };
+    creationId = j.id;
+    await waitForIgContainer(base, creationId, cfg.igAccessToken);
+  } else {
+    const childIds = [];
+    for (const it of mediaItems.slice(0, 10)) {
+      const cBody = it.mediaType === 'video'
+        ? { media_type: 'VIDEO', video_url: it.publicMediaUrl, is_carousel_item: true, access_token: cfg.igAccessToken }
+        : { image_url: it.publicMediaUrl, is_carousel_item: true, access_token: cfg.igAccessToken };
+      const cr = await fetch(`${base}/${cfg.igUserId}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cBody)
+      });
+      const cj = await cr.json();
+      if (cr.ok && cj.id) {
+        await waitForIgContainer(base, cj.id, cfg.igAccessToken);
+        childIds.push(cj.id);
+      }
+    }
+    if (childIds.length === 0) return { ok: false, error: 'Failed to create Instagram carousel items.' };
+    const mr = await fetch(`${base}/${cfg.igUserId}/media`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        media_type: 'CAROUSEL',
+        children: childIds.join(','),
+        caption,
+        access_token: cfg.igAccessToken
+      })
+    });
+    const mj = await mr.json();
+    if (!mr.ok || !mj.id) return { ok: false, error: (mj.error && mj.error.message) || `Carousel HTTP ${mr.status}` };
+    creationId = mj.id;
+    await waitForIgContainer(base, creationId, cfg.igAccessToken);
+  }
+
+  const pr = await fetch(`${base}/${cfg.igUserId}/media_publish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ creation_id: creationId, access_token: cfg.igAccessToken })
+  });
+  const pj = await pr.json();
+  if (!pr.ok || pj.error) return { ok: false, error: (pj.error && pj.error.message) || `Publish HTTP ${pr.status}` };
+  return { ok: true, id: pj.id };
+}
+
+async function publishToThreads(cfg, mediaItems, caption) {
+  if (!cfg.threadsUserId || !cfg.threadsAccessToken) {
+    return { ok: false, error: 'Threads User ID & Access Token not configured in Meta API Settings.' };
+  }
+  const base = 'https://graph.threads.net/v1.0';
+  let creationId = '';
+
+  if (mediaItems.length === 0) {
+    const r = await fetch(`${base}/${cfg.threadsUserId}/threads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ media_type: 'TEXT', text: caption.slice(0, 500), access_token: cfg.threadsAccessToken })
+    });
+    const j = await r.json();
+    if (!r.ok || !j.id) return { ok: false, error: (j.error && j.error.message) || `HTTP ${r.status}` };
+    creationId = j.id;
+  } else if (mediaItems.length === 1) {
+    const it = mediaItems[0];
+    const body = it.mediaType === 'video'
+      ? { media_type: 'VIDEO', video_url: it.publicMediaUrl, text: caption.slice(0, 500), access_token: cfg.threadsAccessToken }
+      : { media_type: 'IMAGE', image_url: it.publicMediaUrl, text: caption.slice(0, 500), access_token: cfg.threadsAccessToken };
+    const r = await fetch(`${base}/${cfg.threadsUserId}/threads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    if (!r.ok || !j.id) return { ok: false, error: (j.error && j.error.message) || `HTTP ${r.status}` };
+    creationId = j.id;
+  } else {
+    const childIds = [];
+    for (const it of mediaItems.slice(0, 10)) {
+      const cBody = it.mediaType === 'video'
+        ? { media_type: 'VIDEO', video_url: it.publicMediaUrl, is_carousel_item: true, access_token: cfg.threadsAccessToken }
+        : { media_type: 'IMAGE', image_url: it.publicMediaUrl, is_carousel_item: true, access_token: cfg.threadsAccessToken };
+      const cr = await fetch(`${base}/${cfg.threadsUserId}/threads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cBody)
+      });
+      const cj = await cr.json();
+      if (cr.ok && cj.id) childIds.push(cj.id);
+    }
+    if (childIds.length === 0) return { ok: false, error: 'Failed to create Threads carousel items.' };
+    await new Promise(r => setTimeout(r, 2000));
+    const mr = await fetch(`${base}/${cfg.threadsUserId}/threads`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        media_type: 'CAROUSEL',
+        children: childIds.join(','),
+        text: caption.slice(0, 500),
+        access_token: cfg.threadsAccessToken
+      })
+    });
+    const mj = await mr.json();
+    if (!mr.ok || !mj.id) return { ok: false, error: (mj.error && mj.error.message) || `Carousel HTTP ${mr.status}` };
+    creationId = mj.id;
+  }
+
+  await new Promise(r => setTimeout(r, 2500));
+  const pr = await fetch(`${base}/${cfg.threadsUserId}/threads_publish`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ creation_id: creationId, access_token: cfg.threadsAccessToken })
+  });
+  const pj = await pr.json();
+  if (!pr.ok || pj.error) return { ok: false, error: (pj.error && pj.error.message) || `Publish HTTP ${pr.status}` };
+  return { ok: true, id: pj.id };
+}
+
+app.post('/api/social/publish', auth.requireAuth, async (req, res) => {
+  try {
+    const { platforms = [], mediaItems = [], title = '', description = '', tags = '' } = req.body || {};
+    if (!Array.isArray(platforms) || platforms.length === 0) {
+      return res.status(400).json({ status: 'error', message: 'Select at least one platform (Instagram, Facebook, or Threads).' });
+    }
+    const cfg = getSocialConfig();
+    const fullCaption = [String(title || '').trim(), String(description || '').trim(), String(tags || '').trim()]
+      .filter(Boolean)
+      .join('\n\n');
+
+    const preparedMedia = (Array.isArray(mediaItems) ? mediaItems : []).map(it => {
+      const fid = String(it.fileId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      const mType = it.mediaType === 'video' ? 'video' : 'photo';
+      const proxyUrl = fid ? `${cfg.publicBaseUrl}/api/public/drive-media/${fid}?type=${mType}` : (it.fullUrl || '');
+      return { ...it, mediaType: mType, publicMediaUrl: proxyUrl };
+    }).filter(it => it.publicMediaUrl);
+
+    const results = {};
+    if (platforms.includes('facebook')) {
+      results.facebook = await publishToFacebookPage(cfg, preparedMedia, fullCaption);
+    }
+    if (platforms.includes('instagram')) {
+      results.instagram = await publishToInstagram(cfg, preparedMedia, fullCaption);
+    }
+    if (platforms.includes('threads')) {
+      results.threads = await publishToThreads(cfg, preparedMedia, fullCaption);
+    }
+
+    const anyOk = Object.values(results).some(r => r && r.ok);
+    return res.json({ status: anyOk ? 'success' : 'error', results });
+  } catch (err) {
+    return res.status(500).json({ status: 'error', message: err.message });
   }
 });
 
