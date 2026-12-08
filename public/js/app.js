@@ -3975,7 +3975,11 @@ function openMyProfileModal() {
   document.getElementById('myProfileUsername').value = currentUserProfile.username || '';
   document.getElementById('myProfileClass').value = currentUserProfile.assignedClass || 'Admin (All Classes)';
   document.getElementById('myProfileFullName').value = currentUserProfile.fullName || '';
-  document.getElementById('myProfileDetails').value = currentUserProfile.details || '';
+  const detailsEl = document.getElementById('myProfileDetails');
+  if (detailsEl) {
+    detailsEl.value = currentUserProfile.details || '';
+    detailsEl.disabled = !window._isSuperAdmin;
+  }
   document.getElementById('myProfileNewPassword').value = '';
 
   myProfilePendingPhoto = currentUserProfile.photoUrl || '';
@@ -3992,7 +3996,9 @@ function closeMyProfileModal() {
 
 async function saveMyProfile() {
   const fullName = document.getElementById('myProfileFullName').value.trim();
-  const details = document.getElementById('myProfileDetails').value.trim();
+  const details = window._isSuperAdmin
+    ? document.getElementById('myProfileDetails').value.trim()
+    : (currentUserProfile.details || '');
   const newPassword = document.getElementById('myProfileNewPassword').value.trim();
   const errEl = document.getElementById('myProfileError');
   const btn = document.getElementById('saveMyProfileBtn');
