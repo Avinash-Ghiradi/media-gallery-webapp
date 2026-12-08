@@ -637,7 +637,9 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   // Detect Super Admin, Attendance-only & Live-View-only roles
   const detailsLower = String(details || '').trim().toLowerCase();
   const isSuperAdmin = detailsLower === 'super admin' || detailsLower === 'superadmin' || detailsLower === 'super administrator';
+  const isAdminOrSuperAdmin = isSuperAdmin || detailsLower === 'admin' || detailsLower === 'administrator';
   window._isSuperAdmin = isSuperAdmin;
+  window._isAdminOrSuperAdmin = isAdminOrSuperAdmin;
   const isAttendanceOnly = !isSuperAdmin && (detailsLower === 'attendance' || detailsLower === 'attendance staff' || detailsLower === 'attendance officer');
   const isLiveViewOnly = !isSuperAdmin && (detailsLower === 'live view' || detailsLower === 'liveview' || detailsLower === 'live display' || detailsLower === 'tv display' || detailsLower === 'display');
   window._currentUsername = username || '';
@@ -5866,4 +5868,261 @@ if (!window._albumKeyWired) {
     else if (e.key === 'ArrowLeft') navigateAlbumLightbox(-1);
     else if (e.key === 'ArrowRight') navigateAlbumLightbox(1);
   });
+}
+
+/* ==========================================================================
+   ANONYMOUS SUGGESTION BOX (AI MODERATED + ADMIN / SUPER ADMIN AUDIT)
+   ========================================================================== */
+
+let _sugAllCache = [];
+let _sugActiveTab = 'send';
+
+function escapeSugHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatSugTime(iso) {
+  if (!iso) return '';
+  try {
+    const d = new Date(iso);
+    return d.toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true
+    });
+  } catch (e) {
+    return '';
+  }
+}
+
+function updateSuggestionCharCount() {
+  const ta = document.getElementById('suggestionMessageInput');
+  const cnt = document.getElementById('suggestionCharCount');
+  if (ta && cnt) {
+    cnt.textContent = `${ta.value.length} / 1000`;
+  }
+}
+
+function showSuggestionSendStatus(msg, isError) {
+  const el = document.getElementById('suggestionSendStatus');
+  if (!el) return;
+  if (!msg) {
+    el.style.display = 'none';
+    return;
+  }
+  el.textContent = msg;
+  el.className = `status-message ${isError ? 'login-status-error' : 'login-status-success'}`;
+  el.style.display = 'block';
+}
+
+function openSuggestionBoxModal() {
+  const modal = document.getElementById('suggestionBoxModal');
+  if (!modal) return;
+  const allBtn = document.getElementById('sugTabAllBtn');
+  if (allBtn) {
+    allBtn.style.display = window._isAdminOrSuperAdmin ? 'inline-flex' : 'none';
+  }
+  showSuggestionSendStatus('', false);
+  modal.style.display = 'flex';
+  loadSuggestionStaffList();
+  switchSuggestionBoxTab('send');
+}
+
+function closeSuggestionBoxModal() {
+  const modal = document.getElementById('suggestionBoxModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function switchSuggestionBoxTab(tab) {
+  _sugActiveTab = tab;
+  const sendView = document.getElementById('sugViewSend');
+  const inboxView = document.getElementById('sugViewInbox');
+  const allView = document.getElementById('sugViewAll');
+
+  const btnSend = document.getElementById('sugTabSendBtn');
+  const btnInbox = document.getElementById('sugTabInboxBtn');
+  const btnAll = document.getElementById('sugTabAllBtn');
+
+  if (sendView) sendView.style.display = tab === 'send' ? 'block' : 'none';
+  if (inboxView) inboxView.style.display = tab === 'inbox' ? 'block' : 'none';
+  if (allView) allView.style.display = (tab === 'all' && window._isAdminOrSuperAdmin) ? 'block' : 'none';
+
+  if (btnSend) btnSend.classList.toggle('active', tab === 'send');
+  if (btnInbox) btnInbox.classList.toggle('active', tab === 'inbox');
+  if (btnAll) btnAll.classList.toggle('active', tab === 'all');
+
+  if (tab === 'inbox') loadSuggestionInbox();
+  if (tab === 'all' && window._isAdminOrSuperAdmin) loadAllSuggestionsForAdmin();
+}
+
+async function loadSuggestionStaffList() {
+  const sel = document.getElementById('suggestionRecipientSelect');
+  if (!sel) return;
+  try {
+    const res = await apiCall('/api/suggestions/staff');
+    if (res && res.status === 'success' && Array.isArray(res.staff)) {
+      const prev = sel.value;
+      sel.innerHTML = '<option value="">-- Select Staff Member --</option>' +
+        res.staff.map(u => {
+          const role = u.details ? ` (${escapeSugHtml(u.details)})` : '';
+          return `<option value="${escapeSugHtml(u.username)}">${escapeSugHtml(u.fullName)}${role}</option>`;
+        }).join('');
+      if (prev) sel.value = prev;
+    } else {
+      sel.innerHTML = '<option value="">Could not load staff list</option>';
+    }
+  } catch (e) {
+    sel.innerHTML = '<option value="">Error loading staff list</option>';
+  }
+}
+
+async function submitAnonymousSuggestion() {
+  const sel = document.getElementById('suggestionRecipientSelect');
+  const cat = document.getElementById('suggestionCategorySelect');
+  const msgEl = document.getElementById('suggestionMessageInput');
+  const btn = document.getElementById('suggestionSubmitBtn');
+
+  const recipientUsername = sel ? sel.value.trim() : '';
+  const category = cat ? cat.value.trim() : 'General Suggestion';
+  const message = msgEl ? msgEl.value.trim() : '';
+
+  if (!recipientUsername) {
+    showSuggestionSendStatus('Please select a staff member.', true);
+    return;
+  }
+  if (message.length < 3) {
+    showSuggestionSendStatus('Please write a message (at least 3 characters).', true);
+    return;
+  }
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> AI Checking...';
+  }
+  showSuggestionSendStatus('', false);
+
+  try {
+    const res = await apiCall('/api/suggestions', 'POST', {
+      recipientUsername,
+      category,
+      message
+    });
+    if (res && res.status === 'success') {
+      if (msgEl) msgEl.value = '';
+      updateSuggestionCharCount();
+      showSuggestionSendStatus(res.message || 'Suggestion sent anonymously!', false);
+      showCopyNotification('Suggestion sent anonymously!');
+    } else {
+      showSuggestionSendStatus((res && res.message) || 'Message could not be sent.', true);
+    }
+  } catch (err) {
+    showSuggestionSendStatus(err.message || 'Failed to send suggestion.', true);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-shield-alt"></i> Check &amp; Send Anonymously';
+    }
+  }
+}
+
+async function loadSuggestionInbox() {
+  const listEl = document.getElementById('sugInboxList');
+  if (!listEl) return;
+  listEl.innerHTML = '<div class="sug-empty"><i class="fas fa-spinner fa-spin"></i> Loading suggestions...</div>';
+  try {
+    const res = await apiCall('/api/suggestions/inbox');
+    const items = (res && res.status === 'success' && Array.isArray(res.suggestions)) ? res.suggestions : [];
+    if (items.length === 0) {
+      listEl.innerHTML = '<div class="sug-empty">No anonymous suggestions received yet.</div>';
+      return;
+    }
+    listEl.innerHTML = items.map(item => `
+      <div class="sug-card">
+        <div class="sug-meta-row">
+          <span class="sug-badge"><i class="fas fa-user-secret"></i> Anonymous Staff</span>
+          <span class="sug-cat-pill">${escapeSugHtml(item.category || 'General')}</span>
+          <span class="sug-time">${escapeSugHtml(formatSugTime(item.createdAt))}</span>
+        </div>
+        <div class="sug-msg-text">${escapeSugHtml(item.message)}</div>
+      </div>
+    `).join('');
+  } catch (e) {
+    listEl.innerHTML = `<div class="sug-empty">${escapeSugHtml(e.message || 'Failed to load inbox.')}</div>`;
+  }
+}
+
+async function loadAllSuggestionsForAdmin() {
+  const listEl = document.getElementById('sugAllList');
+  if (!listEl || !window._isAdminOrSuperAdmin) return;
+  listEl.innerHTML = '<div class="sug-empty"><i class="fas fa-spinner fa-spin"></i> Loading all comments...</div>';
+  try {
+    const res = await apiCall('/api/suggestions/all');
+    if (res && res.status === 'success' && Array.isArray(res.suggestions)) {
+      _sugAllCache = res.suggestions;
+      renderAllSuggestionsList();
+    } else {
+      listEl.innerHTML = `<div class="sug-empty">${escapeSugHtml((res && res.message) || 'Access denied.')}</div>`;
+    }
+  } catch (e) {
+    listEl.innerHTML = `<div class="sug-empty">${escapeSugHtml(e.message || 'Failed to load comments.')}</div>`;
+  }
+}
+
+function renderAllSuggestionsList() {
+  const listEl = document.getElementById('sugAllList');
+  const searchEl = document.getElementById('sugAdminSearchInput');
+  if (!listEl) return;
+  const q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+  const filtered = _sugAllCache.filter(item => {
+    if (!q) return true;
+    return (
+      String(item.senderName || '').toLowerCase().includes(q) ||
+      String(item.senderUsername || '').toLowerCase().includes(q) ||
+      String(item.recipientName || '').toLowerCase().includes(q) ||
+      String(item.category || '').toLowerCase().includes(q) ||
+      String(item.message || '').toLowerCase().includes(q)
+    );
+  });
+
+  if (filtered.length === 0) {
+    listEl.innerHTML = '<div class="sug-empty">No matching comments found.</div>';
+    return;
+  }
+
+  listEl.innerHTML = filtered.map(item => `
+    <div class="sug-card sug-card-admin">
+      <div class="sug-meta-row">
+        <span class="sug-badge sug-badge-sender"><i class="fas fa-user"></i> From: ${escapeSugHtml(item.senderName || item.senderUsername)}</span>
+        <span class="sug-badge sug-badge-to"><i class="fas fa-arrow-right"></i> To: ${escapeSugHtml(item.recipientName || item.recipientUsername)}</span>
+        <span class="sug-cat-pill">${escapeSugHtml(item.category || 'General')}</span>
+        <span class="sug-time">${escapeSugHtml(formatSugTime(item.createdAt))}</span>
+        <button type="button" class="sug-del-btn" onclick="deleteSuggestionAsAdmin('${escapeSugHtml(item.id)}')" title="Delete">
+          <i class="fas fa-trash-alt"></i>
+        </button>
+      </div>
+      <div class="sug-msg-text">${escapeSugHtml(item.message)}</div>
+    </div>
+  `).join('');
+}
+
+async function deleteSuggestionAsAdmin(id) {
+  if (!id || !window._isAdminOrSuperAdmin) return;
+  if (!confirm('Delete this suggestion?')) return;
+  try {
+    const res = await apiCall(`/api/suggestions/${encodeURIComponent(id)}`, 'DELETE');
+    if (res && res.status === 'success') {
+      _sugAllCache = _sugAllCache.filter(item => item.id !== id);
+      renderAllSuggestionsList();
+      showCopyNotification('Suggestion deleted');
+    }
+  } catch (e) {
+    alert(e.message || 'Failed to delete');
+  }
 }
