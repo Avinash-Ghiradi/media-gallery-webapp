@@ -5448,3 +5448,160 @@ select:disabled {
 .sc-pill-icon-btn:hover {
   opacity: 1;
 }
+
+/* ==========================================================================
+   COMPLETE GLASSMORPHISM THEME (Frosted Translucent UI Across Whole App)
+   ========================================================================== */
+
+body {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(99, 102, 241, 0.22) 0%, transparent 42%),
+    radial-gradient(circle at 88% 15%, rgba(16, 185, 129, 0.18) 0%, transparent 40%),
+    radial-gradient(circle at 75% 85%, rgba(236, 72, 153, 0.14) 0%, transparent 44%),
+    radial-gradient(circle at 20% 85%, rgba(56, 189, 248, 0.18) 0%, transparent 42%),
+    linear-gradient(135deg, #eef2ff 0%, #f0f9ff 42%, #ecfdf5 78%, #f8fafc 100%) fixed !important;
+}
+
+.app-shell {
+  background: rgba(255, 255, 255, 0.36) !important;
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+}
+
+.header {
+  background: linear-gradient(135deg, rgba(49, 46, 129, 0.88) 0%, rgba(79, 70, 229, 0.84) 60%, rgba(99, 102, 241, 0.86) 100%) !important;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 8px 30px rgba(30, 27, 75, 0.16);
+}
+
+.section-switcher,
+.tabs-navigation {
+  background: rgba(255, 255, 255, 0.56) !important;
+  backdrop-filter: blur(16px) saturate(150%);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.72) !important;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+}
+
+.section-btn,
+.tab-button {
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  transition: transform 0.18s ease, background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.section-btn:hover,
+.tab-button:hover {
+  background: rgba(255, 255, 255, 0.82);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+}
+
+.card,
+.lc-live-kpi-card,
+.ex-paper-card,
+.lc-side-photo-card,
+.qpg-question-box,
+.qpg-saved-item,
+.upload-area {
+  background: rgba(255, 255, 255, 0.64) !important;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.82) !important;
+  box-shadow: 0 10px 30px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.88) !important;
+}
+
+.lc-carousel-card {
+  background: rgba(255, 255, 255, 0.28) !important;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-color: rgba(255, 255, 255, 0.55) !important;
+}
+
+.lc-spotlight-inner {
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(22px) saturate(170%);
+  -webkit-backdrop-filter: blur(22px) saturate(170%);
+  border: 1px solid rgba(255, 255, 255, 0.88) !important;
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.11), inset 0 1px 0 rgba(255, 255, 255, 0.92) !important;
+}
+
+.lc-spotlight-next,
+.lc-spotlight-att,
+.lc-hero-idle {
+  background: rgba(255, 255, 255, 0.72) !important;
+  backdrop-filter: blur(14px) saturate(150%);
+  -webkit-backdrop-filter: blur(14px) saturate(150%);
+  border: 1px solid rgba(255, 255, 255, 0.85) !important;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+.lc-hero-current {
+  background: linear-gradient(135deg, rgba(20, 83, 45, 0.92), rgba(27, 94, 63, 0.88)) !important;
+  backdrop-filter: blur(14px);
+  box-shadow: 0 12px 28px rgba(20, 83, 45, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+}
+
+body.lc-fullscreen-mode .lc-live-kpi-grid {
+  background: rgba(255, 255, 255, 0.44) !important;
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.65) !important;
+}
+
+.lc-banner {
+  background: linear-gradient(135deg, rgba(20, 83, 45, 0.92) 0%, rgba(22, 101, 52, 0.88) 100%) !important;
+  backdrop-filter: blur(16px);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="color"]),
+select,
+textarea {
+  background: rgba(255, 255, 255, 0.76) !important;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(148, 163, 184, 0.42);
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):focus,
+select:focus,
+textarea:focus {
+  background: rgba(255, 255, 255, 0.94) !important;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.14);
+}
+
+.btn-secondary,
+.qpg-mini-btn,
+.qpg-saved-chip {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(10px);
+  border-color: rgba(203, 213, 225, 0.75);
+}
+
+.login-overlay {
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.login-card,
+.confirmation-modal > div {
+  background: rgba(255, 255, 255, 0.82) !important;
+  backdrop-filter: blur(22px) saturate(170%) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(170%) !important;
+  border: 1px solid rgba(255, 255, 255, 0.92) !important;
+  box-shadow: 0 24px 64px rgba(15, 23, 42, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.95) !important;
+}
+
+.confirmation-modal {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+@media print {
+  body, .app-shell, .card, .qpg-paper-sheet, .qpg-paper-sheet .page-frame {
+    background: #ffffff !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
+  }
+}
