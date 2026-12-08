@@ -435,15 +435,36 @@ function applyAssignedClassLock() {
 function getTimeBasedGreetingInfo(date = new Date()) {
   const hour = date.getHours();
   if (hour >= 5 && hour < 12) {
-    return { greeting: 'Good Morning', icon: 'fas fa-sun', theme: 'morning', subtitle: 'Have a bright and productive morning!' };
+    return {
+      greeting: 'Good Morning',
+      emoji: '🌅',
+      icon: 'fas fa-sun',
+      theme: 'morning',
+      bodyLine1: 'Welcome to Success School, Indi. Wishing you a positive, productive and successful day ahead.',
+      bodyLine2: "Let's inspire, educate and make a difference! 🌟",
+      signature: '— Management'
+    };
   }
   if (hour >= 12 && hour < 17) {
-    return { greeting: 'Good Afternoon', icon: 'fas fa-cloud-sun', theme: 'afternoon', subtitle: 'Wishing you a great afternoon!' };
+    return {
+      greeting: 'Good Afternoon',
+      emoji: '☀️',
+      icon: 'fas fa-sun',
+      theme: 'afternoon',
+      bodyLine1: 'Hope your day is going well. Your dedication, commitment and efforts are truly valued.',
+      bodyLine2: 'Keep up the good work!',
+      signature: '— Management'
+    };
   }
-  if (hour >= 17 && hour < 21) {
-    return { greeting: 'Good Evening', icon: 'fas fa-moon', theme: 'evening', subtitle: 'Hope you are having a wonderful evening!' };
-  }
-  return { greeting: 'Good Night', icon: 'fas fa-star', theme: 'night', subtitle: 'Working late? Wishing you a peaceful night!' };
+  return {
+    greeting: 'Good Evening',
+    emoji: '🌙',
+    icon: 'fas fa-moon',
+    theme: 'evening',
+    bodyLine1: 'Thank you for your valuable contributions and sincere efforts. Take some time to relax and recharge.',
+    bodyLine2: 'Wishing you a peaceful evening!',
+    signature: '— Management'
+  };
 }
 
 function updateHeaderUserGreeting(displayName, assignedClass = '') {
@@ -459,14 +480,14 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
   if (existing) existing.remove();
 
   const now = new Date();
-  const { greeting, icon, theme, subtitle } = getTimeBasedGreetingInfo(now);
+  const { greeting, emoji, icon, theme, bodyLine1, bodyLine2, signature } = getTimeBasedGreetingInfo(now);
   const timeText = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
   const overlay = document.createElement('div');
   overlay.className = `welcome-splash-overlay greeting-theme-${theme}`;
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', `${greeting}, ${displayName}`);
+  overlay.setAttribute('aria-label', `${greeting}, ${displayName}! Welcome back!`);
 
   const orb1 = document.createElement('div');
   orb1.className = 'welcome-splash-orb welcome-splash-orb-1';
@@ -509,7 +530,7 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
   metaRow.className = 'welcome-splash-meta-row';
   const kickerEl = document.createElement('span');
   kickerEl.className = 'welcome-splash-kicker';
-  kickerEl.textContent = greeting;
+  kickerEl.textContent = `${emoji} ${greeting}`;
   const timeEl = document.createElement('span');
   timeEl.className = 'welcome-splash-time';
   timeEl.textContent = timeText;
@@ -518,11 +539,22 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
 
   const nameEl = document.createElement('h2');
   nameEl.className = 'welcome-splash-name';
-  nameEl.textContent = displayName;
+  nameEl.textContent = `${greeting}, ${displayName}! Welcome back!`;
 
-  const subEl = document.createElement('p');
-  subEl.className = 'welcome-splash-subtitle';
-  subEl.textContent = subtitle;
+  const messageBox = document.createElement('div');
+  messageBox.className = 'welcome-splash-message-box';
+  const line1El = document.createElement('p');
+  line1El.className = 'welcome-splash-subtitle';
+  line1El.textContent = bodyLine1;
+  const line2El = document.createElement('p');
+  line2El.className = 'welcome-splash-highlight';
+  line2El.textContent = bodyLine2;
+  const sigEl = document.createElement('div');
+  sigEl.className = 'welcome-splash-signature';
+  sigEl.textContent = signature;
+  messageBox.appendChild(line1El);
+  messageBox.appendChild(line2El);
+  messageBox.appendChild(sigEl);
 
   card.appendChild(mediaWrap);
   card.appendChild(metaRow);
@@ -535,7 +567,7 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
     card.appendChild(classPill);
   }
 
-  card.appendChild(subEl);
+  card.appendChild(messageBox);
 
   const continueBtn = document.createElement('button');
   continueBtn.type = 'button';
@@ -571,7 +603,7 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
     if (e.target === overlay) dismiss();
   };
 
-  setTimeout(dismiss, 3600);
+  setTimeout(dismiss, 5500);
 }
 
 function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = '', fullName = '', mustChangePassword = false, details = '', secretChatAllowed = false) {
