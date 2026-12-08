@@ -6246,6 +6246,210 @@ select.lc-day-select:focus {
   to { transform: scaleX(0); }
 }
 
+.sug-modal {
+  width: min(560px, 95vw) !important;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  padding: 0 !important;
+  overflow: hidden;
+  border-radius: 22px !important;
+}
+
+.sug-header {
+  background: linear-gradient(135deg, #280071 0%, #8e1b61 60%, #00529b 100%);
+  color: #ffffff;
+  padding: 1rem 1.2rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.sug-header-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.2);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.05rem;
+  flex-shrink: 0;
+}
+
+.sug-close-btn {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 50% !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #ffffff !important;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.sug-tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.5rem 0.85rem 0;
+  background: rgba(232, 229, 245, 0.92);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.8);
+  overflow-x: auto;
+}
+
+.sug-tab-btn {
+  width: auto !important;
+  min-height: 38px !important;
+  padding: 0.48rem 0.85rem 0.6rem !important;
+  border: none !important;
+  border-radius: 12px 12px 0 0 !important;
+  background: transparent !important;
+  color: #5e5a72 !important;
+  font-size: 0.8rem !important;
+  font-weight: 600 !important;
+  white-space: nowrap;
+  position: relative;
+}
+
+.sug-tab-btn.active {
+  background: rgba(255, 255, 255, 0.95) !important;
+  color: #2e2469 !important;
+  font-weight: 700 !important;
+}
+
+.sug-tab-btn.active::after {
+  content: '';
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 20px;
+  height: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #280071, #8e1b61);
+}
+
+.sug-body {
+  padding: 1rem 1.15rem 1.2rem;
+  overflow-y: auto;
+  flex: 1;
+}
+
+.sug-privacy-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  background: rgba(40, 0, 113, 0.07);
+  border: 1px solid rgba(142, 27, 97, 0.18);
+  color: #2e2469;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  margin-bottom: 0.95rem;
+}
+
+.sug-privacy-banner i {
+  font-size: 1.1rem;
+  color: #8e1b61;
+  margin-top: 2px;
+}
+
+.sug-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.sug-card {
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(40, 0, 113, 0.1);
+  border-radius: 14px;
+  padding: 0.8rem 0.95rem;
+  box-shadow: 0 4px 12px rgba(40, 0, 113, 0.05);
+}
+
+.sug-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 0.45rem;
+}
+
+.sug-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: rgba(40, 0, 113, 0.1);
+  color: #280071;
+}
+
+.sug-badge-sender {
+  background: rgba(142, 27, 97, 0.12);
+  color: #8e1b61;
+}
+
+.sug-badge-to {
+  background: rgba(0, 82, 155, 0.12);
+  color: #00529b;
+}
+
+.sug-cat-pill {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  background: #f1f5f9;
+  color: #475569;
+}
+
+.sug-time {
+  margin-left: auto;
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.sug-msg-text {
+  font-size: 0.88rem;
+  color: #0f172a;
+  line-height: 1.48;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.sug-del-btn {
+  width: 26px !important;
+  height: 26px !important;
+  min-width: 26px !important;
+  min-height: 26px !important;
+  padding: 0 !important;
+  border: none !important;
+  border-radius: 8px !important;
+  background: rgba(220, 38, 38, 0.1) !important;
+  color: #dc2626 !important;
+  font-size: 0.75rem !important;
+  cursor: pointer;
+}
+
+.sug-empty {
+  text-align: center;
+  padding: 1.75rem 1rem;
+  color: #64748b;
+  font-size: 0.86rem;
+}
+
 @media print {
   body, .app-shell, .card, .qpg-paper-sheet, .qpg-paper-sheet .page-frame {
     background: #ffffff !important;
