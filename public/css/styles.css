@@ -4655,9 +4655,11 @@ select:disabled {
   z-index: 6;
 }
 
-.qpg-img-box-active {
-  border: 1.5px solid #5b21b6 !important;
-  box-shadow: 0 0 0 1px rgba(91, 33, 182, 0.2);
+.qpg-img-box-active,
+.qpg-img-box.qpg-img-selected {
+  border: 2px solid #5b21b6 !important;
+  box-shadow: 0 0 0 3px rgba(142, 27, 97, 0.22);
+  outline: none;
 }
 
 .qpg-saved-item {
