@@ -6876,55 +6876,81 @@ select.lc-day-select:focus {
   padding: 1.45rem 1.35rem !important;
 }
 
-.login-saved-user-bar {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.68rem 0.85rem;
-  border-radius: 16px;
-  background: linear-gradient(135deg, #f5f2fc, #fdf2f8);
-  border: 1px solid rgba(40, 0, 113, 0.12);
+.login-saved-user-card {
+  position: relative;
+  padding: 1.05rem 0.9rem 0.9rem;
+  border-radius: 18px;
+  background: linear-gradient(145deg, #f6f3fc 0%, #faf7fd 55%, #fdf2f8 100%);
+  border: 1px solid rgba(40, 0, 113, 0.14);
   margin-bottom: 0.95rem;
+  text-align: center;
+}
+
+.login-switch-top {
+  position: absolute;
+  top: 0.7rem;
+  right: 0.7rem;
+}
+
+.login-saved-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.login-saved-avatar-ring {
+  width: 60px;
+  height: 60px;
+  padding: 2.5px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #280071, #8e1b61);
+  box-shadow: 0 6px 16px rgba(40, 0, 113, 0.2);
+  margin-bottom: 0.45rem;
 }
 
 .login-saved-avatar {
-  width: 42px;
-  height: 42px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
-  background: linear-gradient(135deg, #280071, #8e1b61);
+  background: #280071;
   color: #ffffff;
+  border: 2px solid #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1rem;
-  flex-shrink: 0;
-}
-
-.login-saved-meta {
-  min-width: 0;
-  flex: 1;
+  font-size: 1.15rem;
+  overflow: hidden;
 }
 
 .login-saved-kicker {
   font-size: 0.68rem;
   font-weight: 800;
   text-transform: uppercase;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.08em;
   color: #8e1b61;
 }
 
 .login-saved-name {
-  font-size: 0.92rem;
+  font-size: 1rem;
   font-weight: 800;
   color: #1e1035;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  margin-top: 2px;
+  word-break: break-word;
 }
 
 .login-saved-sub {
-  font-size: 0.72rem;
+  font-size: 0.74rem;
   color: #64748b;
+  margin-top: 1px;
+}
+
+.login-saved-user-card .login-device-lock-hero {
+  margin-top: 0.8rem;
+  margin-bottom: 0;
+  padding: 0.65rem 0.8rem !important;
+  border-radius: 13px !important;
+  background: #ffffff !important;
 }
 
 .login-switch-btn {
