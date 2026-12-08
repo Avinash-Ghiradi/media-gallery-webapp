@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=306">
+  <link rel="stylesheet" href="/css/styles.css?v=307">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -175,10 +175,6 @@
       <button class="tab-button" onclick="switchTab('whatsapp')">
         <i class="fab fa-whatsapp"></i>
         <span>WhatsApp</span>
-      </button>
-      <button class="tab-button" id="socialNavBtn" onclick="switchTab('social')">
-        <i class="fas fa-share-alt"></i>
-        <span>Social AI</span>
       </button>
       <button class="tab-button" onclick="switchTab('delete')">
         <i class="fas fa-trash-alt"></i>
@@ -841,179 +837,6 @@
               </div>
             </div>
           </div>
-        </div>
-      </div>
-
-      <!-- AI Social Auto-Upload Tab (Instagram, Facebook & Threads) -->
-      <div id="socialTab" class="tab-content">
-        <div class="content">
-          <div class="page-heading">
-            <h1><i class="fas fa-share-alt" style="color:#db2777;"></i> AI Social Auto-Upload</h1>
-            <p class="page-subtitle">Let AI select the best photos &amp; videos, write Title, Description &amp; Tags, and publish to Instagram, Facebook &amp; Threads</p>
-          </div>
-
-          <div class="card" style="margin-bottom: 16px;">
-            <div class="card-title"><i class="fas fa-magic" style="color:#7c3aed;"></i> 1. AI Select Best Photos &amp; Videos</div>
-            <div class="form-row">
-              <div class="form-col">
-                <div class="form-group">
-                  <label for="socialEventSelect">Event</label>
-                  <select id="socialEventSelect"><option value="">Latest Events (All)</option></select>
-                </div>
-              </div>
-              <div class="form-col">
-                <div class="form-group">
-                  <label for="socialClassSelect">Class (optional)</label>
-                  <select id="socialClassSelect"><option value="">All Classes</option></select>
-                </div>
-              </div>
-              <div class="form-col" style="max-width:130px;">
-                <div class="form-group">
-                  <label for="socialMaxCount">Max Pick</label>
-                  <select id="socialMaxCount">
-                    <option value="4">4 items</option>
-                    <option value="6" selected>6 items</option>
-                    <option value="8">8 items</option>
-                    <option value="10">10 items</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-            <button type="button" id="socialAiCurateBtn" class="btn-primary" style="background:linear-gradient(135deg,#7c3aed,#db2777);width:100%;" onclick="runSocialAiCurate()">
-              <i class="fas fa-magic"></i> AI Select Best Photos/Videos &amp; Write Post
-            </button>
-          </div>
-
-          <div class="card" style="margin-bottom: 16px;">
-            <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">
-              <span><i class="fas fa-images" style="color:#0284c7;"></i> 2. AI Curated Media (Click to Select / Unselect)</span>
-              <span id="socialSelectedBadge" style="background:#dcfce7;color:#166534;padding:3px 10px;border-radius:999px;font-size:0.75rem;font-weight:800;">0 Selected</span>
-            </div>
-            <div id="socialMediaGrid">
-              <p style="color:#64748b;padding:8px 0;">Choose an event above and click "AI Select Best Photos/Videos &amp; Write Post".</p>
-            </div>
-          </div>
-
-          <div class="card" style="margin-bottom: 16px;">
-            <div class="card-title"><i class="fas fa-pen-fancy" style="color:#0f766e;"></i> 3. Title, Description &amp; Tags + Auto Upload</div>
-            <div class="form-group">
-              <label for="socialTitle">Title</label>
-              <input type="text" id="socialTitle" placeholder="AI-generated post title...">
-            </div>
-            <div class="form-group">
-              <label for="socialDescription">Description</label>
-              <textarea id="socialDescription" rows="3" placeholder="AI-generated engaging description..." style="width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:10px;font-family:inherit;font-size:0.9rem;"></textarea>
-            </div>
-            <div class="form-group">
-              <label for="socialTags">Tags / Hashtags</label>
-              <input type="text" id="socialTags" placeholder="#SuccessSchoolIndi #Indi #SchoolLife">
-            </div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-              <button type="button" id="socialDownloadAllBtn" class="btn-primary" style="flex:1;min-width:190px;background:#0f766e;" onclick="downloadSelectedSocialMediaAndCopy()">
-                <i class="fas fa-download"></i> Download Best Media &amp; Copy Caption
-              </button>
-              <button type="button" class="btn-secondary" onclick="copySocialCaption()" style="font-weight:700;">
-                <i class="fas fa-copy"></i> Copy Title, Desc &amp; Tags
-              </button>
-              <button type="button" class="btn-primary" style="background:#0284c7;" onclick="shareSelectedSocialNative()">
-                <i class="fas fa-share-square"></i> Share via App
-              </button>
-            </div>
-
-            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-              <button type="button" class="btn-primary" style="flex:1;min-width:140px;background:linear-gradient(135deg,#ec4899,#8b5cf6);" onclick="openNormalSocialSite('instagram')">
-                <i class="fab fa-instagram"></i> Post on Instagram
-              </button>
-              <button type="button" class="btn-primary" style="flex:1;min-width:140px;background:#1d4ed8;" onclick="openNormalSocialSite('facebook')">
-                <i class="fab fa-facebook"></i> Post on Facebook
-              </button>
-              <button type="button" class="btn-primary" style="flex:1;min-width:140px;background:#0f172a;" onclick="openNormalSocialSite('threads')">
-                <i class="fas fa-at"></i> Post on Threads
-              </button>
-            </div>
-            <p style="font-size:0.76rem;color:#475569;margin-top:8px;">
-              <strong>Normal Account Flow:</strong> Click <strong>Download Best Media &amp; Copy Caption</strong>, then click <strong>Post on Instagram / Facebook / Threads</strong> — your caption is already copied (just press <code>Ctrl+V</code>) and your AI-selected photos/videos are ready in your Downloads folder!
-            </p>
-            <div id="socialPublishResult"></div>
-          </div>
-
-          <details class="card" style="margin-bottom: 16px;">
-            <summary style="cursor:pointer;font-weight:700;color:#64748b;font-size:0.82rem;">
-              <i class="fas fa-cog"></i> Optional: Meta Business API Auto-Upload (Advanced / Admin Only)
-            </summary>
-            <div style="margin-top:12px;">
-              <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
-                <strong style="font-size:0.82rem;color:#334155;">Auto-API Platforms:</strong>
-                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:#db2777;">
-                  <input type="checkbox" id="socialPlatInstagram" checked style="width:auto!important;height:auto!important;margin:0!important;">
-                  <i class="fab fa-instagram"></i> Instagram
-                </label>
-                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:#1d4ed8;">
-                  <input type="checkbox" id="socialPlatFacebook" checked style="width:auto!important;height:auto!important;margin:0!important;">
-                  <i class="fab fa-facebook"></i> Facebook
-                </label>
-                <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;font-weight:700;color:#0f172a;">
-                  <input type="checkbox" id="socialPlatThreads" checked style="width:auto!important;height:auto!important;margin:0!important;">
-                  <i class="fas fa-at"></i> Threads
-                </label>
-                <button type="button" id="socialPublishBtn" class="btn-primary lc-inline-btn" style="margin-left:auto;background:#15803d;padding:6px 12px;font-size:0.8rem;" onclick="publishToSocialPlatforms()">
-                  <i class="fas fa-cloud-upload-alt"></i> API Auto Upload
-                </button>
-              </div>
-              <div id="socialCfgTokenStatus" style="font-size:0.78rem;color:#475569;margin-bottom:10px;"></div>
-              <div class="form-row">
-                <div class="form-col">
-                  <div class="form-group">
-                    <label>Facebook Page ID</label>
-                    <input type="text" id="socialCfgFbPageId" placeholder="e.g. 123456789012345">
-                  </div>
-                </div>
-                <div class="form-col">
-                  <div class="form-group">
-                    <label>Facebook Page Access Token</label>
-                    <input type="password" id="socialCfgFbToken" placeholder="Leave blank to keep existing">
-                  </div>
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-col">
-                  <div class="form-group">
-                    <label>Instagram Business User ID</label>
-                    <input type="text" id="socialCfgIgUserId" placeholder="e.g. 17841400000000000">
-                  </div>
-                </div>
-                <div class="form-col">
-                  <div class="form-group">
-                    <label>Instagram Access Token</label>
-                    <input type="password" id="socialCfgIgToken" placeholder="Leave blank to use Facebook token">
-                  </div>
-                </div>
-              </div>
-              <div class="form-row">
-                <div class="form-col">
-                  <div class="form-group">
-                    <label>Threads User ID</label>
-                    <input type="text" id="socialCfgThreadsUserId" placeholder="e.g. 889900112233">
-                  </div>
-                </div>
-                <div class="form-col">
-                  <div class="form-group">
-                    <label>Threads Access Token</label>
-                    <input type="password" id="socialCfgThreadsToken" placeholder="Leave blank to keep existing">
-                  </div>
-                </div>
-              </div>
-              <div class="form-group">
-                <label>Public App Base URL</label>
-                <input type="url" id="socialCfgBaseUrl" value="https://successschoolindi.live">
-              </div>
-              <button type="button" id="socialCfgSaveBtn" class="btn-primary" style="background:#0f766e;" onclick="saveSocialApiSettings()">
-                <i class="fas fa-save"></i> Save Meta API Settings
-              </button>
-              <div id="socialCfgSaveMsg"></div>
-            </div>
-          </details>
         </div>
       </div>
 
@@ -2815,6 +2638,5 @@
   <script src="/js/liveClasses.js"></script>
   <script src="/js/examination.js"></script>
   <script src="/js/questionGenerator.js"></script>
-  <script src="/js/social.js"></script>
 </body>
 </html>
