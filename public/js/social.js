@@ -1,0 +1,254 @@
+let socialCuratedItems = [];
+let socialInitDone = false;
+
+function escapeSocialHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+async function initSocialTab() {
+  if (!socialInitDone) {
+    socialInitDone = true;
+    await loadSocialFilterOptions();
+  }
+  loadSocialApiSettings();
+}
+
+async function loadSocialFilterOptions() {
+  const evSel = document.getElementById('socialEventSelect');
+  const clsSel = document.getElementById('socialClassSelect');
+  try {
+    const res = await apiCall('/api/album/media');
+    if (res && res.status === 'success') {
+      if (evSel) {
+        const events = res.events || [];
+        evSel.innerHTML = '<option value="">Latest Events (All)</option>' +
+          events.map(e => `<option value="${escapeSocialHtml(e)}">${escapeSocialHtml(e)}</option>`).join('');
+      }
+      if (clsSel) {
+        const classes = res.classes || [];
+        clsSel.innerHTML = '<option value="">All Classes</option>' +
+          classes.map(c => `<option value="${escapeSocialHtml(c)}">${escapeSocialHtml(c)}</option>`).join('');
+      }
+    }
+  } catch (e) {}
+}
+
+async function runSocialAiCurate() {
+  const ev = (document.getElementById('socialEventSelect') || {}).value || '';
+  const cls = (document.getElementById('socialClassSelect') || {}).value || '';
+  const maxCount = Number((document.getElementById('socialMaxCount') || {}).value || 6);
+  const btn = document.getElementById('socialAiCurateBtn');
+  const grid = document.getElementById('socialMediaGrid');
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> AI Selecting Best Media...';
+  }
+  if (grid) {
+    grid.innerHTML = '<div class="loading-recent"><div class="spinner"></div><p>AI is reviewing photos &amp; videos and writing Title, Description &amp; Tags...</p></div>';
+  }
+
+  try {
+    const res = await apiCall('/api/social/ai-curate', 'POST', {
+      eventName: ev,
+      className: cls,
+      maxCount
+    });
+    if (res && res.status === 'success') {
+      socialCuratedItems = res.items || [];
+      const titleEl = document.getElementById('socialTitle');
+      const descEl = document.getElementById('socialDescription');
+      const tagsEl = document.getElementById('socialTags');
+      if (titleEl) titleEl.value = res.title || '';
+      if (descEl) descEl.value = res.description || '';
+      if (tagsEl) tagsEl.value = res.tags || '';
+      renderSocialMediaGrid();
+      const selCount = socialCuratedItems.filter(i => i.selected).length;
+      showStatus(`AI selected ${selCount} best photo(s)/video(s) and wrote Title, Description & Tags!`, 'success');
+    } else {
+      if (grid) grid.innerHTML = `<p style="color:#dc2626;padding:12px;">${escapeSocialHtml((res && res.message) || 'Failed to curate media.')}</p>`;
+      showStatus((res && res.message) || 'Failed to curate media.', 'error');
+    }
+  } catch (err) {
+    if (grid) grid.innerHTML = `<p style="color:#dc2626;padding:12px;">Error: ${escapeSocialHtml(err.message)}</p>`;
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-magic"></i> AI Select Best Photos/Videos &amp; Write Post';
+    }
+  }
+}
+
+function renderSocialMediaGrid() {
+  const grid = document.getElementById('socialMediaGrid');
+  const badge = document.getElementById('socialSelectedBadge');
+  if (!grid) return;
+
+  const selCount = socialCuratedItems.filter(i => i.selected).length;
+  if (badge) badge.textContent = `${selCount} Selected`;
+
+  if (socialCuratedItems.length === 0) {
+    grid.innerHTML = '<p style="color:#64748b;padding:12px;">Click "AI Select Best Photos/Videos & Write Post" to scan event media.</p>';
+    return;
+  }
+
+  grid.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:10px;">` +
+    socialCuratedItems.map((it, idx) => {
+      const isVid = it.mediaType === 'video';
+      const checked = it.selected ? 'checked' : '';
+      const borderCol = it.selected ? '#16a34a' : '#e2e8f0';
+      return `
+        <div onclick="toggleSocialMediaItem(${idx})" style="cursor:pointer;border:2px solid ${borderCol};border-radius:10px;overflow:hidden;background:#fff;box-shadow:0 2px 6px rgba(15,23,42,0.06);display:flex;flex-direction:column;">
+          <div style="position:relative;height:130px;background:#0f172a;display:flex;align-items:center;justify-content:center;overflow:hidden;">
+            <img src="${escapeSocialHtml(it.thumbUrl || it.fullUrl)}" alt="${escapeSocialHtml(it.fileName)}" style="width:100%;height:100%;object-fit:cover;">
+            <span style="position:absolute;top:6px;left:6px;background:${it.selected ? '#16a34a' : 'rgba(15,23,42,0.75)'};color:#fff;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">
+              <input type="checkbox" ${checked} onclick="event.stopPropagation();toggleSocialMediaItem(${idx});" style="width:auto!important;height:auto!important;margin:0 3px 0 0!important;vertical-align:middle;">
+              AI ${it.aiScore || 8}/10
+            </span>
+            ${isVid ? `<span style="position:absolute;top:6px;right:6px;background:#dc2626;color:#fff;padding:2px 7px;border-radius:999px;font-size:0.66rem;font-weight:800;"><i class="fas fa-video"></i> Video</span>` : ''}
+          </div>
+          <div style="padding:7px 8px;font-size:0.72rem;line-height:1.3;">
+            <div style="font-weight:700;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeSocialHtml(it.eventName || '')}${it.className ? ' • ' + escapeSocialHtml(it.className) : ''}</div>
+            <div style="color:#475569;margin-top:2px;">${escapeSocialHtml(it.aiReason || '')}</div>
+          </div>
+        </div>
+      `;
+    }).join('') +
+  `</div>`;
+}
+
+function toggleSocialMediaItem(idx) {
+  if (!socialCuratedItems[idx]) return;
+  socialCuratedItems[idx].selected = !socialCuratedItems[idx].selected;
+  renderSocialMediaGrid();
+}
+
+function copySocialCaption() {
+  const title = ((document.getElementById('socialTitle') || {}).value || '').trim();
+  const desc = ((document.getElementById('socialDescription') || {}).value || '').trim();
+  const tags = ((document.getElementById('socialTags') || {}).value || '').trim();
+  const full = [title, desc, tags].filter(Boolean).join('\n\n');
+  if (!full) {
+    showStatus('Nothing to copy yet. Run AI Select first.', 'warning');
+    return;
+  }
+  navigator.clipboard.writeText(full).then(() => {
+    showStatus('Copied Title, Description & Tags to clipboard!', 'success');
+  });
+}
+
+async function publishToSocialPlatforms() {
+  const platforms = [];
+  if (document.getElementById('socialPlatInstagram')?.checked) platforms.push('instagram');
+  if (document.getElementById('socialPlatFacebook')?.checked) platforms.push('facebook');
+  if (document.getElementById('socialPlatThreads')?.checked) platforms.push('threads');
+  if (platforms.length === 0) {
+    showStatus('Please select at least one platform (Instagram, Facebook, or Threads).', 'warning');
+    return;
+  }
+
+  const chosen = socialCuratedItems.filter(i => i.selected);
+  if (chosen.length === 0) {
+    showStatus('Please select at least one photo or video to upload.', 'warning');
+    return;
+  }
+
+  const title = ((document.getElementById('socialTitle') || {}).value || '').trim();
+  const description = ((document.getElementById('socialDescription') || {}).value || '').trim();
+  const tags = ((document.getElementById('socialTags') || {}).value || '').trim();
+  const btn = document.getElementById('socialPublishBtn');
+  const statusBox = document.getElementById('socialPublishResult');
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading to Platforms...';
+  }
+  if (statusBox) statusBox.innerHTML = '';
+
+  try {
+    const res = await apiCall('/api/social/publish', 'POST', {
+      platforms,
+      mediaItems: chosen.map(c => ({ fileId: c.fileId, mediaType: c.mediaType, fullUrl: c.fullUrl })),
+      title,
+      description,
+      tags
+    });
+    const results = (res && res.results) || {};
+    const html = Object.keys(results).map(p => {
+      const r = results[p];
+      const label = p.charAt(0).toUpperCase() + p.slice(1);
+      return r && r.ok
+        ? `<div style="padding:8px 12px;border-radius:8px;background:#dcfce7;color:#166534;font-size:0.82rem;font-weight:700;"><i class="fas fa-check-circle"></i> ${label}: Uploaded successfully (ID: ${escapeSocialHtml(r.id || 'OK')})</div>`
+        : `<div style="padding:8px 12px;border-radius:8px;background:#fef2f2;color:#b91c1c;font-size:0.82rem;font-weight:700;"><i class="fas fa-exclamation-triangle"></i> ${label}: ${escapeSocialHtml((r && r.error) || 'Failed')}</div>`;
+    }).join('');
+    if (statusBox) statusBox.innerHTML = `<div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">${html}</div>`;
+    if (res && res.status === 'success') {
+      showStatus('Published to selected social platform(s)!', 'success');
+    } else {
+      showStatus('Some platforms returned errors. Check Meta API Settings below.', 'warning');
+    }
+  } catch (err) {
+    showStatus('Upload error: ' + err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-cloud-upload-alt"></i> Auto Upload to Selected Platforms';
+    }
+  }
+}
+
+async function loadSocialApiSettings() {
+  try {
+    const res = await apiCall('/api/social/config');
+    if (res && res.status === 'success' && res.config) {
+      const c = res.config;
+      const fbId = document.getElementById('socialCfgFbPageId');
+      const igId = document.getElementById('socialCfgIgUserId');
+      const thId = document.getElementById('socialCfgThreadsUserId');
+      const baseEl = document.getElementById('socialCfgBaseUrl');
+      if (fbId) fbId.value = c.fbPageId || '';
+      if (igId) igId.value = c.igUserId || '';
+      if (thId) thId.value = c.threadsUserId || '';
+      if (baseEl) baseEl.value = c.publicBaseUrl || 'https://successschoolindi.live';
+      const badge = document.getElementById('socialCfgTokenStatus');
+      if (badge) {
+        badge.innerHTML = [
+          `Facebook Token: <strong>${c.hasFbToken ? 'Saved' : 'Not Set'}</strong>`,
+          `Instagram Token: <strong>${c.hasIgToken ? 'Saved' : 'Not Set'}</strong>`,
+          `Threads Token: <strong>${c.hasThreadsToken ? 'Saved' : 'Not Set'}</strong>`
+        ].join(' &bull; ');
+      }
+    }
+  } catch (e) {}
+}
+
+async function saveSocialApiSettings() {
+  const payload = {
+    fbPageId: (document.getElementById('socialCfgFbPageId') || {}).value || '',
+    fbAccessToken: (document.getElementById('socialCfgFbToken') || {}).value || '',
+    igUserId: (document.getElementById('socialCfgIgUserId') || {}).value || '',
+    igAccessToken: (document.getElementById('socialCfgIgToken') || {}).value || '',
+    threadsUserId: (document.getElementById('socialCfgThreadsUserId') || {}).value || '',
+    threadsAccessToken: (document.getElementById('socialCfgThreadsToken') || {}).value || '',
+    publicBaseUrl: (document.getElementById('socialCfgBaseUrl') || {}).value || 'https://successschoolindi.live'
+  };
+  try {
+    const res = await apiCall('/api/social/config', 'POST', payload);
+    if (res && res.status === 'success') {
+      showStatus('Meta / Social API credentials saved!', 'success');
+      ['socialCfgFbToken', 'socialCfgIgToken', 'socialCfgThreadsToken'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      loadSocialApiSettings();
+    } else {
+      showStatus((res && res.message) || 'Only Admin can save API credentials.', 'error');
+    }
+  } catch (err) {
+    showStatus('Failed to save settings: ' + err.message, 'error');
+  }
+}
