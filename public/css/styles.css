@@ -6660,6 +6660,151 @@ select.lc-day-select:focus {
   flex-shrink: 0;
 }
 
+/* WebAuthn Device Lock UI */
+.login-device-lock-btn {
+  width: 100% !important;
+  margin-top: 0.65rem;
+  padding: 0.78rem 1rem !important;
+  border-radius: 12px !important;
+  border: 1.5px solid rgba(40, 0, 113, 0.22) !important;
+  background: rgba(255, 255, 255, 0.88) !important;
+  color: #280071 !important;
+  font-size: 0.9rem !important;
+  font-weight: 700 !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  cursor: pointer;
+}
+
+.login-device-lock-btn:hover {
+  background: #ffffff !important;
+  border-color: #8e1b61 !important;
+}
+
+.device-lock-box {
+  margin: 0.75rem 0 1rem;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  background: rgba(40, 0, 113, 0.05);
+  border: 1px solid rgba(40, 0, 113, 0.14);
+}
+
+.device-lock-box-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.device-lock-box-title {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: #280071;
+}
+
+.device-lock-box-sub {
+  font-size: 0.76rem;
+  color: #475569;
+  margin-top: 2px;
+}
+
+.device-lock-toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 0.65rem;
+  padding-top: 0.6rem;
+  border-top: 1px solid rgba(40, 0, 113, 0.1);
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #334155;
+  cursor: pointer;
+}
+
+.app-lock-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3600;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: linear-gradient(135deg, rgba(40, 0, 113, 0.85), rgba(142, 27, 97, 0.82), rgba(0, 82, 155, 0.85));
+  backdrop-filter: blur(26px) saturate(180%);
+  -webkit-backdrop-filter: blur(26px) saturate(180%);
+}
+
+.app-lock-card {
+  width: min(390px, 100%);
+  padding: 2rem 1.65rem;
+  border-radius: 26px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.3);
+  text-align: center;
+}
+
+.app-lock-avatar {
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 1rem;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #280071, #8e1b61);
+  color: #ffffff;
+  font-size: 2rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 10px 24px rgba(142, 27, 97, 0.28);
+}
+
+.app-lock-kicker {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(40, 0, 113, 0.08);
+  color: #280071;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  margin-bottom: 0.55rem;
+}
+
+.app-lock-name {
+  margin: 0 0 0.35rem;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #0f172a;
+}
+
+.app-lock-sub {
+  margin: 0 0 1.25rem;
+  font-size: 0.84rem;
+  color: #475569;
+  line-height: 1.45;
+}
+
+.app-lock-btn {
+  width: 100% !important;
+  border-radius: 14px !important;
+  padding: 0.85rem 1.25rem !important;
+  font-size: 0.95rem !important;
+}
+
+.app-lock-fallback-btn {
+  width: 100% !important;
+  margin-top: 0.65rem;
+  padding: 0.55rem !important;
+  border: none !important;
+  background: transparent !important;
+  color: #64748b !important;
+  font-size: 0.82rem !important;
+  font-weight: 600 !important;
+  cursor: pointer;
+}
+
 @media (max-width: 768px) {
   .sug-toast-alert {
     bottom: calc(74px + env(safe-area-inset-bottom));
