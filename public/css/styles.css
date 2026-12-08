@@ -773,6 +773,18 @@ body.lc-fullscreen-mode .lc-spotlight-att-val {
   grid-template-columns: 1fr !important;
 }
 
+.lc-spotlight-grid {
+  position: relative;
+}
+
+.lc-hero-video.lc-yt-hidden {
+  position: absolute !important;
+  inset: 0 !important;
+  opacity: 0.001 !important;
+  pointer-events: none !important;
+  z-index: -1 !important;
+}
+
 .lc-yt-header {
   display: flex;
   align-items: center;
