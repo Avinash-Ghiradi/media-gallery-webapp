@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=304">
+  <link rel="stylesheet" href="/css/styles.css?v=305">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -988,9 +988,10 @@
                 <label>Public App Base URL</label>
                 <input type="url" id="socialCfgBaseUrl" value="https://successschoolindi.live">
               </div>
-              <button type="button" class="btn-primary" style="background:#0f766e;" onclick="saveSocialApiSettings()">
+              <button type="button" id="socialCfgSaveBtn" class="btn-primary" style="background:#0f766e;" onclick="saveSocialApiSettings()">
                 <i class="fas fa-save"></i> Save Meta API Settings
               </button>
+              <div id="socialCfgSaveMsg"></div>
             </div>
           </details>
         </div>
