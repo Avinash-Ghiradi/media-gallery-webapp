@@ -5776,9 +5776,95 @@ textarea:focus {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body, .tab-content.active, .lc-spotlight-inner, .login-card, .confirmation-modal > div {
+  body, .tab-content.active, .lc-spotlight-inner, .login-card, .confirmation-modal > div, .login-greeting-toast {
     animation: none !important;
   }
+}
+
+.login-greeting-toast {
+  position: fixed;
+  top: 1.15rem;
+  right: 1.15rem;
+  z-index: 3200;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  max-width: min(380px, calc(100vw - 2rem));
+  padding: 0.85rem 1rem;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(22px) saturate(180%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 16px 38px rgba(30, 41, 59, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  color: #0f172a;
+  animation: greetingToastIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  transition: opacity 0.3s ease, transform 0.3s ease;
+}
+
+.login-greeting-toast.hide {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.97);
+}
+
+@keyframes greetingToastIn {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.login-greeting-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #4f46e5 0%, #0ea5e9 100%);
+  color: #ffffff;
+  font-size: 1.1rem;
+  box-shadow: 0 6px 14px rgba(79, 70, 229, 0.28);
+}
+
+.login-greeting-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.login-greeting-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  line-height: 1.25;
+  color: #0f172a;
+  word-break: break-word;
+}
+
+.login-greeting-subtitle {
+  font-size: 0.78rem;
+  color: #475569;
+  margin-top: 0.15rem;
+}
+
+.login-greeting-close {
+  border: none;
+  background: transparent;
+  color: #64748b;
+  cursor: pointer;
+  padding: 0.25rem;
+  border-radius: 8px;
+  font-size: 0.85rem;
+  line-height: 1;
+}
+
+.login-greeting-close:hover {
+  color: #0f172a;
+  background: rgba(15, 23, 42, 0.06);
 }
 
 @media print {
