@@ -24,6 +24,47 @@ let qpgCropRect = { x: 0, y: 0, w: 0, h: 0 };
 let qpgCropDragMode = null; // 'new' | 'move'
 let qpgCropDragStart = { x: 0, y: 0, rectX: 0, rectY: 0 };
 let qpgEditingPaperMeta = null; // { paperId, fileId, examName, className, subject }
+let qpgSelectedImgTarget = null;
+let qpgImageClipboard = null;
+let qpgUndoStack = [];
+
+function qpgPushUndoState() {
+  try {
+    const snap = JSON.stringify(qpgPaper);
+    if (qpgUndoStack.length > 0 && qpgUndoStack[qpgUndoStack.length - 1] === snap) return;
+    qpgUndoStack.push(snap);
+    if (qpgUndoStack.length > 30) qpgUndoStack.shift();
+  } catch (e) {}
+}
+
+function qpgUndoLastAction() {
+  if (!qpgUndoStack.length) {
+    if (typeof showCopyNotification === 'function') showCopyNotification('Nothing to undo');
+    return;
+  }
+  try {
+    const prev = JSON.parse(qpgUndoStack.pop());
+    qpgPaper = prev;
+    qpgSelectedImgTarget = null;
+    if (typeof renderQpgSections === 'function') renderQpgSections();
+    if (typeof updateQpgTotalBadge === 'function') updateQpgTotalBadge();
+    if (typeof scheduleQpgPreviewRefresh === 'function') scheduleQpgPreviewRefresh();
+    if (typeof showCopyNotification === 'function') showCopyNotification('Undone! (Ctrl+Z)');
+  } catch (e) {}
+}
+
+function qpgSelectImageBox(ev, target) {
+  if (ev && ev.stopPropagation) ev.stopPropagation();
+  qpgSelectedImgTarget = target || null;
+  document.querySelectorAll('.qpg-img-box.qpg-img-selected').forEach(el => el.classList.remove('qpg-img-selected'));
+  const box = ev && ev.currentTarget && ev.currentTarget.classList
+    ? (ev.currentTarget.classList.contains('qpg-img-box') ? ev.currentTarget : ev.currentTarget.closest('.qpg-img-box'))
+    : null;
+  if (box) {
+    box.classList.add('qpg-img-selected');
+    try { box.focus({ preventScroll: true }); } catch (e) {}
+  }
+}
 
 function qpgEscape(str) {
   return String(str == null ? '' : str)
@@ -1256,7 +1297,7 @@ function qpgRenderImageWidget(imgObj, targetExpr) {
   const rot = Number(imgObj.rotateDeg || 0);
   const rotStyle = rot ? `transform:rotate(${rot}deg);` : '';
   return `
-    <div class="qpg-img-box" style="width:${w}cm;height:${h}cm;${rotStyle}" data-target='${targetExpr}'>
+    <div class="qpg-img-box" tabindex="0" onclick="qpgSelectImageBox(event, ${targetExpr})" style="width:${w}cm;height:${h}cm;${rotStyle}" data-target='${targetExpr}'>
       <img src="${imgObj.dataUrl}" alt="Question diagram" draggable="false">
       <span class="qpg-img-size-badge">${w}×${h} cm${rot ? ` • ${rot}°` : ''}</span>
       <div class="qpg-img-actions">
@@ -1272,6 +1313,7 @@ function qpgRenderImageWidget(imgObj, targetExpr) {
 function qpgResetImageSize(target) {
   const ref = qpgGetImageObjRef(target);
   if (!ref || !ref.parent[ref.key]) return;
+  qpgPushUndoState();
   ref.parent[ref.key].widthCm = 2;
   ref.parent[ref.key].heightCm = 2;
   ref.parent[ref.key].rotateDeg = 0;
@@ -1281,13 +1323,17 @@ function qpgResetImageSize(target) {
 function qpgRemoveImage(target) {
   const ref = qpgGetImageObjRef(target);
   if (!ref) return;
+  qpgPushUndoState();
   ref.parent[ref.key] = null;
+  qpgSelectedImgTarget = null;
   renderQpgSections();
 }
 
 function startQpgFreeImgDrag(ev, secIdx, qIdx) {
   ev.preventDefault();
   ev.stopPropagation();
+  qpgSelectImageBox({ currentTarget: ev.currentTarget }, { secIdx, qIdx });
+  qpgPushUndoState();
   const imgWrap = ev.currentTarget;
   const box = imgWrap.closest('.qpg-free-drag-box');
   const q = qpgPaper.sections[secIdx] && qpgPaper.sections[secIdx].questions[qIdx];
@@ -1376,6 +1422,8 @@ function startQpgImageResize(ev, target, dir = 'se') {
   if (!box) return;
   const ref = qpgGetImageObjRef(target);
   if (!ref || !ref.parent[ref.key]) return;
+  qpgSelectImageBox({ currentTarget: box }, target);
+  qpgPushUndoState();
 
   const pt = ev.touches ? ev.touches[0] : ev;
   const startX = pt.clientX;
@@ -1472,6 +1520,8 @@ function startQpgImageRotate(ev, target) {
   if (!box) return;
   const ref = qpgGetImageObjRef(target);
   if (!ref || !ref.parent[ref.key]) return;
+  qpgSelectImageBox({ currentTarget: box }, target);
+  qpgPushUndoState();
 
   const rect = box.getBoundingClientRect();
   const cx = rect.left + rect.width / 2;
@@ -2239,7 +2289,7 @@ function renderQpgSections() {
                     ${hasImg ? `
                       <div style="font-size:0.72rem;color:#475569;margin-bottom:4px;"><i class="fas fa-arrows-alt"></i> Drag the image anywhere inside the box to leave space for labeling, and drag ↘ corner to resize:</div>
                       <div class="qpg-free-drag-box" style="position:relative;width:100%;height:${boxH}cm;border:1.4px dashed #475569;background:#fff;overflow:hidden;border-radius:4px;">
-                        <div class="qpg-img-box" onmousedown="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})" ontouchstart="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})"
+                        <div class="qpg-img-box" tabindex="0" onclick="qpgSelectImageBox(event, ${qTarget})" onmousedown="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})" ontouchstart="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})"
                           style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 18)}%;width:${wCm}cm;height:${hCm}cm;cursor:move;">
                           <img src="${q.image.dataUrl}" draggable="false" style="width:100%;height:100%;object-fit:contain;">
                           <span class="qpg-img-size-badge">${wCm}×${hCm} cm</span>
@@ -2291,7 +2341,7 @@ function renderQpgSections() {
                       <div style="font-size:0.72rem;color:#475569;margin:8px 0 4px;"><i class="fas fa-arrows-alt"></i> Drag image freely to move, drag circles to resize, or drag top <i class="fas fa-redo-alt"></i> handle to rotate:</div>
                       <div class="qpg-free-drag-box qpg-fullpage-stage" style="position:relative;width:100%;height:${Math.max(14, Math.min(22, hCm + 3.5))}cm;border:1.4px dashed #94a3b8;background:#ffffff;overflow:auto;border-radius:8px;padding:38px 8px 8px;">
                         <div class="qpg-fullpage-stage-inner" style="position:relative;width:100%;height:100%;">
-                          <div class="qpg-img-box qpg-img-box-active" onmousedown="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})" ontouchstart="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})"
+                          <div class="qpg-img-box qpg-img-box-active" tabindex="0" data-target='${qTarget}' onclick="qpgSelectImageBox(event, ${qTarget})" onmousedown="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})" ontouchstart="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})"
                             style="position:absolute;left:${posX}%;top:${posY}%;width:${wCm}cm;height:${hCm}cm;cursor:move;${rot ? `transform:rotate(${rot}deg);` : ''}">
                             <img src="${q.image.dataUrl}" draggable="false" style="width:100%;height:100%;object-fit:fill;">
                             <span class="qpg-img-size-badge">${wCm}×${hCm} cm${rot ? ` • ${rot}°` : ''}</span>
@@ -5624,4 +5674,182 @@ async function downloadGeneratedQuestionPaperDocx() {
       btn.innerHTML = '<i class="fas fa-file-word"></i> Download .docx';
     }
   }
+}
+
+function qpgIsGeneratorVisible() {
+  const exTab = document.getElementById('examinationTab');
+  const genView = document.getElementById('exViewGenerator');
+  return !!(exTab && exTab.classList.contains('active') && genView && genView.style.display !== 'none');
+}
+
+function qpgIsTypingElement(el) {
+  if (!el || !el.tagName) return false;
+  const tag = el.tagName.toUpperCase();
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || el.isContentEditable;
+}
+
+function qpgFindPasteTarget() {
+  if (qpgSelectedImgTarget) return qpgSelectedImgTarget;
+  const secs = qpgPaper.sections || [];
+  for (let s = 0; s < secs.length; s++) {
+    const qs = secs[s].questions || [];
+    for (let q = 0; q < qs.length; q++) {
+      if ((secs[s].mode === 'fullpageimage' || secs[s].mode === 'drawdiagram') && (!qs[q].image || !qs[q].image.dataUrl)) {
+        return { secIdx: s, qIdx: q };
+      }
+    }
+  }
+  for (let s = 0; s < secs.length; s++) {
+    const qs = secs[s].questions || [];
+    for (let q = 0; q < qs.length; q++) {
+      if (!qs[q].image || !qs[q].image.dataUrl) {
+        return { secIdx: s, qIdx: q };
+      }
+    }
+  }
+  if (secs.length > 0 && secs[0].questions && secs[0].questions.length > 0) {
+    return { secIdx: 0, qIdx: 0 };
+  }
+  return null;
+}
+
+function qpgApplyPastedImageDataUrl(dataUrl, preset = null) {
+  let target = qpgFindPasteTarget();
+  if (!target) {
+    if (!qpgPaper.sections || qpgPaper.sections.length === 0) {
+      qpgPaper.sections = [{
+        heading: 'Observe the picture and answer the following:',
+        qType: 'Full Page Image / Worksheet',
+        mode: 'fullpageimage',
+        questions: [{ text: '', marks: 5, image: null, subQuestions: [], options: [], pairs: [] }]
+      }];
+    }
+    target = { secIdx: 0, qIdx: 0 };
+  }
+  const ref = qpgGetImageObjRef(target);
+  if (!ref) return;
+  const sec = qpgPaper.sections[target.secIdx];
+  const q = sec && sec.questions[target.qIdx];
+
+  const probe = new Image();
+  probe.onload = () => {
+    qpgPushUndoState();
+    let wCm = preset && preset.widthCm ? Number(preset.widthCm) : (sec && sec.mode === 'fullpageimage' ? 14 : 5);
+    let hCm = preset && preset.heightCm ? Number(preset.heightCm) : (sec && sec.mode === 'fullpageimage' ? 16 : 4);
+    if (!preset && probe.naturalWidth > 0 && probe.naturalHeight > 0) {
+      const aspect = probe.naturalWidth / probe.naturalHeight;
+      if (sec && sec.mode === 'fullpageimage') {
+        hCm = 14;
+        wCm = Math.round(Math.min(16, Math.max(4, hCm * aspect)) * 10) / 10;
+      } else {
+        hCm = 4;
+        wCm = Math.round(Math.min(14, Math.max(2, hCm * aspect)) * 10) / 10;
+      }
+    }
+    ref.parent[ref.key] = {
+      dataUrl,
+      widthCm: wCm,
+      heightCm: hCm,
+      rotateDeg: preset && preset.rotateDeg ? Number(preset.rotateDeg) : 0
+    };
+    if (q && sec && (sec.mode === 'fullpageimage' || sec.mode === 'drawdiagram')) {
+      if (q.imgX == null) q.imgX = 0;
+      if (q.imgY == null) q.imgY = 0;
+    }
+    qpgSelectedImgTarget = target;
+    renderQpgSections();
+    scheduleQpgPreviewRefresh();
+    if (typeof showCopyNotification === 'function') showCopyNotification('Image pasted! (Ctrl+Z to undo)');
+  };
+  probe.src = dataUrl;
+}
+
+if (!window._qpgShortcutsWired) {
+  window._qpgShortcutsWired = true;
+
+  document.addEventListener('keydown', (e) => {
+    if (!qpgIsGeneratorVisible()) return;
+    const isCtrl = e.ctrlKey || e.metaKey;
+    const typing = qpgIsTypingElement(document.activeElement);
+
+    // Ctrl+Z -> Undo
+    if (isCtrl && !e.shiftKey && e.key.toLowerCase() === 'z' && !typing) {
+      e.preventDefault();
+      qpgUndoLastAction();
+      return;
+    }
+
+    // Delete / Backspace -> Delete selected image
+    if ((e.key === 'Delete' || e.key === 'Backspace') && !typing && qpgSelectedImgTarget) {
+      e.preventDefault();
+      qpgRemoveImage(qpgSelectedImgTarget);
+      if (typeof showCopyNotification === 'function') showCopyNotification('Image deleted (Ctrl+Z to undo)');
+      return;
+    }
+
+    // Ctrl+C -> Copy selected image
+    if (isCtrl && e.key.toLowerCase() === 'c' && !typing && qpgSelectedImgTarget) {
+      const ref = qpgGetImageObjRef(qpgSelectedImgTarget);
+      const imgObj = ref && ref.parent[ref.key];
+      if (imgObj && imgObj.dataUrl) {
+        e.preventDefault();
+        qpgImageClipboard = {
+          dataUrl: imgObj.dataUrl,
+          widthCm: imgObj.widthCm,
+          heightCm: imgObj.heightCm,
+          rotateDeg: imgObj.rotateDeg || 0
+        };
+        if (navigator.clipboard && window.ClipboardItem) {
+          fetch(imgObj.dataUrl)
+            .then(r => r.blob())
+            .then(blob => navigator.clipboard.write([new ClipboardItem({ [blob.type || 'image/png']: blob })]))
+            .catch(() => {});
+        }
+        if (typeof showCopyNotification === 'function') showCopyNotification('Image copied! Press Ctrl+V to paste');
+      }
+      return;
+    }
+
+    // Ctrl+V -> Fallback paste from internal clipboard if browser paste event doesn't carry OS image
+    if (isCtrl && e.key.toLowerCase() === 'v' && !typing && qpgImageClipboard) {
+      // Allow native paste event to check OS clipboard first; if none handled, paste internal clipboard
+      window._qpgPendingInternalPasteTimer = setTimeout(() => {
+        if (qpgImageClipboard) {
+          qpgApplyPastedImageDataUrl(qpgImageClipboard.dataUrl, qpgImageClipboard);
+        }
+      }, 60);
+    }
+  });
+
+  document.addEventListener('paste', (e) => {
+    if (!qpgIsGeneratorVisible()) return;
+    const items = e.clipboardData && e.clipboardData.items ? Array.from(e.clipboardData.items) : [];
+    const imgItem = items.find(it => it.type && it.type.startsWith('image/'));
+    if (imgItem) {
+      e.preventDefault();
+      if (window._qpgPendingInternalPasteTimer) {
+        clearTimeout(window._qpgPendingInternalPasteTimer);
+        window._qpgPendingInternalPasteTimer = null;
+      }
+      const file = imgItem.getAsFile();
+      if (file) {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          if (ev.target && ev.target.result) {
+            qpgApplyPastedImageDataUrl(ev.target.result, null);
+          }
+        };
+        reader.readAsDataURL(file);
+      }
+      return;
+    }
+    if (!qpgIsTypingElement(document.activeElement) && qpgImageClipboard) {
+      e.preventDefault();
+      if (window._qpgPendingInternalPasteTimer) {
+        clearTimeout(window._qpgPendingInternalPasteTimer);
+        window._qpgPendingInternalPasteTimer = null;
+      }
+      qpgApplyPastedImageDataUrl(qpgImageClipboard.dataUrl, qpgImageClipboard);
+    }
+  });
 }
