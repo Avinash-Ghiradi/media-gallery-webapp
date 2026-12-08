@@ -180,13 +180,28 @@ function switchExaminationView(view) {
     if (b) b.classList.toggle('active', k === exActiveView);
   });
 
-  if (exActiveView === 'existing') renderExistingExamPatterns();
-  if (exActiveView === 'history') renderExamHistory();
-  if (exActiveView === 'timetable') renderExamTimetable();
-  if (exActiveView === 'papers') renderExamQuestionPapers();
-  if (exActiveView === 'generator' && typeof initQuestionPaperGenerator === 'function') initQuestionPaperGenerator();
-  if (exActiveView === 'send') loadConsolidatedExamination();
+  try {
+    if (exActiveView === 'existing') renderExistingExamPatterns();
+    if (exActiveView === 'history') renderExamHistory();
+    if (exActiveView === 'timetable') renderExamTimetable();
+    if (exActiveView === 'papers') renderExamQuestionPapers();
+    if (exActiveView === 'generator' && typeof initQuestionPaperGenerator === 'function') initQuestionPaperGenerator();
+    if (exActiveView === 'send') loadConsolidatedExamination();
+  } catch (err) {
+    console.error('switchExaminationView render error:', err);
+  }
 }
+
+window.switchExaminationView = switchExaminationView;
+
+document.addEventListener('click', (ev) => {
+  const btn = ev.target && ev.target.closest ? ev.target.closest('#examinationSubNav .ex-tab-button') : null;
+  if (!btn) return;
+  const tab = btn.getAttribute('data-ex-tab');
+  if (tab) {
+    switchExaminationView(tab);
+  }
+});
 
 async function loadExaminationData(isManualRefresh = false) {
   const btn = document.getElementById('exRefreshBtn');
