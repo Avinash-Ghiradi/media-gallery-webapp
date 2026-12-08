@@ -127,11 +127,15 @@ function toggleSocialMediaItem(idx) {
   renderSocialMediaGrid();
 }
 
-function copySocialCaption() {
+function getFullSocialCaptionText() {
   const title = ((document.getElementById('socialTitle') || {}).value || '').trim();
   const desc = ((document.getElementById('socialDescription') || {}).value || '').trim();
   const tags = ((document.getElementById('socialTags') || {}).value || '').trim();
-  const full = [title, desc, tags].filter(Boolean).join('\n\n');
+  return [title, desc, tags].filter(Boolean).join('\n\n');
+}
+
+function copySocialCaption() {
+  const full = getFullSocialCaptionText();
   if (!full) {
     showStatus('Nothing to copy yet. Run AI Select first.', 'warning');
     return;
@@ -139,6 +143,113 @@ function copySocialCaption() {
   navigator.clipboard.writeText(full).then(() => {
     showStatus('Copied Title, Description & Tags to clipboard!', 'success');
   });
+}
+
+async function downloadSelectedSocialMediaAndCopy() {
+  const chosen = socialCuratedItems.filter(i => i.selected);
+  if (chosen.length === 0) {
+    showStatus('Please select at least one photo or video first.', 'warning');
+    return;
+  }
+  const full = getFullSocialCaptionText();
+  if (full) {
+    try { await navigator.clipboard.writeText(full); } catch (e) {}
+  }
+
+  const btn = document.getElementById('socialDownloadAllBtn');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = `<i class="fas fa-spinner fa-spin"></i> Downloading ${chosen.length} file(s)...`;
+  }
+  try {
+    let okCount = 0;
+    for (let i = 0; i < chosen.length; i++) {
+      const it = chosen[i];
+      const fid = String(it.fileId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      const mType = it.mediaType === 'video' ? 'video' : 'photo';
+      const url = fid ? `/api/public/drive-media/${fid}?type=${mType}` : (it.fullUrl || '');
+      if (!url) continue;
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) continue;
+        const blob = await resp.blob();
+        const ext = mType === 'video' ? 'mp4' : (blob.type.includes('png') ? 'png' : 'jpg');
+        const safeBase = String(it.fileName || `success_school_${i + 1}`).replace(/\.[^.]+$/, '').replace(/[^a-zA-Z0-9_-]+/g, '_');
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `${safeBase}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+        okCount++;
+        await new Promise(r => setTimeout(r, 250));
+      } catch (e) {}
+    }
+    showStatus(`Downloaded ${okCount} file(s) & copied Title, Description & Tags! Open Instagram / Facebook / Threads to post.`, 'success');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-download"></i> Download Best Media &amp; Copy Caption';
+    }
+  }
+}
+
+async function openNormalSocialSite(platform) {
+  const full = getFullSocialCaptionText();
+  if (full) {
+    try { await navigator.clipboard.writeText(full); } catch (e) {}
+  }
+  const urls = {
+    instagram: 'https://www.instagram.com/',
+    facebook: 'https://www.facebook.com/',
+    threads: 'https://www.threads.net/'
+  };
+  const target = urls[platform] || urls.instagram;
+  window.open(target, '_blank', 'noopener');
+  showStatus(`Caption copied! Paste (Ctrl+V) & upload your downloaded photos/videos on ${platform.charAt(0).toUpperCase() + platform.slice(1)}.`, 'info');
+}
+
+async function shareSelectedSocialNative() {
+  const chosen = socialCuratedItems.filter(i => i.selected);
+  if (chosen.length === 0) {
+    showStatus('Please select at least one photo or video first.', 'warning');
+    return;
+  }
+  const full = getFullSocialCaptionText();
+  const title = ((document.getElementById('socialTitle') || {}).value || 'Success School, Indi').trim();
+  if (full) {
+    try { await navigator.clipboard.writeText(full); } catch (e) {}
+  }
+  if (!navigator.share) {
+    showStatus('Direct app share is supported on mobile/Edge; downloading media & copying caption instead.', 'info');
+    await downloadSelectedSocialMediaAndCopy();
+    return;
+  }
+  try {
+    const files = [];
+    for (let i = 0; i < Math.min(chosen.length, 6); i++) {
+      const it = chosen[i];
+      const fid = String(it.fileId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+      const mType = it.mediaType === 'video' ? 'video' : 'photo';
+      const url = fid ? `/api/public/drive-media/${fid}?type=${mType}` : (it.fullUrl || '');
+      if (!url) continue;
+      const resp = await fetch(url);
+      if (!resp.ok) continue;
+      const blob = await resp.blob();
+      const ext = mType === 'video' ? 'mp4' : 'jpg';
+      files.push(new File([blob], `success_school_${i + 1}.${ext}`, { type: blob.type || (mType === 'video' ? 'video/mp4' : 'image/jpeg') }));
+    }
+    if (files.length > 0 && navigator.canShare && navigator.canShare({ files })) {
+      await navigator.share({ files, title, text: full });
+    } else {
+      await navigator.share({ title, text: full });
+    }
+  } catch (e) {
+    if (e && e.name !== 'AbortError') {
+      showStatus('Caption copied! Use Download Best Media & post directly.', 'info');
+    }
+  }
 }
 
 async function publishToSocialPlatforms() {
