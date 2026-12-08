@@ -321,8 +321,11 @@ app.post('/api/auth/profile', auth.requireAuth, async (req, res) => {
     const assignedClass = req.session.user.assignedClass || '';
     const { fullName, details, photoUrl, newPassword } = req.body;
 
+    const isCallerSuperAdmin = auth.isSuperAdminUser(req.session.user);
     const cleanFullName = (fullName !== undefined ? fullName : (req.session.user.fullName || '')).toString().trim();
-    const cleanDetails = (details !== undefined ? details : (req.session.user.details || '')).toString().trim();
+    const cleanDetails = (isCallerSuperAdmin && details !== undefined)
+      ? details.toString().trim()
+      : (req.session.user.details || '').toString().trim();
     const cleanPhotoUrl = (photoUrl !== undefined ? photoUrl : (req.session.user.photoUrl || '')).toString().trim();
     const cleanNewPass = (newPassword || '').toString().trim();
 
