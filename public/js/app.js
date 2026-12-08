@@ -435,15 +435,15 @@ function applyAssignedClassLock() {
 function getTimeBasedGreetingInfo(date = new Date()) {
   const hour = date.getHours();
   if (hour >= 5 && hour < 12) {
-    return { greeting: 'Good Morning', icon: 'fas fa-sun', subtitle: 'Have a bright and productive morning!' };
+    return { greeting: 'Good Morning', icon: 'fas fa-sun', theme: 'morning', subtitle: 'Have a bright and productive morning!' };
   }
   if (hour >= 12 && hour < 17) {
-    return { greeting: 'Good Afternoon', icon: 'fas fa-cloud-sun', subtitle: 'Wishing you a great afternoon!' };
+    return { greeting: 'Good Afternoon', icon: 'fas fa-cloud-sun', theme: 'afternoon', subtitle: 'Wishing you a great afternoon!' };
   }
   if (hour >= 17 && hour < 21) {
-    return { greeting: 'Good Evening', icon: 'fas fa-moon', subtitle: 'Hope you are having a wonderful evening!' };
+    return { greeting: 'Good Evening', icon: 'fas fa-moon', theme: 'evening', subtitle: 'Hope you are having a wonderful evening!' };
   }
-  return { greeting: 'Good Night', icon: 'fas fa-star', subtitle: 'Working late? Wishing you a peaceful night!' };
+  return { greeting: 'Good Night', icon: 'fas fa-star', theme: 'night', subtitle: 'Working late? Wishing you a peaceful night!' };
 }
 
 function updateHeaderUserGreeting(displayName, assignedClass = '') {
@@ -458,9 +458,9 @@ function showLoginGreetingToast(displayName) {
   const existing = document.querySelector('.login-greeting-toast');
   if (existing) existing.remove();
 
-  const { greeting, icon, subtitle } = getTimeBasedGreetingInfo();
+  const { greeting, icon, theme, subtitle } = getTimeBasedGreetingInfo();
   const toast = document.createElement('div');
-  toast.className = 'login-greeting-toast';
+  toast.className = `login-greeting-toast greeting-theme-${theme}`;
   toast.setAttribute('role', 'status');
   toast.setAttribute('aria-live', 'polite');
 
@@ -472,12 +472,16 @@ function showLoginGreetingToast(displayName) {
 
   const textWrap = document.createElement('div');
   textWrap.className = 'login-greeting-text';
+  const kickerEl = document.createElement('div');
+  kickerEl.className = 'login-greeting-kicker';
+  kickerEl.textContent = greeting;
   const titleEl = document.createElement('div');
   titleEl.className = 'login-greeting-title';
-  titleEl.textContent = `${greeting}, ${displayName}!`;
+  titleEl.textContent = displayName;
   const subEl = document.createElement('div');
   subEl.className = 'login-greeting-subtitle';
   subEl.textContent = subtitle;
+  textWrap.appendChild(kickerEl);
   textWrap.appendChild(titleEl);
   textWrap.appendChild(subEl);
 
@@ -488,9 +492,13 @@ function showLoginGreetingToast(displayName) {
   closeBtn.innerHTML = '<i class="fas fa-times"></i>';
   closeBtn.onclick = () => toast.remove();
 
+  const progressBar = document.createElement('div');
+  progressBar.className = 'login-greeting-progress';
+
   toast.appendChild(iconWrap);
   toast.appendChild(textWrap);
   toast.appendChild(closeBtn);
+  toast.appendChild(progressBar);
   document.body.appendChild(toast);
 
   setTimeout(() => {
