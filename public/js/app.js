@@ -6306,7 +6306,7 @@ function refreshLoginModeUI() {
     if (userEl) userEl.value = savedUser.username;
     if (userGroup) userGroup.style.display = 'none';
     if (savedBar) {
-      savedBar.style.display = 'flex';
+      savedBar.style.display = 'block';
       const avEl = document.getElementById('loginSavedUserAvatar');
       const nameEl = document.getElementById('loginSavedUserName');
       const subEl = document.getElementById('loginSavedUserSub');
