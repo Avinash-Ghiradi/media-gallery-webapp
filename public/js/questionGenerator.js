@@ -1322,14 +1322,42 @@ function startQpgFreeImgDrag(ev, secIdx, qIdx) {
 
 function handleQpgDirectImgUpload(input, secIdx, qIdx, defW = 5, defH = 4) {
   const file = input && input.files && input.files[0];
-  const q = qpgPaper.sections[secIdx] && qpgPaper.sections[secIdx].questions[qIdx];
+  const sec = qpgPaper.sections[secIdx];
+  const q = sec && sec.questions[qIdx];
   if (!file || !q) return;
   const reader = new FileReader();
   reader.onload = (e) => {
-    q.image = { dataUrl: e.target.result, widthCm: defW, heightCm: defH };
-    if (q.imgX == null) q.imgX = 10;
-    if (q.imgY == null) q.imgY = 18;
-    renderQpgSections();
+    const dataUrl = e.target.result;
+    const probe = new Image();
+    probe.onload = () => {
+      let wCm = defW;
+      let hCm = defH;
+      if (probe.naturalWidth > 0 && probe.naturalHeight > 0) {
+        const aspect = probe.naturalWidth / probe.naturalHeight;
+        if (sec.mode === 'fullpageimage') {
+          hCm = Math.min(16, Math.max(6, defH));
+          wCm = Math.round(Math.min(18, Math.max(4, hCm * aspect)) * 10) / 10;
+          if (wCm > 16) {
+            wCm = 16;
+            hCm = Math.round((wCm / aspect) * 10) / 10;
+          }
+        } else {
+          hCm = defH;
+          wCm = Math.round(Math.min(14, Math.max(2, hCm * aspect)) * 10) / 10;
+        }
+      }
+      q.image = { dataUrl, widthCm: wCm, heightCm: hCm, rotateDeg: 0 };
+      if (q.imgX == null) q.imgX = sec.mode === 'fullpageimage' ? 12 : 10;
+      if (q.imgY == null) q.imgY = sec.mode === 'fullpageimage' ? 8 : 18;
+      renderQpgSections();
+    };
+    probe.onerror = () => {
+      q.image = { dataUrl, widthCm: defW, heightCm: defH, rotateDeg: 0 };
+      if (q.imgX == null) q.imgX = 10;
+      if (q.imgY == null) q.imgY = 12;
+      renderQpgSections();
+    };
+    probe.src = dataUrl;
   };
   reader.readAsDataURL(file);
   input.value = '';
@@ -1351,23 +1379,61 @@ function startQpgImageResize(ev, target, dir = 'se') {
   const startH = box.getBoundingClientRect().height;
   const PX_PER_CM = 37.795;
 
+  const dragStage = box.closest('.qpg-free-drag-box');
+  const stageRect = dragStage ? dragStage.getBoundingClientRect() : null;
+  const qObj = (target && target.secIdx !== undefined && target.qIdx !== undefined)
+    ? (qpgPaper.sections[target.secIdx] && qpgPaper.sections[target.secIdx].questions[target.qIdx])
+    : null;
+  const initLeftPct = qObj ? Number(qObj.imgX ?? 10) : 0;
+  const initTopPct = qObj ? Number(qObj.imgY ?? 10) : 0;
+
   const badge = box.querySelector('.qpg-img-size-badge');
   const chgW = dir.includes('e') || dir.includes('w');
   const chgH = dir.includes('n') || dir.includes('s');
+  const isCorner = chgW && chgH;
   const signW = dir.includes('w') ? -1 : 1;
   const signH = dir.includes('n') ? -1 : 1;
+  const aspect = startH > 0 ? startW / startH : 1;
 
   const onMove = (moveEv) => {
     if (moveEv.cancelable) moveEv.preventDefault();
     const mPt = moveEv.touches ? moveEv.touches[0] : moveEv;
-    const newWpx = chgW ? Math.max(38, Math.min(720, startW + signW * (mPt.clientX - startX))) : startW;
-    const newHpx = chgH ? Math.max(38, Math.min(920, startH + signH * (mPt.clientY - startY))) : startH;
+    const dx = mPt.clientX - startX;
+    const dy = mPt.clientY - startY;
+
+    let newWpx = chgW ? Math.max(38, Math.min(720, startW + signW * dx)) : startW;
+    let newHpx = chgH ? Math.max(38, Math.min(920, startH + signH * dy)) : startH;
+    if (isCorner) {
+      if (Math.abs(dx) >= Math.abs(dy)) {
+        newHpx = Math.max(38, Math.min(920, newWpx / aspect));
+      } else {
+        newWpx = Math.max(38, Math.min(720, newHpx * aspect));
+      }
+    }
+
     const wCm = Math.round((newWpx / PX_PER_CM) * 10) / 10;
     const hCm = Math.round((newHpx / PX_PER_CM) * 10) / 10;
     box.style.width = `${wCm}cm`;
     box.style.height = `${hCm}cm`;
     ref.parent[ref.key].widthCm = wCm;
     ref.parent[ref.key].heightCm = hCm;
+
+    // Anchor opposite side when dragging left ('w') or top ('n') handles like MS Word
+    if (dragStage && stageRect && qObj) {
+      if (dir.includes('w') && stageRect.width > 0) {
+        const deltaW = newWpx - startW;
+        const nextLeft = Math.max(0, Math.min(90, initLeftPct - (deltaW / stageRect.width) * 100));
+        qObj.imgX = Math.round(nextLeft * 10) / 10;
+        box.style.left = `${qObj.imgX}%`;
+      }
+      if (dir.includes('n') && stageRect.height > 0) {
+        const deltaH = newHpx - startH;
+        const nextTop = Math.max(2, Math.min(90, initTopPct - (deltaH / stageRect.height) * 100));
+        qObj.imgY = Math.round(nextTop * 10) / 10;
+        box.style.top = `${qObj.imgY}%`;
+      }
+    }
+
     const rot = Number(ref.parent[ref.key].rotateDeg || 0);
     if (badge) badge.textContent = `${wCm}×${hCm} cm${rot ? ` • ${rot}°` : ''}`;
     const qBox = box.closest('.qpg-question-box');
@@ -2184,8 +2250,8 @@ function renderQpgSections() {
                 const wCm = hasImg ? Number(q.image.widthCm || 18) : 18;
                 const hCm = hasImg ? Number(q.image.heightCm || 18.5) : 18.5;
                 const rot = hasImg ? Number(q.image.rotateDeg || 0) : 0;
-                const posX = Number(q.imgX ?? 2);
-                const posY = Number(q.imgY ?? 2);
+                const posX = Number(q.imgX ?? 10);
+                const posY = Number(q.imgY ?? 8);
                 return `
                   <div class="qpg-question-box">
                     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -2218,10 +2284,10 @@ function renderQpgSections() {
                     </div>
                     ${hasImg ? `
                       <div style="font-size:0.72rem;color:#475569;margin:8px 0 4px;"><i class="fas fa-arrows-alt"></i> Drag image freely to move, drag circles to resize, or drag top <i class="fas fa-redo-alt"></i> handle to rotate:</div>
-                      <div class="qpg-free-drag-box qpg-fullpage-stage" style="position:relative;width:100%;height:${Math.max(12, Math.min(22, hCm + 2))}cm;border:1.4px dashed #94a3b8;background:#ffffff;overflow:auto;border-radius:8px;">
+                      <div class="qpg-free-drag-box qpg-fullpage-stage" style="position:relative;width:100%;height:${Math.max(14, Math.min(22, hCm + 3.5))}cm;border:1.4px dashed #94a3b8;background:#ffffff;overflow:auto;border-radius:8px;padding-top:38px;">
                         <div class="qpg-img-box qpg-img-box-active" onmousedown="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})" ontouchstart="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})"
                           style="position:absolute;left:${posX}%;top:${posY}%;width:${wCm}cm;height:${hCm}cm;cursor:move;${rot ? `transform:rotate(${rot}deg);` : ''}">
-                          <img src="${q.image.dataUrl}" draggable="false" style="width:100%;height:100%;object-fit:contain;">
+                          <img src="${q.image.dataUrl}" draggable="false" style="width:100%;height:100%;object-fit:fill;">
                           <span class="qpg-img-size-badge">${wCm}×${hCm} cm${rot ? ` • ${rot}°` : ''}</span>
                           ${qpgRender8Handles(qTarget)}
                         </div>
@@ -3405,9 +3471,9 @@ function buildQpgPaperContentHtml(studentOverride = null) {
         const rot = Number(q.image.rotateDeg || 0);
         const hasPos = q.imgX !== undefined || q.imgY !== undefined;
         if (hasPos) {
-          return `<div class="qpg-fullpage-wrap" style="position:relative;min-height:${Math.max(h + 0.8, 18.5)}cm;margin:4px 0;break-inside:avoid;page-break-inside:avoid;overflow:hidden;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 2)}%;top:${Number(q.imgY ?? 2)}%;width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;${rot ? `transform:rotate(${rot}deg);` : ''}"></div>`;
+          return `<div class="qpg-fullpage-wrap" style="position:relative;min-height:${Math.max(h + 1.2, 18.5)}cm;margin:4px 0;break-inside:avoid;page-break-inside:avoid;overflow:hidden;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 4)}%;width:${w}cm;height:${h}cm;max-width:100%;object-fit:fill;${rot ? `transform:rotate(${rot}deg);` : ''}"></div>`;
         }
-        return `<div class="qpg-fullpage-wrap" style="text-align:center;margin:4px 0;break-inside:avoid;page-break-inside:avoid;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:contain;display:block;margin:0 auto;${rot ? `transform:rotate(${rot}deg);` : ''}"></div>`;
+        return `<div class="qpg-fullpage-wrap" style="text-align:center;margin:4px 0;break-inside:avoid;page-break-inside:avoid;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:fill;display:block;margin:0 auto;${rot ? `transform:rotate(${rot}deg);` : ''}"></div>`;
       }).join('');
     } else {
       qsHtml = qs.map((q, qIdx) => {
