@@ -618,9 +618,6 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
     photoUrl: photoUrl || ''
   };
   const displayName = fullName || username || 'Admin';
-  if (!mustChangePassword && !isLiveViewOnly && username && typeof saveLastLoggedInUser === 'function') {
-    saveLastLoggedInUser(username, displayName, photoUrl);
-  }
   updateHeaderUserGreeting(displayName, currentUserAssignedClass);
   if (!window._greetingSyncInterval) {
     window._greetingSyncInterval = setInterval(() => {
@@ -648,6 +645,9 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   window._currentUsername = username || '';
   window._isAttendanceOnly = isAttendanceOnly;
   window._isLiveViewOnly = isLiveViewOnly;
+  if (!mustChangePassword && !isLiveViewOnly && username && typeof saveLastLoggedInUser === 'function') {
+    saveLastLoggedInUser(username, displayName, photoUrl);
+  }
   window._secretChatAllowed = !isLiveViewOnly && (!!secretChatAllowed || isSuperAdmin);
   const scWrap = document.getElementById('secretChatTriggerWrap');
   if (scWrap) scWrap.style.display = window._secretChatAllowed ? 'inline' : 'none';
@@ -1045,8 +1045,24 @@ async function login() {
 
     if (result && result.status === 'success') {
       window._justLoggedIn = true;
+      window._appUnlockedThisLoad = true;
       showLoginStatus('Login successful! Loading application...', 'success');
-      setTimeout(() => checkAuthentication(), 1000);
+      if (result.username) {
+        setTimeout(() => {
+          showMainApp(
+            result.username,
+            true,
+            result.assignedClass || '',
+            result.photoUrl || '',
+            result.fullName || '',
+            !!result.mustChangePassword,
+            result.details || '',
+            !!result.secretChatAllowed
+          );
+        }, 250);
+      } else {
+        setTimeout(() => checkAuthentication(), 250);
+      }
     } else {
       showLoginStatus(result.message || 'Invalid password', 'error');
     }
