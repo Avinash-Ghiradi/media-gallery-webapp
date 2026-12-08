@@ -4606,23 +4606,59 @@ select:disabled {
 
 .qpg-img-h {
   position: absolute;
-  width: 10px;
-  height: 10px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   background: #ffffff;
-  border: 2px solid #2563eb;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  border: 2px solid #5b21b6;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3);
   touch-action: none;
-  z-index: 4;
+  z-index: 5;
 }
-.qpg-img-h.nw { top: -5px; left: -5px; cursor: nwse-resize; }
-.qpg-img-h.n  { top: -5px; left: calc(50% - 5px); cursor: ns-resize; }
-.qpg-img-h.ne { top: -5px; right: -5px; cursor: nesw-resize; }
-.qpg-img-h.e  { top: calc(50% - 5px); right: -5px; cursor: ew-resize; }
-.qpg-img-h.se { bottom: -5px; right: -5px; cursor: nwse-resize; }
-.qpg-img-h.s  { bottom: -5px; left: calc(50% - 5px); cursor: ns-resize; }
-.qpg-img-h.sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
-.qpg-img-h.w  { top: calc(50% - 5px); left: -5px; cursor: ew-resize; }
+.qpg-img-h.nw { top: -6px; left: -6px; cursor: nwse-resize; }
+.qpg-img-h.n  { top: -6px; left: calc(50% - 5.5px); cursor: ns-resize; }
+.qpg-img-h.ne { top: -6px; right: -6px; cursor: nesw-resize; }
+.qpg-img-h.e  { top: calc(50% - 5.5px); right: -6px; cursor: ew-resize; }
+.qpg-img-h.se { bottom: -6px; right: -6px; cursor: nwse-resize; }
+.qpg-img-h.s  { bottom: -6px; left: calc(50% - 5.5px); cursor: ns-resize; }
+.qpg-img-h.sw { bottom: -6px; left: -6px; cursor: nesw-resize; }
+.qpg-img-h.w  { top: calc(50% - 5.5px); left: -6px; cursor: ew-resize; }
+
+.qpg-img-rot-stem {
+  position: absolute;
+  top: -20px;
+  left: calc(50% - 0.75px);
+  width: 1.5px;
+  height: 15px;
+  background: #5b21b6;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.qpg-img-rot {
+  position: absolute;
+  top: -36px;
+  left: calc(50% - 11px);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #5b21b6;
+  color: #5b21b6;
+  font-size: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: grab;
+  touch-action: none;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  z-index: 6;
+}
+
+.qpg-img-box-active {
+  border: 1.5px solid #5b21b6 !important;
+  box-shadow: 0 0 0 1px rgba(91, 33, 182, 0.2);
+}
 
 .qpg-saved-item {
   display: inline-flex;
