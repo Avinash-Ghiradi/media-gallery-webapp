@@ -6878,6 +6878,7 @@ select.lc-day-select:focus {
 
 .login-saved-user-card {
   position: relative;
+  display: block;
   padding: 1.05rem 0.9rem 0.9rem;
   border-radius: 18px;
   background: linear-gradient(145deg, #f6f3fc 0%, #faf7fd 55%, #fdf2f8 100%);
@@ -6972,7 +6973,7 @@ select.lc-day-select:focus {
   border-radius: 16px !important;
   background: linear-gradient(135deg, #f7f4fd 0%, #fdf2f8 100%) !important;
   border: 1.5px solid rgba(142, 27, 97, 0.22) !important;
-  display: flex !important;
+  display: flex;
   align-items: center;
   justify-content: flex-start !important;
   gap: 0.85rem;
