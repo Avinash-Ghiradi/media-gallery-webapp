@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=335">
+  <link rel="stylesheet" href="/css/styles.css?v=336">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -96,14 +96,8 @@
           <i class="fas fa-graduation-cap"></i>
         </div>
         <div class="school-info">
-          <div class="school-name" style="display:flex;align-items:center;gap:8px;">
-            <span>MySuccess</span>
-            <span id="secretChatTriggerWrap" style="display:none;align-items:center;">
-              <a href="#" id="secretChatTriggerBtn" onclick="openSecretChatModal(); return false;" class="logout-link" title="Bookmarks" style="position:relative;font-size:0.88rem;">
-                <span id="secretChatDisplayIcon"><i class="fas fa-bookmark"></i></span>
-                <span id="secretChatUnreadDot" style="display:none;position:absolute;top:-2px;right:-4px;width:7px;height:7px;border-radius:50%;background:#ef4444;"></span>
-              </a>
-            </span>
+          <div class="school-name">
+            <span id="mySuccessBrandTrigger" onclick="if(window._secretChatAllowed) openSecretChatModal();" style="cursor:pointer;">MySuccess</span>
           </div>
           <div class="school-tagline">SUCCESS SCHOOL INDI</div>
         </div>
@@ -2740,9 +2734,9 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=335"></script>
+  <script src="/js/app.js?v=336"></script>
   <script src="/js/homework.js"></script>
-  <script src="/js/liveClasses.js?v=335"></script>
+  <script src="/js/liveClasses.js?v=336"></script>
   <script src="/js/examination.js"></script>
   <script src="/js/questionGenerator.js"></script>
 </body>
