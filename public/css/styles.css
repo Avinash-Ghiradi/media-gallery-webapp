@@ -5756,6 +5756,23 @@ textarea:focus {
     transform: none !important;
     box-shadow: none !important;
   }
+
+  .ex-tab-button {
+    min-width: 0;
+    padding: 0.5rem 0.2rem;
+    min-height: 44px;
+    justify-content: center;
+    align-items: center;
+  }
+
+  .ex-tab-button span {
+    display: none !important;
+  }
+
+  .ex-tab-button i {
+    font-size: 1.15rem;
+    margin: 0 !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
