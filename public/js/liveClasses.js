@@ -1013,13 +1013,16 @@ function renderLiveClassesCarousel() {
       if (normalHeroWrap) normalHeroWrap.style.display = 'none';
       if (sideEl) sideEl.style.display = 'none';
       if (existingYtWrap) {
-        existingYtWrap.style.display = '';
+        existingYtWrap.classList.remove('lc-yt-hidden');
+        if (lcYtPlayer && typeof lcYtPlayer.playVideo === 'function') {
+          try { lcYtPlayer.playVideo(); } catch (e) {}
+        }
       } else if (ytPanelHtml) {
         gridEl.insertAdjacentHTML('beforeend', ytPanelHtml);
         initOrMountLcYouTubePlayer(state);
       }
     } else {
-      if (existingYtWrap) existingYtWrap.style.display = 'none';
+      if (existingYtWrap) existingYtWrap.classList.add('lc-yt-hidden');
       if (normalHeroWrap) {
         normalHeroWrap.innerHTML = heroLeftHtml;
         normalHeroWrap.style.display = 'contents';
