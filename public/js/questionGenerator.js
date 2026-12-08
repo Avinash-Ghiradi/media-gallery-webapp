@@ -1347,8 +1347,13 @@ function handleQpgDirectImgUpload(input, secIdx, qIdx, defW = 5, defH = 4) {
         }
       }
       q.image = { dataUrl, widthCm: wCm, heightCm: hCm, rotateDeg: 0 };
-      if (q.imgX == null) q.imgX = sec.mode === 'fullpageimage' ? 12 : 10;
-      if (q.imgY == null) q.imgY = sec.mode === 'fullpageimage' ? 8 : 18;
+      if (sec.mode === 'fullpageimage') {
+        if (q.imgX == null) q.imgX = 0;
+        if (q.imgY == null) q.imgY = 0;
+      } else {
+        if (q.imgX == null) q.imgX = 10;
+        if (q.imgY == null) q.imgY = 18;
+      }
       renderQpgSections();
     };
     probe.onerror = () => {
@@ -2250,8 +2255,8 @@ function renderQpgSections() {
                 const wCm = hasImg ? Number(q.image.widthCm || 18) : 18;
                 const hCm = hasImg ? Number(q.image.heightCm || 18.5) : 18.5;
                 const rot = hasImg ? Number(q.image.rotateDeg || 0) : 0;
-                const posX = Number(q.imgX ?? 10);
-                const posY = Number(q.imgY ?? 8);
+                const posX = Number(q.imgX ?? 0);
+                const posY = Number(q.imgY ?? 0);
                 return `
                   <div class="qpg-question-box">
                     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -2262,7 +2267,7 @@ function renderQpgSections() {
                       </label>
                       ${hasImg ? `
                         <button type="button" class="qpg-mini-btn" onclick="openQpgImageModal(${qTarget})"><i class="fas fa-crop-alt"></i> Crop</button>
-                        <button type="button" class="qpg-mini-btn" onclick="qpgPaper.sections[${secIdx}].questions[${qIdx}].imgX=2; qpgPaper.sections[${secIdx}].questions[${qIdx}].imgY=2; qpgPaper.sections[${secIdx}].questions[${qIdx}].image.rotateDeg=0; renderQpgSections();"><i class="fas fa-crosshairs"></i> Reset Pos</button>
+                        <button type="button" class="qpg-mini-btn" onclick="qpgPaper.sections[${secIdx}].questions[${qIdx}].imgX=0; qpgPaper.sections[${secIdx}].questions[${qIdx}].imgY=0; qpgPaper.sections[${secIdx}].questions[${qIdx}].image.rotateDeg=0; renderQpgSections();"><i class="fas fa-crosshairs"></i> Reset Pos</button>
                         <label style="display:inline-flex;align-items:center;gap:4px;font-size:0.74rem;font-weight:700;color:#334155;">W (cm):
                           <input type="number" class="qpg-fp-w-input" min="2" max="19" step="0.5" value="${wCm}"
                             oninput="qpgPaper.sections[${secIdx}].questions[${qIdx}].image.widthCm = Math.max(2, Math.min(19, parseFloat(this.value)||18)); renderQpgSections(); scheduleQpgPreviewRefresh();"
@@ -2284,12 +2289,14 @@ function renderQpgSections() {
                     </div>
                     ${hasImg ? `
                       <div style="font-size:0.72rem;color:#475569;margin:8px 0 4px;"><i class="fas fa-arrows-alt"></i> Drag image freely to move, drag circles to resize, or drag top <i class="fas fa-redo-alt"></i> handle to rotate:</div>
-                      <div class="qpg-free-drag-box qpg-fullpage-stage" style="position:relative;width:100%;height:${Math.max(14, Math.min(22, hCm + 3.5))}cm;border:1.4px dashed #94a3b8;background:#ffffff;overflow:auto;border-radius:8px;padding-top:38px;">
-                        <div class="qpg-img-box qpg-img-box-active" onmousedown="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})" ontouchstart="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})"
-                          style="position:absolute;left:${posX}%;top:${posY}%;width:${wCm}cm;height:${hCm}cm;cursor:move;${rot ? `transform:rotate(${rot}deg);` : ''}">
-                          <img src="${q.image.dataUrl}" draggable="false" style="width:100%;height:100%;object-fit:fill;">
-                          <span class="qpg-img-size-badge">${wCm}×${hCm} cm${rot ? ` • ${rot}°` : ''}</span>
-                          ${qpgRender8Handles(qTarget)}
+                      <div class="qpg-free-drag-box qpg-fullpage-stage" style="position:relative;width:100%;height:${Math.max(14, Math.min(22, hCm + 3.5))}cm;border:1.4px dashed #94a3b8;background:#ffffff;overflow:auto;border-radius:8px;padding:38px 8px 8px;">
+                        <div class="qpg-fullpage-stage-inner" style="position:relative;width:100%;height:100%;">
+                          <div class="qpg-img-box qpg-img-box-active" onmousedown="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})" ontouchstart="startQpgFreeImgDrag(event, ${secIdx}, ${qIdx})"
+                            style="position:absolute;left:${posX}%;top:${posY}%;width:${wCm}cm;height:${hCm}cm;cursor:move;${rot ? `transform:rotate(${rot}deg);` : ''}">
+                            <img src="${q.image.dataUrl}" draggable="false" style="width:100%;height:100%;object-fit:fill;">
+                            <span class="qpg-img-size-badge">${wCm}×${hCm} cm${rot ? ` • ${rot}°` : ''}</span>
+                            ${qpgRender8Handles(qTarget)}
+                          </div>
                         </div>
                       </div>
                     ` : ''}
@@ -3469,11 +3476,12 @@ function buildQpgPaperContentHtml(studentOverride = null) {
         const w = Math.min(19, Math.max(2, Number(q.image.widthCm || 18)));
         const h = Math.min(24, Math.max(2, Number(q.image.heightCm || 18.5)));
         const rot = Number(q.image.rotateDeg || 0);
-        const hasPos = q.imgX !== undefined || q.imgY !== undefined;
-        if (hasPos) {
-          return `<div class="qpg-fullpage-wrap" style="position:relative;min-height:${Math.max(h + 1.2, 18.5)}cm;margin:4px 0;break-inside:avoid;page-break-inside:avoid;overflow:hidden;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="position:absolute;left:${Number(q.imgX ?? 10)}%;top:${Number(q.imgY ?? 4)}%;width:${w}cm;height:${h}cm;max-width:100%;object-fit:fill;${rot ? `transform:rotate(${rot}deg);` : ''}"></div>`;
+        const xPct = Number(q.imgX ?? 0);
+        const yPct = Number(q.imgY ?? 0);
+        if (xPct > 0 || yPct > 0) {
+          return `<div class="qpg-fullpage-wrap" style="position:relative;height:${h}cm;margin:2px 0;break-inside:avoid;page-break-inside:avoid;overflow:hidden;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="position:absolute;left:${xPct}%;top:${yPct}%;width:${w}cm;height:${h}cm;max-width:100%;object-fit:fill;${rot ? `transform:rotate(${rot}deg);` : ''}"></div>`;
         }
-        return `<div class="qpg-fullpage-wrap" style="text-align:center;margin:4px 0;break-inside:avoid;page-break-inside:avoid;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:fill;display:block;margin:0 auto;${rot ? `transform:rotate(${rot}deg);` : ''}"></div>`;
+        return `<div class="qpg-fullpage-wrap" style="text-align:center;margin:2px 0;break-inside:avoid;page-break-inside:avoid;"><img class="qpg-fullpage-img" src="${q.image.dataUrl}" style="width:${w}cm;height:${h}cm;max-width:100%;object-fit:fill;display:block;margin:0 auto;${rot ? `transform:rotate(${rot}deg);` : ''}"></div>`;
       }).join('');
     } else {
       qsHtml = qs.map((q, qIdx) => {
