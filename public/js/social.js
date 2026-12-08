@@ -201,6 +201,16 @@ async function publishToSocialPlatforms() {
   }
 }
 
+function renderSocialCfgStatus(c) {
+  const badge = document.getElementById('socialCfgTokenStatus');
+  if (!badge || !c) return;
+  badge.innerHTML = [
+    `Facebook Token: <strong style="color:${c.hasFbToken ? '#15803d' : '#b91c1c'};">${c.hasFbToken ? 'Saved ✓' : 'Not Set'}</strong>`,
+    `Instagram Token: <strong style="color:${c.hasIgToken ? '#15803d' : '#b91c1c'};">${c.hasIgToken ? 'Saved ✓' : 'Not Set'}</strong>`,
+    `Threads Token: <strong style="color:${c.hasThreadsToken ? '#15803d' : '#b91c1c'};">${c.hasThreadsToken ? 'Saved ✓' : 'Not Set'}</strong>`
+  ].join(' &bull; ');
+}
+
 async function loadSocialApiSettings() {
   try {
     const res = await apiCall('/api/social/config');
@@ -214,19 +224,21 @@ async function loadSocialApiSettings() {
       if (igId) igId.value = c.igUserId || '';
       if (thId) thId.value = c.threadsUserId || '';
       if (baseEl) baseEl.value = c.publicBaseUrl || 'https://successschoolindi.live';
-      const badge = document.getElementById('socialCfgTokenStatus');
-      if (badge) {
-        badge.innerHTML = [
-          `Facebook Token: <strong>${c.hasFbToken ? 'Saved' : 'Not Set'}</strong>`,
-          `Instagram Token: <strong>${c.hasIgToken ? 'Saved' : 'Not Set'}</strong>`,
-          `Threads Token: <strong>${c.hasThreadsToken ? 'Saved' : 'Not Set'}</strong>`
-        ].join(' &bull; ');
-      }
+      renderSocialCfgStatus(c);
     }
   } catch (e) {}
 }
 
 async function saveSocialApiSettings() {
+  const btn = document.getElementById('socialCfgSaveBtn');
+  const msgEl = document.getElementById('socialCfgSaveMsg');
+  const showInline = (txt, isOk) => {
+    if (msgEl) {
+      msgEl.innerHTML = `<div style="margin-top:8px;padding:8px 12px;border-radius:8px;font-size:0.82rem;font-weight:700;background:${isOk ? '#dcfce7' : '#fef2f2'};color:${isOk ? '#166534' : '#b91c1c'};">${isOk ? '✓ ' : '⚠ '}${escapeSocialHtml(txt)}</div>`;
+    }
+    showStatus(txt, isOk ? 'success' : 'error');
+  };
+
   const payload = {
     fbPageId: (document.getElementById('socialCfgFbPageId') || {}).value || '',
     fbAccessToken: (document.getElementById('socialCfgFbToken') || {}).value || '',
@@ -236,19 +248,29 @@ async function saveSocialApiSettings() {
     threadsAccessToken: (document.getElementById('socialCfgThreadsToken') || {}).value || '',
     publicBaseUrl: (document.getElementById('socialCfgBaseUrl') || {}).value || 'https://successschoolindi.live'
   };
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+  }
   try {
     const res = await apiCall('/api/social/config', 'POST', payload);
     if (res && res.status === 'success') {
-      showStatus('Meta / Social API credentials saved!', 'success');
+      renderSocialCfgStatus(res.config);
       ['socialCfgFbToken', 'socialCfgIgToken', 'socialCfgThreadsToken'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.value = '';
       });
-      loadSocialApiSettings();
+      showInline('Meta / Social API credentials saved successfully!', true);
     } else {
-      showStatus((res && res.message) || 'Only Admin can save API credentials.', 'error');
+      showInline((res && res.message) || 'Only Admin can save API credentials.', false);
     }
   } catch (err) {
-    showStatus('Failed to save settings: ' + err.message, 'error');
+    showInline('Failed to save settings: ' + (err.message || 'Server error'), false);
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-save"></i> Save Meta API Settings';
+    }
   }
 }
