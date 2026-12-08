@@ -37,7 +37,7 @@
 
 html, body {
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 body {
@@ -3615,6 +3615,12 @@ select:disabled {
     border: none;
     box-shadow: none;
     min-height: 100vh;
+  }
+
+  .app-top-chrome {
+    position: sticky;
+    top: 0;
+    z-index: 960;
   }
 
   .header {
