@@ -2360,6 +2360,293 @@ app.delete('/api/secret-chat/clear', auth.requireAuth, async (req, res) => {
   }
 });
 
+/* ==========================================================================
+   ANONYMOUS SUGGESTION BOX WITH AI & STRICT CONTENT MODERATION
+   ========================================================================== */
+
+const SUGGESTIONS_DATA_DIR = path.join(__dirname, 'data');
+const SUGGESTIONS_FILE = path.join(SUGGESTIONS_DATA_DIR, 'suggestions.json');
+
+function isAdminOrSuperAdminUser(user) {
+  if (!user) return false;
+  const d = String(user.details || '').trim().toLowerCase();
+  return (
+    d === 'super admin' ||
+    d === 'superadmin' ||
+    d === 'super administrator' ||
+    d === 'admin' ||
+    d === 'administrator'
+  );
+}
+
+function readSuggestionsStore() {
+  try {
+    if (fs.existsSync(SUGGESTIONS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(SUGGESTIONS_FILE, 'utf8'));
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {
+    console.error('Error reading suggestions store:', e.message);
+  }
+  return [];
+}
+
+function writeSuggestionsStore(items) {
+  try {
+    if (!fs.existsSync(SUGGESTIONS_DATA_DIR)) {
+      fs.mkdirSync(SUGGESTIONS_DATA_DIR, { recursive: true });
+    }
+    fs.writeFileSync(SUGGESTIONS_FILE, JSON.stringify(items, null, 2));
+  } catch (e) {
+    console.error('Error writing suggestions store:', e.message);
+  }
+}
+
+function checkSuggestionRuleFilter(text) {
+  const raw = String(text || '');
+  const lower = raw.toLowerCase();
+  const normalized = lower
+    .replace(/[@]/g, 'a')
+    .replace(/[1!|]/g, 'i')
+    .replace(/[3]/g, 'e')
+    .replace(/[0]/g, 'o')
+    .replace(/[$5]/g, 's')
+    .replace(/[7]/g, 't')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const collapsed = normalized.replace(/\s+/g, '');
+
+  const bannedWords = [
+    'fuck', 'fucking', 'fucker', 'motherfucker', 'bitch', 'bitches', 'bastard',
+    'asshole', 'dick', 'pussy', 'cunt', 'whore', 'slut', 'cock', 'bullshit',
+    'shit', 'crap', 'idiot', 'moron', 'stupid', 'dumbass', 'loser', 'retard',
+    'suck', 'bloody', 'hell', 'chutiya', 'chutiye', 'madarchod', 'behenchod',
+    'bhenchod', 'bhosdike', 'bhosdi', 'harami', 'haramkhor', 'kamina', 'kamine',
+    'kutte', 'kutta', 'kutti', 'gandu', 'randi', 'sala', 'saala', 'kaminey',
+    'ullu', 'bewakoof', 'gadha', 'nalayak', 'suar', 'louda', 'lavda', 'lauda',
+    'chut', 'lund', 'gaand', 'terimaki', 'bewarsi', 'thooku', 'sule', 'bolimaga',
+    'ninajji', 'keya', 'soole', 'loafer', 'rascal'
+  ];
+
+  const violencePatterns = [
+    /\bkill\b/, /\bmurder\b/, /\bstab\b/, /\bshoot\b/, /\bbomb\b/, /\bsuicide\b/,
+    /\battack\b/, /\bassault\b/, /\brape\b/, /\bbeat\s+(you|him|her|them|up)\b/,
+    /\bslap\s+(you|him|her|them)\b/, /\bpunch\s+(you|him|her|them)\b/,
+    /\bdestroy\s+(you|him|her|them)\b/, /\bhurt\s+(you|him|her|them)\b/,
+    /\bburn\s+(you|him|her|them|school)\b/, /\bbreak\s+(your|his|her)\b/,
+    /\bgo\s+die\b/, /\bhang\s+yourself\b/, /\bthreaten\b/, /\bweapon\b/,
+    /\bknife\b/, /\bgun\b/, /\bbloodshed\b/
+  ];
+
+  for (const w of bannedWords) {
+    const re = new RegExp(`\\b${w}\\b`, 'i');
+    if (re.test(normalized) || (w.length >= 5 && collapsed.includes(w))) {
+      return {
+        allowed: false,
+        category: 'abuse',
+        reason: 'Bad words or abusive language are strictly prohibited.'
+      };
+    }
+  }
+
+  for (const pat of violencePatterns) {
+    if (pat.test(normalized) || pat.test(lower)) {
+      return {
+        allowed: false,
+        category: 'violence',
+        reason: 'Violent words or threats are strictly prohibited.'
+      };
+    }
+  }
+
+  return { allowed: true, category: 'safe', reason: '' };
+}
+
+async function moderateSuggestionText(message) {
+  const ruleRes = checkSuggestionRuleFilter(message);
+  if (!ruleRes.allowed) {
+    return { ...ruleRes, engine: 'rule-filter' };
+  }
+
+  const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
+  if (!apiKey) {
+    return { allowed: true, category: 'safe', reason: '', engine: 'rule-filter' };
+  }
+
+  const prompt = [
+    'You are a strict school content moderator for an anonymous staff suggestion box.',
+    'Check the following message for ANY bad words, profanity, slurs, insults, personal attacks, harassment, bullying, threats, or violent language (in English, Hindi, Kannada, or transliterated text).',
+    'Constructive professional feedback or appreciation is ALLOWED.',
+    'Return ONLY strict JSON with no markdown:',
+    '{"allowed": true or false, "category": "safe"|"profanity"|"violence"|"abuse"|"harassment", "reason": "short 1-sentence reason if blocked, else empty"}',
+    '',
+    `Message: """${String(message).slice(0, 1200)}"""`
+  ].join('\n');
+
+  try {
+    const gResult = await callGeminiWithFallback(apiKey, {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: { temperature: 0.1, maxOutputTokens: 200 }
+    });
+    if (gResult && gResult.ok && gResult.json) {
+      const textOut =
+        gResult.json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const jsonMatch = textOut.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (parsed && parsed.allowed === false) {
+          return {
+            allowed: false,
+            category: parsed.category || 'abuse',
+            reason: parsed.reason || 'AI blocked this message because bad words, violence, or abusive language are strictly prohibited.',
+            engine: 'gemini-ai'
+          };
+        }
+        return { allowed: true, category: 'safe', reason: '', engine: 'gemini-ai' };
+      }
+    }
+  } catch (e) {
+    console.warn('AI suggestion moderation fallback to rule filter:', e.message);
+  }
+
+  return { allowed: true, category: 'safe', reason: '', engine: 'rule-filter' };
+}
+
+app.get('/api/suggestions/staff', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await googleService.getUsersListForAdmin();
+    const list = (result && Array.isArray(result.data) ? result.data : [])
+      .filter(u => u && u.username && !String(u.username).startsWith('__BRANDING_'))
+      .map(u => ({
+        username: String(u.username).trim(),
+        fullName: String(u.fullName || u.username).trim(),
+        details: String(u.details || '').trim(),
+        assignedClass: String(u.assignedClass || '').trim()
+      }))
+      .sort((a, b) => a.fullName.localeCompare(b.fullName));
+    res.json({ status: 'success', staff: list });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/suggestions', auth.requireAuth, async (req, res) => {
+  try {
+    const { recipientUsername, category, message } = req.body || {};
+    const cleanRecipient = String(recipientUsername || '').trim();
+    const cleanCategory = String(category || 'General').trim().slice(0, 40) || 'General';
+    const cleanMessage = String(message || '').trim();
+
+    if (!cleanRecipient) {
+      return res.status(400).json({ status: 'error', message: 'Please select a staff member.' });
+    }
+    if (cleanMessage.length < 3) {
+      return res.status(400).json({ status: 'error', message: 'Please write a message (at least 3 characters).' });
+    }
+    if (cleanMessage.length > 1000) {
+      return res.status(400).json({ status: 'error', message: 'Message must be under 1000 characters.' });
+    }
+
+    const moderation = await moderateSuggestionText(`${cleanCategory}: ${cleanMessage}`);
+    if (!moderation.allowed) {
+      return res.status(400).json({
+        status: 'error',
+        moderated: true,
+        category: moderation.category,
+        message: moderation.reason || 'Strictly prohibited: bad words, violence, or abusive language are not allowed.'
+      });
+    }
+
+    const usersRes = await googleService.getUsersListForAdmin().catch(() => ({ data: [] }));
+    const usersList = (usersRes && Array.isArray(usersRes.data)) ? usersRes.data : [];
+    const recipientObj = usersList.find(
+      u => u && String(u.username || '').trim().toLowerCase() === cleanRecipient.toLowerCase()
+    );
+    if (!recipientObj) {
+      return res.status(404).json({ status: 'error', message: 'Selected staff member was not found.' });
+    }
+
+    const me = req.session.user || {};
+    const record = {
+      id: `sug_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      senderUsername: String(me.username || '').trim(),
+      senderName: String(me.fullName || me.username || 'Staff').trim(),
+      senderRole: String(me.details || '').trim(),
+      recipientUsername: String(recipientObj.username).trim(),
+      recipientName: String(recipientObj.fullName || recipientObj.username).trim(),
+      category: cleanCategory,
+      message: cleanMessage,
+      moderationEngine: moderation.engine || 'rule-filter',
+      createdAt: new Date().toISOString()
+    };
+
+    const all = readSuggestionsStore();
+    all.unshift(record);
+    writeSuggestionsStore(all.slice(0, 2000));
+    broadcastLiveSync('suggestions', req.originalUrl || req.url, '');
+
+    res.json({
+      status: 'success',
+      message: `Suggestion sent anonymously to ${record.recipientName}!`,
+      moderationEngine: record.moderationEngine
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.get('/api/suggestions/inbox', auth.requireAuth, (req, res) => {
+  try {
+    const meLower = String((req.session.user && req.session.user.username) || '').trim().toLowerCase();
+    const all = readSuggestionsStore();
+    const inbox = all
+      .filter(item => String(item.recipientUsername || '').trim().toLowerCase() === meLower)
+      .map(item => ({
+        id: item.id,
+        category: item.category || 'General',
+        message: item.message,
+        createdAt: item.createdAt,
+        senderDisplay: 'Anonymous Staff'
+      }));
+    res.json({ status: 'success', suggestions: inbox });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.get('/api/suggestions/all', auth.requireAuth, (req, res) => {
+  try {
+    if (!isAdminOrSuperAdminUser(req.session.user)) {
+      return res.status(403).json({ status: 'error', message: 'Only Admin or Super Admin can view all comments.' });
+    }
+    const all = readSuggestionsStore();
+    res.json({ status: 'success', suggestions: all });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.delete('/api/suggestions/:id', auth.requireAuth, (req, res) => {
+  try {
+    if (!isAdminOrSuperAdminUser(req.session.user)) {
+      return res.status(403).json({ status: 'error', message: 'Only Admin or Super Admin can delete suggestions.' });
+    }
+    const id = String(req.params.id || '').trim();
+    const all = readSuggestionsStore();
+    const next = all.filter(item => item.id !== id);
+    if (next.length === all.length) {
+      return res.status(404).json({ status: 'error', message: 'Suggestion not found.' });
+    }
+    writeSuggestionsStore(next);
+    broadcastLiveSync('suggestions', req.originalUrl || req.url, '');
+    res.json({ status: 'success', message: 'Suggestion deleted.' });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 // Fallback index.html for SPA routing
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
