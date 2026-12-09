@@ -3875,6 +3875,35 @@ async function loadWebAuthnCredsFromDb(forceRefresh = false) {
   if (!forceRefresh && Array.isArray(webAuthnDbCache) && (Date.now() - webAuthnDbCacheAt) < WEBAUTHN_CACHE_TTL_MS) {
     return webAuthnDbCache;
   }
+
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      const rows = await supabaseSecretChatRequest('GET', 'webauthn_credentials?select=*');
+      if (Array.isArray(rows)) {
+        const creds = rows
+          .filter(r => r && r.credential_id && r.username && r.public_key_spki)
+          .map(r => ({
+            credentialId: String(r.credential_id).trim(),
+            username: String(r.username).trim(),
+            fullName: String(r.full_name || r.username).trim(),
+            publicKeySpki: String(r.public_key_spki).trim(),
+            alg: Number(r.alg) || -7,
+            signCount: Number(r.sign_count) || 0,
+            deviceLabel: String(r.device_label || 'This Device').trim(),
+            createdAt: String(r.created_at || '').trim(),
+            lastUsedAt: String(r.last_used_at || '').trim(),
+            updatedAt: String(r.updated_at || '').trim()
+          }));
+        webAuthnDbCache = creds;
+        webAuthnDbCacheAt = Date.now();
+        writeLocalWebAuthnFile(creds);
+        return creds;
+      }
+    } catch (err) {
+      console.warn('Supabase loadWebAuthnCredsFromDb fallback:', err.message);
+    }
+  }
+
   const sheets = getSheetsClient();
   const spreadsheetId = config.usersSheetId || config.homeworkSheetId;
   if (sheets && spreadsheetId) {
@@ -3917,9 +3946,47 @@ async function loadWebAuthnCredsFromDb(forceRefresh = false) {
 
 async function saveWebAuthnCredsToDb(creds) {
   const list = Array.isArray(creds) ? creds : [];
+  const prevIds = Array.isArray(webAuthnDbCache) ? webAuthnDbCache.map(c => c.credentialId).filter(Boolean) : [];
   webAuthnDbCache = list;
   webAuthnDbCacheAt = Date.now();
   writeLocalWebAuthnFile(list);
+
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      const nowIso = new Date().toISOString();
+      const currentIds = new Set(list.map(c => c.credentialId).filter(Boolean));
+      const removedIds = prevIds.filter(id => !currentIds.has(id));
+      for (const remId of removedIds) {
+        await supabaseSecretChatRequest(
+          'DELETE',
+          `webauthn_credentials?credential_id=eq.${encodeURIComponent(remId)}`
+        );
+      }
+      if (list.length > 0) {
+        const payload = list.map(c => ({
+          credential_id: String(c.credentialId || ''),
+          username: String(c.username || ''),
+          full_name: String(c.fullName || c.username || ''),
+          public_key_spki: String(c.publicKeySpki || ''),
+          alg: Number(c.alg) || -7,
+          sign_count: Number(c.signCount) || 0,
+          device_label: String(c.deviceLabel || 'This Device'),
+          created_at: c.createdAt || nowIso,
+          last_used_at: c.lastUsedAt || null,
+          updated_at: c.updatedAt || nowIso
+        }));
+        await supabaseSecretChatRequest(
+          'POST',
+          'webauthn_credentials?on_conflict=credential_id',
+          payload,
+          { Prefer: 'resolution=merge-duplicates,return=minimal' }
+        );
+      }
+      return true;
+    } catch (err) {
+      console.warn('Supabase saveWebAuthnCredsToDb fallback:', err.message);
+    }
+  }
 
   const sheets = getSheetsClient();
   const spreadsheetId = config.usersSheetId || config.homeworkSheetId;
