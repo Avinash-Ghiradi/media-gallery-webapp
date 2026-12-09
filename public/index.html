@@ -2734,106 +2734,125 @@
 
   <!-- Maths AI Worksheet Generator Modal -->
   <div id="qpgMathsAiModal" class="confirmation-modal" style="display:none;align-items:center;justify-content:center;padding:12px;">
-    <div style="background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.38);max-width:660px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
-      <div style="background:linear-gradient(135deg,#d97706,#b45309);color:#ffffff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
-        <div style="display:flex;align-items:center;gap:9px;font-weight:800;font-size:1rem;">
-          <i class="fas fa-calculator"></i>
-          <span>Maths AI Worksheet Generator</span>
+    <div style="background:#ffffff;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,0.36);max-width:760px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
+      <div style="background:linear-gradient(135deg,#b45309 0%,#d97706 55%,#f59e0b 100%);color:#ffffff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:11px;">
+          <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:1.05rem;">
+            <i class="fas fa-calculator"></i>
+          </div>
+          <div>
+            <div style="font-weight:800;font-size:1.02rem;line-height:1.2;">Maths AI Worksheet Generator</div>
+            <div style="font-size:0.74rem;opacity:0.9;font-weight:500;">Grade-wise &amp; thinking-level calibrated printable worksheets</div>
+          </div>
         </div>
         <button type="button" onclick="closeQpgMathsAiModal()" aria-label="Close"
-          style="background:rgba(255,255,255,0.18);border:none;color:#ffffff;width:30px;height:30px;border-radius:8px;font-size:1.1rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">
+          style="background:rgba(255,255,255,0.2);border:none;color:#ffffff;width:32px;height:32px;border-radius:9px;font-size:1.15rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">
           &times;
         </button>
       </div>
 
-      <div style="padding:16px;overflow-y:auto;flex:1;display:flex;flex-direction:column;gap:12px;">
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
+      <div style="padding:18px 20px;overflow-y:auto;flex:1;background:#ffffff;color:#0f172a;display:flex;flex-direction:column;gap:14px;">
+        <!-- Row 1: Grade, Thinking Level, Difficulty, Count -->
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
           <div>
-            <label for="qpgMathsClass" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Class / Grade</label>
-            <input type="text" id="qpgMathsClass" list="qpgMathsClassList" placeholder="e.g. 3rd Standard" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;">
+            <label for="qpgMathsClass" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:5px;">Class / Grade</label>
+            <input type="text" id="qpgMathsClass" list="qpgMathsClassList" placeholder="e.g. 3rd Standard" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;background:#ffffff;color:#0f172a;">
             <datalist id="qpgMathsClassList"></datalist>
           </div>
           <div>
-            <label for="qpgMathsThinkingLevel" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Thinking Level</label>
-            <select id="qpgMathsThinkingLevel" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;background:#fff;">
-              <option value="Foundational">Foundational (Remember &amp; Understand)</option>
+            <label for="qpgMathsThinkingLevel" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:5px;">Thinking Level</label>
+            <select id="qpgMathsThinkingLevel" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;background:#ffffff;color:#0f172a;">
+              <option value="Foundational">Foundational (Remember)</option>
               <option value="Application" selected>Application (Apply &amp; Solve)</option>
-              <option value="Analytical / HOTS">Analytical / HOTS (Think &amp; Reason)</option>
+              <option value="Analytical / HOTS">Analytical / HOTS (Reason)</option>
             </select>
           </div>
           <div>
-            <label for="qpgMathsDifficulty" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Difficulty</label>
-            <select id="qpgMathsDifficulty" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;background:#fff;">
+            <label for="qpgMathsDifficulty" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:5px;">Difficulty</label>
+            <select id="qpgMathsDifficulty" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;background:#ffffff;color:#0f172a;">
               <option value="Easy">Easy</option>
               <option value="Medium" selected>Medium</option>
               <option value="Challenging">Challenging</option>
             </select>
           </div>
           <div>
-            <label for="qpgMathsCount" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Total Questions</label>
-            <input type="number" id="qpgMathsCount" min="1" max="500" value="12" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;">
+            <label for="qpgMathsCount" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:5px;">Total Questions</label>
+            <input type="number" id="qpgMathsCount" min="1" max="500" value="12" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;background:#ffffff;color:#0f172a;">
           </div>
         </div>
 
+        <!-- Row 2: Topic + Quick Chips -->
         <div>
-          <label for="qpgMathsTopic" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Maths Topic(s)</label>
-          <input type="text" id="qpgMathsTopic" placeholder="e.g. Addition with Carryover, Subtraction &amp; Word Problems" value="Addition, Subtraction &amp; Word Problems" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;">
-          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:7px;">
-            <button type="button" class="qpg-mini-btn" onclick="setQpgMathsTopic('Addition with Carryover')">+ Addition</button>
-            <button type="button" class="qpg-mini-btn" onclick="setQpgMathsTopic('Subtraction with Borrowing')">– Subtraction</button>
-            <button type="button" class="qpg-mini-btn" onclick="setQpgMathsTopic('Multiplication &amp; Tables')">× Multiplication</button>
-            <button type="button" class="qpg-mini-btn" onclick="setQpgMathsTopic('Division &amp; Sharing')">÷ Division</button>
-            <button type="button" class="qpg-mini-btn" onclick="setQpgMathsTopic('Fractions &amp; Decimals')">Fractions</button>
-            <button type="button" class="qpg-mini-btn" onclick="setQpgMathsTopic('Time, Money &amp; Measurement')">Time &amp; Money</button>
-            <button type="button" class="qpg-mini-btn" onclick="setQpgMathsTopic('Place Value &amp; Comparing Numbers')">Place Value</button>
-            <button type="button" class="qpg-mini-btn" onclick="setQpgMathsTopic('Mixed Maths Practice &amp; Word Problems')">Mixed Practice</button>
+          <label for="qpgMathsTopic" style="display:block;font-size:0.76rem;font-weight:700;color:#334155;margin-bottom:5px;">Maths Topic(s)</label>
+          <input type="text" id="qpgMathsTopic" placeholder="e.g. Addition with Carryover, Subtraction &amp; Word Problems" value="Addition, Subtraction &amp; Word Problems" style="width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:0.85rem;background:#ffffff;color:#0f172a;">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+            <button type="button" onclick="setQpgMathsTopic('Addition with Carryover')" style="padding:4px 11px;border-radius:999px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.75rem;font-weight:700;cursor:pointer;">+ Addition</button>
+            <button type="button" onclick="setQpgMathsTopic('Subtraction with Borrowing')" style="padding:4px 11px;border-radius:999px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.75rem;font-weight:700;cursor:pointer;">– Subtraction</button>
+            <button type="button" onclick="setQpgMathsTopic('Multiplication &amp; Tables')" style="padding:4px 11px;border-radius:999px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.75rem;font-weight:700;cursor:pointer;">× Multiplication</button>
+            <button type="button" onclick="setQpgMathsTopic('Division &amp; Sharing')" style="padding:4px 11px;border-radius:999px;border:1px solid #fde68a;background:#fffbeb;color:#92400e;font-size:0.75rem;font-weight:700;cursor:pointer;">÷ Division</button>
+            <button type="button" onclick="setQpgMathsTopic('Fractions &amp; Decimals')" style="padding:4px 11px;border-radius:999px;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;font-size:0.75rem;font-weight:700;cursor:pointer;">Fractions</button>
+            <button type="button" onclick="setQpgMathsTopic('Time, Money &amp; Measurement')" style="padding:4px 11px;border-radius:999px;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;font-size:0.75rem;font-weight:700;cursor:pointer;">Time &amp; Money</button>
+            <button type="button" onclick="setQpgMathsTopic('Place Value &amp; Comparing Numbers')" style="padding:4px 11px;border-radius:999px;border:1px solid #e2e8f0;background:#f8fafc;color:#334155;font-size:0.75rem;font-weight:700;cursor:pointer;">Place Value</button>
+            <button type="button" onclick="setQpgMathsTopic('Mixed Maths Practice &amp; Word Problems')" style="padding:4px 11px;border-radius:999px;border:1px solid #ddd6fe;background:#f5f3ff;color:#5b21b6;font-size:0.75rem;font-weight:700;cursor:pointer;">Mixed Practice</button>
           </div>
         </div>
 
+        <!-- Row 3: Clean 3-Col Grid of Question Formats -->
         <div>
-          <span style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:5px;">Worksheet Question Formats</span>
-          <div style="display:flex;flex-wrap:wrap;gap:10px 14px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;font-size:0.8rem;font-weight:600;color:#1e293b;">
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtVertical" checked> Vertical Sums (+, –, ×)</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtDivision" checked> Division (÷)</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtCompare" checked> Compare (&lt;, &gt;, =)</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtCircle"> Circle Greatest / Smallest</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtOrder"> Ascending / Descending</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtNumberLine"> Number Line</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtAbacus"> Abacus (H-T-O)</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtBetween"> Before / After / Between</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtMissing"> Missing Numbers</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtExpand"> Expanded Form</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtNumNames"> Write Number Names</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtNumWords"> Write Numbers in Words</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtFill" checked> Fill in the Blanks</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtMcq" checked> MCQs</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtWord" checked> Word Problems</label>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span style="font-size:0.76rem;font-weight:700;color:#334155;">Worksheet Question Formats (4 per row in sheet)</span>
+            <div style="display:flex;gap:8px;font-size:0.74rem;font-weight:700;">
+              <button type="button" onclick="document.querySelectorAll('#qpgMathsFormatsGrid input[type=checkbox]').forEach(c=>c.checked=true)" style="border:none;background:none;color:#b45309;cursor:pointer;padding:0;">Select All</button>
+              <span style="color:#cbd5e1;">|</span>
+              <button type="button" onclick="document.querySelectorAll('#qpgMathsFormatsGrid input[type=checkbox]').forEach(c=>c.checked=false)" style="border:none;background:none;color:#64748b;cursor:pointer;padding:0;">Clear</button>
+            </div>
+          </div>
+          <div id="qpgMathsFormatsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:7px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:0.79rem;font-weight:600;color:#1e293b;">
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtVertical" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Vertical Sums (+, –, ×)</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtDivision" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Division (÷)</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtCompare" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Compare (&lt;, &gt;, =)</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtCircle" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Circle Greatest / Smallest</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtOrder" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Ascending / Descending</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtNumberLine" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Number Line</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtAbacus" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Abacus (H-T-O)</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtBetween" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Before / After / Between</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtMissing" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Missing Numbers</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtExpand" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Expanded Form</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtNumNames" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Write Number Names</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtNumWords" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Write Numbers in Words</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtFill" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Fill in the Blanks</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtMcq" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> MCQs</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtWord" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Word Problems</label>
           </div>
         </div>
 
-        <div>
-          <label for="qpgMathsCustomPrompt" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Advanced AI Prompt / Instructions (Optional)</label>
-          <textarea id="qpgMathsCustomPrompt" rows="2" placeholder="e.g. Use Indian Rupees (₹), include 2-digit carryover sums, or add 1 HOTS question..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;resize:vertical;"></textarea>
-          <label style="display:inline-flex;align-items:center;gap:6px;margin-top:5px;font-size:0.78rem;font-weight:600;color:#334155;cursor:pointer;">
-            <input type="checkbox" id="qpgMathsIncludeHots" style="width:auto!important;height:auto!important;"> Include HOTS / Challenge Question(s)
-          </label>
-        </div>
-
-        <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:700;color:#334155;cursor:pointer;">
-            <input type="radio" name="qpgMathsApplyMode" value="append" checked> Add as New Sections
-          </label>
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:700;color:#334155;cursor:pointer;">
-            <input type="radio" name="qpgMathsApplyMode" value="replace"> Replace Current Questions
-          </label>
+        <!-- Row 4: Advanced AI Prompt + Apply Mode -->
+        <div style="display:grid;grid-template-columns:1fr;gap:8px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+          <div>
+            <label for="qpgMathsCustomPrompt" style="display:block;font-size:0.76rem;font-weight:700;color:#334155;margin-bottom:4px;">Advanced AI Prompt / Instructions (Optional)</label>
+            <textarea id="qpgMathsCustomPrompt" rows="2" placeholder="e.g. Use Indian Rupees (₹), include 2-digit carryover sums, or add 1 HOTS puzzle..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;resize:vertical;background:#ffffff;color:#0f172a;"></textarea>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <label style="display:inline-flex;align-items:center;gap:6px;font-size:0.8rem;font-weight:600;color:#334155;cursor:pointer;margin:0;">
+              <input type="checkbox" id="qpgMathsIncludeHots" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Include HOTS / Challenge Question(s)
+            </label>
+            <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap;">
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.8rem;font-weight:700;color:#334155;cursor:pointer;margin:0;">
+                <input type="radio" name="qpgMathsApplyMode" value="append" checked style="width:auto!important;height:auto!important;accent-color:#15803d;"> Add as New Sections
+              </label>
+              <label style="display:inline-flex;align-items:center;gap:5px;font-size:0.8rem;font-weight:700;color:#334155;cursor:pointer;margin:0;">
+                <input type="radio" name="qpgMathsApplyMode" value="replace" style="width:auto!important;height:auto!important;accent-color:#15803d;"> Replace Current Paper
+              </label>
+            </div>
+          </div>
         </div>
 
         <button type="button" id="qpgMathsRunBtn" onclick="runQpgMathsAiGenerate()"
-          style="width:100%;padding:10px;border:none;border-radius:10px;background:linear-gradient(135deg,#d97706,#b45309);color:#ffffff;font-weight:800;font-size:0.9rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">
+          style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#d97706,#b45309);color:#ffffff;font-weight:800;font-size:0.92rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;box-shadow:0 4px 12px rgba(180,83,9,0.28);">
           <i class="fas fa-magic"></i> Generate Maths Worksheet
         </button>
 
-        <div id="qpgMathsStatus" style="display:none;padding:9px 12px;border-radius:8px;font-size:0.82rem;font-weight:600;background:#fffbeb;color:#92400e;border:1px solid #fde68a;"></div>
+        <div id="qpgMathsStatus" style="display:none;padding:9px 12px;border-radius:9px;font-size:0.82rem;font-weight:600;background:#fffbeb;color:#92400e;border:1px solid #fde68a;"></div>
 
         <div id="qpgMathsPreviewWrap" style="display:none;border:1px solid #e2e8f0;border-radius:10px;padding:12px;background:#f8fafc;max-height:240px;overflow-y:auto;">
           <div id="qpgMathsPreviewSummary" style="font-size:0.82rem;color:#0f172a;"></div>
@@ -2841,11 +2860,11 @@
         </div>
       </div>
 
-      <div style="padding:12px 16px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;">
+      <div style="padding:12px 20px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;">
         <button type="button" onclick="closeQpgMathsAiModal()"
           style="padding:9px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#ffffff;color:#334155;font-weight:700;font-size:0.84rem;cursor:pointer;">Cancel</button>
         <button type="button" id="qpgMathsApplyBtn" disabled onclick="applyQpgMathsAiWorksheet()"
-          style="padding:9px 18px;border:none;border-radius:9px;background:#15803d;color:#ffffff;font-weight:700;font-size:0.84rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+          style="padding:9px 20px;border:none;border-radius:9px;background:#15803d;color:#ffffff;font-weight:700;font-size:0.84rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
           <i class="fas fa-plus-circle"></i> Add to Worksheet
         </button>
       </div>
@@ -3057,10 +3076,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=362"></script>
-  <script src="/js/homework.js?v=362"></script>
-  <script src="/js/liveClasses.js?v=362"></script>
-  <script src="/js/examination.js?v=362"></script>
-  <script src="/js/questionGenerator.js?v=362"></script>
+  <script src="/js/app.js?v=363"></script>
+  <script src="/js/homework.js?v=363"></script>
+  <script src="/js/liveClasses.js?v=363"></script>
+  <script src="/js/examination.js?v=363"></script>
+  <script src="/js/questionGenerator.js?v=363"></script>
 </body>
 </html>
