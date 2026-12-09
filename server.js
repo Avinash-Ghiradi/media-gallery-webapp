@@ -1429,6 +1429,27 @@ app.post('/api/examination/generator/grammar', auth.requireAuth, async (req, res
   }
 });
 
+function numberToEnglishWords(n) {
+  const num = Math.floor(Math.abs(Number(n) || 0));
+  if (num === 0) return 'Zero';
+  const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Thirteen', 'Eighteen', 'Nineteen'];
+  ones[17] = 'Seventeen';
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const twoDigit = (x) => (x < 20 ? ones[x] : `${tens[Math.floor(x / 10)]}${x % 10 ? '-' + ones[x % 10].toLowerCase() : ''}`);
+  if (num < 100) return twoDigit(num);
+  if (num < 1000) {
+    const h = ones[Math.floor(num / 100)] + ' Hundred';
+    const rem = num % 100;
+    return rem ? `${h} ${twoDigit(rem).toLowerCase()}` : h;
+  }
+  const th = twoDigit(Math.floor(num / 1000)) + ' Thousand';
+  const rem = num % 1000;
+  if (!rem) return th;
+  const hPart = Math.floor(rem / 100) ? `${ones[Math.floor(rem / 100)]} Hundred ` : '';
+  const dPart = (rem % 100) ? twoDigit(rem % 100) : '';
+  return `${th} ${(hPart + dPart).trim().toLowerCase()}`;
+}
+
 function getGradeThinkingProfile(className, difficulty, thinkingLevel) {
   const c = String(className || '').toLowerCase();
   const tl = String(thinkingLevel || 'Application').toLowerCase();
@@ -1588,7 +1609,7 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
     for (let i = 0; i < cnt; i++) {
       const a = rnd(10, Math.min(maxNum, 90));
       const b = rnd(5, 45);
-      qs.push({ text: `${a} + _____ = ${a + b}`, marks: 1 });
+      qs.push({ text: `${a} + __ = ${a + b}`, marks: 1 });
       answerKey.push(`Fill (${i + 1}): ${b}`);
     }
     sections.push({
@@ -1721,12 +1742,13 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
     const qs = [];
     for (let i = 0; i < cnt; i++) {
       const mid = rnd(Math.max(2, minNum), Math.max(10, maxNum - 1));
-      qs.push({ leftText: String(mid - 1), rightText: String(mid + 1), text: `${mid - 1}, ___, ${mid + 1}`, marks: 1 });
+      qs.push({ leftText: String(mid - 1), rightText: String(mid + 1), text: `${mid - 1}, __, ${mid + 1}`, marks: 1 });
       answerKey.push(`Between (${i + 1}): ${mid}`);
     }
     sections.push({
       sectionType: 'Between Number',
       heading: 'Write the number that comes in between:',
+      gridCols: 4,
       marksEach: 1,
       questions: qs
     });
@@ -1738,12 +1760,13 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
     for (let i = 0; i < cnt; i++) {
       const start = rnd(1, Math.min(50, maxNum));
       const step = rnd(2, 5);
-      qs.push({ text: `${start}, ${start + step}, ____, ${start + step * 3}`, marks: 1 });
+      qs.push({ text: `${start}, ${start + step}, __, ${start + step * 3}`, marks: 1 });
       answerKey.push(`Missing (${i + 1}): ${start + step * 2}`);
     }
     sections.push({
       sectionType: 'Missing Number',
       heading: 'Write the missing number:',
+      gridCols: 4,
       marksEach: 1,
       questions: qs
     });
@@ -1763,6 +1786,42 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
     sections.push({
       sectionType: 'Expanded Form',
       heading: 'Write in Expanded Form:',
+      gridCols: 4,
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (countFor('numnames') > 0) {
+    const cnt = countFor('numnames');
+    const qs = [];
+    for (let i = 0; i < cnt; i++) {
+      const val = rnd(minNum, Math.min(maxNum, 9999));
+      qs.push({ text: String(val), marks: 1 });
+      answerKey.push(`Number Name (${i + 1}): ${numberToEnglishWords(val)}`);
+    }
+    sections.push({
+      sectionType: 'Number Names',
+      heading: 'Write the number names for the given numbers:',
+      gridCols: 4,
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (countFor('numwords') > 0) {
+    const cnt = countFor('numwords');
+    const qs = [];
+    for (let i = 0; i < cnt; i++) {
+      const val = rnd(minNum, Math.min(maxNum, 9999));
+      const words = numberToEnglishWords(val);
+      qs.push({ text: words, marks: 1 });
+      answerKey.push(`In Figures (${i + 1}): ${val}`);
+    }
+    sections.push({
+      sectionType: 'Number Names',
+      heading: 'Write the numbers in figures (numerals) for the given words:',
+      gridCols: 4,
       marksEach: 1,
       questions: qs
     });
@@ -1838,7 +1897,8 @@ async function handleGenerateWorksheet(req, res) {
           '- "Subtraction" (mathOp: "–", each question text MUST be two numbers separated by newline, e.g. "82\\n37")',
           '- "Multiplication" (mathOp: "×", each question text MUST be two numbers separated by newline, e.g. "24\\n6")',
           '- "Long Division" (each question MUST have "leftText" as divisor and "text" as dividend, e.g. {"leftText":"4","text":"84","marks":1})',
-          '- "Fill in the Blanks" (use _____ for blanks)',
+          '- "Fill in the Blanks" (use compact double underscore __ for blanks to save space)',
+          '- "Number Names" (for "Write the number names" put digits like "245" in text; for "Write numbers in words/figures" put words like "Two hundred forty-five" in text)',
           '- "Greater / Less than" (each question MUST have "leftText" and "rightText" plus "text", e.g. {"leftText":"45","rightText":"54","text":"45 [ ] 54","marks":1})',
           '- "MCQ" (include 4 options A, B, C, D)',
           '- "Short Answer" (for word problems or circle greatest/smallest)',
@@ -1846,7 +1906,7 @@ async function handleGenerateWorksheet(req, res) {
           '- "Number Line" (e.g. text: "5 + 4", maxNum: 15)',
           '- "Abacus" (include h, t, o digits 0-9, e.g. {"h":2,"t":4,"o":5,"text":"245","marks":1})',
           '- "Between Number" (include leftText and rightText, e.g. {"leftText":"24","rightText":"26","text":"24, __, 26","marks":1})',
-          '- "Missing Number" (sequence with blank e.g. "10, 15, ____, 25")',
+          '- "Missing Number" (sequence with compact __ blank e.g. "10, 15, __, 25")',
           '- "Expanded Form" (number in text, e.g. "345")',
           'Keep numbers grade-appropriate, mathematically accurate, and double-check every calculation in answerKey.',
           'Return ONLY valid JSON matching this schema:',
