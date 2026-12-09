@@ -554,7 +554,7 @@ function qpgCreateSectionFromBlueprint(qType, count, marksEach) {
     mathPlaceValue: isSub,
     expandBoxes: 3,
     nlMax: 17,
-    mcqLayout: isStmtMcq ? 'vertical' : 'grid',
+    mcqLayout: isStmtMcq ? 'vertical' : 'inline',
     mode,
     marksEach: mEach,
     questions
