@@ -5916,8 +5916,14 @@ async function runQpgMathsAiGenerate() {
   const topic = (document.getElementById('qpgMathsTopic') || {}).value || 'Mixed Practice';
 
   const formats = [];
-  if (document.getElementById('qpgMathsFmtVertical')?.checked) formats.push('vertical');
-  if (document.getElementById('qpgMathsFmtDivision')?.checked) formats.push('division');
+  if (document.getElementById('qpgMathsFmtAdd')?.checked) formats.push('add');
+  if (document.getElementById('qpgMathsFmtSub')?.checked) formats.push('sub');
+  if (document.getElementById('qpgMathsFmtMul')?.checked) formats.push('mul');
+  if (document.getElementById('qpgMathsFmtDiv')?.checked) formats.push('div');
+  const sumStyles = [];
+  if (document.getElementById('qpgMathsStyleVertical')?.checked) sumStyles.push('vertical');
+  if (document.getElementById('qpgMathsStyleHorizontal')?.checked) sumStyles.push('horizontal');
+  if (sumStyles.length === 0) sumStyles.push('vertical');
   if (document.getElementById('qpgMathsFmtCompare')?.checked) formats.push('compare');
   if (document.getElementById('qpgMathsFmtCircle')?.checked) formats.push('circle');
   if (document.getElementById('qpgMathsFmtOrder')?.checked) formats.push('order');
@@ -5950,6 +5956,7 @@ async function runQpgMathsAiGenerate() {
       thinkingLevel,
       count,
       formats,
+      sumStyles,
       customPrompt,
       includeHots
     });
@@ -6175,6 +6182,7 @@ async function createAiWorksheetFromTab() {
       difficulty,
       count,
       formats,
+      sumStyles,
       customPrompt,
       includeHots
     });
