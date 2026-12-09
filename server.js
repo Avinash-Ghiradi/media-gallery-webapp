@@ -1429,6 +1429,184 @@ app.post('/api/examination/generator/grammar', auth.requireAuth, async (req, res
   }
 });
 
+function buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats }) {
+  const n = Math.max(4, Math.min(30, Number(count) || 12));
+  const diff = String(difficulty || 'Medium').toLowerCase();
+  const maxNum = diff === 'easy' ? 49 : (diff === 'challenging' ? 999 : 199);
+  const minNum = diff === 'easy' ? 10 : (diff === 'challenging' ? 100 : 20);
+  const rnd = (lo, hi) => Math.floor(Math.random() * (hi - lo + 1)) + lo;
+
+  const chosen = Array.isArray(formats) && formats.length > 0
+    ? formats
+    : ['vertical', 'fill', 'mcq', 'word'];
+  const perGroup = Math.max(2, Math.ceil(n / chosen.length));
+  const sections = [];
+  const answerKey = [];
+
+  if (chosen.includes('vertical')) {
+    const tLow = String(topic || '').toLowerCase();
+    const isSub = tLow.includes('sub');
+    const isMul = tLow.includes('mul');
+    const op = isSub ? '–' : (isMul ? '×' : '+');
+    const qType = isSub ? 'Subtraction' : (isMul ? 'Multiplication' : 'Addition');
+    const qs = [];
+    for (let i = 0; i < perGroup; i++) {
+      let a = rnd(minNum, maxNum);
+      let b = isMul ? rnd(2, diff === 'easy' ? 9 : 19) : rnd(minNum, maxNum);
+      if (isSub && b > a) { const t = a; a = b; b = t; }
+      qs.push({ text: `${a}\n${b}`, marks: 1 });
+      const ans = isSub ? (a - b) : (isMul ? (a * b) : (a + b));
+      answerKey.push(`${qType} (${i + 1}): ${a} ${op} ${b} = ${ans}`);
+    }
+    sections.push({
+      sectionType: qType,
+      heading: isSub ? 'Subtract the following:' : (isMul ? 'Multiply the following:' : 'Add the following:'),
+      mathOp: op,
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (chosen.includes('compare')) {
+    const qs = [];
+    for (let i = 0; i < perGroup; i++) {
+      const a = rnd(minNum, maxNum);
+      const b = rnd(minNum, maxNum);
+      qs.push({ text: `${a} [ ] ${b}`, marks: 1 });
+      answerKey.push(`Compare (${i + 1}): ${a} ${a > b ? '>' : (a < b ? '<' : '=')} ${b}`);
+    }
+    sections.push({
+      sectionType: 'Greater / Less than',
+      heading: 'Compare the numbers using >, <, or = :',
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (chosen.includes('fill')) {
+    const qs = [];
+    for (let i = 0; i < perGroup; i++) {
+      const a = rnd(10, Math.min(maxNum, 90));
+      const b = rnd(5, 45);
+      qs.push({ text: `${a} + _____ = ${a + b}`, marks: 1 });
+      answerKey.push(`Fill (${i + 1}): ${b}`);
+    }
+    sections.push({
+      sectionType: 'Fill in the Blanks',
+      heading: 'Fill in the blanks:',
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (chosen.includes('mcq')) {
+    const qs = [];
+    for (let i = 0; i < perGroup; i++) {
+      const a = rnd(12, Math.min(maxNum, 80));
+      const b = rnd(4, 25);
+      const ans = a + b;
+      const opts = [ans, ans + 10, Math.max(1, ans - 2), ans + 1].sort(() => Math.random() - 0.5);
+      qs.push({
+        text: `What is the sum of ${a} and ${b}?`,
+        marks: 1,
+        options: opts.map((v, idx) => ({ label: String.fromCharCode(65 + idx), text: String(v) }))
+      });
+      answerKey.push(`MCQ (${i + 1}): ${ans}`);
+    }
+    sections.push({
+      sectionType: 'MCQ',
+      heading: 'Choose the correct answer:',
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (chosen.includes('word')) {
+    const qs = [];
+    const templates = [
+      () => { const a = rnd(15, 75), b = rnd(10, 45); return { q: `A school library has ${a} storybooks and ${b} science books. How many books are there in total?`, a: a + b }; },
+      () => { const a = rnd(40, 120), b = rnd(12, 35); return { q: `Riya had ${a} pencils. She gave ${b} pencils to her classmates. How many pencils are left with her?`, a: a - b }; },
+      () => { const a = rnd(4, 12), b = rnd(3, 9); return { q: `There are ${a} rows of desks in a classroom with ${b} desks in each row. How many desks are there altogether?`, a: a * b }; },
+      () => { const a = rnd(4, 9), b = rnd(3, 8); return { q: `${a * b} chocolates are shared equally among ${a} students. How many chocolates does each student get?`, a: b }; }
+    ];
+    for (let i = 0; i < perGroup; i++) {
+      const item = templates[i % templates.length]();
+      qs.push({ text: item.q, marks: 2 });
+      answerKey.push(`Word Problem (${i + 1}): ${item.a}`);
+    }
+    sections.push({
+      sectionType: 'Short Answer',
+      heading: 'Solve the following word problems:',
+      marksEach: 2,
+      questions: qs
+    });
+  }
+
+  return {
+    title: `${className || 'Maths'} Practice Worksheet — ${topic || 'Mixed Maths'}`,
+    instructions: 'Read each question carefully. Show your rough work neatly.',
+    sections,
+    answerKey,
+    source: 'template'
+  };
+}
+
+app.post('/api/examination/generator/maths-worksheet', auth.requireAuth, async (req, res) => {
+  try {
+    const { className = '', topic = 'Mixed Practice', difficulty = 'Medium', count = 12, formats = ['vertical', 'fill', 'mcq', 'word'] } = req.body || {};
+    const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
+    if (!apiKey) {
+      return res.json({ status: 'success', ...buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats }) });
+    }
+
+    const fmtList = Array.isArray(formats) && formats.length > 0 ? formats.join(', ') : 'vertical, fill, mcq, word';
+    const promptText = [
+      'You are an experienced school Mathematics teacher creating a neat printable Maths worksheet.',
+      `Class / Grade: ${className || 'Primary / Middle School'}`,
+      `Topic(s): ${topic || 'Mixed Maths Practice'}`,
+      `Difficulty: ${difficulty || 'Medium'}`,
+      `Target total questions: ${Math.max(4, Math.min(30, Number(count) || 12))}`,
+      `Requested section formats: ${fmtList}`,
+      'Valid sectionType values:',
+      '- "Addition" (mathOp: "+", each question text MUST be two numbers separated by newline, e.g. "45\\n28")',
+      '- "Subtraction" (mathOp: "–", each question text MUST be two numbers separated by newline, e.g. "82\\n37")',
+      '- "Multiplication" (mathOp: "×", each question text MUST be two numbers separated by newline, e.g. "24\\n6")',
+      '- "Fill in the Blanks" (use _____ for blanks)',
+      '- "Greater / Less than" (format each question as "45 [ ] 54")',
+      '- "MCQ" (include 4 options A, B, C, D)',
+      '- "Short Answer" (for word problems or step-by-step problems)',
+      'Keep numbers grade-appropriate, mathematically accurate, and double-check every calculation in answerKey.',
+      'Return ONLY valid JSON matching this schema:',
+      '{"title":"...","instructions":"...","sections":[{"sectionType":"Addition","heading":"Add the following:","mathOp":"+","marksEach":1,"questions":[{"text":"45\\n28","marks":1,"options":[{"label":"A","text":"..."}]}]}],"answerKey":["I (a) 73","..."]}'
+    ].join('\n');
+
+    const gResult = await callGeminiWithFallback(apiKey, {
+      contents: [{ parts: [{ text: promptText }] }],
+      generationConfig: { temperature: 0.35, responseMimeType: 'application/json' }
+    });
+    if (!gResult.ok) {
+      return res.json({ status: 'success', ...buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats }) });
+    }
+    const rawText = gResult.json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+    const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+    const parsed = JSON.parse(cleaned);
+    const sections = Array.isArray(parsed && parsed.sections) ? parsed.sections : [];
+    if (sections.length === 0) {
+      return res.json({ status: 'success', ...buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats }) });
+    }
+    return res.json({
+      status: 'success',
+      title: String(parsed.title || `${className || 'Maths'} Worksheet`),
+      instructions: String(parsed.instructions || 'Answer all questions neatly.'),
+      sections,
+      answerKey: Array.isArray(parsed.answerKey) ? parsed.answerKey.map(String) : [],
+      source: 'gemini'
+    });
+  } catch (err) {
+    return res.json({ status: 'success', ...buildDeterministicMathsWorksheet(req.body || {}) });
+  }
+});
+
 
 async function resolveFacebookPageToken(cfg) {
   const base = 'https://graph.facebook.com/v21.0';
