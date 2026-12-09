@@ -6160,15 +6160,16 @@ async function createAiWorksheetFromTab() {
       let html = `<div style="font-weight:800;font-size:0.95rem;margin-bottom:8px;">${qpgEscape(res.title || `${className} ${subject} Worksheet`)}</div>`;
       res.sections.forEach((sec, idx) => {
         const qs = Array.isArray(sec.questions) ? sec.questions : [];
-        html += `<div style="margin-top:8px;"><strong>${idx + 1}. ${qpgEscape(sec.heading || sec.sectionType)}</strong></div><ol style="margin:4px 0 0 20px;">`;
-        qs.forEach(q => {
+        html += `<div style="margin-top:8px;"><strong>${idx + 1}. ${qpgEscape(sec.heading || sec.sectionType)}</strong> (${qs.length} Qs)</div><ol style="margin:4px 0 0 20px;">`;
+        qs.slice(0, 8).forEach(q => {
           const line = (q.leftText && q.rightText)
             ? `${q.leftText} [ ] ${q.rightText}`
-            : (q.leftText && sc.sectionType === 'Long Division'
+            : (q.leftText && sec.sectionType === 'Long Division'
                 ? `${q.text} ÷ ${q.leftText}`
                 : String(q.text || '').replace(/\n/g, ' '));
           html += `<li>${qpgEscape(line)}</li>`;
         });
+        if (qs.length > 8) html += `<li><em>...and ${qs.length - 8} more</em></li>`;
         html += '</ol>';
       });
       prevEl.innerHTML = html;
