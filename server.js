@@ -1464,13 +1464,19 @@ function buildPictureSvgDataUrl(kind, paramA = 3, paramB = 0) {
     if (shape === 'flower') {
       return `<g transform="translate(${x},${y})"><circle cx="12" cy="6" r="4" fill="#f472b6"/><circle cx="18" cy="11" r="4" fill="#f472b6"/><circle cx="15" cy="17" r="4" fill="#f472b6"/><circle cx="9" cy="17" r="4" fill="#f472b6"/><circle cx="6" cy="11" r="4" fill="#f472b6"/><circle cx="12" cy="12" r="3.5" fill="#facc15" stroke="#ca8a04" stroke-width="1"/></g>`;
     }
+    if (shape === 'heart') {
+      return `<path transform="translate(${x},${y})" d="M12 20 C12 20 3 14 3 8.5 C3 5.5 5.5 3.5 8 3.5 C9.8 3.5 11.2 4.6 12 6 C12.8 4.6 14.2 3.5 16 3.5 C18.5 3.5 21 5.5 21 8.5 C21 14 12 20 12 20 Z" fill="#f43f5e" stroke="#9f1239" stroke-width="1.2"/>`;
+    }
+    if (shape === 'pencil') {
+      return `<g transform="translate(${x},${y}) rotate(-30 12 12)"><rect x="9" y="4" width="6" height="14" fill="#fbbf24" stroke="#92400e" stroke-width="1"/><polygon points="9,18 15,18 12,23" fill="#fde68a" stroke="#92400e" stroke-width="1"/><rect x="9" y="2" width="6" height="3" fill="#f472b6"/></g>`;
+    }
     return `<g transform="translate(${x},${y})"><rect x="3" y="4" width="18" height="16" rx="3" fill="#10b981" stroke="#065f46" stroke-width="1.2"/></g>`;
   };
 
   let inner = '';
   let label = '';
   if (kind === 'count') {
-    const shapes = ['apple', 'star', 'ball', 'flower'];
+    const shapes = ['apple', 'star', 'ball', 'flower', 'heart', 'pencil'];
     const sh = shapes[paramB % shapes.length];
     const cnt = Math.max(1, Math.min(10, paramA));
     for (let i = 0; i < cnt; i++) {
@@ -1486,19 +1492,45 @@ function buildPictureSvgDataUrl(kind, paramA = 3, paramB = 0) {
     inner += `<text x="74" y="38" font-family="Arial,sans-serif" font-size="20" font-weight="bold" fill="#0f172a">+</text>`;
     for (let j = 0; j < b; j++) inner += iconSvg('apple', 92 + (j % 3) * 22, 12 + Math.floor(j / 3) * 24);
     label = `${a} + ${b} = __`;
+  } else if (kind === 'pic_sub') {
+    const total = Math.max(3, Math.min(8, paramA));
+    const take = Math.max(1, Math.min(total - 1, paramB));
+    for (let i = 0; i < total; i++) {
+      const col = i % 4;
+      const row = Math.floor(i / 4);
+      const sx = 18 + col * 32;
+      const sy = (total > 4 ? 10 : 24) + row * 28;
+      inner += iconSvg('star', sx, sy);
+      if (i >= total - take) {
+        inner += `<line x1="${sx + 2}" y1="${sy + 2}" x2="${sx + 22}" y2="${sy + 22}" stroke="#dc2626" stroke-width="2.5"/>`;
+        inner += `<line x1="${sx + 22}" y1="${sy + 2}" x2="${sx + 2}" y2="${sy + 22}" stroke="#dc2626" stroke-width="2.5"/>`;
+      }
+    }
+    label = `${total} - ${take} = __`;
+  } else if (kind === 'compare_pic') {
+    const a = Math.max(1, Math.min(5, paramA));
+    const b = Math.max(1, Math.min(5, paramB));
+    for (let i = 0; i < a; i++) inner += iconSvg('heart', 6 + (i % 2) * 24, 10 + Math.floor(i / 2) * 22);
+    inner += `<rect x="68" y="25" width="22" height="22" rx="4" fill="#f8fafc" stroke="#0f172a" stroke-width="1.5"/>`;
+    for (let j = 0; j < b; j++) inner += iconSvg('heart', 102 + (j % 2) * 24, 10 + Math.floor(j / 2) * 22);
+    label = 'Put <, >, or =';
   } else if (kind === 'shape') {
     const shapeDefs = [
-      { name: 'Circle', svg: `<circle cx="80" cy="36" r="24" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2.5"/>` },
-      { name: 'Triangle', svg: `<polygon points="80,10 108,60 52,60" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>` },
-      { name: 'Square', svg: `<rect x="56" y="12" width="48" height="48" fill="#dcfce7" stroke="#15803d" stroke-width="2.5"/>` },
-      { name: 'Rectangle', svg: `<rect x="38" y="18" width="84" height="36" fill="#fce7f3" stroke="#be185d" stroke-width="2.5"/>` }
+      { svg: `<circle cx="80" cy="36" r="24" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2.5"/>` },
+      { svg: `<polygon points="80,10 108,60 52,60" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>` },
+      { svg: `<rect x="56" y="12" width="48" height="48" fill="#dcfce7" stroke="#15803d" stroke-width="2.5"/>` },
+      { svg: `<rect x="38" y="18" width="84" height="36" fill="#fce7f3" stroke="#be185d" stroke-width="2.5"/>` },
+      { svg: `<ellipse cx="80" cy="36" rx="34" ry="20" fill="#ede9fe" stroke="#6d28d9" stroke-width="2.5"/>` },
+      { svg: `<polygon points="80,8 106,36 80,64 54,36" fill="#ffedd5" stroke="#c2410c" stroke-width="2.5"/>` },
+      { svg: `<polygon points="80,10 106,28 96,58 64,58 54,28" fill="#cffafe" stroke="#0e7490" stroke-width="2.5"/>` }
     ];
     const picked = shapeDefs[paramA % shapeDefs.length];
     inner = picked.svg;
     label = 'Name this shape';
   } else if (kind === 'clock') {
     const hr = (paramA % 12) || 12;
-    const min = paramB === 30 ? 30 : 0;
+    const mins = [0, 15, 30, 45];
+    const min = mins[paramB % mins.length];
     const hrAngle = ((hr % 12) + min / 60) * 30 - 90;
     const minAngle = min * 6 - 90;
     const hx = 80 + Math.cos(hrAngle * Math.PI / 180) * 14;
@@ -1514,6 +1546,68 @@ function buildPictureSvgDataUrl(kind, paramA = 3, paramB = 0) {
       `<line x1="80" y1="38" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round"/>` +
       `<circle cx="80" cy="38" r="2.2" fill="#0f172a"/>`;
     label = 'Write the time';
+  } else if (kind === 'money') {
+    const coins = Array.isArray(paramA) ? paramA : [5, 2, 1];
+    coins.slice(0, 4).forEach((val, idx) => {
+      const cx = 28 + idx * 34;
+      inner += `<circle cx="${cx}" cy="36" r="14" fill="#fef08a" stroke="#b45309" stroke-width="1.8"/>`;
+      inner += `<text x="${cx}" y="40" text-anchor="middle" font-family="Arial" font-size="10" font-weight="bold" fill="#78350f">₹${val}</text>`;
+    });
+    label = 'Total Rupees = ₹__';
+  } else if (kind === 'tally') {
+    const cnt = Math.max(1, Math.min(12, paramA));
+    let x = 22;
+    for (let i = 0; i < cnt; i++) {
+      const mod = i % 5;
+      if (mod < 4) {
+        inner += `<line x1="${x}" y1="20" x2="${x}" y2="54" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>`;
+        x += 8;
+      } else {
+        inner += `<line x1="${x - 34}" y1="52" x2="${x - 2}" y2="22" stroke="#dc2626" stroke-width="2.4" stroke-linecap="round"/>`;
+        x += 14;
+      }
+    }
+    label = 'Count tally marks';
+  } else if (kind === 'pattern') {
+    const patA = iconSvg('ball', 10, 22);
+    const patB = iconSvg('star', 36, 22);
+    const patC = iconSvg('ball', 62, 22);
+    const patD = iconSvg('star', 88, 22);
+    const patE = iconSvg('ball', 114, 22);
+    inner = `${patA}${patB}${patC}${patD}${patE}<text x="142" y="40" font-family="Arial" font-size="16" font-weight="bold" fill="#dc2626">?</text>`;
+    label = 'What comes next?';
+  } else if (kind === 'ruler') {
+    const cm = Math.max(2, Math.min(8, paramA));
+    inner += `<rect x="18" y="20" width="${cm * 14}" height="10" rx="2" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.2"/>`;
+    inner += `<rect x="14" y="38" width="132" height="22" fill="#fef3c7" stroke="#92400e" stroke-width="1.2"/>`;
+    for (let t = 0; t <= 9; t++) {
+      const tx = 18 + t * 14;
+      inner += `<line x1="${tx}" y1="38" x2="${tx}" y2="46" stroke="#0f172a" stroke-width="1.2"/>`;
+      inner += `<text x="${tx}" y="56" text-anchor="middle" font-family="Arial" font-size="7.5" font-weight="bold">${t}</text>`;
+    }
+    label = 'Length = __ cm';
+  } else if (kind === 'perimeter') {
+    const l = Math.max(3, Math.min(12, paramA));
+    const w = Math.max(2, Math.min(9, paramB || 4));
+    inner += `<rect x="40" y="16" width="80" height="40" fill="#ecfdf5" stroke="#047857" stroke-width="2"/>`;
+    inner += `<text x="80" y="12" text-anchor="middle" font-family="Arial" font-size="9" font-weight="bold">${l} cm</text>`;
+    inner += `<text x="126" y="40" font-family="Arial" font-size="9" font-weight="bold">${w} cm</text>`;
+    label = 'Perimeter = __ cm';
+  } else if (kind === 'angle') {
+    const types = [
+      { deg: 45, name: 'Acute' },
+      { deg: 90, name: 'Right' },
+      { deg: 130, name: 'Obtuse' },
+      { deg: 180, name: 'Straight' }
+    ];
+    const picked = types[paramA % types.length];
+    const rad = (-picked.deg * Math.PI) / 180;
+    const x2 = 75 + Math.cos(rad) * 34;
+    const y2 = 56 + Math.sin(rad) * 34;
+    inner += `<line x1="75" y1="56" x2="115" y2="56" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>`;
+    inner += `<line x1="75" y1="56" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round"/>`;
+    inner += `<circle cx="75" cy="56" r="2.5" fill="#0f172a"/>`;
+    label = 'Name the angle';
   } else {
     // fraction pie
     const den = Math.max(2, Math.min(6, paramB || 4));
@@ -1942,33 +2036,50 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
   }
 
   if (countFor('pictures') > 0) {
-    const cnt = Math.min(16, Math.max(1, countFor('pictures')));
+    const cnt = Math.min(24, Math.max(1, countFor('pictures')));
     const qs = [];
-    const shapes = ['Circle', 'Triangle', 'Square', 'Rectangle'];
+    const shapes = ['Circle', 'Triangle', 'Square', 'Rectangle', 'Oval', 'Diamond', 'Pentagon'];
+    const angleNames = ['Acute', 'Right', 'Obtuse', 'Straight'];
     for (let i = 0; i < cnt; i++) {
       let kind = 'count';
       let a = rnd(2, 9);
       let b = i;
       let ansStr = String(a);
+      let picTitle = `Picture ${i + 1}`;
       if (prof.gradeNum <= 0) {
-        kind = i % 3 === 2 ? 'shape' : 'count';
-        if (kind === 'shape') { a = i % 4; ansStr = shapes[a]; }
+        const modes = ['count', 'shape', 'compare_pic', 'pattern'];
+        kind = modes[i % modes.length];
+        if (kind === 'shape') { a = i % 4; ansStr = shapes[a]; picTitle = 'Name the shape'; }
+        else if (kind === 'compare_pic') { a = rnd(1, 5); b = rnd(1, 5); ansStr = a > b ? '>' : (a < b ? '<' : '='); picTitle = 'Compare groups'; }
+        else if (kind === 'pattern') { ansStr = 'Star'; picTitle = 'Next in pattern'; }
+        else { picTitle = 'Count objects'; }
       } else if (prof.gradeNum <= 2) {
-        const modes = ['count', 'pic_add', 'shape', 'clock'];
+        const modes = ['count', 'pic_add', 'pic_sub', 'compare_pic', 'shape', 'clock', 'money', 'tally', 'pattern'];
         kind = modes[i % modes.length];
-        if (kind === 'pic_add') { a = rnd(2, 5); b = rnd(1, 4); ansStr = String(a + b); }
-        else if (kind === 'shape') { a = i % 4; ansStr = shapes[a]; }
-        else if (kind === 'clock') { a = rnd(1, 12); b = (i % 2 === 0 ? 0 : 30); ansStr = `${a}:${b === 0 ? '00' : '30'}`; }
+        if (kind === 'pic_add') { a = rnd(2, 5); b = rnd(1, 4); ansStr = String(a + b); picTitle = 'Picture Addition'; }
+        else if (kind === 'pic_sub') { a = rnd(4, 8); b = rnd(1, a - 1); ansStr = String(a - b); picTitle = 'Picture Subtraction'; }
+        else if (kind === 'compare_pic') { a = rnd(1, 5); b = rnd(1, 5); ansStr = a > b ? '>' : (a < b ? '<' : '='); picTitle = 'Compare groups'; }
+        else if (kind === 'shape') { a = i % shapes.length; ansStr = shapes[a]; picTitle = 'Identify shape'; }
+        else if (kind === 'clock') { a = rnd(1, 12); b = i % 2 === 0 ? 0 : 2; ansStr = `${a}:${b === 0 ? '00' : '30'}`; picTitle = 'Read the clock'; }
+        else if (kind === 'money') { const cs = [1, 2, 5, 10]; a = [cs[rnd(0, 3)], cs[rnd(0, 3)], cs[rnd(0, 2)]]; ansStr = `₹${a.reduce((s, x) => s + x, 0)}`; picTitle = 'Count Rupees'; }
+        else if (kind === 'tally') { a = rnd(3, 11); ansStr = String(a); picTitle = 'Tally marks'; }
+        else if (kind === 'pattern') { ansStr = 'Star'; picTitle = 'Complete pattern'; }
+        else { picTitle = 'Count objects'; }
       } else {
-        const modes = ['fraction', 'clock', 'shape', 'pic_add'];
+        const modes = ['fraction', 'clock', 'money', 'ruler', 'tally', 'perimeter', 'angle', 'shape', 'pic_sub'];
         kind = modes[i % modes.length];
-        if (kind === 'fraction') { b = rnd(3, 6); a = rnd(1, b - 1); ansStr = `${a}/${b}`; }
-        else if (kind === 'clock') { a = rnd(1, 12); b = (i % 2 === 0 ? 0 : 30); ansStr = `${a}:${b === 0 ? '00' : '30'}`; }
-        else if (kind === 'shape') { a = i % 4; ansStr = shapes[a]; }
-        else if (kind === 'pic_add') { a = rnd(2, 5); b = rnd(2, 5); ansStr = String(a + b); }
+        if (kind === 'fraction') { b = rnd(3, 6); a = rnd(1, b - 1); ansStr = `${a}/${b}`; picTitle = 'Shaded fraction'; }
+        else if (kind === 'clock') { a = rnd(1, 12); b = i % 4; const mins = ['00', '15', '30', '45']; ansStr = `${a}:${mins[b]}`; picTitle = 'Read the clock'; }
+        else if (kind === 'money') { const cs = [2, 5, 10, 20, 50]; a = [cs[rnd(0, 4)], cs[rnd(0, 4)], cs[rnd(0, 3)], cs[rnd(0, 2)]]; ansStr = `₹${a.reduce((s, x) => s + x, 0)}`; picTitle = 'Total Rupees'; }
+        else if (kind === 'ruler') { a = rnd(2, 8); ansStr = `${a} cm`; picTitle = 'Measure length'; }
+        else if (kind === 'tally') { a = rnd(4, 12); ansStr = String(a); picTitle = 'Tally marks'; }
+        else if (kind === 'perimeter') { a = rnd(4, 12); b = rnd(2, 8); ansStr = `${2 * (a + b)} cm`; picTitle = 'Find perimeter'; }
+        else if (kind === 'angle') { a = i % 4; ansStr = angleNames[a]; picTitle = 'Identify angle'; }
+        else if (kind === 'shape') { a = i % shapes.length; ansStr = shapes[a]; picTitle = 'Identify shape'; }
+        else if (kind === 'pic_sub') { a = rnd(4, 8); b = rnd(1, a - 1); ansStr = String(a - b); picTitle = 'Picture Subtraction'; }
       }
       qs.push({
-        text: `Picture ${i + 1}`,
+        text: picTitle,
         marks: 1,
         image: { dataUrl: buildPictureSvgDataUrl(kind, a, b), widthCm: 3.4, heightCm: 2.0 }
       });
