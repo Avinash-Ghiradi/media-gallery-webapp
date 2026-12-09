@@ -2493,6 +2493,151 @@ async function handleGenerateWorksheet(req, res) {
 app.post('/api/examination/generator/maths-worksheet', auth.requireAuth, handleGenerateWorksheet);
 app.post('/api/examination/generator/worksheet', auth.requireAuth, handleGenerateWorksheet);
 
+function buildFallbackEducationalSvg(promptText) {
+  const p = String(promptText || '').toLowerCase();
+  let inner = '';
+  if (p.includes('plant') || p.includes('flower') || p.includes('leaf') || p.includes('root')) {
+    inner = `
+      <rect x="0" y="330" width="640" height="90" fill="#fef3c7"/>
+      <line x1="0" y1="330" x2="640" y2="330" stroke="#92400e" stroke-width="3"/>
+      <path d="M320,330 Q300,365 270,390 M320,330 Q320,375 320,405 M320,330 Q340,365 370,390" fill="none" stroke="#92400e" stroke-width="4" stroke-linecap="round"/>
+      <line x1="320" y1="330" x2="320" y2="115" stroke="#15803d" stroke-width="8" stroke-linecap="round"/>
+      <path d="M320,250 Q255,215 225,240 Q260,275 320,250 Z" fill="#4ade80" stroke="#15803d" stroke-width="3"/>
+      <path d="M320,205 Q385,170 415,195 Q380,230 320,205 Z" fill="#4ade80" stroke="#15803d" stroke-width="3"/>
+      <circle cx="320" cy="82" r="24" fill="#f59e0b" stroke="#b45309" stroke-width="3"/>
+      <circle cx="290" cy="82" r="18" fill="#fb7185" stroke="#be123c" stroke-width="2.5"/>
+      <circle cx="350" cy="82" r="18" fill="#fb7185" stroke="#be123c" stroke-width="2.5"/>
+      <circle cx="320" cy="52" r="18" fill="#fb7185" stroke="#be123c" stroke-width="2.5"/>
+      <circle cx="320" cy="112" r="18" fill="#fb7185" stroke="#be123c" stroke-width="2.5"/>
+      <text x="435" y="92" font-family="Arial" font-size="18" font-weight="bold" fill="#0f172a">Flower</text>
+      <text x="435" y="205" font-family="Arial" font-size="18" font-weight="bold" fill="#0f172a">Leaf</text>
+      <text x="155" y="248" font-family="Arial" font-size="18" font-weight="bold" fill="#0f172a">Stem</text>
+      <text x="405" y="382" font-family="Arial" font-size="18" font-weight="bold" fill="#0f172a">Roots</text>
+      <line x1="370" y1="86" x2="425" y2="86" stroke="#334155" stroke-width="2"/>
+      <line x1="412" y1="198" x2="430" y2="198" stroke="#334155" stroke-width="2"/>
+      <line x1="205" y1="242" x2="315" y2="290" stroke="#334155" stroke-width="2"/>
+      <line x1="365" y1="376" x2="398" y2="376" stroke="#334155" stroke-width="2"/>`;
+  } else if (p.includes('water cycle') || p.includes('evaporation') || p.includes('rain')) {
+    inner = `
+      <circle cx="105" cy="82" r="38" fill="#fde047" stroke="#ca8a04" stroke-width="3"/>
+      <path d="M220,95 Q240,60 280,68 Q310,45 350,70 Q385,72 390,105 Q390,130 355,130 L235,130 Q205,130 220,95 Z" fill="#e2e8f0" stroke="#475569" stroke-width="3"/>
+      <path d="M440,105 Q460,72 500,80 Q530,60 565,85 Q590,95 580,125 L455,125 Q430,125 440,105 Z" fill="#cbd5e1" stroke="#334155" stroke-width="3"/>
+      <rect x="0" y="320" width="640" height="100" fill="#bae6fd" stroke="#0284c7" stroke-width="3"/>
+      <path d="M130,305 Q115,250 140,195 M170,305 Q155,250 180,195" fill="none" stroke="#ea580c" stroke-width="4" stroke-dasharray="7 5"/>
+      <polygon points="140,185 130,205 150,205" fill="#ea580c"/>
+      <line x1="480" y1="145" x2="470" y2="210" stroke="#0284c7" stroke-width="3" stroke-dasharray="8 6"/>
+      <line x1="520" y1="145" x2="510" y2="210" stroke="#0284c7" stroke-width="3" stroke-dasharray="8 6"/>
+      <line x1="555" y1="145" x2="545" y2="210" stroke="#0284c7" stroke-width="3" stroke-dasharray="8 6"/>
+      <text x="65" y="160" font-family="Arial" font-size="17" font-weight="bold" fill="#9a3412">Evaporation</text>
+      <text x="238" y="106" font-family="Arial" font-size="16" font-weight="bold" fill="#1e293b">Condensation</text>
+      <text x="455" y="245" font-family="Arial" font-size="17" font-weight="bold" fill="#0369a1">Precipitation</text>
+      <text x="255" y="375" font-family="Arial" font-size="19" font-weight="bold" fill="#0c4a6e">Collection (Water Body)</text>`;
+  } else if (p.includes('magnet')) {
+    inner = `
+      <path d="M210,120 L210,250 A110,110 0 0,0 430,250 L430,120 L375,120 L375,250 A55,55 0 0,1 265,250 L265,120 Z" fill="#ef4444" stroke="#0f172a" stroke-width="3.5"/>
+      <rect x="375" y="120" width="55" height="65" fill="#3b82f6" stroke="#0f172a" stroke-width="3"/>
+      <rect x="210" y="120" width="55" height="65" fill="#dc2626" stroke="#0f172a" stroke-width="3"/>
+      <text x="237" y="162" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#ffffff">N</text>
+      <text x="402" y="162" text-anchor="middle" font-family="Arial" font-size="24" font-weight="bold" fill="#ffffff">S</text>
+      <text x="320" y="75" text-anchor="middle" font-family="Arial" font-size="20" font-weight="bold" fill="#0f172a">Horseshoe Magnet (North &amp; South Poles)</text>`;
+  } else {
+    const safeLabel = String(promptText || 'Educational Diagram').replace(/[<>&"']/g, '').slice(0, 56);
+    inner = `
+      <rect x="36" y="36" width="568" height="348" rx="18" fill="#f8fafc" stroke="#0f172a" stroke-width="3"/>
+      <circle cx="320" cy="185" r="78" fill="#e0f2fe" stroke="#0369a1" stroke-width="3"/>
+      <polygon points="320,125 375,220 265,220" fill="#fef3c7" stroke="#b45309" stroke-width="3"/>
+      <text x="320" y="315" text-anchor="middle" font-family="Arial" font-size="20" font-weight="bold" fill="#0f172a">${safeLabel}</text>
+      <text x="320" y="346" text-anchor="middle" font-family="Arial" font-size="14" fill="#475569">Educational Illustration</text>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420"><rect width="640" height="420" fill="#ffffff"/>${inner}</svg>`;
+}
+
+app.post('/api/examination/generator/generate-image', auth.requireAuth, async (req, res) => {
+  try {
+    const { prompt = '', style = 'Labeled Diagram', className = '', subject = '' } = req.body || {};
+    const cleanPrompt = String(prompt || '').trim();
+    if (!cleanPrompt) {
+      return res.status(400).json({ status: 'error', message: 'Please enter a prompt describing the educational image.' });
+    }
+    const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
+
+    if (apiKey) {
+      // 1. Try Gemini native image generation first
+      try {
+        const imgUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const imgPrompt = `Create a clean, high-contrast educational ${style} for a school worksheet${className ? ` (${className})` : ''}${subject ? ` in ${subject}` : ''}: ${cleanPrompt}. Use a pure white background, clear bold lines, and crisp readable educational details suitable for black-and-white or color school printing.`;
+        const imgResp = await fetch(imgUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: imgPrompt }] }],
+            generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+          })
+        });
+        if (imgResp.ok) {
+          const imgJson = await imgResp.json();
+          const parts = imgJson?.candidates?.[0]?.content?.parts || [];
+          const inlinePart = parts.find(p => p.inlineData && p.inlineData.data);
+          if (inlinePart) {
+            const mime = inlinePart.inlineData.mimeType || 'image/png';
+            return res.json({
+              status: 'success',
+              dataUrl: `data:${mime};base64,${inlinePart.inlineData.data}`,
+              source: 'gemini-image'
+            });
+          }
+        }
+      } catch (_) {}
+
+      // 2. Fallback: Ask Gemini text model to generate a crisp, labeled educational SVG
+      const svgSysPrompt = [
+        'You are an educational illustrator creating crisp, printable vector diagrams for school worksheets.',
+        `Create a clean, well-proportioned SVG diagram for: "${cleanPrompt}"`,
+        `Style: ${style}${className ? `, Grade: ${className}` : ''}${subject ? `, Subject: ${subject}` : ''}.`,
+        'Rules:',
+        '- Output ONLY valid <svg xmlns="http://www.w3.org/2000/svg" width="640" height="420" viewBox="0 0 640 420">...</svg> with no markdown fences.',
+        '- Include a white background <rect width="640" height="420" fill="#ffffff"/>.',
+        '- Use clear shapes, bold dark outlines (#0f172a), clean colors, and legible Arial labels where helpful.',
+        '- NEVER include <script>, foreignObject, external URLs, or event handler attributes.'
+      ].join('\n');
+      const aiRes = await callGeminiWithFallback(apiKey, {
+        contents: [{ parts: [{ text: svgSysPrompt }] }],
+        generationConfig: { temperature: 0.35 }
+      });
+      if (aiRes.ok) {
+        const raw = aiRes.json?.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n') || '';
+        const match = raw.match(/<svg[\s\S]*?<\/svg>/i);
+        if (match) {
+          let svgStr = match[0]
+            .replace(/<script[\s\S]*?<\/script>/gi, '')
+            .replace(/<foreignObject[\s\S]*?<\/foreignObject>/gi, '')
+            .replace(/\son\w+\s*=\s*(['"])[\s\S]*?\1/gi, '');
+          if (!/\bwidth\s*=/.test(svgStr)) {
+            svgStr = svgStr.replace(/<svg/i, '<svg width="640" height="420"');
+          }
+          const b64 = Buffer.from(svgStr, 'utf8').toString('base64');
+          return res.json({
+            status: 'success',
+            dataUrl: `data:image/svg+xml;base64,${b64}`,
+            source: 'gemini-svg'
+          });
+        }
+      }
+    }
+
+    // 3. Offline / built-in educational SVG fallback
+    const fbSvg = buildFallbackEducationalSvg(cleanPrompt);
+    return res.json({
+      status: 'success',
+      dataUrl: `data:image/svg+xml;base64,${Buffer.from(fbSvg, 'utf8').toString('base64')}`,
+      source: 'template-svg'
+    });
+  } catch (err) {
+    console.error('Generate educational image error:', err);
+    return res.status(500).json({ status: 'error', message: err.message || 'Failed to generate image' });
+  }
+});
+
 
 async function resolveFacebookPageToken(cfg) {
   const base = 'https://graph.facebook.com/v21.0';
