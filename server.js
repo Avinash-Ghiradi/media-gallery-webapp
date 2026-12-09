@@ -1615,8 +1615,9 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
     }
   });
   const chosen = expanded.length > 0 ? expanded : ['add_vert', 'fill', 'mcq', 'word'];
-  const baseCount = Math.floor(n / chosen.length);
-  const remCount = n % chosen.length;
+  const effectiveN = Math.max(n, chosen.length);
+  const baseCount = Math.floor(effectiveN / chosen.length);
+  const remCount = effectiveN % chosen.length;
   const countFor = (fmt) => {
     const idx = chosen.indexOf(fmt);
     if (idx === -1) return 0;
