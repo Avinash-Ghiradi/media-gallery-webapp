@@ -1429,11 +1429,66 @@ app.post('/api/examination/generator/grammar', auth.requireAuth, async (req, res
   }
 });
 
-function buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats }) {
-  const n = Math.max(1, Math.min(500, Number(count) || 12));
+function getGradeThinkingProfile(className, difficulty, thinkingLevel) {
+  const c = String(className || '').toLowerCase();
+  const tl = String(thinkingLevel || 'Application').toLowerCase();
   const diff = String(difficulty || 'Medium').toLowerCase();
-  const maxNum = diff === 'easy' ? 49 : (diff === 'challenging' ? 999 : 199);
-  const minNum = diff === 'easy' ? 10 : (diff === 'challenging' ? 100 : 20);
+
+  let gradeNum = 3;
+  if (c.includes('nursery')) gradeNum = -2;
+  else if (c.includes('lkg')) gradeNum = -1;
+  else if (c.includes('ukg')) gradeNum = 0;
+  else {
+    const m = c.match(/(\d+)/);
+    if (m) gradeNum = parseInt(m[1], 10);
+  }
+
+  let minNum = 10, maxNum = 199, mulMaxA = 20, mulMaxB = 9, divMaxDivisor = 9, divMaxQuotient = 15;
+  let pedagogyNote = 'Grade-level standard problems.';
+
+  if (gradeNum <= -2) {
+    minNum = 1; maxNum = 9; mulMaxA = 5; mulMaxB = 2; divMaxDivisor = 2; divMaxQuotient = 4;
+    pedagogyNote = 'Nursery level: very simple single-digit counting (1 to 9), recognition, and concrete picture-like numbers. Avoid multi-digit, borrowing, or complex division.';
+  } else if (gradeNum === -1) {
+    minNum = 1; maxNum = 15; mulMaxA = 6; mulMaxB = 3; divMaxDivisor = 2; divMaxQuotient = 5;
+    pedagogyNote = 'LKG level: numbers 1 to 20, single-digit addition/subtraction without carryover, simple number comparisons.';
+  } else if (gradeNum === 0) {
+    minNum = 1; maxNum = 49; mulMaxA = 9; mulMaxB = 5; divMaxDivisor = 3; divMaxQuotient = 6;
+    pedagogyNote = 'UKG level: numbers 1 to 50, 1-digit and easy 2-digit addition/subtraction without borrowing, before/after/between.';
+  } else if (gradeNum === 1) {
+    minNum = 10; maxNum = 99; mulMaxA = 10; mulMaxB = 5; divMaxDivisor = 4; divMaxQuotient = 8;
+    pedagogyNote = 'Class 1 level: 1-digit and 2-digit numbers up to 99, simple addition/subtraction, skip counting, and short 1-step daily-life word problems.';
+  } else if (gradeNum === 2) {
+    minNum = 12; maxNum = 299; mulMaxA = 15; mulMaxB = 9; divMaxDivisor = 5; divMaxQuotient = 12;
+    pedagogyNote = 'Class 2 level: 2-digit and 3-digit addition/subtraction (with carryover/borrowing), multiplication tables 2-10, basic equal-sharing division, place value.';
+  } else if (gradeNum === 3) {
+    minNum = 25; maxNum = 999; mulMaxA = 99; mulMaxB = 9; divMaxDivisor = 9; divMaxQuotient = 25;
+    pedagogyNote = 'Class 3 level: 3-digit addition/subtraction, 2-digit x 1-digit multiplication, basic long division, simple fractions, time & money problems.';
+  } else if (gradeNum === 4) {
+    minNum = 100; maxNum = 4999; mulMaxA = 250; mulMaxB = 19; divMaxDivisor = 12; divMaxQuotient = 40;
+    pedagogyNote = 'Class 4 level: 4-digit operations, 3-digit x 2-digit multiplication, 3-digit division, factors/multiples, fractions, and 2-step word problems.';
+  } else {
+    minNum = 150; maxNum = 9999; mulMaxA = 499; mulMaxB = 25; divMaxDivisor = 18; divMaxQuotient = 65;
+    pedagogyNote = `Class ${gradeNum}+ level: multi-digit operations, decimals/percentages, multi-step reasoning, and analytical problem solving.`;
+  }
+
+  if (tl.includes('foundational') || tl.includes('remember') || diff === 'easy') {
+    maxNum = Math.max(minNum + 5, Math.round(maxNum * 0.55));
+    pedagogyNote += ' Thinking Level: Foundational (Remember & Understand) — clear, direct, confidence-building questions.';
+  } else if (tl.includes('analytical') || tl.includes('hots') || tl.includes('reason') || diff === 'challenging') {
+    maxNum = Math.round(maxNum * 1.4);
+    pedagogyNote += ' Thinking Level: Analytical / HOTS (Think & Reason) — multi-step logic, missing digits, tricky comparisons, and reasoning word problems.';
+  } else {
+    pedagogyNote += ' Thinking Level: Application (Apply & Solve) — real-world application and standard multi-concept practice.';
+  }
+
+  return { gradeNum, minNum, maxNum, mulMaxA, mulMaxB, divMaxDivisor, divMaxQuotient, pedagogyNote };
+}
+
+function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count, formats }) {
+  const n = Math.max(1, Math.min(500, Number(count) || 12));
+  const prof = getGradeThinkingProfile(className, difficulty, thinkingLevel);
+  const { minNum, maxNum, mulMaxA, mulMaxB, divMaxDivisor, divMaxQuotient } = prof;
   const rnd = (lo, hi) => Math.floor(Math.random() * (hi - lo + 1)) + lo;
 
   const chosen = Array.isArray(formats) && formats.length > 0
@@ -1458,8 +1513,8 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
     if (isDiv) {
       const qs = [];
       for (let i = 0; i < cnt; i++) {
-        const divisor = rnd(2, diff === 'easy' ? 6 : 12);
-        const quotient = rnd(diff === 'easy' ? 3 : 10, diff === 'challenging' ? 45 : 24);
+        const divisor = rnd(2, divMaxDivisor);
+        const quotient = rnd(2, divMaxQuotient);
         const dividend = divisor * quotient;
         qs.push({ leftText: String(divisor), text: String(dividend), marks: 1 });
         answerKey.push(`Division (${i + 1}): ${dividend} ÷ ${divisor} = ${quotient}`);
@@ -1475,8 +1530,8 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
       const qType = isSub ? 'Subtraction' : (isMul ? 'Multiplication' : 'Addition');
       const qs = [];
       for (let i = 0; i < cnt; i++) {
-        let a = rnd(minNum, maxNum);
-        let b = isMul ? rnd(2, diff === 'easy' ? 9 : 19) : rnd(minNum, maxNum);
+        let a = isMul ? rnd(2, mulMaxA) : rnd(minNum, maxNum);
+        let b = isMul ? rnd(2, mulMaxB) : rnd(minNum, maxNum);
         if (isSub && b > a) { const t = a; a = b; b = t; }
         qs.push({ text: `${a}\n${b}`, marks: 1 });
         const ans = isSub ? (a - b) : (isMul ? (a * b) : (a + b));
@@ -1496,8 +1551,8 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
     const cnt = countFor('division');
     const qs = [];
     for (let i = 0; i < cnt; i++) {
-      const divisor = rnd(2, diff === 'easy' ? 6 : 12);
-      const quotient = rnd(diff === 'easy' ? 3 : 10, diff === 'challenging' ? 45 : 24);
+      const divisor = rnd(2, divMaxDivisor);
+      const quotient = rnd(2, divMaxQuotient);
       const dividend = divisor * quotient;
       qs.push({ leftText: String(divisor), text: String(dividend), marks: 1 });
       answerKey.push(`Division (${i + 1}): ${dividend} ÷ ${divisor} = ${quotient}`);
@@ -1625,27 +1680,31 @@ function buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, 
 
 async function handleGenerateWorksheet(req, res) {
   try {
-    const { className = '', subject = 'Mathematics', topic = 'Mixed Practice', difficulty = 'Medium', count = 12, formats = ['vertical', 'division', 'compare', 'fill', 'mcq', 'word'], customPrompt = '', includeHots = false } = req.body || {};
+    const { className = '', subject = 'Mathematics', topic = 'Mixed Practice', difficulty = 'Medium', thinkingLevel = 'Application', count = 12, formats = ['vertical', 'division', 'compare', 'fill', 'mcq', 'word'], customPrompt = '', includeHots = false } = req.body || {};
     const targetCount = Math.max(1, Math.min(500, Number(count) || 12));
+    const prof = getGradeThinkingProfile(className, difficulty, thinkingLevel);
     const subLower = String(subject || 'Mathematics').trim().toLowerCase();
     const isMaths = subLower.includes('math') || subLower === 'arithmetic';
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
     if (!apiKey || (isMaths && targetCount > 40)) {
       const fb = isMaths
-        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, count: targetCount, formats })
+        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count: targetCount, formats })
         : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count: targetCount });
       return res.json({ status: 'success', ...fb });
     }
 
     const fmtList = Array.isArray(formats) && formats.length > 0 ? formats.join(', ') : 'fill, mcq, word';
     const advLine = String(customPrompt || '').trim() ? `Teacher Custom Instructions: ${String(customPrompt).trim()}` : '';
-    const hotsLine = includeHots ? 'Include 1-2 HOTS / Higher-Order Thinking challenge questions at the end.' : '';
+    const hotsLine = (includeHots || String(thinkingLevel).toLowerCase().includes('analytical'))
+      ? 'Include 1-2 HOTS / Higher-Order Thinking challenge questions at the end.'
+      : '';
     const promptText = isMaths
       ? [
           'You are an experienced school Mathematics teacher creating a neat printable Maths worksheet.',
           `Class / Grade: ${className || 'Primary / Middle School'}`,
+          `Grade & Thinking Level Guidance: ${prof.pedagogyNote}`,
           `Topic(s): ${topic || 'Mixed Maths Practice'}`,
-          `Difficulty: ${difficulty || 'Medium'}`,
+          `Difficulty: ${difficulty || 'Medium'} | Thinking Level: ${thinkingLevel || 'Application'}`,
           `EXACT total questions across all sections: ${targetCount}`,
           `Requested section formats: ${fmtList}`,
           advLine,
