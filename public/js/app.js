@@ -6505,6 +6505,7 @@ async function enableDeviceLockOnThisDevice() {
 
     localStorage.setItem(DEVICE_LOCK_CRED_KEY, JSON.stringify({
       credentialId: verifyRes.credentialId || cred.id,
+      credToken: verifyRes.credToken || '',
       username: currentUserProfile.username,
       displayName: currentUserProfile.fullName || currentUserProfile.username,
       photoUrl: currentUserProfile.photoUrl || ''
@@ -6548,8 +6549,22 @@ async function performWebAuthnAssertion() {
   const usernameInput = document.getElementById('loginUsername');
   const username = (saved && saved.username) || (usernameInput ? usernameInput.value.trim() : '');
   const credentialId = saved && saved.credentialId ? saved.credentialId : '';
+  const credToken = saved && saved.credToken ? saved.credToken : '';
 
-  const optRes = await apiCall('/api/auth/webauthn/login-options', 'POST', { credentialId, username });
+  let optRes;
+  try {
+    optRes = await apiCall('/api/auth/webauthn/login-options', 'POST', { credentialId, username, credToken });
+  } catch (err) {
+    const msg = String((err && err.message) || '');
+    if (msg.includes('No device lock registered') || msg.includes('not found')) {
+      localStorage.removeItem(DEVICE_LOCK_CRED_KEY);
+      localStorage.removeItem(APP_LOCK_ENABLED_KEY);
+      refreshLoginDeviceLockButton();
+      if (typeof refreshProfileDeviceLockUI === 'function') refreshProfileDeviceLockUI();
+      throw new Error('Device lock expired after server update. Please sign in with password once and re-enable Device Lock in Profile.');
+    }
+    throw err;
+  }
   if (!optRes || optRes.status !== 'success' || !optRes.options) {
     throw new Error((optRes && optRes.message) || 'No device lock found.');
   }
@@ -6573,6 +6588,7 @@ async function performWebAuthnAssertion() {
 
   const verifyRes = await apiCall('/api/auth/webauthn/login-verify', 'POST', {
     credentialId: assertion.id,
+    credToken,
     clientDataJSON: arrayBufferToB64Url(assertion.response.clientDataJSON),
     authenticatorData: arrayBufferToB64Url(assertion.response.authenticatorData),
     signature: arrayBufferToB64Url(assertion.response.signature)
