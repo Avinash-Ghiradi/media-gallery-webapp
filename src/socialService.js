@@ -352,12 +352,12 @@ async function executeEventPublish({ eventName, classes = [], items = [], platfo
   let mediaList = Array.isArray(items) ? items : [];
   if (mediaList.length === 0) {
     try {
-      const albumRes = await googleService.getAlbumMedia({ event: eventName });
+      const albumRes = await googleService.getAlbumMedia({ eventName });
       if (albumRes && Array.isArray(albumRes.items)) {
         mediaList = albumRes.items.slice(0, 10).map(it => ({
-          fileId: extractFileIdFromUrl(it.fullUrl || it.url || it.thumbnailUrl || '') || it.fileId || '',
+          fileId: it.fileId || extractFileIdFromUrl(it.fileUrl || it.fullUrl || it.url || it.thumbUrl || '') || '',
           mediaType: it.mediaType === 'video' ? 'video' : 'photo',
-          fullUrl: it.fullUrl || it.url || ''
+          fullUrl: it.fullUrl || it.fileUrl || it.url || ''
         }));
       }
     } catch (e) {}
