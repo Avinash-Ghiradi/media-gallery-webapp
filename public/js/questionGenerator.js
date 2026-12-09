@@ -6041,6 +6041,15 @@ function qpgMapWorksheetQuestion(q, sec) {
       text = parts[0];
       leftText = parts[1];
     }
+  } else if (mode === 'mathvertical' && !text.includes('\n')) {
+    const parts = text.split(/[+\-–×*]/).map(s => s.trim()).filter(Boolean);
+    if (parts.length >= 2) text = parts.slice(0, 3).join('\n');
+  } else if (mode === 'mathbetween' && (!leftText || !rightText)) {
+    const parts = text.split(/[,_\s]+/).filter(Boolean);
+    if (parts.length >= 2) {
+      leftText = leftText || parts[0];
+      rightText = rightText || parts[parts.length - 1];
+    }
   }
 
   return {
