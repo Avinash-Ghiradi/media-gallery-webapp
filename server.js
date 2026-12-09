@@ -1447,21 +1447,56 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
     const tLow = String(topic || '').toLowerCase();
     const isSub = tLow.includes('sub');
     const isMul = tLow.includes('mul');
-    const op = isSub ? '–' : (isMul ? '×' : '+');
-    const qType = isSub ? 'Subtraction' : (isMul ? 'Multiplication' : 'Addition');
+    const isDiv = tLow.includes('div') && !tLow.includes('add') && !tLow.includes('sub') && !tLow.includes('mul');
+    if (isDiv) {
+      const qs = [];
+      for (let i = 0; i < perGroup; i++) {
+        const divisor = rnd(2, diff === 'easy' ? 6 : 12);
+        const quotient = rnd(diff === 'easy' ? 3 : 10, diff === 'challenging' ? 45 : 24);
+        const dividend = divisor * quotient;
+        qs.push({ leftText: String(divisor), text: String(dividend), marks: 1 });
+        answerKey.push(`Division (${i + 1}): ${dividend} ÷ ${divisor} = ${quotient}`);
+      }
+      sections.push({
+        sectionType: 'Long Division',
+        heading: 'Divide the following:',
+        marksEach: 1,
+        questions: qs
+      });
+    } else {
+      const op = isSub ? '–' : (isMul ? '×' : '+');
+      const qType = isSub ? 'Subtraction' : (isMul ? 'Multiplication' : 'Addition');
+      const qs = [];
+      for (let i = 0; i < perGroup; i++) {
+        let a = rnd(minNum, maxNum);
+        let b = isMul ? rnd(2, diff === 'easy' ? 9 : 19) : rnd(minNum, maxNum);
+        if (isSub && b > a) { const t = a; a = b; b = t; }
+        qs.push({ text: `${a}\n${b}`, marks: 1 });
+        const ans = isSub ? (a - b) : (isMul ? (a * b) : (a + b));
+        answerKey.push(`${qType} (${i + 1}): ${a} ${op} ${b} = ${ans}`);
+      }
+      sections.push({
+        sectionType: qType,
+        heading: isSub ? 'Subtract the following:' : (isMul ? 'Multiply the following:' : 'Add the following:'),
+        mathOp: op,
+        marksEach: 1,
+        questions: qs
+      });
+    }
+  }
+
+  if (chosen.includes('division')) {
     const qs = [];
     for (let i = 0; i < perGroup; i++) {
-      let a = rnd(minNum, maxNum);
-      let b = isMul ? rnd(2, diff === 'easy' ? 9 : 19) : rnd(minNum, maxNum);
-      if (isSub && b > a) { const t = a; a = b; b = t; }
-      qs.push({ text: `${a}\n${b}`, marks: 1 });
-      const ans = isSub ? (a - b) : (isMul ? (a * b) : (a + b));
-      answerKey.push(`${qType} (${i + 1}): ${a} ${op} ${b} = ${ans}`);
+      const divisor = rnd(2, diff === 'easy' ? 6 : 12);
+      const quotient = rnd(diff === 'easy' ? 3 : 10, diff === 'challenging' ? 45 : 24);
+      const dividend = divisor * quotient;
+      qs.push({ leftText: String(divisor), text: String(dividend), marks: 1 });
+      answerKey.push(`Division (${i + 1}): ${dividend} ÷ ${divisor} = ${quotient}`);
     }
     sections.push({
-      sectionType: qType,
-      heading: isSub ? 'Subtract the following:' : (isMul ? 'Multiply the following:' : 'Add the following:'),
-      mathOp: op,
+      sectionType: 'Long Division',
+      heading: 'Divide the following:',
       marksEach: 1,
       questions: qs
     });
@@ -1472,7 +1507,7 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
     for (let i = 0; i < perGroup; i++) {
       const a = rnd(minNum, maxNum);
       const b = rnd(minNum, maxNum);
-      qs.push({ text: `${a} [ ] ${b}`, marks: 1 });
+      qs.push({ leftText: String(a), rightText: String(b), text: `${a} [ ] ${b}`, marks: 1 });
       answerKey.push(`Compare (${i + 1}): ${a} ${a > b ? '>' : (a < b ? '<' : '=')} ${b}`);
     }
     sections.push({
@@ -1578,7 +1613,7 @@ function buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, 
 
 async function handleGenerateWorksheet(req, res) {
   try {
-    const { className = '', subject = 'Mathematics', topic = 'Mixed Practice', difficulty = 'Medium', count = 12, formats = ['vertical', 'fill', 'mcq', 'word'] } = req.body || {};
+    const { className = '', subject = 'Mathematics', topic = 'Mixed Practice', difficulty = 'Medium', count = 12, formats = ['vertical', 'division', 'compare', 'fill', 'mcq', 'word'], customPrompt = '', includeHots = false } = req.body || {};
     const subLower = String(subject || 'Mathematics').trim().toLowerCase();
     const isMaths = subLower.includes('math') || subLower === 'arithmetic';
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
@@ -1590,6 +1625,8 @@ async function handleGenerateWorksheet(req, res) {
     }
 
     const fmtList = Array.isArray(formats) && formats.length > 0 ? formats.join(', ') : 'fill, mcq, word';
+    const advLine = String(customPrompt || '').trim() ? `Teacher Custom Instructions: ${String(customPrompt).trim()}` : '';
+    const hotsLine = includeHots ? 'Include 1-2 HOTS / Higher-Order Thinking challenge questions at the end.' : '';
     const promptText = isMaths
       ? [
           'You are an experienced school Mathematics teacher creating a neat printable Maths worksheet.',
@@ -1598,18 +1635,21 @@ async function handleGenerateWorksheet(req, res) {
           `Difficulty: ${difficulty || 'Medium'}`,
           `Target total questions: ${Math.max(4, Math.min(30, Number(count) || 12))}`,
           `Requested section formats: ${fmtList}`,
+          advLine,
+          hotsLine,
           'Valid sectionType values:',
           '- "Addition" (mathOp: "+", each question text MUST be two numbers separated by newline, e.g. "45\\n28")',
           '- "Subtraction" (mathOp: "–", each question text MUST be two numbers separated by newline, e.g. "82\\n37")',
           '- "Multiplication" (mathOp: "×", each question text MUST be two numbers separated by newline, e.g. "24\\n6")',
+          '- "Long Division" (each question MUST have "leftText" as divisor and "text" as dividend, e.g. {"leftText":"4","text":"84","marks":1})',
           '- "Fill in the Blanks" (use _____ for blanks)',
-          '- "Greater / Less than" (format each question as "45 [ ] 54")',
+          '- "Greater / Less than" (each question MUST have "leftText" and "rightText" plus "text", e.g. {"leftText":"45","rightText":"54","text":"45 [ ] 54","marks":1})',
           '- "MCQ" (include 4 options A, B, C, D)',
           '- "Short Answer" (for word problems or step-by-step problems)',
           'Keep numbers grade-appropriate, mathematically accurate, and double-check every calculation in answerKey.',
           'Return ONLY valid JSON matching this schema:',
-          '{"title":"...","instructions":"...","sections":[{"sectionType":"Addition","heading":"Add the following:","mathOp":"+","marksEach":1,"questions":[{"text":"45\\n28","marks":1,"options":[{"label":"A","text":"..."}]}]}],"answerKey":["I (a) 73","..."]}'
-        ].join('\n')
+          '{"title":"...","instructions":"...","sections":[{"sectionType":"Addition","heading":"Add the following:","mathOp":"+","marksEach":1,"questions":[{"leftText":"","rightText":"","text":"45\\n28","marks":1,"options":[{"label":"A","text":"..."}]}]}],"answerKey":["I (a) 73","..."]}'
+        ].filter(Boolean).join('\n')
       : [
           `You are an experienced school ${subject} teacher creating a neat printable practice worksheet.`,
           `Class / Grade: ${className || 'Primary / Middle School'}`,
@@ -1617,11 +1657,13 @@ async function handleGenerateWorksheet(req, res) {
           `Topic / Chapter: ${topic || subject}`,
           `Difficulty: ${difficulty || 'Medium'}`,
           `Target total questions: ${Math.max(4, Math.min(30, Number(count) || 12))}`,
+          advLine,
+          hotsLine,
           'Use age-appropriate language (if Kannada or Hindi, write questions in that script).',
           'Valid sectionType values: "Fill in the Blanks" (use _____), "MCQ" (include 4 options A, B, C, D), "True / False", "Short Answer".',
           'Return ONLY valid JSON matching this schema:',
           '{"title":"...","instructions":"...","sections":[{"sectionType":"Fill in the Blanks","heading":"Fill in the blanks:","marksEach":1,"questions":[{"text":"...","marks":1,"options":[{"label":"A","text":"..."}]}]}],"answerKey":["1. ..."]}'
-        ].join('\n');
+        ].filter(Boolean).join('\n');
 
     const gResult = await callGeminiWithFallback(apiKey, {
       contents: [{ parts: [{ text: promptText }] }],
