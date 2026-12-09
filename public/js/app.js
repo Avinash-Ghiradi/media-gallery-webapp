@@ -321,6 +321,8 @@ function switchTab(tabName) {
     loadEventsForDeletion();
   } else if (tabName === 'users') {
     loadUsersForAdmin();
+  } else if (tabName === 'social') {
+    loadSocialAutoPostPanel();
   }
 }
 
@@ -363,7 +365,7 @@ function openPublicLiveView() {
   if (loginEl) loginEl.style.display = 'none';
   if (mainEl) mainEl.style.display = 'block';
 
-  ['sectionBtnGallery', 'sectionBtnHomework', 'sectionBtnExamination', 'usersNavBtn', 'liveClassesSubNav'].forEach(id => {
+  ['sectionBtnGallery', 'sectionBtnHomework', 'sectionBtnExamination', 'usersNavBtn', 'socialNavBtn', 'liveClassesSubNav'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.style.display = 'none';
   });
@@ -687,6 +689,8 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
     if (hwBtn) hwBtn.style.display = 'none';
     if (exBtn) exBtn.style.display = 'none';
     if (usersNavBtn) usersNavBtn.style.display = 'none';
+    const socialNavBtn = document.getElementById('socialNavBtn');
+    if (socialNavBtn) socialNavBtn.style.display = 'none';
     if (lcSubNav) lcSubNav.style.display = 'none';
     switchAppSection('liveClasses');
     setTimeout(() => {
@@ -707,6 +711,8 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
     if (hwBtn) hwBtn.style.display = 'none';
     if (exBtn) exBtn.style.display = 'none';
     if (usersNavBtn) usersNavBtn.style.display = 'none';
+    const socialNavBtn = document.getElementById('socialNavBtn');
+    if (socialNavBtn) socialNavBtn.style.display = 'none';
     // Also hide sub-nav tabs except Attendance in Live Classes
     setTimeout(() => {
       const lcBtnLive = document.getElementById('lcBtnLive');
@@ -732,6 +738,10 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   const usersNavBtn = document.getElementById('usersNavBtn');
   if (usersNavBtn) {
     usersNavBtn.style.display = (!currentUserAssignedClass && isSuperAdmin) ? 'inline-flex' : 'none';
+  }
+  const socialNavBtn = document.getElementById('socialNavBtn');
+  if (socialNavBtn) {
+    socialNavBtn.style.display = (!currentUserAssignedClass && isSuperAdmin) ? 'inline-flex' : 'none';
   }
   applyAssignedClassLock();
   loadEvents();
@@ -6766,4 +6776,145 @@ if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', refreshLoginModeUI);
 } else {
   refreshLoginModeUI();
+}
+
+/* ==========================================================================
+   SOCIAL AUTO-POST SETTINGS & HISTORY (SUPER ADMIN)
+   ========================================================================== */
+
+async function loadSocialAutoPostPanel() {
+  const logsEl = document.getElementById('socialLogsList');
+  const evtSel = document.getElementById('socialTestEventSelect');
+  try {
+    const [cfgRes, evtsRes] = await Promise.all([
+      apiCall('/api/social/config', 'GET'),
+      apiCall('/api/events/sheet2', 'GET').catch(() => [])
+    ]);
+    if (cfgRes && cfgRes.status === 'success') {
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+      const setChk = (id, v) => { const el = document.getElementById(id); if (el) el.checked = !!v; };
+      setChk('socialAutoPostEnabled', cfgRes.autoPostEnabled);
+      setVal('socialAutoDelayMinutes', cfgRes.autoDelayMinutes ?? 2);
+      setVal('socialHashtags', cfgRes.schoolHashtags || '#SuccessSchoolIndi #SchoolEvents #Indi');
+      setChk('socialUseAiCaption', cfgRes.useAiCaption !== false);
+      const plats = Array.isArray(cfgRes.autoPlatforms) ? cfgRes.autoPlatforms : ['facebook', 'instagram', 'threads'];
+      setChk('socialPlatFb', plats.includes('facebook'));
+      setChk('socialPlatIg', plats.includes('instagram'));
+      setChk('socialPlatThreads', plats.includes('threads'));
+      setChk('socialPlatWebhook', plats.includes('webhook'));
+      setVal('socialWebhookUrl', cfgRes.webhookUrl);
+      setVal('socialFbPageId', cfgRes.fbPageId);
+      setVal('socialFbToken', cfgRes.fbAccessTokenMasked);
+      setVal('socialIgUserId', cfgRes.igUserId);
+      setVal('socialIgToken', cfgRes.igAccessTokenMasked);
+      setVal('socialThreadsUserId', cfgRes.threadsUserId);
+      setVal('socialThreadsToken', cfgRes.threadsAccessTokenMasked);
+      setVal('socialPublicBaseUrl', cfgRes.publicBaseUrl);
+      renderSocialLogs(cfgRes.pending || [], cfgRes.logs || []);
+    }
+    if (evtSel) {
+      const list = Array.isArray(evtsRes) ? evtsRes : (evtsRes && Array.isArray(evtsRes.events) ? evtsRes.events : []);
+      evtSel.innerHTML = '<option value="">-- Select Event --</option>' +
+        list.map(e => `<option value="${escapeSugHtml(String(e))}">${escapeSugHtml(String(e))}</option>`).join('');
+    }
+  } catch (err) {
+    if (logsEl) logsEl.innerHTML = `<span style="color:#dc2626;">${escapeSugHtml(err.message || 'Failed to load settings')}</span>`;
+  }
+}
+
+function renderSocialLogs(pending, logs) {
+  const logsEl = document.getElementById('socialLogsList');
+  if (!logsEl) return;
+  let html = '';
+  if (Array.isArray(pending) && pending.length > 0) {
+    html += '<div style="margin-bottom:12px;padding:10px;background:#fefce8;border:1px solid #fde047;border-radius:8px;"><strong>Queued (Waiting before auto-post):</strong><ul style="margin:6px 0 0 18px;">';
+    pending.forEach(p => {
+      html += `<li><strong>${escapeSugHtml(p.eventName)}</strong> (${p.mediaCount} item(s)) — scheduled ${escapeSugHtml(new Date(p.scheduledAt).toLocaleTimeString())}</li>`;
+    });
+    html += '</ul></div>';
+  }
+  if (!Array.isArray(logs) || logs.length === 0) {
+    html += '<p style="color:#64748b;">No social posts recorded yet. Enable Auto-Post and save your Webhook or Meta API credentials above.</p>';
+  } else {
+    html += '<div style="display:flex;flex-direction:column;gap:8px;">';
+    logs.forEach(l => {
+      const badges = Object.entries(l.results || {}).map(([plat, r]) => {
+        const ok = r && r.ok;
+        return `<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:0.75rem;font-weight:700;margin-right:4px;background:${ok ? '#dcfce7' : '#fee2e2'};color:${ok ? '#166534' : '#991b1b'};">${escapeSugHtml(plat)}: ${ok ? 'Posted' : escapeSugHtml((r && r.error) || 'Failed')}</span>`;
+      }).join('');
+      html += `<div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;">
+        <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
+          <strong>${escapeSugHtml(l.eventName)} (${l.mediaCount || 0} media)</strong>
+          <span style="font-size:0.76rem;color:#64748b;">${escapeSugHtml(new Date(l.createdAt).toLocaleString())} · ${escapeSugHtml(l.trigger || 'auto')}</span>
+        </div>
+        <div style="font-size:0.8rem;color:#334155;margin-bottom:6px;">${escapeSugHtml(l.caption || '')}</div>
+        <div>${badges}</div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+  logsEl.innerHTML = html;
+}
+
+async function saveSocialAutoPostConfig() {
+  const btn = document.getElementById('saveSocialConfigBtn');
+  const statusEl = document.getElementById('socialConfigStatus');
+  if (btn) btn.disabled = true;
+  if (statusEl) { statusEl.style.color = '#475569'; statusEl.textContent = 'Saving...'; }
+
+  try {
+    const autoPlatforms = [];
+    if (document.getElementById('socialPlatFb')?.checked) autoPlatforms.push('facebook');
+    if (document.getElementById('socialPlatIg')?.checked) autoPlatforms.push('instagram');
+    if (document.getElementById('socialPlatThreads')?.checked) autoPlatforms.push('threads');
+    if (document.getElementById('socialPlatWebhook')?.checked) autoPlatforms.push('webhook');
+
+    const payload = {
+      autoPostEnabled: !!document.getElementById('socialAutoPostEnabled')?.checked,
+      autoDelayMinutes: Number(document.getElementById('socialAutoDelayMinutes')?.value || 2),
+      schoolHashtags: document.getElementById('socialHashtags')?.value || '',
+      useAiCaption: !!document.getElementById('socialUseAiCaption')?.checked,
+      autoPlatforms,
+      webhookUrl: document.getElementById('socialWebhookUrl')?.value || '',
+      fbPageId: document.getElementById('socialFbPageId')?.value || '',
+      fbAccessToken: document.getElementById('socialFbToken')?.value || '',
+      igUserId: document.getElementById('socialIgUserId')?.value || '',
+      igAccessToken: document.getElementById('socialIgToken')?.value || '',
+      threadsUserId: document.getElementById('socialThreadsUserId')?.value || '',
+      threadsAccessToken: document.getElementById('socialThreadsToken')?.value || '',
+      publicBaseUrl: document.getElementById('socialPublicBaseUrl')?.value || ''
+    };
+    const res = await apiCall('/api/social/config', 'POST', payload);
+    if (statusEl) { statusEl.style.color = '#166534'; statusEl.textContent = 'Saved!'; }
+    if (res) renderSocialLogs(res.pending || [], res.logs || []);
+  } catch (err) {
+    if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = err.message || 'Save failed'; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function publishSocialEventNow() {
+  const evt = document.getElementById('socialTestEventSelect')?.value || '';
+  const customCaption = document.getElementById('socialCustomCaption')?.value || '';
+  const btn = document.getElementById('publishSocialEventBtn');
+  const statusEl = document.getElementById('socialPublishStatus');
+  if (!evt) {
+    if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = 'Please select an event first.'; }
+    return;
+  }
+  if (btn) btn.disabled = true;
+  if (statusEl) { statusEl.style.color = '#475569'; statusEl.textContent = 'Publishing to selected platforms...'; }
+  try {
+    const res = await apiCall('/api/social/publish-event', 'POST', { eventName: evt, customCaption });
+    if (statusEl) {
+      statusEl.style.color = res.status === 'success' ? '#166534' : '#dc2626';
+      statusEl.textContent = res.status === 'success' ? 'Published! Check history below.' : 'Finished with errors (check history below).';
+    }
+    await loadSocialAutoPostPanel();
+  } catch (err) {
+    if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = err.message || 'Publish failed'; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
