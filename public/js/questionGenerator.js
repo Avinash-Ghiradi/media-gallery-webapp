@@ -2481,9 +2481,14 @@ function renderQpgSections() {
           }).join('')}
         </div>
 
-        <button type="button" class="qpg-mini-btn" style="margin-top:8px;" onclick="qpgAddQuestion(${secIdx})">
-          <i class="fas fa-plus-circle"></i> Add Question to Section
-        </button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;">
+          <button type="button" class="qpg-mini-btn" onclick="qpgAddQuestion(${secIdx})">
+            <i class="fas fa-plus-circle"></i> Add Question to Section
+          </button>
+          <button type="button" class="qpg-mini-btn" onclick="openQpgMathsAiForSection(${secIdx})" style="background:#fffbeb;border-color:#fde68a;color:#92400e;">
+            <i class="fas fa-magic"></i> Add AI Questions
+          </button>
+        </div>
         `}
       </div>
     `;
@@ -5885,7 +5890,21 @@ if (!window._qpgShortcutsWired) {
    ========================================================================== */
 let qpgMathsAiGeneratedData = null;
 
-function openQpgMathsAiModal() {
+function populateQpgMathsTargetSelect(preselectVal = 'new') {
+  const sel = document.getElementById('qpgMathsTargetSec');
+  if (!sel) return;
+  let opts = '<option value="new">Add as New Section(s)</option>';
+  (qpgPaper.sections || []).forEach((sec, idx) => {
+    const roman = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][idx] || `${idx + 1}`;
+    const label = String(sec.heading || sec.questionType || 'Section').slice(0, 38);
+    opts += `<option value="${idx}">Add into Section ${roman}: ${qpgEscape(label)}</option>`;
+  });
+  opts += '<option value="replace">Replace Current Paper</option>';
+  sel.innerHTML = opts;
+  sel.value = String(preselectVal ?? 'new');
+}
+
+function openQpgMathsAiModal(preselectTarget = 'new') {
   if (qpgIsReadOnly()) return;
   qpgMathsAiGeneratedData = null;
   const modal = document.getElementById('qpgMathsAiModal');
@@ -5897,6 +5916,7 @@ function openQpgMathsAiModal() {
   }
   const activeCls = (document.getElementById('qpgClassName') || {}).value || qpgPaper.className || '';
   if (clsInp && activeCls) clsInp.value = activeCls;
+  populateQpgMathsTargetSelect(preselectTarget);
   const statusEl = document.getElementById('qpgMathsStatus');
   if (statusEl) statusEl.style.display = 'none';
   const prevWrap = document.getElementById('qpgMathsPreviewWrap');
@@ -5904,6 +5924,34 @@ function openQpgMathsAiModal() {
   const applyBtn = document.getElementById('qpgMathsApplyBtn');
   if (applyBtn) applyBtn.disabled = true;
   modal.style.display = 'flex';
+}
+
+function openQpgMathsAiForSection(secIdx) {
+  openQpgMathsAiModal(String(secIdx));
+  const sec = (qpgPaper.sections || [])[secIdx];
+  if (!sec) return;
+  const allChk = document.querySelectorAll('#qpgMathsFormatsGrid input[type=checkbox]');
+  allChk.forEach(c => { c.checked = false; });
+  const m = sec.mode;
+  const qt = String(sec.questionType || '').toLowerCase();
+  const check = (id) => { const el = document.getElementById(id); if (el) el.checked = true; };
+  if (m === 'pictures') check('qpgMathsFmtPictures');
+  else if (m === 'mcq') check('qpgMathsFmtMcq');
+  else if (m === 'mathcompare') check('qpgMathsFmtCompare');
+  else if (m === 'mathorder') check('qpgMathsFmtOrder');
+  else if (m === 'mathnumberline') check('qpgMathsFmtNumberLine');
+  else if (m === 'mathabacus') check('qpgMathsFmtAbacus');
+  else if (m === 'mathbetween') check('qpgMathsFmtBetween');
+  else if (m === 'mathmissing') check('qpgMathsFmtMissing');
+  else if (m === 'mathexpand') check('qpgMathsFmtExpand');
+  else if (m === 'mathtables') check('qpgMathsFmtTables');
+  else if (m === 'wordgrid' && qt.includes('number name')) check('qpgMathsFmtNumNames');
+  else if (m === 'mathlongdiv' || qt.includes('div')) check('qpgMathsFmtDiv');
+  else if (qt.includes('sub')) check('qpgMathsFmtSub');
+  else if (qt.includes('mul')) check('qpgMathsFmtMul');
+  else if (m === 'mathvertical' || m === 'mathhorizontal' || qt.includes('add')) check('qpgMathsFmtAdd');
+  else if (qt.includes('fill')) check('qpgMathsFmtFill');
+  else check('qpgMathsFmtWord');
 }
 
 function closeQpgMathsAiModal() {
@@ -6079,8 +6127,10 @@ function applyQpgMathsAiWorksheet() {
   if (!qpgMathsAiGeneratedData || !Array.isArray(qpgMathsAiGeneratedData.sections)) return;
   qpgPushUndoState();
 
-  const modeRadio = document.querySelector('input[name="qpgMathsApplyMode"]:checked');
-  const applyMode = modeRadio ? modeRadio.value : 'append';
+  const targetSel = document.getElementById('qpgMathsTargetSec');
+  const applyMode = targetSel ? targetSel.value : 'new';
+  const targetSecIdx = /^\d+$/.test(applyMode) ? parseInt(applyMode, 10) : -1;
+
   if (applyMode === 'replace') {
     qpgPaper.sections = [];
   }
@@ -6095,17 +6145,27 @@ function applyQpgMathsAiWorksheet() {
     const valid = (Array.isArray(sc.questions) ? sc.questions : []).filter(q =>
       String(q.text || '').trim() ||
       (String(q.leftText || '').trim() && String(q.rightText || '').trim()) ||
-      q.h !== undefined || q.t !== undefined || q.o !== undefined
+      q.h !== undefined || q.t !== undefined || q.o !== undefined ||
+      (q.image && q.image.dataUrl)
     );
     if (valid.length === 0) return;
-    const secType = sc.sectionType || 'Short Answer';
-    const sec = qpgCreateSectionFromBlueprint(secType, valid.length, sc.marksEach || valid[0].marks || 1);
-    if (sc.heading) sec.heading = sc.heading;
-    if (sc.mathOp) sec.mathOp = sc.mathOp;
-    sec.gridCols = Number(sc.gridCols) || 4;
-    sec.questions = valid.map(q => qpgMapWorksheetQuestion(q, sec));
-    qpgPaper.sections.push(sec);
-    added += valid.length;
+
+    if (targetSecIdx >= 0 && qpgPaper.sections[targetSecIdx]) {
+      const targetSec = qpgPaper.sections[targetSecIdx];
+      valid.forEach(q => {
+        targetSec.questions.push(qpgMapWorksheetQuestion(q, targetSec));
+        added++;
+      });
+    } else {
+      const secType = sc.sectionType || 'Short Answer';
+      const sec = qpgCreateSectionFromBlueprint(secType, valid.length, sc.marksEach || valid[0].marks || 1);
+      if (sc.heading) sec.heading = sc.heading;
+      if (sc.mathOp) sec.mathOp = sc.mathOp;
+      sec.gridCols = Number(sc.gridCols) || 4;
+      sec.questions = valid.map(q => qpgMapWorksheetQuestion(q, sec));
+      qpgPaper.sections.push(sec);
+      added += valid.length;
+    }
   });
 
   if (added > 0) {
