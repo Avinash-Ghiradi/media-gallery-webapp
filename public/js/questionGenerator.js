@@ -1581,7 +1581,7 @@ function renderQpgSections() {
   if (!qpgPaper.sections || qpgPaper.sections.length === 0) {
     container.innerHTML = `
       <div style="padding:20px;border:1px dashed #cbd5e1;border-radius:10px;background:#f8fafc;text-align:center;color:#64748b;">
-        No sections yet. Select a Question Type above and click <strong>+ Add Section</strong>, or click <strong>Import Blueprint</strong>.
+        No sections yet. Select a Question Type above and click <strong>+ Add Section</strong>, or click <strong>Maths AI Worksheet</strong>.
       </div>
     `;
     updateQpgTotalBadge();
