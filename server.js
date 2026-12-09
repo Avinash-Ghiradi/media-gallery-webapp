@@ -1169,94 +1169,13 @@ app.post('/api/examination/generator/logo', auth.requireAuth, async (req, res) =
   }
 });
 
-function getAiConfig() {
-  const openaiKey = (process.env.OPENAI_API_KEY || process.env['OpenAI API Key'] || '').trim();
-  const geminiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
-  return { openaiKey, geminiKey, hasAny: Boolean(openaiKey || geminiKey) };
-}
-
-async function callOpenAIChat(openaiKey, requestBody) {
-  const models = ['gpt-4o-mini', 'gpt-4o'];
-  let lastErr = 'OpenAI API request failed';
-
-  const contents = Array.isArray(requestBody?.contents) ? requestBody.contents : [];
-  const messages = [];
-  for (const item of contents) {
-    const parts = Array.isArray(item?.parts) ? item.parts : [];
-    const contentArr = [];
-    for (const pt of parts) {
-      if (pt?.text) {
-        contentArr.push({ type: 'text', text: String(pt.text) });
-      } else if (pt?.inlineData?.data) {
-        const mime = pt.inlineData.mimeType || 'image/jpeg';
-        contentArr.push({ type: 'image_url', image_url: { url: `data:${mime};base64,${pt.inlineData.data}` } });
-      }
-    }
-    if (contentArr.length > 0) {
-      messages.push({
-        role: item?.role === 'model' ? 'assistant' : 'user',
-        content: contentArr.length === 1 && contentArr[0].type === 'text' ? contentArr[0].text : contentArr
-      });
-    }
-  }
-  if (messages.length === 0) return { ok: false, error: 'Empty prompt' };
-
-  for (const model of models) {
-    try {
-      const payload = {
-        model,
-        messages,
-        temperature: requestBody?.generationConfig?.temperature ?? 0.3
-      };
-      if (requestBody?.generationConfig?.maxOutputTokens) {
-        payload.max_tokens = Number(requestBody.generationConfig.maxOutputTokens);
-      }
-      const resp = await fetch('https://api.openai.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${openaiKey}`
-        },
-        body: JSON.stringify(payload)
-      });
-      const json = await resp.json();
-      if (resp.ok) {
-        const text = json?.choices?.[0]?.message?.content || '';
-        return {
-          ok: true,
-          model,
-          provider: 'openai',
-          json: { candidates: [{ content: { parts: [{ text }] } }] }
-        };
-      }
-      lastErr = json?.error?.message || `OpenAI API HTTP ${resp.status}`;
-    } catch (e) {
-      lastErr = e.message || 'Network error calling OpenAI API';
-    }
-  }
-  return { ok: false, error: lastErr };
-}
-
 async function callGeminiWithFallback(apiKey, requestBody) {
-  const { openaiKey, geminiKey } = getAiConfig();
-  const effectiveGeminiKey = (geminiKey || (apiKey && !String(apiKey).startsWith('sk-') ? apiKey : '')).trim();
-  const effectiveOpenaiKey = (openaiKey || (apiKey && String(apiKey).startsWith('sk-') ? apiKey : '')).trim();
-
-  if (effectiveOpenaiKey) {
-    const oaiRes = await callOpenAIChat(effectiveOpenaiKey, requestBody);
-    if (oaiRes.ok) return oaiRes;
-    if (!effectiveGeminiKey) return oaiRes;
-  }
-  if (!effectiveGeminiKey) {
-    return { ok: false, error: 'No OpenAI or Gemini API key configured.' };
-  }
-
   const models = ['gemini-3.5-flash-lite', 'gemini-2.5-flash', 'gemini-2.5-flash-lite'];
   let lastErr = 'Gemini API request failed';
 
   for (let mIdx = 0; mIdx < models.length; mIdx++) {
     const model = models[mIdx];
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(effectiveGeminiKey)}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
         const resp = await fetch(url, {
@@ -1292,11 +1211,10 @@ app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) =
     if (!hasImage && !hasText) {
       return res.status(400).json({ status: 'error', message: 'Valid image data or pasted question paper text is required.' });
     }
-    const { openaiKey, geminiKey, hasAny } = getAiConfig();
-    if (!hasAny) {
-      return res.json({ status: 'no_api_key', message: 'OPENAI_API_KEY or GEMINI_API_KEY not configured on server.' });
+    const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
+    if (!apiKey) {
+      return res.json({ status: 'no_api_key', message: 'GEMINI_API_KEY not configured on server.' });
     }
-    const apiKey = openaiKey || geminiKey;
     let mimeType = '';
     let base64Data = '';
     if (hasImage) {
@@ -1457,11 +1375,10 @@ app.post('/api/examination/generator/grammar', auth.requireAuth, async (req, res
     if (!Array.isArray(sections) || sections.length === 0) {
       return res.status(400).json({ status: 'error', message: 'Please add at least one section with questions first.' });
     }
-    const { openaiKey, geminiKey, hasAny } = getAiConfig();
-    if (!hasAny) {
-      return res.status(400).json({ status: 'error', message: 'OpenAI or Gemini API Key is not configured on the server.' });
+    const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
+    if (!apiKey) {
+      return res.status(400).json({ status: 'error', message: 'Gemini API Key is not configured on the server.' });
     }
-    const apiKey = openaiKey || geminiKey;
 
     const compactSections = sections.map((sec, sIdx) => ({
       sIdx,
@@ -2466,8 +2383,7 @@ async function handleGenerateWorksheet(req, res) {
     const prof = getGradeThinkingProfile(className, difficulty, thinkingLevel);
     const subLower = String(subject || 'Mathematics').trim().toLowerCase();
     const isMaths = subLower.includes('math') || subLower === 'arithmetic';
-    const { openaiKey, geminiKey } = getAiConfig();
-    const apiKey = openaiKey || geminiKey;
+    const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
 
     if (isMaths) {
       const baseWs = buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count: targetCount, formats, sumStyles, includeHots });
@@ -2576,178 +2492,6 @@ async function handleGenerateWorksheet(req, res) {
 
 app.post('/api/examination/generator/maths-worksheet', auth.requireAuth, handleGenerateWorksheet);
 app.post('/api/examination/generator/worksheet', auth.requireAuth, handleGenerateWorksheet);
-
-app.post('/api/ai/chat', auth.requireAuth, async (req, res) => {
-  try {
-    const { messages = [], subject = '', className = '' } = req.body || {};
-    const cleanMsgs = Array.isArray(messages)
-      ? messages.filter(m => m && String(m.content || '').trim()).slice(-12)
-      : [];
-    if (cleanMsgs.length === 0) {
-      return res.status(400).json({ status: 'error', message: 'Please enter a message.' });
-    }
-    const { openaiKey, geminiKey, hasAny } = getAiConfig();
-    if (!hasAny) {
-      return res.json({
-        status: 'no_api_key',
-        message: 'OPENAI_API_KEY (or GEMINI_API_KEY) is not configured on the server yet. Add OPENAI_API_KEY in Render Environment Variables to enable ChatGPT.'
-      });
-    }
-
-    const sysText = [
-      'You are a helpful, accurate school AI teaching & study assistant (ChatGPT) inside the MySuccess school portal.',
-      className ? `Student/Class context: ${className}.` : '',
-      subject ? `Subject context: ${subject}.` : '',
-      'Give clear, well-structured, age-appropriate answers suitable for teachers and students.'
-    ].filter(Boolean).join(' ');
-
-    if (openaiKey) {
-      const oaiMessages = [
-        { role: 'system', content: sysText },
-        ...cleanMsgs.map(m => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content) }))
-      ];
-      for (const model of ['gpt-4o-mini', 'gpt-4o']) {
-        try {
-          const resp = await fetch('https://api.openai.com/v1/chat/completions', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${openaiKey}`
-            },
-            body: JSON.stringify({ model, messages: oaiMessages, temperature: 0.5 })
-          });
-          const json = await resp.json();
-          if (resp.ok && json?.choices?.[0]?.message?.content) {
-            return res.json({
-              status: 'success',
-              reply: json.choices[0].message.content,
-              provider: 'openai',
-              model
-            });
-          }
-        } catch (_) {}
-      }
-    }
-
-    if (geminiKey) {
-      const contents = [
-        { role: 'user', parts: [{ text: sysText }] },
-        ...cleanMsgs.map(m => ({
-          role: m.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: String(m.content) }]
-        }))
-      ];
-      const gRes = await callGeminiWithFallback(geminiKey, { contents, generationConfig: { temperature: 0.5 } });
-      if (gRes.ok) {
-        const reply = gRes.json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (reply) {
-          return res.json({ status: 'success', reply, provider: gRes.provider || 'gemini', model: gRes.model || 'gemini' });
-        }
-      }
-    }
-
-    return res.status(502).json({ status: 'error', message: 'AI assistant could not respond right now. Please check your API key.' });
-  } catch (err) {
-    console.error('AI chat error:', err);
-    return res.status(500).json({ status: 'error', message: err.message || 'AI chat failed' });
-  }
-});
-
-app.post('/api/examination/generator/generate-image', auth.requireAuth, async (req, res) => {
-  try {
-    const { prompt = '', style = 'Clipart Illustration', className = '', subject = '' } = req.body || {};
-    const cleanPrompt = String(prompt || '').trim();
-    if (!cleanPrompt) {
-      return res.status(400).json({ status: 'error', message: 'Please enter a prompt describing the educational image.' });
-    }
-    const { openaiKey, geminiKey } = getAiConfig();
-    const styleLower = String(style || '').toLowerCase();
-    const isOutline = styleLower.includes('outline') || styleLower.includes('b&w');
-    const isDiagram = styleLower.includes('diagram');
-    const isPhoto = styleLower.includes('photo');
-    const imgDesc = isOutline
-      ? `clean black-and-white school worksheet clipart line drawing of ${cleanPrompt} isolated on pure white background, crisp bold ink outlines, no shading`
-      : (isDiagram
-        ? `clean educational textbook clipart diagram of ${cleanPrompt} isolated on pure white background, crisp vector-style illustration with clear parts${className ? ` for ${className}` : ''}`
-        : (isPhoto
-          ? `realistic high-resolution natural photograph of ${cleanPrompt}, clear lighting, clean white background, no watermark${subject ? `, ${subject}` : ''}`
-          : `clean school educational clipart illustration of ${cleanPrompt}, isolated on pure white background, crisp clean outlines, vibrant flat vector clipart style, kid-friendly textbook art, no text, no watermark${subject ? `, ${subject}` : ''}`));
-
-    // 1. Try OpenAI gpt-image-1 / dall-e-3 if OPENAI_API_KEY is configured
-    if (openaiKey) {
-      const oaiImgAttempts = [
-        { model: 'gpt-image-1', body: { model: 'gpt-image-1', prompt: imgDesc, size: '1024x1024', quality: 'medium' } },
-        { model: 'dall-e-3', body: { model: 'dall-e-3', prompt: imgDesc, size: '1024x1024', response_format: 'b64_json' } }
-      ];
-      for (const att of oaiImgAttempts) {
-        try {
-          const resp = await fetch('https://api.openai.com/v1/images/generations', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${openaiKey}`
-            },
-            body: JSON.stringify(att.body)
-          });
-          if (resp.ok) {
-            const j = await resp.json();
-            const b64 = j?.data?.[0]?.b64_json;
-            if (b64) {
-              return res.json({ status: 'success', dataUrl: `data:image/png;base64,${b64}`, source: `openai-${att.model}` });
-            }
-          }
-        } catch (_) {}
-      }
-    }
-
-    // 2. Try Gemini / Imagen if GEMINI_API_KEY is configured
-    if (geminiKey) {
-      for (const mName of ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation']) {
-        try {
-          const imgResp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${mName}:generateContent?key=${encodeURIComponent(geminiKey)}`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [{ parts: [{ text: imgDesc }] }],
-              generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
-            })
-          });
-          if (imgResp.ok) {
-            const imgJson = await imgResp.json();
-            const parts = imgJson?.candidates?.[0]?.content?.parts || [];
-            const inlinePart = parts.find(p => p.inlineData && p.inlineData.data);
-            if (inlinePart) {
-              const mime = inlinePart.inlineData.mimeType || 'image/png';
-              return res.json({ status: 'success', dataUrl: `data:${mime};base64,${inlinePart.inlineData.data}`, source: 'gemini-image' });
-            }
-          }
-        } catch (_) {}
-      }
-    }
-
-    // 3. Pollinations AI raster fallback
-    try {
-      const seed = Math.floor(Math.random() * 100000);
-      const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(imgDesc)}?width=640&height=420&nologo=true&seed=${seed}`;
-      const ctrl = new AbortController();
-      const tId = setTimeout(() => ctrl.abort(), 16000);
-      const pResp = await fetch(pollUrl, { signal: ctrl.signal });
-      clearTimeout(tId);
-      const cType = String(pResp.headers.get('content-type') || '');
-      if (pResp.ok && cType.startsWith('image/')) {
-        const buf = Buffer.from(await pResp.arrayBuffer());
-        if (buf.length > 2000) {
-          return res.json({ status: 'success', dataUrl: `data:${cType.split(';')[0]};base64,${buf.toString('base64')}`, source: 'pollinations-ai' });
-        }
-      }
-    } catch (_) {}
-
-    return res.status(502).json({ status: 'error', message: 'Image generator unavailable. Add OPENAI_API_KEY on Render for OpenAI Clipart generation.' });
-  } catch (err) {
-    console.error('Generate educational image error:', err);
-    return res.status(500).json({ status: 'error', message: err.message || 'Failed to generate image' });
-  }
-});
 
 
 
