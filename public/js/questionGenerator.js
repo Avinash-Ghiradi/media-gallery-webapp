@@ -262,6 +262,11 @@ function applyQpgPermissionState() {
     scanBtn.style.display = effRo ? 'none' : '';
     scanBtn.disabled = effRo;
   }
+  const mathsBtn = document.getElementById('qpgMathsAiBtn');
+  if (mathsBtn) {
+    mathsBtn.style.display = effRo ? 'none' : '';
+    mathsBtn.disabled = effRo;
+  }
   const grammarBtn = document.getElementById('qpgGrammarBtn');
   if (grammarBtn) {
     grammarBtn.style.display = effRo ? 'none' : '';
@@ -5852,4 +5857,165 @@ if (!window._qpgShortcutsWired) {
       qpgApplyPastedImageDataUrl(qpgImageClipboard.dataUrl, qpgImageClipboard);
     }
   });
+}
+
+/* ==========================================================================
+   MATHS AI WORKSHEET GENERATOR
+   ========================================================================== */
+let qpgMathsAiGeneratedData = null;
+
+function openQpgMathsAiModal() {
+  if (qpgIsReadOnly()) return;
+  qpgMathsAiGeneratedData = null;
+  const modal = document.getElementById('qpgMathsAiModal');
+  if (!modal) return;
+  const clsInp = document.getElementById('qpgMathsClass');
+  const activeCls = (document.getElementById('qpgClassName') || {}).value || qpgPaper.className || '';
+  if (clsInp && activeCls) clsInp.value = activeCls;
+  const statusEl = document.getElementById('qpgMathsStatus');
+  if (statusEl) statusEl.style.display = 'none';
+  const prevWrap = document.getElementById('qpgMathsPreviewWrap');
+  if (prevWrap) prevWrap.style.display = 'none';
+  const applyBtn = document.getElementById('qpgMathsApplyBtn');
+  if (applyBtn) applyBtn.disabled = true;
+  modal.style.display = 'flex';
+}
+
+function closeQpgMathsAiModal() {
+  const modal = document.getElementById('qpgMathsAiModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function setQpgMathsTopic(topicText) {
+  const el = document.getElementById('qpgMathsTopic');
+  if (el) el.value = topicText;
+}
+
+async function runQpgMathsAiGenerate() {
+  const runBtn = document.getElementById('qpgMathsRunBtn');
+  const applyBtn = document.getElementById('qpgMathsApplyBtn');
+  const statusEl = document.getElementById('qpgMathsStatus');
+  const prevWrap = document.getElementById('qpgMathsPreviewWrap');
+  const summaryEl = document.getElementById('qpgMathsPreviewSummary');
+  const keyEl = document.getElementById('qpgMathsAnswerKeyBox');
+
+  const className = (document.getElementById('qpgMathsClass') || {}).value || '';
+  const difficulty = (document.getElementById('qpgMathsDifficulty') || {}).value || 'Medium';
+  const count = Number((document.getElementById('qpgMathsCount') || {}).value || 12);
+  const topic = (document.getElementById('qpgMathsTopic') || {}).value || 'Mixed Practice';
+
+  const formats = [];
+  if (document.getElementById('qpgMathsFmtVertical')?.checked) formats.push('vertical');
+  if (document.getElementById('qpgMathsFmtCompare')?.checked) formats.push('compare');
+  if (document.getElementById('qpgMathsFmtFill')?.checked) formats.push('fill');
+  if (document.getElementById('qpgMathsFmtMcq')?.checked) formats.push('mcq');
+  if (document.getElementById('qpgMathsFmtWord')?.checked) formats.push('word');
+
+  if (runBtn) runBtn.disabled = true;
+  if (applyBtn) applyBtn.disabled = true;
+  if (statusEl) {
+    statusEl.style.display = 'block';
+    statusEl.style.background = '#fffbeb';
+    statusEl.style.color = '#92400e';
+    statusEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating Maths worksheet...';
+  }
+
+  try {
+    const res = await apiCall('/api/examination/generator/maths-worksheet', 'POST', {
+      className,
+      topic,
+      difficulty,
+      count,
+      formats
+    });
+    if (!res || res.status !== 'success' || !Array.isArray(res.sections) || res.sections.length === 0) {
+      throw new Error((res && res.message) || 'Could not generate worksheet.');
+    }
+    qpgMathsAiGeneratedData = res;
+    if (statusEl) {
+      statusEl.style.background = '#ecfdf5';
+      statusEl.style.color = '#065f46';
+      statusEl.textContent = `Generated ${res.sections.length} section(s) (${res.source === 'gemini' ? 'Gemini AI' : 'Smart Maths Engine'}). Review below and click "Add to Worksheet".`;
+    }
+    if (prevWrap && summaryEl) {
+      let html = `<strong>${qpgEscape(res.title || 'Maths Worksheet')}</strong>`;
+      res.sections.forEach((sec, idx) => {
+        const qs = Array.isArray(sec.questions) ? sec.questions : [];
+        html += `<div style="margin-top:8px;"><strong>${idx + 1}. ${qpgEscape(sec.heading || sec.sectionType)}</strong> (${qs.length} Qs)</div><ul style="margin:4px 0 0 18px;">`;
+        qs.slice(0, 6).forEach(q => {
+          html += `<li>${qpgEscape(String(q.text || '').replace(/\n/g, ' '))}</li>`;
+        });
+        if (qs.length > 6) html += `<li><em>...and ${qs.length - 6} more</em></li>`;
+        html += '</ul>';
+      });
+      summaryEl.innerHTML = html;
+      if (keyEl && Array.isArray(res.answerKey) && res.answerKey.length > 0) {
+        keyEl.style.display = 'block';
+        keyEl.innerHTML = `<strong>Answer Key (Teacher Reference):</strong><div style="margin-top:4px;">${res.answerKey.map(k => qpgEscape(k)).join(' &nbsp;|&nbsp; ')}</div>`;
+      } else if (keyEl) {
+        keyEl.style.display = 'none';
+      }
+      prevWrap.style.display = 'block';
+    }
+    if (applyBtn) applyBtn.disabled = false;
+  } catch (err) {
+    if (statusEl) {
+      statusEl.style.display = 'block';
+      statusEl.style.background = '#fef2f2';
+      statusEl.style.color = '#991b1b';
+      statusEl.textContent = err.message || 'Generation failed.';
+    }
+  } finally {
+    if (runBtn) runBtn.disabled = false;
+  }
+}
+
+function applyQpgMathsAiWorksheet() {
+  if (!qpgMathsAiGeneratedData || !Array.isArray(qpgMathsAiGeneratedData.sections)) return;
+  qpgPushUndoState();
+
+  const modeRadio = document.querySelector('input[name="qpgMathsApplyMode"]:checked');
+  const applyMode = modeRadio ? modeRadio.value : 'append';
+  if (applyMode === 'replace') {
+    qpgPaper.sections = [];
+  }
+  if (qpgMathsAiGeneratedData.instructions && applyMode === 'replace') {
+    qpgPaper.instructions = qpgMathsAiGeneratedData.instructions;
+    const instEl = document.getElementById('qpgInstructions');
+    if (instEl) instEl.value = qpgPaper.instructions;
+  }
+
+  let added = 0;
+  qpgMathsAiGeneratedData.sections.forEach(sc => {
+    const valid = (Array.isArray(sc.questions) ? sc.questions : []).filter(q => String(q.text || '').trim());
+    if (valid.length === 0) return;
+    const secType = sc.sectionType || 'Short Answer';
+    const sec = qpgCreateSectionFromBlueprint(secType, valid.length, sc.marksEach || valid[0].marks || 1);
+    if (sc.heading) sec.heading = sc.heading;
+    if (sc.mathOp) sec.mathOp = sc.mathOp;
+    sec.questions = valid.map(q => ({
+      text: String(q.text || '').trim(),
+      marks: Number(q.marks) || Number(sc.marksEach) || 1,
+      image: null,
+      subQuestions: [],
+      options: sec.mode === 'mcq'
+        ? ((Array.isArray(q.options) && q.options.length > 0)
+            ? q.options.map((o, i) => ({ label: o.label || String.fromCharCode(65 + i), text: String(o.text || '').trim(), image: null }))
+            : [{ label: 'A', text: '', image: null }, { label: 'B', text: '', image: null }, { label: 'C', text: '', image: null }, { label: 'D', text: '', image: null }])
+        : [],
+      pairs: []
+    }));
+    qpgPaper.sections.push(sec);
+    added += valid.length;
+  });
+
+  if (added > 0) {
+    renderQpgSections();
+    updateQpgTotalBadge();
+    scheduleQpgPreviewRefresh();
+    if (typeof showCopyNotification === 'function') {
+      showCopyNotification(`Added ${added} Maths worksheet question(s)!`);
+    }
+  }
+  closeQpgMathsAiModal();
 }
