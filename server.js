@@ -1450,6 +1450,97 @@ function numberToEnglishWords(n) {
   return `${th} ${(hPart + dPart).trim().toLowerCase()}`;
 }
 
+function buildPictureSvgDataUrl(kind, paramA = 3, paramB = 0) {
+  const iconSvg = (shape, x, y) => {
+    if (shape === 'apple') {
+      return `<g transform="translate(${x},${y})"><path d="M12 6 C12 2, 16 1, 17 4" stroke="#15803d" stroke-width="2" fill="none"/><ellipse cx="14" cy="4" rx="3" ry="1.6" fill="#22c55e" transform="rotate(-20 14 4)"/><path d="M12 7 C7 6, 4 10, 5 15 C6 20, 9 22, 12 20 C15 22, 18 20, 19 15 C20 10, 17 6, 12 7 Z" fill="#ef4444" stroke="#991b1b" stroke-width="1.2"/></g>`;
+    }
+    if (shape === 'star') {
+      return `<polygon transform="translate(${x},${y})" points="12,2 15,9 22,9 16.5,13.5 18.5,21 12,16.5 5.5,21 7.5,13.5 2,9 9,9" fill="#facc15" stroke="#b45309" stroke-width="1.2"/>`;
+    }
+    if (shape === 'ball') {
+      return `<g transform="translate(${x},${y})"><circle cx="12" cy="12" r="9.5" fill="#3b82f6" stroke="#1e3a8a" stroke-width="1.3"/><path d="M5 8 Q12 12 19 8 M5 16 Q12 12 19 16" stroke="#ffffff" stroke-width="1.3" fill="none"/></g>`;
+    }
+    if (shape === 'flower') {
+      return `<g transform="translate(${x},${y})"><circle cx="12" cy="6" r="4" fill="#f472b6"/><circle cx="18" cy="11" r="4" fill="#f472b6"/><circle cx="15" cy="17" r="4" fill="#f472b6"/><circle cx="9" cy="17" r="4" fill="#f472b6"/><circle cx="6" cy="11" r="4" fill="#f472b6"/><circle cx="12" cy="12" r="3.5" fill="#facc15" stroke="#ca8a04" stroke-width="1"/></g>`;
+    }
+    return `<g transform="translate(${x},${y})"><rect x="3" y="4" width="18" height="16" rx="3" fill="#10b981" stroke="#065f46" stroke-width="1.2"/></g>`;
+  };
+
+  let inner = '';
+  let label = '';
+  if (kind === 'count') {
+    const shapes = ['apple', 'star', 'ball', 'flower'];
+    const sh = shapes[paramB % shapes.length];
+    const cnt = Math.max(1, Math.min(10, paramA));
+    for (let i = 0; i < cnt; i++) {
+      const col = i % 5;
+      const row = Math.floor(i / 5);
+      inner += iconSvg(sh, 10 + col * 28, (cnt > 5 ? 10 : 24) + row * 28);
+    }
+    label = `Count the ${sh}s`;
+  } else if (kind === 'pic_add') {
+    const a = Math.max(1, Math.min(5, paramA));
+    const b = Math.max(1, Math.min(5, paramB));
+    for (let i = 0; i < a; i++) inner += iconSvg('apple', 6 + (i % 3) * 22, 12 + Math.floor(i / 3) * 24);
+    inner += `<text x="74" y="38" font-family="Arial,sans-serif" font-size="20" font-weight="bold" fill="#0f172a">+</text>`;
+    for (let j = 0; j < b; j++) inner += iconSvg('apple', 92 + (j % 3) * 22, 12 + Math.floor(j / 3) * 24);
+    label = `${a} + ${b} = __`;
+  } else if (kind === 'shape') {
+    const shapeDefs = [
+      { name: 'Circle', svg: `<circle cx="80" cy="36" r="24" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2.5"/>` },
+      { name: 'Triangle', svg: `<polygon points="80,10 108,60 52,60" fill="#fef3c7" stroke="#b45309" stroke-width="2.5"/>` },
+      { name: 'Square', svg: `<rect x="56" y="12" width="48" height="48" fill="#dcfce7" stroke="#15803d" stroke-width="2.5"/>` },
+      { name: 'Rectangle', svg: `<rect x="38" y="18" width="84" height="36" fill="#fce7f3" stroke="#be185d" stroke-width="2.5"/>` }
+    ];
+    const picked = shapeDefs[paramA % shapeDefs.length];
+    inner = picked.svg;
+    label = 'Name this shape';
+  } else if (kind === 'clock') {
+    const hr = (paramA % 12) || 12;
+    const min = paramB === 30 ? 30 : 0;
+    const hrAngle = ((hr % 12) + min / 60) * 30 - 90;
+    const minAngle = min * 6 - 90;
+    const hx = 80 + Math.cos(hrAngle * Math.PI / 180) * 14;
+    const hy = 38 + Math.sin(hrAngle * Math.PI / 180) * 14;
+    const mx = 80 + Math.cos(minAngle * Math.PI / 180) * 21;
+    const my = 38 + Math.sin(minAngle * Math.PI / 180) * 21;
+    inner = `<circle cx="80" cy="38" r="26" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>` +
+      `<text x="75" y="20" font-size="7" font-family="Arial" font-weight="bold">12</text>` +
+      `<text x="98" y="40" font-size="7" font-family="Arial" font-weight="bold">3</text>` +
+      `<text x="77" y="60" font-size="7" font-family="Arial" font-weight="bold">6</text>` +
+      `<text x="58" y="40" font-size="7" font-family="Arial" font-weight="bold">9</text>` +
+      `<line x1="80" y1="38" x2="${hx.toFixed(1)}" y2="${hy.toFixed(1)}" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>` +
+      `<line x1="80" y1="38" x2="${mx.toFixed(1)}" y2="${my.toFixed(1)}" stroke="#dc2626" stroke-width="1.6" stroke-linecap="round"/>` +
+      `<circle cx="80" cy="38" r="2.2" fill="#0f172a"/>`;
+    label = 'Write the time';
+  } else {
+    // fraction pie
+    const den = Math.max(2, Math.min(6, paramB || 4));
+    const num = Math.max(1, Math.min(den - 1, paramA || 1));
+    const cx = 80, cy = 36, r = 24;
+    let slices = '';
+    for (let s = 0; s < den; s++) {
+      const a1 = (s / den) * Math.PI * 2 - Math.PI / 2;
+      const a2 = ((s + 1) / den) * Math.PI * 2 - Math.PI / 2;
+      const x1 = cx + r * Math.cos(a1), y1 = cy + r * Math.sin(a1);
+      const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+      const large = (1 / den) > 0.5 ? 1 : 0;
+      const fill = s < num ? '#f59e0b' : '#ffffff';
+      slices += `<path d="M${cx},${cy} L${x1.toFixed(1)},${y1.toFixed(1)} A${r},${r} 0 ${large},1 ${x2.toFixed(1)},${y2.toFixed(1)} Z" fill="${fill}" stroke="#0f172a" stroke-width="1.4"/>`;
+    }
+    inner = slices;
+    label = 'Shaded fraction?';
+  }
+
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="92" viewBox="0 0 160 92">` +
+    `<rect x="1" y="1" width="158" height="90" rx="8" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>` +
+    inner +
+    `<text x="80" y="84" text-anchor="middle" font-family="Arial,sans-serif" font-size="10" font-weight="bold" fill="#334155">${label}</text>` +
+    `</svg>`;
+  return `data:image/svg+xml;base64,${Buffer.from(svg, 'utf8').toString('base64')}`;
+}
+
 function getGradeThinkingProfile(className, difficulty, thinkingLevel) {
   const c = String(className || '').toLowerCase();
   const tl = String(thinkingLevel || 'Application').toLowerCase();
@@ -1845,6 +1936,48 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
       heading: 'Write the multiplication tables:',
       gridCols: 4,
       marksEach: 2,
+      questions: qs
+    });
+  }
+
+  if (countFor('pictures') > 0) {
+    const cnt = Math.min(16, Math.max(1, countFor('pictures')));
+    const qs = [];
+    const shapes = ['Circle', 'Triangle', 'Square', 'Rectangle'];
+    for (let i = 0; i < cnt; i++) {
+      let kind = 'count';
+      let a = rnd(2, 9);
+      let b = i;
+      let ansStr = String(a);
+      if (prof.gradeNum <= 0) {
+        kind = i % 3 === 2 ? 'shape' : 'count';
+        if (kind === 'shape') { a = i % 4; ansStr = shapes[a]; }
+      } else if (prof.gradeNum <= 2) {
+        const modes = ['count', 'pic_add', 'shape', 'clock'];
+        kind = modes[i % modes.length];
+        if (kind === 'pic_add') { a = rnd(2, 5); b = rnd(1, 4); ansStr = String(a + b); }
+        else if (kind === 'shape') { a = i % 4; ansStr = shapes[a]; }
+        else if (kind === 'clock') { a = rnd(1, 12); b = (i % 2 === 0 ? 0 : 30); ansStr = `${a}:${b === 0 ? '00' : '30'}`; }
+      } else {
+        const modes = ['fraction', 'clock', 'shape', 'pic_add'];
+        kind = modes[i % modes.length];
+        if (kind === 'fraction') { b = rnd(3, 6); a = rnd(1, b - 1); ansStr = `${a}/${b}`; }
+        else if (kind === 'clock') { a = rnd(1, 12); b = (i % 2 === 0 ? 0 : 30); ansStr = `${a}:${b === 0 ? '00' : '30'}`; }
+        else if (kind === 'shape') { a = i % 4; ansStr = shapes[a]; }
+        else if (kind === 'pic_add') { a = rnd(2, 5); b = rnd(2, 5); ansStr = String(a + b); }
+      }
+      qs.push({
+        text: `Picture ${i + 1}`,
+        marks: 1,
+        image: { dataUrl: buildPictureSvgDataUrl(kind, a, b), widthCm: 3.4, heightCm: 2.0 }
+      });
+      answerKey.push(`Picture (${i + 1}): ${ansStr}`);
+    }
+    sections.push({
+      sectionType: 'Pictures',
+      heading: 'Observe the pictures and write the answers:',
+      gridCols: 4,
+      marksEach: 1,
       questions: qs
     });
   }
