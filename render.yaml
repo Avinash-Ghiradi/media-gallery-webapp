@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: media-gallery-webapp
+    env: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: TZ
+        value: Asia/Kolkata
+      - key: GAS_WEBAPP_URL
+        value: https://script.google.com/macros/s/AKfycbwbR9za-b4cKtq2XjdEMxjnum0HuNMm_6cBuUYpaRt1_LN5oBRYDk2Vl_OtX9QoXV4gvg/exec
+      - key: USERS_SHEET_ID
+        value: 14Qf8_lT3D61fbpRTGw1GRKxB2V0UccjBe2LDT0n5DME
+      - key: LOG_SHEET_ID
+        value: 14Qf8_lT3D61fbpRTGw1GRKxB2V0UccjBe2LDT0n5DME
+      - key: URL_SHEET_ID
+        value: 19BwOHx7jmTjCQlh-oiBtXHO_ugG9rpgRghly0sPqJng
+      - key: DRIVE_ROOT_FOLDER_ID
+        value: 1bK-DO_ZtsUe2ASqMWqr0St7zoUv8UlNw
