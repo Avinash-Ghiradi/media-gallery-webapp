@@ -5909,10 +5909,14 @@ async function runQpgMathsAiGenerate() {
 
   const formats = [];
   if (document.getElementById('qpgMathsFmtVertical')?.checked) formats.push('vertical');
+  if (document.getElementById('qpgMathsFmtDivision')?.checked) formats.push('division');
   if (document.getElementById('qpgMathsFmtCompare')?.checked) formats.push('compare');
   if (document.getElementById('qpgMathsFmtFill')?.checked) formats.push('fill');
   if (document.getElementById('qpgMathsFmtMcq')?.checked) formats.push('mcq');
   if (document.getElementById('qpgMathsFmtWord')?.checked) formats.push('word');
+
+  const customPrompt = (document.getElementById('qpgMathsCustomPrompt') || {}).value || '';
+  const includeHots = !!document.getElementById('qpgMathsIncludeHots')?.checked;
 
   if (runBtn) runBtn.disabled = true;
   if (applyBtn) applyBtn.disabled = true;
@@ -5929,7 +5933,9 @@ async function runQpgMathsAiGenerate() {
       topic,
       difficulty,
       count,
-      formats
+      formats,
+      customPrompt,
+      includeHots
     });
     if (!res || res.status !== 'success' || !Array.isArray(res.sections) || res.sections.length === 0) {
       throw new Error((res && res.message) || 'Could not generate worksheet.');
@@ -5973,6 +5979,42 @@ async function runQpgMathsAiGenerate() {
   }
 }
 
+function qpgMapWorksheetQuestion(q, sec) {
+  const mode = sec.mode;
+  let leftText = String(q.leftText || '').trim();
+  let rightText = String(q.rightText || '').trim();
+  let text = String(q.text || '').trim();
+
+  if (mode === 'mathcompare' && (!leftText || !rightText)) {
+    const parts = text.split(/(?:\[\s*\]|_{2,}|[?<>=\u25a1]+)/).map(s => s.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      leftText = leftText || parts[0];
+      rightText = rightText || parts[1];
+    }
+  } else if (mode === 'mathlongdiv' && !leftText && text.includes('÷')) {
+    const parts = text.split('÷').map(s => s.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      text = parts[0];
+      leftText = parts[1];
+    }
+  }
+
+  return {
+    text,
+    leftText,
+    rightText,
+    marks: Number(q.marks) || Number(sec.marksEach) || 1,
+    image: null,
+    subQuestions: [],
+    options: mode === 'mcq'
+      ? ((Array.isArray(q.options) && q.options.length > 0)
+          ? q.options.map((o, i) => ({ label: o.label || String.fromCharCode(65 + i), text: String(o.text || '').trim(), image: null }))
+          : [{ label: 'A', text: '', image: null }, { label: 'B', text: '', image: null }, { label: 'C', text: '', image: null }, { label: 'D', text: '', image: null }])
+      : [],
+    pairs: []
+  };
+}
+
 function applyQpgMathsAiWorksheet() {
   if (!qpgMathsAiGeneratedData || !Array.isArray(qpgMathsAiGeneratedData.sections)) return;
   qpgPushUndoState();
@@ -5990,24 +6032,15 @@ function applyQpgMathsAiWorksheet() {
 
   let added = 0;
   qpgMathsAiGeneratedData.sections.forEach(sc => {
-    const valid = (Array.isArray(sc.questions) ? sc.questions : []).filter(q => String(q.text || '').trim());
+    const valid = (Array.isArray(sc.questions) ? sc.questions : []).filter(q =>
+      String(q.text || '').trim() || (String(q.leftText || '').trim() && String(q.rightText || '').trim())
+    );
     if (valid.length === 0) return;
     const secType = sc.sectionType || 'Short Answer';
     const sec = qpgCreateSectionFromBlueprint(secType, valid.length, sc.marksEach || valid[0].marks || 1);
     if (sc.heading) sec.heading = sc.heading;
     if (sc.mathOp) sec.mathOp = sc.mathOp;
-    sec.questions = valid.map(q => ({
-      text: String(q.text || '').trim(),
-      marks: Number(q.marks) || Number(sc.marksEach) || 1,
-      image: null,
-      subQuestions: [],
-      options: sec.mode === 'mcq'
-        ? ((Array.isArray(q.options) && q.options.length > 0)
-            ? q.options.map((o, i) => ({ label: o.label || String.fromCharCode(65 + i), text: String(o.text || '').trim(), image: null }))
-            : [{ label: 'A', text: '', image: null }, { label: 'B', text: '', image: null }, { label: 'C', text: '', image: null }, { label: 'D', text: '', image: null }])
-        : [],
-      pairs: []
-    }));
+    sec.questions = valid.map(q => qpgMapWorksheetQuestion(q, sec));
     qpgPaper.sections.push(sec);
     added += valid.length;
   });
@@ -6095,10 +6128,14 @@ async function createAiWorksheetFromTab() {
 
   const formats = [];
   if (document.getElementById('wsFmtVertical')?.checked) formats.push('vertical');
+  if (document.getElementById('wsFmtDivision')?.checked) formats.push('division');
   if (document.getElementById('wsFmtCompare')?.checked) formats.push('compare');
   if (document.getElementById('wsFmtFill')?.checked) formats.push('fill');
   if (document.getElementById('wsFmtMcq')?.checked) formats.push('mcq');
   if (document.getElementById('wsFmtWord')?.checked) formats.push('word');
+
+  const customPrompt = (document.getElementById('wsCustomPrompt') || {}).value || '';
+  const includeHots = !!document.getElementById('wsIncludeHots')?.checked;
 
   if (btn) btn.disabled = true;
   if (statusEl) { statusEl.style.color = '#92400e'; statusEl.textContent = 'Creating worksheet...'; }
@@ -6110,7 +6147,9 @@ async function createAiWorksheetFromTab() {
       topic,
       difficulty,
       count,
-      formats
+      formats,
+      customPrompt,
+      includeHots
     });
     if (!res || res.status !== 'success' || !Array.isArray(res.sections)) {
       throw new Error((res && res.message) || 'Could not create worksheet.');
@@ -6123,7 +6162,12 @@ async function createAiWorksheetFromTab() {
         const qs = Array.isArray(sec.questions) ? sec.questions : [];
         html += `<div style="margin-top:8px;"><strong>${idx + 1}. ${qpgEscape(sec.heading || sec.sectionType)}</strong></div><ol style="margin:4px 0 0 20px;">`;
         qs.forEach(q => {
-          html += `<li>${qpgEscape(String(q.text || '').replace(/\n/g, ' '))}</li>`;
+          const line = (q.leftText && q.rightText)
+            ? `${q.leftText} [ ] ${q.rightText}`
+            : (q.leftText && sc.sectionType === 'Long Division'
+                ? `${q.text} ÷ ${q.leftText}`
+                : String(q.text || '').replace(/\n/g, ' '));
+          html += `<li>${qpgEscape(line)}</li>`;
         });
         html += '</ol>';
       });
@@ -6169,23 +6213,14 @@ function openCreatedWorksheetInEditor() {
   }
   qpgPaper.sections = [];
   (data.sections || []).forEach(sc => {
-    const valid = (Array.isArray(sc.questions) ? sc.questions : []).filter(q => String(q.text || '').trim());
+    const valid = (Array.isArray(sc.questions) ? sc.questions : []).filter(q =>
+      String(q.text || '').trim() || (String(q.leftText || '').trim() && String(q.rightText || '').trim())
+    );
     if (valid.length === 0) return;
     const sec = qpgCreateSectionFromBlueprint(sc.sectionType || 'Short Answer', valid.length, sc.marksEach || valid[0].marks || 1);
     if (sc.heading) sec.heading = sc.heading;
     if (sc.mathOp) sec.mathOp = sc.mathOp;
-    sec.questions = valid.map(q => ({
-      text: String(q.text || '').trim(),
-      marks: Number(q.marks) || Number(sc.marksEach) || 1,
-      image: null,
-      subQuestions: [],
-      options: sec.mode === 'mcq'
-        ? ((Array.isArray(q.options) && q.options.length > 0)
-            ? q.options.map((o, i) => ({ label: o.label || String.fromCharCode(65 + i), text: String(o.text || '').trim(), image: null }))
-            : [{ label: 'A', text: '', image: null }, { label: 'B', text: '', image: null }, { label: 'C', text: '', image: null }, { label: 'D', text: '', image: null }])
-        : [],
-      pairs: []
-    }));
+    sec.questions = valid.map(q => qpgMapWorksheetQuestion(q, sec));
     qpgPaper.sections.push(sec);
   });
 
