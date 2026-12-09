@@ -485,7 +485,7 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
 
   const now = new Date();
   const { greeting, emoji, icon, theme, bodyLine1, bodyLine2, signature } = getTimeBasedGreetingInfo(now);
-  const timeText = now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const timeText = now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
 
   const overlay = document.createElement('div');
   overlay.className = `welcome-splash-overlay greeting-theme-${theme}`;
@@ -1879,7 +1879,7 @@ function addWatermarkToImage(file, eventName, className, callback) {
   }
 
   const schoolName = "SUCCESS SCHOOL INDI";
-  const currentDate = new Date().toLocaleDateString('en-IN');
+  const currentDate = new Date().toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' });
   const safeEventName = typeof eventName === 'string' ? eventName : 'Event';
   const watermarkText = `${schoolName} | ${safeEventName} | ${currentDate}`;
 
@@ -3300,7 +3300,7 @@ function displayEventsForDeletion(events) {
   events.forEach((event, eventIndex) => {
     const eventName = event.name || 'Unknown Event';
     const classCount = event.classCount || 0;
-    const dateCreated = event.dateCreated ? new Date(event.dateCreated).toLocaleDateString('en-IN') : 'Unknown date';
+    const dateCreated = event.dateCreated ? new Date(event.dateCreated).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Unknown date';
 
     html += `
       <div class="event-card" id="event-${eventIndex}">
@@ -3329,7 +3329,7 @@ function displayEventsForDeletion(events) {
       classes.forEach((cls, classIndex) => {
         const className = cls.name || 'Unknown Class';
         const fileCount = cls.fileCount || 0;
-        const clsDate = cls.dateCreated ? new Date(cls.dateCreated).toLocaleDateString('en-IN') : 'Unknown date';
+        const clsDate = cls.dateCreated ? new Date(cls.dateCreated).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata' }) : 'Unknown date';
 
         html += `
           <div class="class-item" id="class-${eventIndex}-${classIndex}">
@@ -6829,7 +6829,7 @@ function renderSocialLogs(pending, logs) {
   if (Array.isArray(pending) && pending.length > 0) {
     html += '<div style="margin-bottom:12px;padding:10px;background:#fefce8;border:1px solid #fde047;border-radius:8px;"><strong>Queued (Waiting before auto-post):</strong><ul style="margin:6px 0 0 18px;">';
     pending.forEach(p => {
-      html += `<li><strong>${escapeSugHtml(p.eventName)}</strong> (${p.mediaCount} item(s)) — scheduled ${escapeSugHtml(new Date(p.scheduledAt).toLocaleTimeString())}</li>`;
+      html += `<li><strong>${escapeSugHtml(p.eventName)}</strong> (${p.mediaCount} item(s)) — scheduled ${escapeSugHtml(new Date(p.scheduledAt).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }))} IST</li>`;
     });
     html += '</ul></div>';
   }
@@ -6845,7 +6845,7 @@ function renderSocialLogs(pending, logs) {
       html += `<div style="padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#fff;">
         <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px;">
           <strong>${escapeSugHtml(l.eventName)} (${l.mediaCount || 0} media)</strong>
-          <span style="font-size:0.76rem;color:#64748b;">${escapeSugHtml(new Date(l.createdAt).toLocaleString())} · ${escapeSugHtml(l.trigger || 'auto')}</span>
+          <span style="font-size:0.76rem;color:#64748b;">${escapeSugHtml(new Date(l.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' }))} IST · ${escapeSugHtml(l.trigger || 'auto')}</span>
         </div>
         <div style="font-size:0.8rem;color:#334155;margin-bottom:6px;">${escapeSugHtml(l.caption || '')}</div>
         <div>${badges}</div>
