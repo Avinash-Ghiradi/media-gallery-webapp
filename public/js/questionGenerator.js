@@ -5923,6 +5923,8 @@ async function runQpgMathsAiGenerate() {
   if (document.getElementById('qpgMathsFmtBetween')?.checked) formats.push('between');
   if (document.getElementById('qpgMathsFmtMissing')?.checked) formats.push('missing');
   if (document.getElementById('qpgMathsFmtExpand')?.checked) formats.push('expand');
+  if (document.getElementById('qpgMathsFmtNumNames')?.checked) formats.push('numnames');
+  if (document.getElementById('qpgMathsFmtNumWords')?.checked) formats.push('numwords');
   if (document.getElementById('qpgMathsFmtFill')?.checked) formats.push('fill');
   if (document.getElementById('qpgMathsFmtMcq')?.checked) formats.push('mcq');
   if (document.getElementById('qpgMathsFmtWord')?.checked) formats.push('word');
@@ -6059,6 +6061,7 @@ function applyQpgMathsAiWorksheet() {
     const sec = qpgCreateSectionFromBlueprint(secType, valid.length, sc.marksEach || valid[0].marks || 1);
     if (sc.heading) sec.heading = sc.heading;
     if (sc.mathOp) sec.mathOp = sc.mathOp;
+    sec.gridCols = Number(sc.gridCols) || 4;
     sec.questions = valid.map(q => qpgMapWorksheetQuestion(q, sec));
     qpgPaper.sections.push(sec);
     added += valid.length;
