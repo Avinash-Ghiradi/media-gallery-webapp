@@ -1314,7 +1314,7 @@ function onExTtDateChange(idx) {
   if (dVal && dayEl) {
     const d = new Date(dVal + 'T00:00:00');
     if (!isNaN(d.getTime())) {
-      dayEl.value = d.toLocaleDateString('en-US', { weekday: 'long' });
+      dayEl.value = d.toLocaleDateString('en-US', { weekday: 'long', timeZone: 'Asia/Kolkata' });
     }
   }
   updateExTtSlotTimingSelect(idx);
@@ -1512,7 +1512,7 @@ function isGenPaperPrinted(gp) {
 }
 
 function markSubmittedGenPaperPrinted(examName, className, subject) {
-  const nowStr = new Date().toLocaleString('en-IN');
+  const nowStr = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + ' IST';
   try {
     localStorage.setItem(getGenPaperPrintKey(examName, className, subject), nowStr);
   } catch (e) {}
