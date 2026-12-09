@@ -1551,61 +1551,118 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
   };
 }
 
-app.post('/api/examination/generator/maths-worksheet', auth.requireAuth, async (req, res) => {
+function buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count }) {
+  const n = Math.max(4, Math.min(20, Number(count) || 10));
+  const cleanSub = String(subject || 'General').trim();
+  const cleanTopic = String(topic || cleanSub).trim();
+  const fillQs = [];
+  const shortQs = [];
+  const half = Math.max(2, Math.ceil(n / 2));
+  for (let i = 1; i <= half; i++) {
+    fillQs.push({ text: `${cleanTopic} practice statement ${i}: Write the correct term: _____.`, marks: 1 });
+  }
+  for (let i = 1; i <= (n - half); i++) {
+    shortQs.push({ text: `Explain key point ${i} from "${cleanTopic}" (${className || cleanSub}).`, marks: 2 });
+  }
+  return {
+    title: `${className || ''} ${cleanSub} Worksheet — ${cleanTopic}`.trim(),
+    instructions: 'Read each question carefully and write neat answers.',
+    sections: [
+      { sectionType: 'Fill in the Blanks', heading: 'Fill in the blanks:', marksEach: 1, questions: fillQs },
+      { sectionType: 'Short Answer', heading: 'Answer the following:', marksEach: 2, questions: shortQs }
+    ],
+    answerKey: [],
+    source: 'template'
+  };
+}
+
+async function handleGenerateWorksheet(req, res) {
   try {
-    const { className = '', topic = 'Mixed Practice', difficulty = 'Medium', count = 12, formats = ['vertical', 'fill', 'mcq', 'word'] } = req.body || {};
+    const { className = '', subject = 'Mathematics', topic = 'Mixed Practice', difficulty = 'Medium', count = 12, formats = ['vertical', 'fill', 'mcq', 'word'] } = req.body || {};
+    const subLower = String(subject || 'Mathematics').trim().toLowerCase();
+    const isMaths = subLower.includes('math') || subLower === 'arithmetic';
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
     if (!apiKey) {
-      return res.json({ status: 'success', ...buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats }) });
+      const fb = isMaths
+        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats })
+        : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count });
+      return res.json({ status: 'success', ...fb });
     }
 
-    const fmtList = Array.isArray(formats) && formats.length > 0 ? formats.join(', ') : 'vertical, fill, mcq, word';
-    const promptText = [
-      'You are an experienced school Mathematics teacher creating a neat printable Maths worksheet.',
-      `Class / Grade: ${className || 'Primary / Middle School'}`,
-      `Topic(s): ${topic || 'Mixed Maths Practice'}`,
-      `Difficulty: ${difficulty || 'Medium'}`,
-      `Target total questions: ${Math.max(4, Math.min(30, Number(count) || 12))}`,
-      `Requested section formats: ${fmtList}`,
-      'Valid sectionType values:',
-      '- "Addition" (mathOp: "+", each question text MUST be two numbers separated by newline, e.g. "45\\n28")',
-      '- "Subtraction" (mathOp: "–", each question text MUST be two numbers separated by newline, e.g. "82\\n37")',
-      '- "Multiplication" (mathOp: "×", each question text MUST be two numbers separated by newline, e.g. "24\\n6")',
-      '- "Fill in the Blanks" (use _____ for blanks)',
-      '- "Greater / Less than" (format each question as "45 [ ] 54")',
-      '- "MCQ" (include 4 options A, B, C, D)',
-      '- "Short Answer" (for word problems or step-by-step problems)',
-      'Keep numbers grade-appropriate, mathematically accurate, and double-check every calculation in answerKey.',
-      'Return ONLY valid JSON matching this schema:',
-      '{"title":"...","instructions":"...","sections":[{"sectionType":"Addition","heading":"Add the following:","mathOp":"+","marksEach":1,"questions":[{"text":"45\\n28","marks":1,"options":[{"label":"A","text":"..."}]}]}],"answerKey":["I (a) 73","..."]}'
-    ].join('\n');
+    const fmtList = Array.isArray(formats) && formats.length > 0 ? formats.join(', ') : 'fill, mcq, word';
+    const promptText = isMaths
+      ? [
+          'You are an experienced school Mathematics teacher creating a neat printable Maths worksheet.',
+          `Class / Grade: ${className || 'Primary / Middle School'}`,
+          `Topic(s): ${topic || 'Mixed Maths Practice'}`,
+          `Difficulty: ${difficulty || 'Medium'}`,
+          `Target total questions: ${Math.max(4, Math.min(30, Number(count) || 12))}`,
+          `Requested section formats: ${fmtList}`,
+          'Valid sectionType values:',
+          '- "Addition" (mathOp: "+", each question text MUST be two numbers separated by newline, e.g. "45\\n28")',
+          '- "Subtraction" (mathOp: "–", each question text MUST be two numbers separated by newline, e.g. "82\\n37")',
+          '- "Multiplication" (mathOp: "×", each question text MUST be two numbers separated by newline, e.g. "24\\n6")',
+          '- "Fill in the Blanks" (use _____ for blanks)',
+          '- "Greater / Less than" (format each question as "45 [ ] 54")',
+          '- "MCQ" (include 4 options A, B, C, D)',
+          '- "Short Answer" (for word problems or step-by-step problems)',
+          'Keep numbers grade-appropriate, mathematically accurate, and double-check every calculation in answerKey.',
+          'Return ONLY valid JSON matching this schema:',
+          '{"title":"...","instructions":"...","sections":[{"sectionType":"Addition","heading":"Add the following:","mathOp":"+","marksEach":1,"questions":[{"text":"45\\n28","marks":1,"options":[{"label":"A","text":"..."}]}]}],"answerKey":["I (a) 73","..."]}'
+        ].join('\n')
+      : [
+          `You are an experienced school ${subject} teacher creating a neat printable practice worksheet.`,
+          `Class / Grade: ${className || 'Primary / Middle School'}`,
+          `Subject: ${subject}`,
+          `Topic / Chapter: ${topic || subject}`,
+          `Difficulty: ${difficulty || 'Medium'}`,
+          `Target total questions: ${Math.max(4, Math.min(30, Number(count) || 12))}`,
+          'Use age-appropriate language (if Kannada or Hindi, write questions in that script).',
+          'Valid sectionType values: "Fill in the Blanks" (use _____), "MCQ" (include 4 options A, B, C, D), "True / False", "Short Answer".',
+          'Return ONLY valid JSON matching this schema:',
+          '{"title":"...","instructions":"...","sections":[{"sectionType":"Fill in the Blanks","heading":"Fill in the blanks:","marksEach":1,"questions":[{"text":"...","marks":1,"options":[{"label":"A","text":"..."}]}]}],"answerKey":["1. ..."]}'
+        ].join('\n');
 
     const gResult = await callGeminiWithFallback(apiKey, {
       contents: [{ parts: [{ text: promptText }] }],
       generationConfig: { temperature: 0.35, responseMimeType: 'application/json' }
     });
     if (!gResult.ok) {
-      return res.json({ status: 'success', ...buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats }) });
+      const fb = isMaths
+        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats })
+        : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count });
+      return res.json({ status: 'success', ...fb });
     }
     const rawText = gResult.json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
     const parsed = JSON.parse(cleaned);
     const sections = Array.isArray(parsed && parsed.sections) ? parsed.sections : [];
     if (sections.length === 0) {
-      return res.json({ status: 'success', ...buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats }) });
+      const fb = isMaths
+        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats })
+        : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count });
+      return res.json({ status: 'success', ...fb });
     }
     return res.json({
       status: 'success',
-      title: String(parsed.title || `${className || 'Maths'} Worksheet`),
+      title: String(parsed.title || `${className || ''} ${subject} Worksheet`.trim()),
       instructions: String(parsed.instructions || 'Answer all questions neatly.'),
       sections,
       answerKey: Array.isArray(parsed.answerKey) ? parsed.answerKey.map(String) : [],
       source: 'gemini'
     });
   } catch (err) {
-    return res.json({ status: 'success', ...buildDeterministicMathsWorksheet(req.body || {}) });
+    const b = req.body || {};
+    const subLower = String(b.subject || 'Mathematics').trim().toLowerCase();
+    const fb = (subLower.includes('math') || subLower === 'arithmetic')
+      ? buildDeterministicMathsWorksheet(b)
+      : buildSubjectFallbackWorksheet(b);
+    return res.json({ status: 'success', ...fb });
   }
-});
+}
+
+app.post('/api/examination/generator/maths-worksheet', auth.requireAuth, handleGenerateWorksheet);
+app.post('/api/examination/generator/worksheet', auth.requireAuth, handleGenerateWorksheet);
 
 
 async function resolveFacebookPageToken(cfg) {
