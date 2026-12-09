@@ -5916,6 +5916,13 @@ async function runQpgMathsAiGenerate() {
   if (document.getElementById('qpgMathsFmtVertical')?.checked) formats.push('vertical');
   if (document.getElementById('qpgMathsFmtDivision')?.checked) formats.push('division');
   if (document.getElementById('qpgMathsFmtCompare')?.checked) formats.push('compare');
+  if (document.getElementById('qpgMathsFmtCircle')?.checked) formats.push('circle');
+  if (document.getElementById('qpgMathsFmtOrder')?.checked) formats.push('order');
+  if (document.getElementById('qpgMathsFmtNumberLine')?.checked) formats.push('numberline');
+  if (document.getElementById('qpgMathsFmtAbacus')?.checked) formats.push('abacus');
+  if (document.getElementById('qpgMathsFmtBetween')?.checked) formats.push('between');
+  if (document.getElementById('qpgMathsFmtMissing')?.checked) formats.push('missing');
+  if (document.getElementById('qpgMathsFmtExpand')?.checked) formats.push('expand');
   if (document.getElementById('qpgMathsFmtFill')?.checked) formats.push('fill');
   if (document.getElementById('qpgMathsFmtMcq')?.checked) formats.push('mcq');
   if (document.getElementById('qpgMathsFmtWord')?.checked) formats.push('word');
@@ -6009,6 +6016,10 @@ function qpgMapWorksheetQuestion(q, sec) {
     text,
     leftText,
     rightText,
+    h: q.h !== undefined ? q.h : undefined,
+    t: q.t !== undefined ? q.t : undefined,
+    o: q.o !== undefined ? q.o : undefined,
+    maxNum: q.maxNum !== undefined ? q.maxNum : undefined,
     marks: Number(q.marks) || Number(sec.marksEach) || 1,
     image: null,
     subQuestions: [],
@@ -6039,7 +6050,9 @@ function applyQpgMathsAiWorksheet() {
   let added = 0;
   qpgMathsAiGeneratedData.sections.forEach(sc => {
     const valid = (Array.isArray(sc.questions) ? sc.questions : []).filter(q =>
-      String(q.text || '').trim() || (String(q.leftText || '').trim() && String(q.rightText || '').trim())
+      String(q.text || '').trim() ||
+      (String(q.leftText || '').trim() && String(q.rightText || '').trim()) ||
+      q.h !== undefined || q.t !== undefined || q.o !== undefined
     );
     if (valid.length === 0) return;
     const secType = sc.sectionType || 'Short Answer';
