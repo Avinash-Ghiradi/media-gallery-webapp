@@ -1825,6 +1825,30 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
     });
   }
 
+  if (countFor('tables') > 0) {
+    const cnt = Math.min(8, Math.max(1, countFor('tables')));
+    const minTbl = prof.gradeNum <= 1 ? 2 : (prof.gradeNum === 2 ? 2 : (prof.gradeNum === 3 ? 6 : 11));
+    const maxTbl = prof.gradeNum <= 1 ? 5 : (prof.gradeNum === 2 ? 10 : (prof.gradeNum === 3 ? 12 : 20));
+    const qs = [];
+    const used = new Set();
+    for (let i = 0; i < cnt; i++) {
+      let tbl = minTbl + (i % (maxTbl - minTbl + 1));
+      if (used.has(tbl) && used.size < (maxTbl - minTbl + 1)) {
+        tbl = rnd(minTbl, maxTbl);
+      }
+      used.add(tbl);
+      qs.push({ text: String(tbl), marks: 2 });
+      answerKey.push(`Table of ${tbl}: ${Array.from({ length: 10 }, (_, k) => tbl * (k + 1)).join(', ')}`);
+    }
+    sections.push({
+      sectionType: 'Multiplication Table',
+      heading: 'Write the multiplication tables:',
+      gridCols: 4,
+      marksEach: 2,
+      questions: qs
+    });
+  }
+
   return {
     title: `${className || 'Maths'} Practice Worksheet — ${topic || 'Mixed Maths'}`,
     instructions: 'Read each question carefully. Show your rough work neatly.',
@@ -1908,6 +1932,7 @@ async function handleGenerateWorksheet(req, res) {
           '- "Between Number" (include leftText and rightText, e.g. {"leftText":"24","rightText":"26","text":"24, __, 26","marks":1})',
           '- "Missing Number" (sequence with compact __ blank e.g. "10, 15, __, 25")',
           '- "Expanded Form" (number in text, e.g. "345")',
+          '- "Multiplication Table" (for Tables Writing: put only the table number as string in text, e.g. "6", "7", "8")',
           'Keep numbers grade-appropriate, mathematically accurate, and double-check every calculation in answerKey.',
           'Return ONLY valid JSON matching this schema:',
           '{"title":"...","instructions":"...","sections":[{"sectionType":"Addition","heading":"Add the following:","mathOp":"+","marksEach":1,"questions":[{"leftText":"","rightText":"","text":"45\\n28","marks":1,"options":[{"label":"A","text":"..."}]}]}],"answerKey":["I (a) 73","..."]}'
