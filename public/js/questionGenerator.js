@@ -6277,7 +6277,7 @@ function applyQpgMathsAiWorksheet() {
       const sec = qpgCreateSectionFromBlueprint(secType, valid.length, sc.marksEach || valid[0].marks || 1);
       if (sc.heading) sec.heading = sc.heading;
       if (sc.mathOp) sec.mathOp = sc.mathOp;
-      sec.gridCols = Number(sc.gridCols) || 4;
+      sec.gridCols = Number(sc.gridCols) || ((sec.mode === 'inline-blank' || secType === 'Fill in the Blanks') ? 1 : 4);
       sec.questions = valid.map(q => qpgMapWorksheetQuestion(q, sec));
       qpgPaper.sections.push(sec);
       added += valid.length;
