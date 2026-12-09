@@ -1644,6 +1644,130 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
     });
   }
 
+  if (countFor('circle') > 0) {
+    const cnt = countFor('circle');
+    const qs = [];
+    for (let i = 0; i < cnt; i++) {
+      const nums = Array.from({ length: 4 }, () => rnd(minNum, maxNum));
+      const askGreatest = i % 2 === 0;
+      const ans = askGreatest ? Math.max(...nums) : Math.min(...nums);
+      qs.push({ text: `Circle the ${askGreatest ? 'greatest' : 'smallest'} number:  ${nums.join(',  ')}`, marks: 1 });
+      answerKey.push(`Circle (${i + 1}): ${ans}`);
+    }
+    sections.push({
+      sectionType: 'Short Answer',
+      heading: 'Circle the greatest / smallest number:',
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (countFor('order') > 0) {
+    const cnt = countFor('order');
+    const qs = [];
+    for (let i = 0; i < cnt; i++) {
+      const nums = Array.from({ length: 4 }, () => rnd(minNum, maxNum));
+      const sorted = [...nums].sort((a, b) => a - b);
+      qs.push({ text: nums.join(' '), marks: 1 });
+      answerKey.push(`Order (${i + 1}): ${sorted.join(', ')}`);
+    }
+    sections.push({
+      sectionType: 'Ascending Order',
+      heading: 'Arrange the numbers in Ascending Order:',
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (countFor('numberline') > 0) {
+    const cnt = countFor('numberline');
+    const qs = [];
+    for (let i = 0; i < cnt; i++) {
+      const a = rnd(2, 9);
+      const b = rnd(2, 7);
+      qs.push({ text: `${a} + ${b}`, maxNum: Math.min(20, Math.max(12, a + b + 2)), marks: 1 });
+      answerKey.push(`Number Line (${i + 1}): ${a + b}`);
+    }
+    sections.push({
+      sectionType: 'Number Line',
+      heading: 'Add using a number line:',
+      mathOp: '+',
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (countFor('abacus') > 0) {
+    const cnt = countFor('abacus');
+    const qs = [];
+    for (let i = 0; i < cnt; i++) {
+      const h = prof.gradeNum >= 2 ? rnd(1, 9) : 0;
+      const t = rnd(1, 9);
+      const o = rnd(0, 9);
+      const numVal = h * 100 + t * 10 + o;
+      qs.push({ h, t, o, text: String(numVal), marks: 1 });
+      answerKey.push(`Abacus (${i + 1}): ${numVal}`);
+    }
+    sections.push({
+      sectionType: 'Abacus',
+      heading: 'Read the abacus and write the number:',
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (countFor('between') > 0) {
+    const cnt = countFor('between');
+    const qs = [];
+    for (let i = 0; i < cnt; i++) {
+      const mid = rnd(Math.max(2, minNum), Math.max(10, maxNum - 1));
+      qs.push({ leftText: String(mid - 1), rightText: String(mid + 1), text: `${mid - 1}, ___, ${mid + 1}`, marks: 1 });
+      answerKey.push(`Between (${i + 1}): ${mid}`);
+    }
+    sections.push({
+      sectionType: 'Between Number',
+      heading: 'Write the number that comes in between:',
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (countFor('missing') > 0) {
+    const cnt = countFor('missing');
+    const qs = [];
+    for (let i = 0; i < cnt; i++) {
+      const start = rnd(1, Math.min(50, maxNum));
+      const step = rnd(2, 5);
+      qs.push({ text: `${start}, ${start + step}, ____, ${start + step * 3}`, marks: 1 });
+      answerKey.push(`Missing (${i + 1}): ${start + step * 2}`);
+    }
+    sections.push({
+      sectionType: 'Missing Number',
+      heading: 'Write the missing number:',
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
+  if (countFor('expand') > 0) {
+    const cnt = countFor('expand');
+    const qs = [];
+    for (let i = 0; i < cnt; i++) {
+      const val = rnd(Math.max(20, minNum), Math.min(999, maxNum));
+      const h = Math.floor(val / 100) * 100;
+      const t = Math.floor((val % 100) / 10) * 10;
+      const o = val % 10;
+      qs.push({ text: String(val), marks: 1 });
+      answerKey.push(`Expand (${i + 1}): ${[h, t, o].filter(x => x > 0).join(' + ') || val}`);
+    }
+    sections.push({
+      sectionType: 'Expanded Form',
+      heading: 'Write in Expanded Form:',
+      marksEach: 1,
+      questions: qs
+    });
+  }
+
   return {
     title: `${className || 'Maths'} Practice Worksheet — ${topic || 'Mixed Maths'}`,
     instructions: 'Read each question carefully. Show your rough work neatly.',
@@ -1717,7 +1841,13 @@ async function handleGenerateWorksheet(req, res) {
           '- "Fill in the Blanks" (use _____ for blanks)',
           '- "Greater / Less than" (each question MUST have "leftText" and "rightText" plus "text", e.g. {"leftText":"45","rightText":"54","text":"45 [ ] 54","marks":1})',
           '- "MCQ" (include 4 options A, B, C, D)',
-          '- "Short Answer" (for word problems or step-by-step problems)',
+          '- "Short Answer" (for word problems or circle greatest/smallest)',
+          '- "Ascending Order" / "Descending Order" (space-separated numbers in text, e.g. "241 341 141 441")',
+          '- "Number Line" (e.g. text: "5 + 4", maxNum: 15)',
+          '- "Abacus" (include h, t, o digits 0-9, e.g. {"h":2,"t":4,"o":5,"text":"245","marks":1})',
+          '- "Between Number" (include leftText and rightText, e.g. {"leftText":"24","rightText":"26","text":"24, __, 26","marks":1})',
+          '- "Missing Number" (sequence with blank e.g. "10, 15, ____, 25")',
+          '- "Expanded Form" (number in text, e.g. "345")',
           'Keep numbers grade-appropriate, mathematically accurate, and double-check every calculation in answerKey.',
           'Return ONLY valid JSON matching this schema:',
           '{"title":"...","instructions":"...","sections":[{"sectionType":"Addition","heading":"Add the following:","mathOp":"+","marksEach":1,"questions":[{"leftText":"","rightText":"","text":"45\\n28","marks":1,"options":[{"label":"A","text":"..."}]}]}],"answerKey":["I (a) 73","..."]}'
