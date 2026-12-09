@@ -2557,78 +2557,11 @@ function openQpgImageModal(target) {
   if (canvasWrap) canvasWrap.style.display = 'none';
   if (useCroppedBtn) useCroppedBtn.disabled = true;
   if (useFullBtn) useFullBtn.disabled = true;
-  const aiStatus = document.getElementById('qpgAiImgStatus');
-  if (aiStatus) aiStatus.style.display = 'none';
-  const aiPromptInp = document.getElementById('qpgAiImgPrompt');
-  if (aiPromptInp) {
-    let hintText = '';
-    if (target && typeof target.secIdx === 'number' && typeof target.qIdx === 'number') {
-      const sec = (qpgPaper.sections || [])[target.secIdx];
-      const q = sec && (sec.questions || [])[target.qIdx];
-      if (q && q.text) hintText = String(q.text).replace(/_{2,}/g, '').trim().slice(0, 100);
-    }
-    aiPromptInp.value = hintText;
-  }
   if (modal) modal.style.display = 'flex';
 
   const ref = qpgGetImageObjRef(target);
   if (ref && ref.parent[ref.key] && ref.parent[ref.key].dataUrl) {
     qpgLoadImgToCropCanvas(ref.parent[ref.key].dataUrl, true);
-  }
-}
-
-async function generateQpgAiImage() {
-  const promptInp = document.getElementById('qpgAiImgPrompt');
-  const styleSel = document.getElementById('qpgAiImgStyle');
-  const genBtn = document.getElementById('qpgAiImgGenBtn');
-  const statusEl = document.getElementById('qpgAiImgStatus');
-  const prompt = String(promptInp?.value || '').trim();
-  if (!prompt) {
-    if (statusEl) {
-      statusEl.style.display = 'block';
-      statusEl.style.color = '#b91c1c';
-      statusEl.textContent = 'Please type a prompt describing the educational image.';
-    }
-    return;
-  }
-  if (genBtn) {
-    genBtn.disabled = true;
-    genBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating...';
-  }
-  if (statusEl) {
-    statusEl.style.display = 'block';
-    statusEl.style.color = '#065f46';
-    statusEl.textContent = 'Generating educational clipart image...';
-  }
-  try {
-    const className = (document.getElementById('qpgClassName') || {}).value || qpgPaper.className || '';
-    const subject = (document.getElementById('qpgSubject') || {}).value || qpgPaper.subject || '';
-    const res = await apiCall('/api/examination/generator/generate-image', 'POST', {
-      prompt,
-      style: styleSel ? styleSel.value : 'Clipart Illustration',
-      className,
-      subject
-    });
-    if (!res || res.status !== 'success' || !res.dataUrl) {
-      throw new Error((res && res.message) || 'Could not generate image.');
-    }
-    qpgLoadImgToCropCanvas(res.dataUrl, true);
-    if (statusEl) {
-      statusEl.style.display = 'block';
-      statusEl.style.color = '#065f46';
-      statusEl.textContent = 'Image generated! Adjust crop or click "Use Full Image".';
-    }
-  } catch (err) {
-    if (statusEl) {
-      statusEl.style.display = 'block';
-      statusEl.style.color = '#b91c1c';
-      statusEl.textContent = err.message || 'Image generation failed.';
-    }
-  } finally {
-    if (genBtn) {
-      genBtn.disabled = false;
-      genBtn.innerHTML = '<i class="fas fa-magic"></i> Generate';
-    }
   }
 }
 
