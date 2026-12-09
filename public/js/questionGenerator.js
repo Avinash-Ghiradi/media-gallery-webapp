@@ -3091,7 +3091,8 @@ function buildQpgPaperContentHtml(studentOverride = null) {
       const out = formatMathEscaped(raw);
       return out.replace(/(^|\s)((?:_[ ]?)+)(?=\s|$|[.,;:!?])/g, (m, lead, underscores) => {
         const cnt = Math.min(14, Math.max(1, (underscores.match(/_/g) || []).length));
-        return `${lead}<span class="qpg-blank-cm" style="width:${cnt}cm;"></span>`;
+        const wCm = cnt <= 2 ? (cnt * 0.4) : (isMathPaper ? Math.min(4, cnt * 0.45) : Math.min(12, cnt * 0.65));
+        return `${lead}<span class="qpg-blank-cm" style="width:${wCm}cm;"></span>`;
       });
     };
     let qsHtml = '';
