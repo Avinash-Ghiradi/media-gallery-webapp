@@ -2160,11 +2160,20 @@
                 <span style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:6px;">Question Formats</span>
                 <div style="display:flex;flex-wrap:wrap;gap:12px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:0.84rem;font-weight:600;">
                   <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtVertical" checked> Vertical Sums (+, –, ×)</label>
-                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtCompare"> Compare (&lt;, &gt;, =)</label>
+                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtDivision" checked> Division (÷)</label>
+                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtCompare" checked> Compare (&lt;, &gt;, =)</label>
                   <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtFill" checked> Fill in the Blanks</label>
                   <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtMcq" checked> MCQs</label>
                   <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtWord" checked> Word Problems</label>
                 </div>
+              </div>
+
+              <div class="form-group">
+                <label for="wsCustomPrompt">Advanced AI Prompt / Instructions (Optional)</label>
+                <textarea id="wsCustomPrompt" rows="2" placeholder="e.g. Use Indian Rupees (₹), avoid carrying in subtraction, include 2-step money word problems, or write in simple sentences..."></textarea>
+                <label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:0.82rem;font-weight:600;color:#334155;cursor:pointer;">
+                  <input type="checkbox" id="wsIncludeHots" style="width:auto!important;height:auto!important;"> Include HOTS / Challenge Question(s)
+                </label>
               </div>
 
               <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
@@ -2868,11 +2877,20 @@
           <span style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:5px;">Worksheet Question Formats</span>
           <div style="display:flex;flex-wrap:wrap;gap:12px;padding:9px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;font-size:0.82rem;font-weight:600;color:#1e293b;">
             <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtVertical" checked> Vertical Sums (+, –, ×)</label>
-            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtCompare"> Compare (&lt;, &gt;, =)</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtDivision" checked> Division (÷)</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtCompare" checked> Compare (&lt;, &gt;, =)</label>
             <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtFill" checked> Fill in the Blanks</label>
             <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtMcq" checked> MCQs</label>
             <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;"><input type="checkbox" id="qpgMathsFmtWord" checked> Word Problems</label>
           </div>
+        </div>
+
+        <div>
+          <label for="qpgMathsCustomPrompt" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Advanced AI Prompt / Instructions (Optional)</label>
+          <textarea id="qpgMathsCustomPrompt" rows="2" placeholder="e.g. Use Indian Rupees (₹), include 2-digit carryover sums, or add 1 HOTS question..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;resize:vertical;"></textarea>
+          <label style="display:inline-flex;align-items:center;gap:6px;margin-top:5px;font-size:0.78rem;font-weight:600;color:#334155;cursor:pointer;">
+            <input type="checkbox" id="qpgMathsIncludeHots" style="width:auto!important;height:auto!important;"> Include HOTS / Challenge Question(s)
+          </label>
         </div>
 
         <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;">
@@ -3113,10 +3131,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=356"></script>
-  <script src="/js/homework.js?v=356"></script>
-  <script src="/js/liveClasses.js?v=356"></script>
-  <script src="/js/examination.js?v=356"></script>
-  <script src="/js/questionGenerator.js?v=356"></script>
+  <script src="/js/app.js?v=357"></script>
+  <script src="/js/homework.js?v=357"></script>
+  <script src="/js/liveClasses.js?v=357"></script>
+  <script src="/js/examination.js?v=357"></script>
+  <script src="/js/questionGenerator.js?v=357"></script>
 </body>
 </html>
