@@ -5962,6 +5962,111 @@ function closeQpgMathsAiModal() {
 function setQpgMathsTopic(topicText) {
   const el = document.getElementById('qpgMathsTopic');
   if (el) el.value = topicText;
+  const tl = String(topicText || '').toLowerCase();
+  const setChk = (id, val) => { const c = document.getElementById(id); if (c) c.checked = !!val; };
+  document.querySelectorAll('#qpgMathsFormatsGrid input[type=checkbox]').forEach(c => { c.checked = false; });
+  if (tl.includes('addition')) {
+    setChk('qpgMathsFmtAdd', true);
+    setChk('qpgMathsFmtFill', true);
+    setChk('qpgMathsFmtWord', true);
+    setChk('qpgMathsFmtPictures', true);
+  } else if (tl.includes('subtraction')) {
+    setChk('qpgMathsFmtSub', true);
+    setChk('qpgMathsFmtFill', true);
+    setChk('qpgMathsFmtWord', true);
+    setChk('qpgMathsFmtPictures', true);
+  } else if (tl.includes('multiplication')) {
+    setChk('qpgMathsFmtMul', true);
+    setChk('qpgMathsFmtTables', true);
+    setChk('qpgMathsFmtFill', true);
+    setChk('qpgMathsFmtWord', true);
+  } else if (tl.includes('division')) {
+    setChk('qpgMathsFmtDiv', true);
+    setChk('qpgMathsFmtFill', true);
+    setChk('qpgMathsFmtMcq', true);
+    setChk('qpgMathsFmtWord', true);
+  } else if (tl.includes('fraction')) {
+    setChk('qpgMathsFmtPictures', true);
+    setChk('qpgMathsFmtFill', true);
+    setChk('qpgMathsFmtMcq', true);
+    setChk('qpgMathsFmtWord', true);
+  } else if (tl.includes('time') || tl.includes('money')) {
+    setChk('qpgMathsFmtPictures', true);
+    setChk('qpgMathsFmtFill', true);
+    setChk('qpgMathsFmtMcq', true);
+    setChk('qpgMathsFmtWord', true);
+  } else if (tl.includes('place value')) {
+    setChk('qpgMathsFmtCompare', true);
+    setChk('qpgMathsFmtOrder', true);
+    setChk('qpgMathsFmtAbacus', true);
+    setChk('qpgMathsFmtExpand', true);
+    setChk('qpgMathsFmtNumNames', true);
+    setChk('qpgMathsFmtPictures', true);
+  } else {
+    setChk('qpgMathsFmtAdd', true);
+    setChk('qpgMathsFmtSub', true);
+    setChk('qpgMathsFmtCompare', true);
+    setChk('qpgMathsFmtPictures', true);
+    setChk('qpgMathsFmtFill', true);
+    setChk('qpgMathsFmtMcq', true);
+    setChk('qpgMathsFmtWord', true);
+  }
+}
+
+function applyQpgMathsPreset(preset) {
+  const tlEl = document.getElementById('qpgMathsThinkingLevel');
+  const diffEl = document.getElementById('qpgMathsDifficulty');
+  const hotsEl = document.getElementById('qpgMathsIncludeHots');
+  const vertEl = document.getElementById('qpgMathsStyleVertical');
+  const horizEl = document.getElementById('qpgMathsStyleHorizontal');
+  const setChk = (id, val) => { const c = document.getElementById(id); if (c) c.checked = !!val; };
+  document.querySelectorAll('#qpgMathsFormatsGrid input[type=checkbox]').forEach(c => { c.checked = false; });
+
+  if (preset === 'foundational') {
+    if (tlEl) tlEl.value = 'Foundational (Remember & Understand)';
+    if (diffEl) diffEl.value = 'Easy';
+    if (hotsEl) hotsEl.checked = false;
+    if (vertEl) vertEl.checked = true;
+    if (horizEl) horizEl.checked = false;
+    ['qpgMathsFmtAdd', 'qpgMathsFmtSub', 'qpgMathsFmtCompare', 'qpgMathsFmtBetween', 'qpgMathsFmtMissing', 'qpgMathsFmtPictures'].forEach(id => setChk(id, true));
+  } else if (preset === 'mental') {
+    if (tlEl) tlEl.value = 'Application (Apply & Solve)';
+    if (diffEl) diffEl.value = 'Medium';
+    if (hotsEl) hotsEl.checked = false;
+    if (vertEl) vertEl.checked = false;
+    if (horizEl) horizEl.checked = true;
+    ['qpgMathsFmtAdd', 'qpgMathsFmtSub', 'qpgMathsFmtMul', 'qpgMathsFmtDiv', 'qpgMathsFmtCompare', 'qpgMathsFmtMissing', 'qpgMathsFmtFill'].forEach(id => setChk(id, true));
+  } else if (preset === 'visual') {
+    if (tlEl) tlEl.value = 'Foundational (Remember & Understand)';
+    if (diffEl) diffEl.value = 'Medium';
+    if (hotsEl) hotsEl.checked = false;
+    ['qpgMathsFmtPictures', 'qpgMathsFmtNumberLine', 'qpgMathsFmtAbacus', 'qpgMathsFmtCompare'].forEach(id => setChk(id, true));
+  } else if (preset === 'hots') {
+    if (tlEl) tlEl.value = 'Analytical / HOTS (Think & Reason)';
+    if (diffEl) diffEl.value = 'Challenging';
+    if (hotsEl) hotsEl.checked = true;
+    if (vertEl) vertEl.checked = true;
+    if (horizEl) horizEl.checked = true;
+    ['qpgMathsFmtMul', 'qpgMathsFmtDiv', 'qpgMathsFmtOrder', 'qpgMathsFmtExpand', 'qpgMathsFmtFill', 'qpgMathsFmtMcq', 'qpgMathsFmtWord', 'qpgMathsFmtPictures'].forEach(id => setChk(id, true));
+  } else {
+    // exam mix
+    if (tlEl) tlEl.value = 'Application (Apply & Solve)';
+    if (diffEl) diffEl.value = 'Medium';
+    if (hotsEl) hotsEl.checked = false;
+    if (vertEl) vertEl.checked = true;
+    if (horizEl) horizEl.checked = true;
+    ['qpgMathsFmtAdd', 'qpgMathsFmtSub', 'qpgMathsFmtMul', 'qpgMathsFmtCompare', 'qpgMathsFmtOrder', 'qpgMathsFmtFill', 'qpgMathsFmtMcq', 'qpgMathsFmtWord'].forEach(id => setChk(id, true));
+  }
+}
+
+function copyQpgMathsAnswerKey() {
+  if (!qpgMathsAiGeneratedData || !Array.isArray(qpgMathsAiGeneratedData.answerKey) || qpgMathsAiGeneratedData.answerKey.length === 0) return;
+  const text = qpgMathsAiGeneratedData.answerKey.join('\n');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(() => {
+      if (typeof showCopyNotification === 'function') showCopyNotification('Answer Key copied to clipboard!');
+    }).catch(() => {});
+  }
 }
 
 async function runQpgMathsAiGenerate() {
@@ -6052,7 +6157,7 @@ async function runQpgMathsAiGenerate() {
       summaryEl.innerHTML = html;
       if (keyEl && Array.isArray(res.answerKey) && res.answerKey.length > 0) {
         keyEl.style.display = 'block';
-        keyEl.innerHTML = `<strong>Answer Key (Teacher Reference):</strong><div style="margin-top:4px;">${res.answerKey.map(k => qpgEscape(k)).join(' &nbsp;|&nbsp; ')}</div>`;
+        keyEl.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px;"><strong>Answer Key (Teacher Reference):</strong><button type="button" onclick="copyQpgMathsAnswerKey()" style="padding:3px 9px;border-radius:6px;border:1px solid #cbd5e1;background:#ffffff;color:#1e293b;font-size:0.72rem;font-weight:700;cursor:pointer;"><i class="fas fa-copy"></i> Copy Key</button></div><div>${res.answerKey.map(k => qpgEscape(k)).join(' &nbsp;|&nbsp; ')}</div>`;
       } else if (keyEl) {
         keyEl.style.display = 'none';
       }
@@ -6178,6 +6283,16 @@ function applyQpgMathsAiWorksheet() {
       added += valid.length;
     }
   });
+
+  const appendKey = !!document.getElementById('qpgMathsAppendAnswerKey')?.checked;
+  if (appendKey && targetSecIdx < 0 && Array.isArray(qpgMathsAiGeneratedData.answerKey) && qpgMathsAiGeneratedData.answerKey.length > 0) {
+    const keySec = qpgCreateSectionFromBlueprint('Short Answer', qpgMathsAiGeneratedData.answerKey.length, 0);
+    keySec.heading = 'Answer Key (Teacher Reference):';
+    keySec.gridCols = 2;
+    keySec.marksEach = 0;
+    keySec.questions = qpgMathsAiGeneratedData.answerKey.map(k => qpgMapWorksheetQuestion({ text: String(k), marks: 0 }, keySec));
+    qpgPaper.sections.push(keySec);
+  }
 
   if (added > 0) {
     renderQpgSections();
