@@ -3785,6 +3785,211 @@ async function clearSecretChat(sessionUser, peerUsername) {
   return { status: 'success' };
 }
 
+/* ==========================================================================
+   WEBAUTHN CREDENTIALS DATABASE (GOOGLE SHEETS + LOCAL FALLBACK CACHE)
+   ========================================================================== */
+const WEBAUTHN_SHEET_TAB = 'WebAuthnCredentials';
+const WEBAUTHN_SHEET_HEADERS = [
+  'CredentialID',
+  'Username',
+  'FullName',
+  'PublicKeySpki',
+  'Alg',
+  'SignCount',
+  'DeviceLabel',
+  'CreatedAt',
+  'LastUsedAt',
+  'UpdatedAt'
+];
+const WEBAUTHN_FALLBACK_FILE = path.join(__dirname, '..', 'data', 'webauthn_creds.json');
+let webAuthnDbCache = null;
+let webAuthnDbCacheAt = 0;
+let webAuthnSheetEnsured = false;
+let webAuthnSheetEnsurePromise = null;
+const WEBAUTHN_CACHE_TTL_MS = 30000;
+
+function readLocalWebAuthnFile() {
+  try {
+    if (fs.existsSync(WEBAUTHN_FALLBACK_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(WEBAUTHN_FALLBACK_FILE, 'utf8'));
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return [];
+}
+
+function writeLocalWebAuthnFile(creds) {
+  try {
+    const dir = path.dirname(WEBAUTHN_FALLBACK_FILE);
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(WEBAUTHN_FALLBACK_FILE, JSON.stringify(creds || [], null, 2));
+  } catch (e) {}
+}
+
+async function ensureWebAuthnSheet() {
+  if (webAuthnSheetEnsured) return true;
+  if (webAuthnSheetEnsurePromise) return webAuthnSheetEnsurePromise;
+
+  webAuthnSheetEnsurePromise = (async () => {
+    const sheets = getSheetsClient();
+    const spreadsheetId = config.usersSheetId || config.homeworkSheetId;
+    if (!sheets || !spreadsheetId) return false;
+    try {
+      const ss = await sheets.spreadsheets.get({ spreadsheetId });
+      const exists = (ss.data.sheets || []).some(s => s.properties && s.properties.title === WEBAUTHN_SHEET_TAB);
+      if (!exists) {
+        await sheets.spreadsheets.batchUpdate({
+          spreadsheetId,
+          requestBody: {
+            requests: [{ addSheet: { properties: { title: WEBAUTHN_SHEET_TAB } } }]
+          }
+        });
+      }
+      const existing = await sheets.spreadsheets.values.get({
+        spreadsheetId,
+        range: `${WEBAUTHN_SHEET_TAB}!A1:J1`
+      });
+      const firstRow = (existing.data.values && existing.data.values[0]) || [];
+      if (firstRow.length === 0) {
+        await sheets.spreadsheets.values.update({
+          spreadsheetId,
+          range: `${WEBAUTHN_SHEET_TAB}!A1`,
+          valueInputOption: 'USER_ENTERED',
+          requestBody: { values: [WEBAUTHN_SHEET_HEADERS] }
+        });
+      }
+      webAuthnSheetEnsured = true;
+      return true;
+    } catch (err) {
+      console.warn('ensureWebAuthnSheet failed:', err.message);
+      return false;
+    } finally {
+      webAuthnSheetEnsurePromise = null;
+    }
+  })();
+
+  return webAuthnSheetEnsurePromise;
+}
+
+async function loadWebAuthnCredsFromDb(forceRefresh = false) {
+  if (!forceRefresh && Array.isArray(webAuthnDbCache) && (Date.now() - webAuthnDbCacheAt) < WEBAUTHN_CACHE_TTL_MS) {
+    return webAuthnDbCache;
+  }
+  const sheets = getSheetsClient();
+  const spreadsheetId = config.usersSheetId || config.homeworkSheetId;
+  if (sheets && spreadsheetId) {
+    try {
+      const ok = await ensureWebAuthnSheet();
+      if (ok) {
+        const res = await sheets.spreadsheets.values.get({
+          spreadsheetId,
+          range: `${WEBAUTHN_SHEET_TAB}!A2:J`
+        });
+        const rows = (res.data && res.data.values) || [];
+        const creds = rows
+          .filter(r => r && r[0] && r[1] && r[3])
+          .map(r => ({
+            credentialId: String(r[0]).trim(),
+            username: String(r[1]).trim(),
+            fullName: String(r[2] || r[1]).trim(),
+            publicKeySpki: String(r[3]).trim(),
+            alg: Number(r[4]) || -7,
+            signCount: Number(r[5]) || 0,
+            deviceLabel: String(r[6] || 'This Device').trim(),
+            createdAt: String(r[7] || '').trim(),
+            lastUsedAt: String(r[8] || '').trim(),
+            updatedAt: String(r[9] || '').trim()
+          }));
+        webAuthnDbCache = creds;
+        webAuthnDbCacheAt = Date.now();
+        writeLocalWebAuthnFile(creds);
+        return creds;
+      }
+    } catch (err) {
+      console.warn('loadWebAuthnCredsFromDb error:', err.message);
+    }
+  }
+  const local = readLocalWebAuthnFile();
+  webAuthnDbCache = local;
+  webAuthnDbCacheAt = Date.now();
+  return local;
+}
+
+async function saveWebAuthnCredsToDb(creds) {
+  const list = Array.isArray(creds) ? creds : [];
+  webAuthnDbCache = list;
+  webAuthnDbCacheAt = Date.now();
+  writeLocalWebAuthnFile(list);
+
+  const sheets = getSheetsClient();
+  const spreadsheetId = config.usersSheetId || config.homeworkSheetId;
+  if (!sheets || !spreadsheetId) return true;
+  try {
+    const ok = await ensureWebAuthnSheet();
+    if (!ok) return false;
+    const rows = list.map(c => [
+      String(c.credentialId || ''),
+      String(c.username || ''),
+      String(c.fullName || c.username || ''),
+      String(c.publicKeySpki || ''),
+      Number(c.alg) || -7,
+      Number(c.signCount) || 0,
+      String(c.deviceLabel || 'This Device'),
+      String(c.createdAt || ''),
+      String(c.lastUsedAt || ''),
+      String(c.updatedAt || new Date().toISOString())
+    ]);
+    await sheets.spreadsheets.values.clear({
+      spreadsheetId,
+      range: `${WEBAUTHN_SHEET_TAB}!A1:J`
+    });
+    await sheets.spreadsheets.values.update({
+      spreadsheetId,
+      range: `${WEBAUTHN_SHEET_TAB}!A1`,
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [WEBAUTHN_SHEET_HEADERS, ...rows] }
+    });
+    return true;
+  } catch (err) {
+    console.warn('saveWebAuthnCredsToDb error:', err.message);
+    return false;
+  }
+}
+
+async function syncWebAuthnUserInDb(oldUsername, newUsername, newFullName) {
+  const oldLower = String(oldUsername || '').trim().toLowerCase();
+  const nextUser = String(newUsername || oldUsername || '').trim();
+  if (!oldLower || !nextUser) return;
+  const creds = await loadWebAuthnCredsFromDb(true);
+  let changed = false;
+  const nowIso = new Date().toISOString();
+  const updated = creds.map(c => {
+    if (String(c.username || '').trim().toLowerCase() === oldLower) {
+      changed = true;
+      return {
+        ...c,
+        username: nextUser,
+        fullName: newFullName ? String(newFullName).trim() : (c.fullName || nextUser),
+        updatedAt: nowIso
+      };
+    }
+    return c;
+  });
+  if (changed) {
+    await saveWebAuthnCredsToDb(updated);
+  }
+}
+
+async function deleteWebAuthnUserInDb(username) {
+  const targetLower = String(username || '').trim().toLowerCase();
+  if (!targetLower) return;
+  const creds = await loadWebAuthnCredsFromDb(true);
+  const next = creds.filter(c => String(c.username || '').trim().toLowerCase() !== targetLower);
+  if (next.length !== creds.length) {
+    await saveWebAuthnCredsToDb(next);
+  }
+}
+
 module.exports = {
   ensureHomeworkSheets,
   resolveTeacherProfile,
@@ -3834,6 +4039,10 @@ module.exports = {
   getSecretChatAccessConfig,
   saveSecretChatAccessConfig,
   isSupabaseSecretChatConfigured,
+  loadWebAuthnCredsFromDb,
+  saveWebAuthnCredsToDb,
+  syncWebAuthnUserInDb,
+  deleteWebAuthnUserInDb,
   callGasBridge,
   teachersMatch,
   timeToMinutes,
