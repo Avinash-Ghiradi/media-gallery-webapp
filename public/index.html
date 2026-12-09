@@ -304,10 +304,6 @@
         <i class="fas fa-magic"></i>
         <span>Prepare Question Paper</span>
       </button>
-      <button type="button" class="tab-button ex-tab-button" id="exBtnWorksheets" data-ex-tab="worksheets" onclick="switchExaminationView('worksheets')">
-        <i class="fas fa-file-alt"></i>
-        <span>Worksheets</span>
-      </button>
       <button type="button" class="tab-button ex-tab-button" id="exBtnPapers" data-ex-tab="papers" onclick="switchExaminationView('papers')">
         <i class="fas fa-print"></i>
         <span>Question Papers</span>
@@ -2108,94 +2104,6 @@
             </div>
           </div>
 
-          <!-- View 6b: Separate Worksheets Tab (Class -> Subject -> Create Worksheet) -->
-          <div id="exViewWorksheets" style="display: none;">
-            <div class="card">
-              <div class="card-title"><i class="fas fa-file-alt" style="color:#d97706;"></i> Create AI Worksheet (Class &amp; Subject Based)</div>
-              <div class="form-row">
-                <div class="form-col">
-                  <div class="form-group">
-                    <label for="wsClassName">Class *</label>
-                    <select id="wsClassName" onchange="populateWsSubjects()"></select>
-                  </div>
-                </div>
-                <div class="form-col">
-                  <div class="form-group">
-                    <label for="wsSubject">Subject *</label>
-                    <select id="wsSubject" onchange="onWsSubjectChanged()"></select>
-                  </div>
-                </div>
-                <div class="form-col">
-                  <div class="form-group">
-                    <label for="wsDifficulty">Difficulty</label>
-                    <select id="wsDifficulty">
-                      <option value="Easy">Easy</option>
-                      <option value="Medium" selected>Medium</option>
-                      <option value="Challenging">Challenging</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="form-col">
-                  <div class="form-group">
-                    <label for="wsCount">Questions</label>
-                    <input type="number" id="wsCount" min="1" max="500" value="12">
-                  </div>
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label for="wsTopic">Topic / Chapter *</label>
-                <input type="text" id="wsTopic" placeholder="e.g. Addition with Carryover, Nouns &amp; Verbs, Living Things..." value="Mixed Practice">
-                <div id="wsQuickTopicChips" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
-                  <button type="button" class="qpg-mini-btn" onclick="document.getElementById('wsTopic').value='Addition with Carryover'">+ Addition</button>
-                  <button type="button" class="qpg-mini-btn" onclick="document.getElementById('wsTopic').value='Subtraction with Borrowing'">– Subtraction</button>
-                  <button type="button" class="qpg-mini-btn" onclick="document.getElementById('wsTopic').value='Multiplication &amp; Tables'">× Multiplication</button>
-                  <button type="button" class="qpg-mini-btn" onclick="document.getElementById('wsTopic').value='Division &amp; Sharing'">÷ Division</button>
-                  <button type="button" class="qpg-mini-btn" onclick="document.getElementById('wsTopic').value='Fractions &amp; Decimals'">Fractions</button>
-                  <button type="button" class="qpg-mini-btn" onclick="document.getElementById('wsTopic').value='Word Problems &amp; Mixed Practice'">Word Problems</button>
-                </div>
-              </div>
-
-              <div id="wsMathsFormatsWrap" style="margin-bottom:14px;">
-                <span style="display:block;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:6px;">Question Formats</span>
-                <div style="display:flex;flex-wrap:wrap;gap:12px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:0.84rem;font-weight:600;">
-                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtVertical" checked> Vertical Sums (+, –, ×)</label>
-                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtDivision" checked> Division (÷)</label>
-                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtCompare" checked> Compare (&lt;, &gt;, =)</label>
-                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtFill" checked> Fill in the Blanks</label>
-                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtMcq" checked> MCQs</label>
-                  <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="wsFmtWord" checked> Word Problems</label>
-                </div>
-              </div>
-
-              <div class="form-group">
-                <label for="wsCustomPrompt">Advanced AI Prompt / Instructions (Optional)</label>
-                <textarea id="wsCustomPrompt" rows="2" placeholder="e.g. Use Indian Rupees (₹), avoid carrying in subtraction, include 2-step money word problems, or write in simple sentences..."></textarea>
-                <label style="display:inline-flex;align-items:center;gap:6px;margin-top:6px;font-size:0.82rem;font-weight:600;color:#334155;cursor:pointer;">
-                  <input type="checkbox" id="wsIncludeHots" style="width:auto!important;height:auto!important;"> Include HOTS / Challenge Question(s)
-                </label>
-              </div>
-
-              <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
-                <button type="button" class="btn-primary" id="wsCreateBtn" onclick="createAiWorksheetFromTab()" style="background:linear-gradient(135deg,#d97706,#b45309);">
-                  <i class="fas fa-magic"></i> Create Worksheet
-                </button>
-                <span id="wsStatusText" style="font-size:0.85rem;font-weight:600;"></span>
-              </div>
-            </div>
-
-            <div class="card" id="wsResultCard" style="display:none;">
-              <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                <span><i class="fas fa-check-circle" style="color:#16a34a;"></i> Generated Worksheet Preview</span>
-                <button type="button" class="btn-primary" onclick="openCreatedWorksheetInEditor()" style="padding:7px 14px;font-size:0.82rem;">
-                  <i class="fas fa-edit"></i> Open, Edit &amp; Print Worksheet
-                </button>
-              </div>
-              <div id="wsResultPreview" style="font-size:0.86rem;color:#0f172a;"></div>
-              <div id="wsResultAnswerKey" style="margin-top:12px;padding:10px 12px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;font-size:0.8rem;color:#334155;display:none;"></div>
-            </div>
-          </div>
-
           <!-- View 7: Class Teacher Consolidated Send -->
           <div id="exViewSend" style="display: none;">
             <div class="card">
@@ -3131,10 +3039,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=358"></script>
-  <script src="/js/homework.js?v=358"></script>
-  <script src="/js/liveClasses.js?v=358"></script>
-  <script src="/js/examination.js?v=358"></script>
-  <script src="/js/questionGenerator.js?v=358"></script>
+  <script src="/js/app.js?v=359"></script>
+  <script src="/js/homework.js?v=359"></script>
+  <script src="/js/liveClasses.js?v=359"></script>
+  <script src="/js/examination.js?v=359"></script>
+  <script src="/js/questionGenerator.js?v=359"></script>
 </body>
 </html>
