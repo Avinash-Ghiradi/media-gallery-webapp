@@ -1986,6 +1986,7 @@ module.exports = {
     initGoogleAuth();
     return isGoogleApiConfigured || !!config.gasWebAppUrl;
   },
+  getDriveClient,
   getUsersFromSheet,
   getUsersListForAdmin,
   addOrUpdateUser,
