@@ -1506,15 +1506,24 @@ function getGradeThinkingProfile(className, difficulty, thinkingLevel) {
   return { gradeNum, minNum, maxNum, mulMaxA, mulMaxB, divMaxDivisor, divMaxQuotient, pedagogyNote };
 }
 
-function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count, formats }) {
+function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count, formats, sumStyles }) {
   const n = Math.max(1, Math.min(500, Number(count) || 12));
   const prof = getGradeThinkingProfile(className, difficulty, thinkingLevel);
   const { minNum, maxNum, mulMaxA, mulMaxB, divMaxDivisor, divMaxQuotient } = prof;
   const rnd = (lo, hi) => Math.floor(Math.random() * (hi - lo + 1)) + lo;
 
-  const chosen = Array.isArray(formats) && formats.length > 0
-    ? formats
-    : ['vertical', 'fill', 'mcq', 'word'];
+  const styles = Array.isArray(sumStyles) && sumStyles.length > 0 ? sumStyles : ['vertical'];
+  const expanded = [];
+  (Array.isArray(formats) && formats.length > 0 ? formats : ['add', 'sub', 'fill', 'mcq', 'word']).forEach(f => {
+    if (f === 'add' || f === 'sub' || f === 'mul' || f === 'div' || f === 'division') {
+      const opKey = f === 'division' ? 'div' : f;
+      if (styles.includes('vertical')) expanded.push(`${opKey}_vert`);
+      if (styles.includes('horizontal')) expanded.push(`${opKey}_horiz`);
+    } else {
+      expanded.push(f);
+    }
+  });
+  const chosen = expanded.length > 0 ? expanded : ['add_vert', 'fill', 'mcq', 'word'];
   const baseCount = Math.floor(n / chosen.length);
   const remCount = n % chosen.length;
   const countFor = (fmt) => {
@@ -1525,66 +1534,55 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
   const sections = [];
   const answerKey = [];
 
-  if (countFor('vertical') > 0) {
-    const cnt = countFor('vertical');
-    const tLow = String(topic || '').toLowerCase();
-    const isSub = tLow.includes('sub');
-    const isMul = tLow.includes('mul');
-    const isDiv = tLow.includes('div') && !tLow.includes('add') && !tLow.includes('sub') && !tLow.includes('mul');
-    if (isDiv) {
+  const addArithOp = (key, opSym, secTypeVert, secTypeHoriz, headVert, headHoriz, isMul, isSub, isDiv) => {
+    const vCnt = countFor(`${key}_vert`);
+    if (vCnt > 0) {
       const qs = [];
-      for (let i = 0; i < cnt; i++) {
-        const divisor = rnd(2, divMaxDivisor);
-        const quotient = rnd(2, divMaxQuotient);
-        const dividend = divisor * quotient;
-        qs.push({ leftText: String(divisor), text: String(dividend), marks: 1 });
-        answerKey.push(`Division (${i + 1}): ${dividend} ÷ ${divisor} = ${quotient}`);
+      for (let i = 0; i < vCnt; i++) {
+        if (isDiv) {
+          const divisor = rnd(2, divMaxDivisor);
+          const quotient = rnd(2, divMaxQuotient);
+          const dividend = divisor * quotient;
+          qs.push({ leftText: String(divisor), text: String(dividend), marks: 1 });
+          answerKey.push(`Division (${i + 1}): ${dividend} ÷ ${divisor} = ${quotient}`);
+        } else {
+          let a = isMul ? rnd(2, mulMaxA) : rnd(minNum, maxNum);
+          let b = isMul ? rnd(2, mulMaxB) : rnd(minNum, maxNum);
+          if (isSub && b > a) { const t = a; a = b; b = t; }
+          qs.push({ text: `${a}\n${b}`, marks: 1 });
+          const ans = isSub ? (a - b) : (isMul ? (a * b) : (a + b));
+          answerKey.push(`${secTypeVert} (${i + 1}): ${a} ${opSym} ${b} = ${ans}`);
+        }
       }
-      sections.push({
-        sectionType: 'Long Division',
-        heading: 'Divide the following:',
-        marksEach: 1,
-        questions: qs
-      });
-    } else {
-      const op = isSub ? '–' : (isMul ? '×' : '+');
-      const qType = isSub ? 'Subtraction' : (isMul ? 'Multiplication' : 'Addition');
-      const qs = [];
-      for (let i = 0; i < cnt; i++) {
-        let a = isMul ? rnd(2, mulMaxA) : rnd(minNum, maxNum);
-        let b = isMul ? rnd(2, mulMaxB) : rnd(minNum, maxNum);
-        if (isSub && b > a) { const t = a; a = b; b = t; }
-        qs.push({ text: `${a}\n${b}`, marks: 1 });
-        const ans = isSub ? (a - b) : (isMul ? (a * b) : (a + b));
-        answerKey.push(`${qType} (${i + 1}): ${a} ${op} ${b} = ${ans}`);
-      }
-      sections.push({
-        sectionType: qType,
-        heading: isSub ? 'Subtract the following:' : (isMul ? 'Multiply the following:' : 'Add the following:'),
-        mathOp: op,
-        marksEach: 1,
-        questions: qs
-      });
+      sections.push({ sectionType: secTypeVert, heading: headVert, mathOp: opSym, gridCols: 4, marksEach: 1, questions: qs });
     }
-  }
+    const hCnt = countFor(`${key}_horiz`);
+    if (hCnt > 0) {
+      const qs = [];
+      for (let i = 0; i < hCnt; i++) {
+        if (isDiv) {
+          const divisor = rnd(2, divMaxDivisor);
+          const quotient = rnd(2, divMaxQuotient);
+          const dividend = divisor * quotient;
+          qs.push({ text: `${dividend} ÷ ${divisor}`, marks: 1 });
+          answerKey.push(`Division (${i + 1}): ${dividend} ÷ ${divisor} = ${quotient}`);
+        } else {
+          let a = isMul ? rnd(2, mulMaxA) : rnd(minNum, maxNum);
+          let b = isMul ? rnd(2, mulMaxB) : rnd(minNum, maxNum);
+          if (isSub && b > a) { const t = a; a = b; b = t; }
+          qs.push({ text: `${a} ${opSym} ${b}`, marks: 1 });
+          const ans = isSub ? (a - b) : (isMul ? (a * b) : (a + b));
+          answerKey.push(`${secTypeHoriz} (${i + 1}): ${a} ${opSym} ${b} = ${ans}`);
+        }
+      }
+      sections.push({ sectionType: secTypeHoriz, heading: headHoriz, mathOp: opSym, gridCols: 4, marksEach: 1, questions: qs });
+    }
+  };
 
-  if (countFor('division') > 0) {
-    const cnt = countFor('division');
-    const qs = [];
-    for (let i = 0; i < cnt; i++) {
-      const divisor = rnd(2, divMaxDivisor);
-      const quotient = rnd(2, divMaxQuotient);
-      const dividend = divisor * quotient;
-      qs.push({ leftText: String(divisor), text: String(dividend), marks: 1 });
-      answerKey.push(`Division (${i + 1}): ${dividend} ÷ ${divisor} = ${quotient}`);
-    }
-    sections.push({
-      sectionType: 'Long Division',
-      heading: 'Divide the following:',
-      marksEach: 1,
-      questions: qs
-    });
-  }
+  addArithOp('add', '+', 'Addition', 'Horizontal Addition', 'Add the following (Vertical):', 'Add the following (Horizontal):', false, false, false);
+  addArithOp('sub', '–', 'Subtraction', 'Horizontal Subtraction', 'Subtract the following (Vertical):', 'Subtract the following (Horizontal):', false, true, false);
+  addArithOp('mul', '×', 'Multiplication', 'Horizontal Multiplication', 'Multiply the following (Vertical):', 'Multiply the following (Horizontal):', true, false, false);
+  addArithOp('div', '÷', 'Long Division', 'Horizontal Division', 'Divide the following (Long Division):', 'Divide the following (Horizontal):', false, false, true);
 
   if (countFor('compare') > 0) {
     const cnt = countFor('compare');
@@ -1863,7 +1861,7 @@ function buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, 
 
 async function handleGenerateWorksheet(req, res) {
   try {
-    const { className = '', subject = 'Mathematics', topic = 'Mixed Practice', difficulty = 'Medium', thinkingLevel = 'Application', count = 12, formats = ['vertical', 'division', 'compare', 'fill', 'mcq', 'word'], customPrompt = '', includeHots = false } = req.body || {};
+    const { className = '', subject = 'Mathematics', topic = 'Mixed Practice', difficulty = 'Medium', thinkingLevel = 'Application', count = 12, formats = ['add', 'sub', 'compare', 'fill', 'mcq', 'word'], sumStyles = ['vertical', 'horizontal'], customPrompt = '', includeHots = false } = req.body || {};
     const targetCount = Math.max(1, Math.min(500, Number(count) || 12));
     const prof = getGradeThinkingProfile(className, difficulty, thinkingLevel);
     const subLower = String(subject || 'Mathematics').trim().toLowerCase();
@@ -1871,12 +1869,13 @@ async function handleGenerateWorksheet(req, res) {
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
     if (!apiKey || (isMaths && targetCount > 40)) {
       const fb = isMaths
-        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count: targetCount, formats })
+        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count: targetCount, formats, sumStyles })
         : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count: targetCount });
       return res.json({ status: 'success', ...fb });
     }
 
     const fmtList = Array.isArray(formats) && formats.length > 0 ? formats.join(', ') : 'fill, mcq, word';
+    const styleStr = Array.isArray(sumStyles) && sumStyles.length > 0 ? sumStyles.join(' & ') : 'vertical';
     const advLine = String(customPrompt || '').trim() ? `Teacher Custom Instructions: ${String(customPrompt).trim()}` : '';
     const hotsLine = (includeHots || String(thinkingLevel).toLowerCase().includes('analytical'))
       ? 'Include 1-2 HOTS / Higher-Order Thinking challenge questions at the end.'
@@ -1889,7 +1888,8 @@ async function handleGenerateWorksheet(req, res) {
           `Topic(s): ${topic || 'Mixed Maths Practice'}`,
           `Difficulty: ${difficulty || 'Medium'} | Thinking Level: ${thinkingLevel || 'Application'}`,
           `EXACT total questions across all sections: ${targetCount}`,
-          `Requested section formats: ${fmtList}`,
+          `Requested section formats: ${fmtList} (Arithmetic sum styles: ${styleStr})`,
+          'For Horizontal arithmetic use sectionType "Horizontal Addition", "Horizontal Subtraction", "Horizontal Multiplication", or "Horizontal Division" with text like "45 + 28" or "84 ÷ 4".',
           advLine,
           hotsLine,
           'Valid sectionType values:',
@@ -1933,8 +1933,8 @@ async function handleGenerateWorksheet(req, res) {
     });
     if (!gResult.ok) {
       const fb = isMaths
-        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats })
-        : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count });
+        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count: targetCount, formats, sumStyles })
+        : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count: targetCount });
       return res.json({ status: 'success', ...fb });
     }
     const rawText = gResult.json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
@@ -1943,8 +1943,8 @@ async function handleGenerateWorksheet(req, res) {
     const sections = Array.isArray(parsed && parsed.sections) ? parsed.sections : [];
     if (sections.length === 0) {
       const fb = isMaths
-        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats })
-        : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count });
+        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count: targetCount, formats, sumStyles })
+        : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count: targetCount });
       return res.json({ status: 'success', ...fb });
     }
     return res.json({
