@@ -5993,7 +5993,10 @@ async function runQpgMathsAiGenerate() {
         const qs = Array.isArray(sec.questions) ? sec.questions : [];
         html += `<div style="margin-top:8px;"><strong>${idx + 1}. ${qpgEscape(sec.heading || sec.sectionType)}</strong> (${qs.length} Qs)</div><ul style="margin:4px 0 0 18px;">`;
         qs.slice(0, 6).forEach(q => {
-          html += `<li>${qpgEscape(String(q.text || '').replace(/\n/g, ' '))}</li>`;
+          const thumb = (q.image && q.image.dataUrl)
+            ? `<img src="${q.image.dataUrl}" alt="Picture" style="height:44px;vertical-align:middle;border-radius:4px;border:1px solid #cbd5e1;margin-right:6px;">`
+            : '';
+          html += `<li style="margin-bottom:4px;">${thumb}${qpgEscape(String(q.text || '').replace(/\n/g, ' '))}</li>`;
         });
         if (qs.length > 6) html += `<li><em>...and ${qs.length - 6} more</em></li>`;
         html += '</ul>';
