@@ -227,6 +227,10 @@
         <i class="fas fa-users-cog"></i>
         <span>Users</span>
       </button>
+      <button class="tab-button" id="socialNavBtn" onclick="switchTab('social')" style="display: none;">
+        <i class="fas fa-share-alt"></i>
+        <span>Auto-Post</span>
+      </button>
     </nav>
 
     <!-- Homework Sub-Navigation -->
@@ -879,6 +883,126 @@
                 <p>Loading users...</p>
               </div>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Social Auto-Post Tab (Super Admin) -->
+      <div id="socialTab" class="tab-content">
+        <div class="content">
+          <div class="page-heading">
+            <h1><i class="fas fa-share-alt"></i> Auto-Post School Events</h1>
+            <p class="page-subtitle">Automatically publish event photos &amp; videos to Facebook Page, Instagram, and Threads after every event upload</p>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><i class="fas fa-magic"></i> Auto-Upload Settings</div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+              <label style="display:flex;align-items:center;gap:10px;font-weight:700;color:#1e293b;cursor:pointer;">
+                <input type="checkbox" id="socialAutoPostEnabled" style="width:18px;height:18px;accent-color:#1b5e3f;">
+                <span>Enable Automatic Post After Every Event Upload</span>
+              </label>
+
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;">
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="socialAutoDelayMinutes">Wait Time Before Auto-Post (Minutes)</label>
+                  <input type="number" id="socialAutoDelayMinutes" min="0" max="60" value="2" placeholder="2">
+                  <small style="color:#64748b;">Combines multiple class uploads for the same event into one post.</small>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                  <label for="socialHashtags">School Hashtags</label>
+                  <input type="text" id="socialHashtags" placeholder="#SuccessSchoolIndi #SchoolEvents #Indi">
+                </div>
+              </div>
+
+              <label style="display:flex;align-items:center;gap:10px;font-weight:600;color:#334155;cursor:pointer;">
+                <input type="checkbox" id="socialUseAiCaption" checked style="width:16px;height:16px;accent-color:#1b5e3f;">
+                <span>Auto-write event caption with AI (falls back to clean school template)</span>
+              </label>
+
+              <div style="display:flex;flex-wrap:wrap;gap:14px;padding:10px 12px;background:#f8fafc;border-radius:10px;border:1px solid #e2e8f0;">
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="socialPlatFb" checked> <i class="fab fa-facebook" style="color:#1877f2;"></i> Facebook Page</label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="socialPlatIg" checked> <i class="fab fa-instagram" style="color:#e1306c;"></i> Instagram</label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="socialPlatThreads" checked> <i class="fas fa-at" style="color:#111827;"></i> Threads</label>
+                <label style="display:flex;align-items:center;gap:6px;font-weight:600;cursor:pointer;"><input type="checkbox" id="socialPlatWebhook"> <i class="fas fa-bolt" style="color:#f59e0b;"></i> Webhook (Make / Zapier / Pabbly)</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><i class="fas fa-bolt" style="color:#f59e0b;"></i> Option 1: Automation Webhook (Easiest for Normal Apps via Make / Zapier / Pabbly)</div>
+            <p style="font-size:0.84rem;color:#475569;margin-bottom:10px;">
+              Connect your Facebook Page, Instagram, and Threads once in Make.com / Zapier / Pabbly and paste the Webhook URL here. No Meta Developer App review needed.
+            </p>
+            <div class="form-group" style="margin-bottom:0;">
+              <label for="socialWebhookUrl">Webhook URL</label>
+              <input type="url" id="socialWebhookUrl" placeholder="https://hook.eu2.make.com/...">
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><i class="fas fa-plug" style="color:#1877f2;"></i> Option 2: Direct Meta &amp; Threads API Credentials</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="socialFbPageId">Facebook Page ID</label>
+                <input type="text" id="socialFbPageId" placeholder="e.g. 123456789012345">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="socialFbToken">Facebook Page Access Token</label>
+                <input type="password" id="socialFbToken" placeholder="Paste token (leave blank to keep)">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="socialIgUserId">Instagram Business User ID</label>
+                <input type="text" id="socialIgUserId" placeholder="e.g. 178414...">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="socialIgToken">Instagram Access Token</label>
+                <input type="password" id="socialIgToken" placeholder="Paste token (leave blank to keep)">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="socialThreadsUserId">Threads User ID</label>
+                <input type="text" id="socialThreadsUserId" placeholder="e.g. 88123...">
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="socialThreadsToken">Threads Access Token</label>
+                <input type="password" id="socialThreadsToken" placeholder="Paste token (leave blank to keep)">
+              </div>
+            </div>
+            <div class="form-group" style="margin-top:12px;margin-bottom:0;">
+              <label for="socialPublicBaseUrl">Public Server URL (auto-detected if blank)</label>
+              <input type="url" id="socialPublicBaseUrl" placeholder="https://your-app.onrender.com">
+            </div>
+            <div style="margin-top:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn-primary" id="saveSocialConfigBtn" onclick="saveSocialAutoPostConfig()">
+                <i class="fas fa-save"></i> Save Auto-Post Settings
+              </button>
+              <span id="socialConfigStatus" style="font-size:0.85rem;font-weight:600;"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><i class="fas fa-paper-plane"></i> Publish an Event Now (Test or Manual Trigger)</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="socialTestEventSelect">Select Event</label>
+                <select id="socialTestEventSelect"></select>
+              </div>
+              <div class="form-group" style="margin-bottom:0;">
+                <label for="socialCustomCaption">Custom Caption (Optional — leave blank for AI/Auto)</label>
+                <input type="text" id="socialCustomCaption" placeholder="Optional custom post caption...">
+              </div>
+            </div>
+            <div style="margin-top:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+              <button type="button" class="btn-secondary" id="publishSocialEventBtn" onclick="publishSocialEventNow()">
+                <i class="fas fa-paper-plane"></i> Publish Event Now
+              </button>
+              <span id="socialPublishStatus" style="font-size:0.85rem;font-weight:600;"></span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-title"><i class="fas fa-history"></i> Pending Queue &amp; Auto-Post History</div>
+            <div id="socialLogsList" style="font-size:0.86rem;color:#475569;">Loading...</div>
           </div>
         </div>
       </div>
@@ -2810,10 +2934,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=352"></script>
-  <script src="/js/homework.js?v=352"></script>
-  <script src="/js/liveClasses.js?v=352"></script>
-  <script src="/js/examination.js?v=352"></script>
-  <script src="/js/questionGenerator.js?v=352"></script>
+  <script src="/js/app.js?v=353"></script>
+  <script src="/js/homework.js?v=353"></script>
+  <script src="/js/liveClasses.js?v=353"></script>
+  <script src="/js/examination.js?v=353"></script>
+  <script src="/js/questionGenerator.js?v=353"></script>
 </body>
 </html>
