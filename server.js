@@ -1430,7 +1430,7 @@ app.post('/api/examination/generator/grammar', auth.requireAuth, async (req, res
 });
 
 function buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats }) {
-  const n = Math.max(4, Math.min(30, Number(count) || 12));
+  const n = Math.max(1, Math.min(500, Number(count) || 12));
   const diff = String(difficulty || 'Medium').toLowerCase();
   const maxNum = diff === 'easy' ? 49 : (diff === 'challenging' ? 999 : 199);
   const minNum = diff === 'easy' ? 10 : (diff === 'challenging' ? 100 : 20);
@@ -1439,18 +1439,25 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
   const chosen = Array.isArray(formats) && formats.length > 0
     ? formats
     : ['vertical', 'fill', 'mcq', 'word'];
-  const perGroup = Math.max(2, Math.ceil(n / chosen.length));
+  const baseCount = Math.floor(n / chosen.length);
+  const remCount = n % chosen.length;
+  const countFor = (fmt) => {
+    const idx = chosen.indexOf(fmt);
+    if (idx === -1) return 0;
+    return baseCount + (idx < remCount ? 1 : 0);
+  };
   const sections = [];
   const answerKey = [];
 
-  if (chosen.includes('vertical')) {
+  if (countFor('vertical') > 0) {
+    const cnt = countFor('vertical');
     const tLow = String(topic || '').toLowerCase();
     const isSub = tLow.includes('sub');
     const isMul = tLow.includes('mul');
     const isDiv = tLow.includes('div') && !tLow.includes('add') && !tLow.includes('sub') && !tLow.includes('mul');
     if (isDiv) {
       const qs = [];
-      for (let i = 0; i < perGroup; i++) {
+      for (let i = 0; i < cnt; i++) {
         const divisor = rnd(2, diff === 'easy' ? 6 : 12);
         const quotient = rnd(diff === 'easy' ? 3 : 10, diff === 'challenging' ? 45 : 24);
         const dividend = divisor * quotient;
@@ -1467,7 +1474,7 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
       const op = isSub ? '–' : (isMul ? '×' : '+');
       const qType = isSub ? 'Subtraction' : (isMul ? 'Multiplication' : 'Addition');
       const qs = [];
-      for (let i = 0; i < perGroup; i++) {
+      for (let i = 0; i < cnt; i++) {
         let a = rnd(minNum, maxNum);
         let b = isMul ? rnd(2, diff === 'easy' ? 9 : 19) : rnd(minNum, maxNum);
         if (isSub && b > a) { const t = a; a = b; b = t; }
@@ -1485,9 +1492,10 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
     }
   }
 
-  if (chosen.includes('division')) {
+  if (countFor('division') > 0) {
+    const cnt = countFor('division');
     const qs = [];
-    for (let i = 0; i < perGroup; i++) {
+    for (let i = 0; i < cnt; i++) {
       const divisor = rnd(2, diff === 'easy' ? 6 : 12);
       const quotient = rnd(diff === 'easy' ? 3 : 10, diff === 'challenging' ? 45 : 24);
       const dividend = divisor * quotient;
@@ -1502,9 +1510,10 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
     });
   }
 
-  if (chosen.includes('compare')) {
+  if (countFor('compare') > 0) {
+    const cnt = countFor('compare');
     const qs = [];
-    for (let i = 0; i < perGroup; i++) {
+    for (let i = 0; i < cnt; i++) {
       const a = rnd(minNum, maxNum);
       const b = rnd(minNum, maxNum);
       qs.push({ leftText: String(a), rightText: String(b), text: `${a} [ ] ${b}`, marks: 1 });
@@ -1518,9 +1527,10 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
     });
   }
 
-  if (chosen.includes('fill')) {
+  if (countFor('fill') > 0) {
+    const cnt = countFor('fill');
     const qs = [];
-    for (let i = 0; i < perGroup; i++) {
+    for (let i = 0; i < cnt; i++) {
       const a = rnd(10, Math.min(maxNum, 90));
       const b = rnd(5, 45);
       qs.push({ text: `${a} + _____ = ${a + b}`, marks: 1 });
@@ -1534,9 +1544,10 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
     });
   }
 
-  if (chosen.includes('mcq')) {
+  if (countFor('mcq') > 0) {
+    const cnt = countFor('mcq');
     const qs = [];
-    for (let i = 0; i < perGroup; i++) {
+    for (let i = 0; i < cnt; i++) {
       const a = rnd(12, Math.min(maxNum, 80));
       const b = rnd(4, 25);
       const ans = a + b;
@@ -1556,7 +1567,8 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
     });
   }
 
-  if (chosen.includes('word')) {
+  if (countFor('word') > 0) {
+    const cnt = countFor('word');
     const qs = [];
     const templates = [
       () => { const a = rnd(15, 75), b = rnd(10, 45); return { q: `A school library has ${a} storybooks and ${b} science books. How many books are there in total?`, a: a + b }; },
@@ -1564,7 +1576,7 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
       () => { const a = rnd(4, 12), b = rnd(3, 9); return { q: `There are ${a} rows of desks in a classroom with ${b} desks in each row. How many desks are there altogether?`, a: a * b }; },
       () => { const a = rnd(4, 9), b = rnd(3, 8); return { q: `${a * b} chocolates are shared equally among ${a} students. How many chocolates does each student get?`, a: b }; }
     ];
-    for (let i = 0; i < perGroup; i++) {
+    for (let i = 0; i < cnt; i++) {
       const item = templates[i % templates.length]();
       qs.push({ text: item.q, marks: 2 });
       answerKey.push(`Word Problem (${i + 1}): ${item.a}`);
@@ -1581,13 +1593,13 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, count,
     title: `${className || 'Maths'} Practice Worksheet — ${topic || 'Mixed Maths'}`,
     instructions: 'Read each question carefully. Show your rough work neatly.',
     sections,
-    answerKey,
+    answerKey: answerKey.slice(0, 150),
     source: 'template'
   };
 }
 
 function buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count }) {
-  const n = Math.max(4, Math.min(20, Number(count) || 10));
+  const n = Math.max(1, Math.min(500, Number(count) || 10));
   const cleanSub = String(subject || 'General').trim();
   const cleanTopic = String(topic || cleanSub).trim();
   const fillQs = [];
@@ -1614,13 +1626,14 @@ function buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, 
 async function handleGenerateWorksheet(req, res) {
   try {
     const { className = '', subject = 'Mathematics', topic = 'Mixed Practice', difficulty = 'Medium', count = 12, formats = ['vertical', 'division', 'compare', 'fill', 'mcq', 'word'], customPrompt = '', includeHots = false } = req.body || {};
+    const targetCount = Math.max(1, Math.min(500, Number(count) || 12));
     const subLower = String(subject || 'Mathematics').trim().toLowerCase();
     const isMaths = subLower.includes('math') || subLower === 'arithmetic';
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
-    if (!apiKey) {
+    if (!apiKey || (isMaths && targetCount > 40)) {
       const fb = isMaths
-        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, count, formats })
-        : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count });
+        ? buildDeterministicMathsWorksheet({ className, topic, difficulty, count: targetCount, formats })
+        : buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, count: targetCount });
       return res.json({ status: 'success', ...fb });
     }
 
@@ -1633,7 +1646,7 @@ async function handleGenerateWorksheet(req, res) {
           `Class / Grade: ${className || 'Primary / Middle School'}`,
           `Topic(s): ${topic || 'Mixed Maths Practice'}`,
           `Difficulty: ${difficulty || 'Medium'}`,
-          `Target total questions: ${Math.max(4, Math.min(30, Number(count) || 12))}`,
+          `EXACT total questions across all sections: ${targetCount}`,
           `Requested section formats: ${fmtList}`,
           advLine,
           hotsLine,
