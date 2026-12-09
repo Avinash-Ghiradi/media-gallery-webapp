@@ -1429,11 +1429,32 @@ app.post('/api/examination/generator/grammar', auth.requireAuth, async (req, res
 });
 
 
+async function resolveFacebookPageToken(cfg) {
+  const base = 'https://graph.facebook.com/v21.0';
+  const rawToken = String(cfg.fbAccessToken || '').trim();
+  if (!rawToken || !cfg.fbPageId) return rawToken;
+  try {
+    const r = await fetch(`${base}/${encodeURIComponent(cfg.fbPageId)}?fields=access_token&access_token=${encodeURIComponent(rawToken)}`);
+    const j = await r.json().catch(() => ({}));
+    if (r.ok && j && j.access_token) return String(j.access_token).trim();
+  } catch (e) {}
+  try {
+    const mr = await fetch(`${base}/me/accounts?fields=id,access_token&access_token=${encodeURIComponent(rawToken)}`);
+    const mj = await mr.json().catch(() => ({}));
+    if (mr.ok && mj && Array.isArray(mj.data)) {
+      const match = mj.data.find(p => String(p.id) === String(cfg.fbPageId));
+      if (match && match.access_token) return String(match.access_token).trim();
+    }
+  } catch (e) {}
+  return rawToken;
+}
+
 async function publishToFacebookPage(cfg, mediaItems, caption) {
   if (!cfg.fbPageId || !cfg.fbAccessToken) {
     return { ok: false, error: 'Facebook Page ID & Access Token not configured in Meta API Settings.' };
   }
   const base = 'https://graph.facebook.com/v21.0';
+  const pageToken = await resolveFacebookPageToken(cfg);
   const videos = mediaItems.filter(m => m.mediaType === 'video');
   const photos = mediaItems.filter(m => m.mediaType !== 'video');
 
@@ -1442,7 +1463,7 @@ async function publishToFacebookPage(cfg, mediaItems, caption) {
     const r = await fetch(`${base}/${cfg.fbPageId}/videos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ file_url: vUrl, description: caption, access_token: cfg.fbAccessToken })
+      body: JSON.stringify({ file_url: vUrl, description: caption, access_token: pageToken })
     });
     const j = await r.json();
     if (!r.ok || j.error) return { ok: false, error: (j.error && j.error.message) || `HTTP ${r.status}` };
@@ -1453,7 +1474,7 @@ async function publishToFacebookPage(cfg, mediaItems, caption) {
     const r = await fetch(`${base}/${cfg.fbPageId}/photos`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: photos[0].publicMediaUrl, caption, access_token: cfg.fbAccessToken })
+      body: JSON.stringify({ url: photos[0].publicMediaUrl, caption, access_token: pageToken })
     });
     const j = await r.json();
     if (!r.ok || j.error) return { ok: false, error: (j.error && j.error.message) || `HTTP ${r.status}` };
@@ -1467,7 +1488,7 @@ async function publishToFacebookPage(cfg, mediaItems, caption) {
       const ur = await fetch(`${base}/${cfg.fbPageId}/photos`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ url: ph.publicMediaUrl, published: false, access_token: cfg.fbAccessToken })
+        body: JSON.stringify({ url: ph.publicMediaUrl, published: false, access_token: pageToken })
       });
       const uj = await ur.json().catch(() => ({}));
       if (ur.ok && uj.id) {
@@ -1480,7 +1501,7 @@ async function publishToFacebookPage(cfg, mediaItems, caption) {
     const fr = await fetch(`${base}/${cfg.fbPageId}/feed`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: caption, attached_media: attachedMedia, access_token: cfg.fbAccessToken })
+      body: JSON.stringify({ message: caption, attached_media: attachedMedia, access_token: pageToken })
     });
     const fj = await fr.json();
     if (!fr.ok || fj.error) return { ok: false, error: (fj.error && fj.error.message) || `HTTP ${fr.status}` };
@@ -1490,7 +1511,7 @@ async function publishToFacebookPage(cfg, mediaItems, caption) {
   const r = await fetch(`${base}/${cfg.fbPageId}/feed`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ message: caption, access_token: cfg.fbAccessToken })
+    body: JSON.stringify({ message: caption, access_token: pageToken })
   });
   const j = await r.json();
   if (!r.ok || j.error) return { ok: false, error: (j.error && j.error.message) || `HTTP ${r.status}` };
