@@ -2807,9 +2807,16 @@
               <button type="button" onclick="document.querySelectorAll('#qpgMathsFormatsGrid input[type=checkbox]').forEach(c=>c.checked=false)" style="border:none;background:none;color:#64748b;cursor:pointer;padding:0;">Clear</button>
             </div>
           </div>
+          <div style="display:flex;flex-wrap:wrap;gap:14px;align-items:center;padding:8px 12px;margin-bottom:8px;background:#fffbeb;border:1px solid #fde68a;border-radius:10px;font-size:0.79rem;font-weight:700;color:#92400e;">
+            <span>Sum Style:</span>
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsStyleVertical" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Vertical Style</label>
+            <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsStyleHorizontal" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Horizontal Style</label>
+          </div>
           <div id="qpgMathsFormatsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:7px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:0.79rem;font-weight:600;color:#1e293b;">
-            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtVertical" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Vertical Sums (+, –, ×)</label>
-            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtDivision" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Division (÷)</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtAdd" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Addition (+)</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtSub" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Subtraction (–)</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtMul" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Multiplication (×)</label>
+            <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtDiv" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Division (÷)</label>
             <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtCompare" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Compare (&lt;, &gt;, =)</label>
             <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtCircle" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Circle Greatest / Smallest</label>
             <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtOrder" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Ascending / Descending</label>
@@ -3076,10 +3083,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=364"></script>
-  <script src="/js/homework.js?v=364"></script>
-  <script src="/js/liveClasses.js?v=364"></script>
-  <script src="/js/examination.js?v=364"></script>
-  <script src="/js/questionGenerator.js?v=364"></script>
+  <script src="/js/app.js?v=365"></script>
+  <script src="/js/homework.js?v=365"></script>
+  <script src="/js/liveClasses.js?v=365"></script>
+  <script src="/js/examination.js?v=365"></script>
+  <script src="/js/questionGenerator.js?v=365"></script>
 </body>
 </html>
