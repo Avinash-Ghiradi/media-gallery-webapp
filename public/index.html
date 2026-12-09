@@ -2750,7 +2750,16 @@
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;">
           <div>
             <label for="qpgMathsClass" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Class / Grade</label>
-            <input type="text" id="qpgMathsClass" placeholder="e.g. 3rd Standard" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;">
+            <input type="text" id="qpgMathsClass" list="qpgMathsClassList" placeholder="e.g. 3rd Standard" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;">
+            <datalist id="qpgMathsClassList"></datalist>
+          </div>
+          <div>
+            <label for="qpgMathsThinkingLevel" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Thinking Level</label>
+            <select id="qpgMathsThinkingLevel" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;background:#fff;">
+              <option value="Foundational">Foundational (Remember &amp; Understand)</option>
+              <option value="Application" selected>Application (Apply &amp; Solve)</option>
+              <option value="Analytical / HOTS">Analytical / HOTS (Think &amp; Reason)</option>
+            </select>
           </div>
           <div>
             <label for="qpgMathsDifficulty" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Difficulty</label>
@@ -3039,10 +3048,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=359"></script>
-  <script src="/js/homework.js?v=359"></script>
-  <script src="/js/liveClasses.js?v=359"></script>
-  <script src="/js/examination.js?v=359"></script>
-  <script src="/js/questionGenerator.js?v=359"></script>
+  <script src="/js/app.js?v=360"></script>
+  <script src="/js/homework.js?v=360"></script>
+  <script src="/js/liveClasses.js?v=360"></script>
+  <script src="/js/examination.js?v=360"></script>
+  <script src="/js/questionGenerator.js?v=360"></script>
 </body>
 </html>
