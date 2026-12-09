@@ -359,6 +359,7 @@ app.post('/api/auth/profile', auth.requireAuth, async (req, res) => {
     );
 
     if (result && result.status === 'success') {
+      homeworkService.syncWebAuthnUserInDb(currentUsername, currentUsername, cleanFullName).catch(() => {});
       req.session.user.fullName = cleanFullName;
       req.session.user.details = cleanDetails;
       req.session.user.photoUrl = cleanPhotoUrl;
@@ -1736,6 +1737,9 @@ app.post('/api/users', auth.requireSuperAdmin, async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'Mobile number / username and password are required' });
     }
     const result = await googleService.addOrUpdateUser(username, password, assignedClass, details, photoUrl, originalUsername, fullName);
+    if (result && result.status === 'success') {
+      homeworkService.syncWebAuthnUserInDb(originalUsername || username, username, fullName).catch(() => {});
+    }
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
@@ -1746,6 +1750,9 @@ app.delete('/api/users/:username', auth.requireSuperAdmin, async (req, res) => {
   try {
     const { username } = req.params;
     const result = await googleService.deleteUser(username);
+    if (result && result.status === 'success') {
+      homeworkService.deleteWebAuthnUserInDb(username).catch(() => {});
+    }
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
@@ -2761,22 +2768,50 @@ function consumeWebAuthnChallenge(challenge) {
   return entry;
 }
 
-app.get('/api/auth/webauthn/status', auth.requireAuth, (req, res) => {
-  const meLower = String((req.session.user && req.session.user.username) || '').trim().toLowerCase();
-  const creds = readWebAuthnCreds().filter(c => String(c.username || '').trim().toLowerCase() === meLower);
-  res.json({
-    status: 'success',
-    enrolledCount: creds.length,
-    credentialIds: creds.map(c => c.credentialId)
-  });
+app.get('/api/auth/webauthn/status', auth.requireAuth, async (req, res) => {
+  try {
+    const meLower = String((req.session.user && req.session.user.username) || '').trim().toLowerCase();
+    const allCreds = await homeworkService.loadWebAuthnCredsFromDb();
+    const creds = allCreds.filter(c => String(c.username || '').trim().toLowerCase() === meLower);
+    res.json({
+      status: 'success',
+      enrolledCount: creds.length,
+      credentialIds: creds.map(c => c.credentialId)
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
 });
 
-app.post('/api/auth/webauthn/register-options', auth.requireAuth, (req, res) => {
+app.post('/api/auth/webauthn/has-device-lock', async (req, res) => {
+  try {
+    const { username, credentialId } = req.body || {};
+    const allCreds = await homeworkService.loadWebAuthnCredsFromDb();
+    let matched = [];
+    if (credentialId) {
+      matched = allCreds.filter(c => c.credentialId === String(credentialId));
+    }
+    if (matched.length === 0 && username) {
+      const uLow = String(username).trim().toLowerCase();
+      matched = allCreds.filter(c => String(c.username || '').trim().toLowerCase() === uLow);
+    }
+    res.json({
+      status: 'success',
+      hasDeviceLock: matched.length > 0,
+      count: matched.length
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/auth/webauthn/register-options', auth.requireAuth, async (req, res) => {
   try {
     const user = req.session.user;
     const rpId = getWebAuthnRpId(req);
     const challenge = issueWebAuthnChallenge({ mode: 'register', username: user.username, rpId });
-    const existingCredIds = readWebAuthnCreds()
+    const allCreds = await homeworkService.loadWebAuthnCredsFromDb();
+    const existingCredIds = allCreds
       .filter(c => String(c.username || '').trim().toLowerCase() === String(user.username).trim().toLowerCase())
       .map(c => ({ type: 'public-key', id: c.credentialId, transports: ['internal'] }));
 
@@ -2809,7 +2844,7 @@ app.post('/api/auth/webauthn/register-options', auth.requireAuth, (req, res) => 
   }
 });
 
-app.post('/api/auth/webauthn/register-verify', auth.requireAuth, (req, res) => {
+app.post('/api/auth/webauthn/register-verify', auth.requireAuth, async (req, res) => {
   try {
     const { credentialId, clientDataJSON, authenticatorData, publicKeySpki, alg, deviceLabel } = req.body || {};
     if (!credentialId || !clientDataJSON || !authenticatorData || !publicKeySpki) {
@@ -2843,7 +2878,10 @@ app.post('/api/auth/webauthn/register-verify', auth.requireAuth, (req, res) => {
     crypto.createPublicKey({ key: spkiBuf, format: 'der', type: 'spki' });
 
     const signCount = authDataBuf.readUInt32BE(33);
-    const allCreds = readWebAuthnCreds().filter(c => c.credentialId !== credentialId);
+    const loadedCreds = await homeworkService.loadWebAuthnCredsFromDb(true);
+    const existing = loadedCreds.find(c => c.credentialId === String(credentialId));
+    const allCreds = loadedCreds.filter(c => c.credentialId !== String(credentialId));
+    const nowIso = new Date().toISOString();
     const newCred = {
       credentialId: String(credentialId),
       username: String(req.session.user.username),
@@ -2852,10 +2890,12 @@ app.post('/api/auth/webauthn/register-verify', auth.requireAuth, (req, res) => {
       alg: Number(alg) || -7,
       signCount,
       deviceLabel: String(deviceLabel || 'This Device').slice(0, 80),
-      createdAt: new Date().toISOString()
+      createdAt: (existing && existing.createdAt) || nowIso,
+      lastUsedAt: (existing && existing.lastUsedAt) || '',
+      updatedAt: nowIso
     };
     allCreds.push(newCred);
-    writeWebAuthnCreds(allCreds);
+    await homeworkService.saveWebAuthnCredsToDb(allCreds);
 
     res.json({
       status: 'success',
@@ -2868,14 +2908,15 @@ app.post('/api/auth/webauthn/register-verify', auth.requireAuth, (req, res) => {
   }
 });
 
-app.post('/api/auth/webauthn/login-options', (req, res) => {
+app.post('/api/auth/webauthn/login-options', async (req, res) => {
   try {
     const { credentialId, username, credToken } = req.body || {};
-    const allCreds = readWebAuthnCreds();
+    const allCreds = await homeworkService.loadWebAuthnCredsFromDb();
     let matched = [];
     if (credentialId) {
       matched = allCreds.filter(c => c.credentialId === String(credentialId));
-    } else if (username) {
+    }
+    if (matched.length === 0 && username) {
       const uLow = String(username).trim().toLowerCase();
       matched = allCreds.filter(c => String(c.username || '').trim().toLowerCase() === uLow);
     }
@@ -2883,8 +2924,8 @@ app.post('/api/auth/webauthn/login-options', (req, res) => {
       const recovered = verifyWebAuthnCredToken(credToken);
       if (recovered && (!credentialId || recovered.credentialId === String(credentialId))) {
         const nextCreds = allCreds.filter(c => c.credentialId !== recovered.credentialId);
-        nextCreds.push(recovered);
-        writeWebAuthnCreds(nextCreds);
+        nextCreds.push({ ...recovered, updatedAt: new Date().toISOString() });
+        await homeworkService.saveWebAuthnCredsToDb(nextCreds);
         matched = [recovered];
       }
     }
@@ -2919,7 +2960,7 @@ app.post('/api/auth/webauthn/login-verify', async (req, res) => {
       return res.status(400).json({ status: 'error', message: 'Incomplete device lock assertion.' });
     }
 
-    const allCreds = readWebAuthnCreds();
+    const allCreds = await homeworkService.loadWebAuthnCredsFromDb();
     let cred = allCreds.find(c => c.credentialId === String(credentialId));
     if (!cred && credToken) {
       const recovered = verifyWebAuthnCredToken(credToken);
@@ -2973,10 +3014,6 @@ app.post('/api/auth/webauthn/login-verify', async (req, res) => {
     if (newCount > 0 && cred.signCount > 0 && newCount <= cred.signCount) {
       return res.status(401).json({ status: 'error', message: 'Device lock counter check failed.' });
     }
-    cred.signCount = newCount;
-    cred.lastUsedAt = new Date().toISOString();
-    writeWebAuthnCreds(allCreds);
-
     const users = await googleService.getUsersFromSheet().catch(() => ({}));
     let matchedUsername = cred.username;
     let userRec = null;
@@ -2987,6 +3024,13 @@ app.post('/api/auth/webauthn/login-verify', async (req, res) => {
         break;
       }
     }
+
+    const nowIso = new Date().toISOString();
+    cred.signCount = newCount;
+    cred.lastUsedAt = nowIso;
+    cred.updatedAt = nowIso;
+    if (userRec && userRec.fullName) cred.fullName = String(userRec.fullName);
+    await homeworkService.saveWebAuthnCredsToDb(allCreds);
 
     const sessionUser = {
       username: matchedUsername,
@@ -3008,6 +3052,7 @@ app.post('/api/auth/webauthn/login-verify', async (req, res) => {
       res.json({
         status: 'success',
         ...sessionUser,
+        credToken: signWebAuthnCredToken(cred),
         secretChatAllowed,
         message: 'Unlocked with device lock!'
       });
@@ -3017,13 +3062,13 @@ app.post('/api/auth/webauthn/login-verify', async (req, res) => {
   }
 });
 
-app.delete('/api/auth/webauthn/:credentialId', auth.requireAuth, (req, res) => {
+app.delete('/api/auth/webauthn/:credentialId', auth.requireAuth, async (req, res) => {
   try {
     const cid = String(req.params.credentialId || '').trim();
     const meLower = String((req.session.user && req.session.user.username) || '').trim().toLowerCase();
-    const allCreds = readWebAuthnCreds();
+    const allCreds = await homeworkService.loadWebAuthnCredsFromDb(true);
     const next = allCreds.filter(c => !(c.credentialId === cid && String(c.username || '').trim().toLowerCase() === meLower));
-    writeWebAuthnCreds(next);
+    await homeworkService.saveWebAuthnCredsToDb(next);
     res.json({ status: 'success', message: 'Device lock removed for this device.' });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
