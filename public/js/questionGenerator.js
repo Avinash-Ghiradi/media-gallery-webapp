@@ -4576,7 +4576,10 @@ async function runQpgAiHandwritingScan() {
   } catch (err) {
     setQpgAiStatus('Scan error: ' + err.message, true);
   } finally {
-    if (runBtn) runBtn.disabled = false;
+    if (runBtn) {
+      runBtn.disabled = false;
+      runBtn.innerHTML = '<i class="fas fa-magic"></i> Generate Maths Worksheet';
+    }
   }
 }
 
@@ -5932,14 +5935,12 @@ async function runQpgMathsAiGenerate() {
   const customPrompt = (document.getElementById('qpgMathsCustomPrompt') || {}).value || '';
   const includeHots = !!document.getElementById('qpgMathsIncludeHots')?.checked;
 
-  if (runBtn) runBtn.disabled = true;
-  if (applyBtn) applyBtn.disabled = true;
-  if (statusEl) {
-    statusEl.style.display = 'block';
-    statusEl.style.background = '#fffbeb';
-    statusEl.style.color = '#92400e';
-    statusEl.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating Maths worksheet...';
+  if (runBtn) {
+    runBtn.disabled = true;
+    runBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating Maths worksheet...';
   }
+  if (applyBtn) applyBtn.disabled = true;
+  if (statusEl) statusEl.style.display = 'none';
 
   try {
     const res = await apiCall('/api/examination/generator/maths-worksheet', 'POST', {
@@ -5957,6 +5958,7 @@ async function runQpgMathsAiGenerate() {
     }
     qpgMathsAiGeneratedData = res;
     if (statusEl) {
+      statusEl.style.display = 'block';
       statusEl.style.background = '#ecfdf5';
       statusEl.style.color = '#065f46';
       statusEl.textContent = `Generated ${res.sections.length} section(s) (${res.source === 'gemini' ? 'Gemini AI' : 'Smart Maths Engine'}). Review below and click "Add to Worksheet".`;
@@ -5990,7 +5992,10 @@ async function runQpgMathsAiGenerate() {
       statusEl.textContent = err.message || 'Generation failed.';
     }
   } finally {
-    if (runBtn) runBtn.disabled = false;
+    if (runBtn) {
+      runBtn.disabled = false;
+      runBtn.innerHTML = '<i class="fas fa-magic"></i> Generate Maths Worksheet';
+    }
   }
 }
 
