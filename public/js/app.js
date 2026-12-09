@@ -663,6 +663,9 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   if (!isLiveViewOnly && typeof checkSuggestionUnread === 'function') {
     setTimeout(() => checkSuggestionUnread(true), 1200);
   }
+  if (!isLiveViewOnly && typeof syncDeviceLockStatusFromServer === 'function') {
+    syncDeviceLockStatusFromServer(displayName, photoUrl, username);
+  }
   if (!isLiveViewOnly && typeof maybeShowAppLockOnReopen === 'function') {
     maybeShowAppLockOnReopen(displayName, photoUrl, username);
   }
@@ -6365,6 +6368,38 @@ function isWebAuthnSupportedOnDevice() {
   return !!(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
 }
 
+async function syncDeviceLockStatusFromServer(displayName, photoUrl, username) {
+  try {
+    const saved = getSavedDeviceLockCred();
+    const res = await apiCall('/api/auth/webauthn/status', 'GET');
+    if (!res || res.status !== 'success') return;
+    const serverIds = Array.isArray(res.credentialIds) ? res.credentialIds : [];
+    const meLower = String(username || '').trim().toLowerCase();
+
+    if (saved && saved.credentialId && String(saved.username || '').trim().toLowerCase() === meLower) {
+      if (serverIds.length === 0 || !serverIds.includes(saved.credentialId)) {
+        if (!saved.credToken) {
+          localStorage.removeItem(DEVICE_LOCK_CRED_KEY);
+          localStorage.removeItem(APP_LOCK_ENABLED_KEY);
+          refreshLoginDeviceLockButton();
+          if (typeof refreshProfileDeviceLockUI === 'function') refreshProfileDeviceLockUI();
+        }
+      } else {
+        const nextSaved = {
+          ...saved,
+          username: username || saved.username,
+          displayName: displayName || saved.displayName || username,
+          photoUrl: photoUrl !== undefined ? photoUrl : (saved.photoUrl || '')
+        };
+        localStorage.setItem(DEVICE_LOCK_CRED_KEY, JSON.stringify(nextSaved));
+        if (localStorage.getItem(APP_LOCK_ENABLED_KEY) === null) {
+          localStorage.setItem(APP_LOCK_ENABLED_KEY, '1');
+        }
+      }
+    }
+  } catch (e) {}
+}
+
 function refreshLoginDeviceLockButton() {
   const cardBtn = document.getElementById('loginDeviceLockBtn');
   const standaloneBtn = document.getElementById('loginDeviceLockStandaloneBtn');
@@ -6373,26 +6408,61 @@ function refreshLoginDeviceLockButton() {
   const divEl = document.getElementById('loginOrDivider');
   const saved = getSavedDeviceLockCred();
   const hasSavedCard = savedBar && savedBar.style.display !== 'none';
-  const supported = !!(saved && saved.credentialId && isWebAuthnSupportedOnDevice());
+  const webAuthnReady = isWebAuthnSupportedOnDevice();
+  const savedUser = getLastLoggedInUser();
+  const userEl = document.getElementById('loginUsername');
+  const activeUsername = (saved && saved.username) || (savedUser && savedUser.username) || (userEl ? userEl.value.trim() : '');
+  const supported = !!(saved && saved.credentialId && webAuthnReady);
 
-  if (supported) {
-    if (hasSavedCard) {
-      if (cardBtn) cardBtn.style.display = 'flex';
-      if (standaloneBtn) standaloneBtn.style.display = 'none';
+  const renderBtnState = (isAvailable, labelName) => {
+    if (isAvailable && webAuthnReady) {
+      if (hasSavedCard) {
+        if (cardBtn) cardBtn.style.display = 'flex';
+        if (standaloneBtn) standaloneBtn.style.display = 'none';
+      } else {
+        if (cardBtn) cardBtn.style.display = 'none';
+        if (standaloneBtn) standaloneBtn.style.display = 'flex';
+        if (standaloneHint) {
+          standaloneHint.textContent = labelName
+            ? `Unlock as ${labelName}`
+            : 'Fingerprint, Face, or PIN';
+        }
+      }
+      if (divEl) divEl.style.display = 'flex';
     } else {
       if (cardBtn) cardBtn.style.display = 'none';
-      if (standaloneBtn) standaloneBtn.style.display = 'flex';
-      if (standaloneHint) {
-        standaloneHint.textContent = saved.displayName
-          ? `Unlock as ${saved.displayName}`
-          : 'Fingerprint, Face, or PIN';
-      }
+      if (standaloneBtn) standaloneBtn.style.display = 'none';
+      if (divEl) divEl.style.display = 'none';
     }
-    if (divEl) divEl.style.display = 'flex';
-  } else {
-    if (cardBtn) cardBtn.style.display = 'none';
-    if (standaloneBtn) standaloneBtn.style.display = 'none';
-    if (divEl) divEl.style.display = 'none';
+  };
+
+  renderBtnState(supported, saved && saved.displayName);
+
+  if (webAuthnReady && activeUsername && !window._checkingWebAuthnUser) {
+    window._checkingWebAuthnUser = true;
+    fetch('/api/auth/webauthn/has-device-lock', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        username: activeUsername,
+        credentialId: saved && saved.credentialId ? saved.credentialId : ''
+      })
+    })
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (!data || data.status !== 'success') return;
+        if (data.hasDeviceLock) {
+          renderBtnState(true, (saved && saved.displayName) || (savedUser && savedUser.displayName) || activeUsername);
+        } else if (saved && (!saved.credToken)) {
+          localStorage.removeItem(DEVICE_LOCK_CRED_KEY);
+          localStorage.removeItem(APP_LOCK_ENABLED_KEY);
+          renderBtnState(false, '');
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        window._checkingWebAuthnUser = false;
+      });
   }
 }
 
@@ -6596,6 +6666,19 @@ async function performWebAuthnAssertion() {
   if (!verifyRes || verifyRes.status !== 'success') {
     throw new Error((verifyRes && verifyRes.message) || 'Device lock verification failed.');
   }
+  try {
+    const nextCred = {
+      credentialId: assertion.id || credentialId,
+      credToken: verifyRes.credToken || credToken || '',
+      username: verifyRes.username || username,
+      displayName: verifyRes.fullName || (saved && saved.displayName) || verifyRes.username || username,
+      photoUrl: verifyRes.photoUrl !== undefined ? verifyRes.photoUrl : ((saved && saved.photoUrl) || '')
+    };
+    localStorage.setItem(DEVICE_LOCK_CRED_KEY, JSON.stringify(nextCred));
+    if (nextCred.username && typeof saveLastLoggedInUser === 'function') {
+      saveLastLoggedInUser(nextCred.username, nextCred.displayName, nextCred.photoUrl);
+    }
+  } catch (e) {}
   return verifyRes;
 }
 
