@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
-  <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Cedarville+Cursive&family=Dancing+Script:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="/css/styles.css?v=349">
 </head>
@@ -2040,6 +2040,9 @@
                 <button type="button" id="qpgMathsAiBtn" class="btn-secondary lc-inline-btn" onclick="openQpgMathsAiModal()" style="background:#fef3c7;border-color:#fde68a;color:#b45309;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Generate a Maths AI Worksheet for any class &amp; topic">
                   <i class="fas fa-calculator"></i> Maths AI Worksheet
                 </button>
+                <button type="button" id="qpgEnglishAiBtn" class="btn-secondary lc-inline-btn" onclick="openQpgEnglishAiModal()" style="background:#fdf4ff;border-color:#f5d0fe;color:#86198f;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Generate English &amp; Cursive Writing Worksheets from Initial Stage">
+                  <i class="fas fa-pen-fancy"></i> English / Cursive AI
+                </button>
                 <button type="button" id="qpgGrammarBtn" class="btn-secondary lc-inline-btn" onclick="runQpgAiGrammarCheck()" style="background:#ecfdf5;border-color:#a7f3d0;color:#047857;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Check and auto-fix spelling &amp; grammar in all questions using AI">
                   <i class="fas fa-spell-check"></i> AI Fix Grammar
                 </button>
@@ -2879,6 +2882,96 @@
     </div>
   </div>
 
+  <!-- English & Cursive Writing AI Worksheet Modal -->
+  <div id="qpgEnglishAiModal" class="confirmation-modal" style="display:none;align-items:center;justify-content:center;padding:12px;">
+    <div style="background:#ffffff;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,0.36);max-width:720px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
+      <div style="background:linear-gradient(135deg,#86198f 0%,#a21caf 55%,#c026d3 100%);color:#ffffff;padding:14px 20px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:11px;">
+          <div style="width:36px;height:36px;border-radius:10px;background:rgba(255,255,255,0.2);display:flex;align-items:center;justify-content:center;font-size:1.05rem;">
+            <i class="fas fa-pen-fancy"></i>
+          </div>
+          <div>
+            <div style="font-weight:800;font-size:1.02rem;line-height:1.2;">English &amp; Cursive Writing AI Worksheet</div>
+            <div style="font-size:0.74rem;opacity:0.9;font-weight:500;">4-line guided cursive writing from initial strokes to paragraphs</div>
+          </div>
+        </div>
+        <button type="button" onclick="closeQpgEnglishAiModal()" aria-label="Close"
+          style="background:rgba(255,255,255,0.2);border:none;color:#ffffff;width:32px;height:32px;border-radius:9px;font-size:1.15rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">
+          &times;
+        </button>
+      </div>
+
+      <div style="padding:18px 20px;overflow-y:auto;flex:1;background:#ffffff;color:#0f172a;display:flex;flex-direction:column;gap:13px;">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;padding:12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+          <div>
+            <label for="qpgEngClass" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:5px;">Class / Grade</label>
+            <input type="text" id="qpgEngClass" list="qpgMathsClassList" placeholder="e.g. LKG / 1st Standard" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;background:#ffffff;color:#0f172a;">
+          </div>
+          <div>
+            <label for="qpgEngTraceMode" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:5px;">Tracing Style</label>
+            <select id="qpgEngTraceMode" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;background:#ffffff;color:#0f172a;">
+              <option value="trace+blank" selected>Trace + Blank 4-Lines</option>
+              <option value="trace">Trace Only (Dotted/Light)</option>
+              <option value="blank">Model + Blank 4-Lines</option>
+            </select>
+          </div>
+          <div>
+            <label for="qpgEngRows" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:5px;">4-Line Rows / Item</label>
+            <input type="number" id="qpgEngRows" min="1" max="5" value="2" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;background:#ffffff;color:#0f172a;">
+          </div>
+        </div>
+
+        <div>
+          <label for="qpgEngStage" style="display:block;font-size:0.76rem;font-weight:700;color:#334155;margin-bottom:5px;">Cursive Writing Stage (Initial to Advanced)</label>
+          <select id="qpgEngStage" style="width:100%;padding:9px 12px;border:1px solid #cbd5e1;border-radius:9px;font-size:0.85rem;font-weight:600;background:#ffffff;color:#0f172a;">
+            <option value="stage1">Stage 1: Initial Pre-Writing Strokes &amp; Loops (Nursery / LKG)</option>
+            <option value="stage2" selected>Stage 2: Cursive Lowercase Letters (a–z Stroke Families)</option>
+            <option value="stage3">Stage 3: Cursive Capital Letters (A–Z)</option>
+            <option value="stage4">Stage 4: 2-Letter &amp; 3-Letter Cursive Joins (CVC Words)</option>
+            <option value="stage5">Stage 5: Sight Words &amp; Short Cursive Sentences</option>
+            <option value="stage6">Stage 6: Paragraph &amp; Neat Copywriting</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="qpgEngTopic" style="display:block;font-size:0.76rem;font-weight:700;color:#334155;margin-bottom:4px;">Custom Letters / Words / Sentences (Optional — comma or line separated)</label>
+          <textarea id="qpgEngTopic" rows="2" placeholder="Leave blank for automatic stage content, or type e.g. c a d g q, cat bat mat, The sun is bright." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;background:#ffffff;color:#0f172a;"></textarea>
+        </div>
+
+        <div style="display:flex;flex-wrap:wrap;gap:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;font-size:0.8rem;font-weight:600;">
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgEngFmtCursive" checked style="width:auto!important;height:auto!important;accent-color:#a21caf;"> Cursive 4-Line Practice</label>
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgEngFmtPhonics" style="width:auto!important;height:auto!important;accent-color:#a21caf;"> Missing Vowels / Phonics</label>
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgEngFmtOpposites" style="width:auto!important;height:auto!important;accent-color:#a21caf;"> Opposites</label>
+          <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgEngFmtGrammar" style="width:auto!important;height:auto!important;accent-color:#a21caf;"> Grammar Fill in the Blanks</label>
+        </div>
+
+        <div>
+          <label for="qpgEngCustomPrompt" style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Advanced AI Prompt (Optional)</label>
+          <input type="text" id="qpgEngCustomPrompt" placeholder="e.g. Use simple phonics words, nouns &amp; verbs..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;background:#ffffff;color:#0f172a;">
+        </div>
+
+        <button type="button" id="qpgEngRunBtn" onclick="runQpgEnglishAiGenerate()"
+          style="width:100%;padding:11px;border:none;border-radius:10px;background:linear-gradient(135deg,#a21caf,#86198f);color:#ffffff;font-weight:800;font-size:0.92rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;">
+          <i class="fas fa-magic"></i> Generate English / Cursive Worksheet
+        </button>
+
+        <div id="qpgEngStatus" style="display:none;padding:9px 12px;border-radius:9px;font-size:0.82rem;font-weight:600;"></div>
+        <div id="qpgEngPreviewWrap" style="display:none;border:1px solid #e2e8f0;border-radius:10px;padding:12px;background:#f8fafc;max-height:200px;overflow-y:auto;">
+          <div id="qpgEngPreviewSummary" style="font-size:0.82rem;color:#0f172a;"></div>
+        </div>
+      </div>
+
+      <div style="padding:12px 20px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;">
+        <button type="button" onclick="closeQpgEnglishAiModal()"
+          style="padding:9px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#ffffff;color:#334155;font-weight:700;font-size:0.84rem;cursor:pointer;">Cancel</button>
+        <button type="button" id="qpgEngApplyBtn" disabled onclick="applyQpgEnglishAiWorksheet()"
+          style="padding:9px 20px;border:none;border-radius:9px;background:#15803d;color:#ffffff;font-weight:700;font-size:0.84rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+          <i class="fas fa-plus-circle"></i> Add to Worksheet
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Class Students List & Personalized Question Paper Modal -->
   <div id="qpgStudentsModal" class="confirmation-modal" style="display:none;align-items:center;justify-content:center;padding:12px;">
     <div style="background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.38);max-width:640px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
@@ -3084,10 +3177,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=375"></script>
-  <script src="/js/homework.js?v=375"></script>
-  <script src="/js/liveClasses.js?v=375"></script>
-  <script src="/js/examination.js?v=375"></script>
-  <script src="/js/questionGenerator.js?v=375"></script>
+  <script src="/js/app.js?v=376"></script>
+  <script src="/js/homework.js?v=376"></script>
+  <script src="/js/liveClasses.js?v=376"></script>
+  <script src="/js/examination.js?v=376"></script>
+  <script src="/js/questionGenerator.js?v=376"></script>
 </body>
 </html>
