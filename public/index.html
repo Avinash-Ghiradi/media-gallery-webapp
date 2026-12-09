@@ -12,7 +12,7 @@
   <link rel="manifest" href="/manifest.json">
   <link rel="icon" type="image/png" href="/icons/icon-192.png">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
-  <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Cedarville+Cursive&family=Dancing+Script:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Cedarville+Cursive&family=Dancing+Script:wght@500;600;700&family=Playwrite+IN:wght@300;400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <link rel="stylesheet" href="/css/styles.css?v=349">
 </head>
@@ -1954,6 +1954,9 @@
                     style="width:auto!important;flex:0 0 auto;padding:4px 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.75rem;font-weight:700;background:#fff;color:#1e293b;">
                     <option value="auto">Font: Auto (Subject)</option>
                     <option value="cambria">Cambria (Default)</option>
+                    <option value="playwrite-in">Playwrite IN (School Cursive)</option>
+                    <option value="dancing-script">Dancing Script (Cursive)</option>
+                    <option value="cedarville">Cedarville Cursive</option>
                     <option value="anek-kannada">Anek Kannada (ಕನ್ನಡ)</option>
                     <option value="poppins">Poppins (हिन्दी)</option>
                   </select>
@@ -2919,6 +2922,14 @@
             <label for="qpgEngRows" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:5px;">4-Line Rows / Item</label>
             <input type="number" id="qpgEngRows" min="1" max="5" value="2" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;background:#ffffff;color:#0f172a;">
           </div>
+          <div>
+            <label for="qpgEngFont" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;margin-bottom:5px;">Cursive Font Style</label>
+            <select id="qpgEngFont" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;background:#ffffff;color:#0f172a;">
+              <option value="playwrite-in" selected>Playwrite IN (School Cursive)</option>
+              <option value="dancing-script">Dancing Script (Cursive)</option>
+              <option value="cedarville">Cedarville Cursive</option>
+            </select>
+          </div>
         </div>
 
         <div>
@@ -3177,10 +3188,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=376"></script>
-  <script src="/js/homework.js?v=376"></script>
-  <script src="/js/liveClasses.js?v=376"></script>
-  <script src="/js/examination.js?v=376"></script>
-  <script src="/js/questionGenerator.js?v=376"></script>
+  <script src="/js/app.js?v=377"></script>
+  <script src="/js/homework.js?v=377"></script>
+  <script src="/js/liveClasses.js?v=377"></script>
+  <script src="/js/examination.js?v=377"></script>
+  <script src="/js/questionGenerator.js?v=377"></script>
 </body>
 </html>
