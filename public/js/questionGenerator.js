@@ -1611,8 +1611,8 @@ function renderQpgSections() {
                 style="flex:1;min-width:140px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;font-size:0.84rem;">
             `}
             ${!sec.collapsed && (sec.mode === 'standard' || sec.mode === 'mathmissing' || sec.mode === 'mathbetween' || sec.mode === 'mathcompare' || sec.mode === 'mathhorizontal' || sec.mode === 'wordgrid' || (sec.questions || []).some(q => /_/.test(String((q && q.text) || '')))) ? `
-              <label title="Enter number of _ lines for blanks in this section (e.g. 2 for __)" style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;">
-                _ Lines:
+              <label title="Width of dash / blank lines (_) in this section (e.g. 2 for __)" style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;">
+                Dash Width:
                 <input type="number" min="1" max="14" value="${sec.blankUnderscores || ''}" placeholder="Auto"
                   oninput="const v=parseInt(this.value,10); qpgPaper.sections[${secIdx}].blankUnderscores=(v>=1&&v<=14)?v:''; scheduleQpgPreviewRefresh();"
                   style="width:46px;padding:1px 4px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-weight:700;font-size:0.74rem;">
@@ -3315,7 +3315,7 @@ function buildQpgPaperContentHtml(studentOverride = null) {
             <span class="q-num">${qStartOffset + qIdx + 1}.</span>
             <span class="qpg-horiz-expr">${qpgFormatRationalHtml(qpgEscape(q.text || ''))}</span>
             <span class="qpg-horiz-eq">=</span>
-            <span class="qpg-horiz-line"></span>
+            <span class="qpg-horiz-line"${secBlankWidthCm > 0 ? ` style="width:${secBlankWidthCm}cm;max-width:${secBlankWidthCm}cm;flex:0 0 ${secBlankWidthCm}cm;"` : ''}></span>
           </div>
         `).join('') +
         `</div>`;
@@ -3568,12 +3568,12 @@ function buildQpgPaperContentHtml(studentOverride = null) {
       } else if (sec.mode === 'standard' && ansStyle === 'right-2cm-line') {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:14px;">
           <div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>
-          <div style="width:2cm;border-bottom:1.4px solid #0f172a;height:19px;flex-shrink:0;"></div>
+          <div style="width:${secBlankWidthCm > 0 ? secBlankWidthCm : 2}cm;border-bottom:1.4px solid #0f172a;height:19px;flex-shrink:0;"></div>
         </div>`;
       } else if (sec.mode === 'standard' && ansStyle === 'inline-blank') {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;">
           <div class="q-text-line"><span class="q-num">${qNumber}.</span><span>${formatQText(q.text)}</span></div>
-          <div style="flex:1;max-width:46%;border-bottom:1.2px solid #0f172a;height:18px;"></div>
+          <div style="${secBlankWidthCm > 0 ? `width:${secBlankWidthCm}cm;flex:0 0 ${secBlankWidthCm}cm;` : 'flex:1;max-width:46%;'}border-bottom:1.2px solid #0f172a;height:18px;"></div>
         </div>`;
       } else if (sec.mode === 'standard' && ansStyle === 'inline-ans') {
         bodyHtml += `<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:10px;">
