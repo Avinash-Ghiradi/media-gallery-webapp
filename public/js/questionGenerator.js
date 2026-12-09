@@ -93,7 +93,6 @@ function qpgDetectSectionMode(qType) {
   if (t.includes('draw and label') || t.includes('draw diagram')) return 'drawdiagram';
   if (t.includes('full page image') || t.includes('worksheet')) return 'fullpageimage';
   if (t.includes('letter writing')) return 'letterwriting';
-  if (t.includes('cursive') || t.includes('handwriting') || t.includes('4-line')) return 'cursivewriting';
   if (t.includes('poem')) return 'poem';
   if (t.includes('complete the table') || t.includes('multiplication table')) return 'mathtables';
   if (t.includes('alphabet') || t.includes('varnamala') || t.includes('letter grid')) return 'lettergrid';
@@ -168,7 +167,6 @@ function qpgDefaultHeading(qType) {
   if (l.includes('short answer')) return 'Answer the following in brief:';
   if (l.includes('long answer')) return 'Answer the following in detail:';
   if (l.includes('oral')) return 'Oral / Practical Questions:';
-  if (l.includes('cursive') || l.includes('handwriting')) return 'Trace and write in neat cursive handwriting:';
   return t ? `${t}:` : 'Answer the following:';
 }
 
@@ -272,11 +270,6 @@ function applyQpgPermissionState() {
     mathsBtn.style.display = effRo ? 'none' : '';
     mathsBtn.disabled = effRo;
   }
-  const engBtn = document.getElementById('qpgEnglishAiBtn');
-  if (engBtn) {
-    engBtn.style.display = effRo ? 'none' : '';
-    engBtn.disabled = effRo;
-  }
   const grammarBtn = document.getElementById('qpgGrammarBtn');
   if (grammarBtn) {
     grammarBtn.style.display = effRo ? 'none' : '';
@@ -351,7 +344,7 @@ function populateQpgSectionTypePicker() {
     'Division (Horizontal)', 'Long Division', 'Odd One Out', 'Re-arrange Sentences',
     'Alphabet / Varnamala Grid', 'Before / After Letters', 'Complete the Tables', 'Before / After Numbers',
     'Poem Writing (Complete the Poem)', 'Very Short / One Word', '2 or 3 Sentence Answer', 'Essay', 'Letter Writing',
-    'Statement MCQ', 'Draw and Label', 'Full Page Image / Worksheet', 'Cursive Writing (4-Line)'
+    'Statement MCQ', 'Draw and Label', 'Full Page Image / Worksheet'
   ];
   const aliasToSkip = new Set([
     'addition', 'subtraction', 'multiplication', 'division',
@@ -658,21 +651,6 @@ async function clearQpgLogo() {
 function getQpgResolvedFontFamily() {
   const style = qpgPaper.fontStyle || 'auto';
   const subLower = String(qpgPaper.subject || '').toLowerCase();
-  if (style === 'edu-cursive') {
-    return "'Edu VIC WA NT Beginner', 'Playwrite IN', cursive";
-  }
-  if (style === 'sacramento') {
-    return "'Sacramento', 'Edu VIC WA NT Beginner', cursive";
-  }
-  if (style === 'playwrite-in') {
-    return "'Playwrite IN', 'Dancing Script', cursive";
-  }
-  if (style === 'dancing-script') {
-    return "'Dancing Script', 'Playwrite IN', cursive";
-  }
-  if (style === 'cedarville') {
-    return "'Cedarville Cursive', 'Dancing Script', cursive";
-  }
   if (style === 'anek-kannada' || (style === 'auto' && subLower.includes('kannada'))) {
     return "'Anek Kannada', 'Noto Sans Kannada', sans-serif";
   }
@@ -3568,33 +3546,6 @@ function buildQpgPaperContentHtml(studentOverride = null) {
           </div>
         `;
       }).join('');
-    } else if (sec.mode === 'cursivewriting') {
-      qsHtml = `<div class="qpg-cursive-list">` +
-        qs.map((q, qIdx) => {
-          const rows = Math.max(1, Math.min(5, Number(q.repeatRows) || 2));
-          const tMode = q.traceMode || 'trace+blank';
-          if (q.image && q.image.dataUrl) {
-            let block = `<div class="qpg-cursive-item"><div class="qpg-cursive-stroke"><img src="${q.image.dataUrl}" style="width:100%;max-width:17.5cm;height:1.9cm;object-fit:contain;"></div>`;
-            for (let r = 1; r < rows; r++) {
-              block += `<div class="qpg-fourline-guide"><div class="fl-top"></div><div class="fl-mid1"></div><div class="fl-mid2"></div><div class="fl-bot"></div></div>`;
-            }
-            return block + `</div>`;
-          }
-          const txt = String(q.text || '').trim();
-          const isLong = txt.length > 26;
-          const repeatLine = isLong ? txt : `${txt}     ${txt}     ${txt}`.trim();
-          let htmlRows = '';
-          for (let r = 0; r < rows; r++) {
-            const showModel = (r === 0);
-            const showTrace = (tMode === 'trace') || (tMode === 'trace+blank' && r === 0);
-            htmlRows += `<div class="qpg-fourline-guide">
-              <div class="fl-top"></div><div class="fl-mid1"></div><div class="fl-mid2"></div><div class="fl-bot"></div>
-              ${showModel ? `<span class="qpg-cursive-txt${showTrace ? ' trace' : ''}">${qpgEscape(showTrace ? repeatLine : txt)}</span>` : (tMode === 'trace' ? `<span class="qpg-cursive-txt trace">${qpgEscape(repeatLine)}</span>` : '')}
-            </div>`;
-          }
-          return `<div class="qpg-cursive-item">${htmlRows}</div>`;
-        }).join('') +
-        `</div>`;
     } else if (sec.mode === 'fullpageimage') {
       qsHtml = qs.map((q) => {
         if (!q.image || !q.image.dataUrl) {
@@ -3792,15 +3743,6 @@ function buildQpgPaperContentHtml(studentOverride = null) {
     .qpg-paper-sheet .qpg-word-sym { font-weight: 700; color: #0f172a; }
     .qpg-paper-sheet .qpg-word-line { flex: 1; min-width: 36px; border-bottom: 1.3px solid #0f172a; height: 15px; }
     .qpg-paper-sheet .qpg-pic-table { width: calc(100% - 14px); margin: 4px 0 8px 14px; border-collapse: collapse; table-layout: fixed; }
-    .qpg-paper-sheet .qpg-cursive-list { display: flex; flex-direction: column; gap: 10px; padding: 4px 4px 8px 26px; }
-    .qpg-paper-sheet .qpg-cursive-item { display: flex; flex-direction: column; gap: 6px; page-break-inside: avoid; break-inside: avoid; }
-    .qpg-paper-sheet .qpg-fourline-guide { position: relative; height: 1.45cm; width: 100%; overflow: hidden; }
-    .qpg-paper-sheet .qpg-fourline-guide .fl-top { position: absolute; left: 0; right: 0; top: 0.14cm; border-top: 1px solid #ef4444; }
-    .qpg-paper-sheet .qpg-fourline-guide .fl-mid1 { position: absolute; left: 0; right: 0; top: 0.56cm; border-top: 1px dashed #60a5fa; }
-    .qpg-paper-sheet .qpg-fourline-guide .fl-mid2 { position: absolute; left: 0; right: 0; top: 1.02cm; border-top: 1.2px solid #2563eb; }
-    .qpg-paper-sheet .qpg-fourline-guide .fl-bot { position: absolute; left: 0; right: 0; top: 1.38cm; border-top: 1px solid #ef4444; }
-    .qpg-paper-sheet .qpg-cursive-txt { position: absolute; left: 8px; top: 0.14cm; font-family: ${['edu-cursive','sacramento','playwrite-in','dancing-script','cedarville'].includes(qpgPaper.fontStyle) ? getQpgResolvedFontFamily() : "'Edu VIC WA NT Beginner', 'Sacramento', 'Playwrite IN', cursive"} !important; font-size: ${qpgPaper.fontStyle === 'sacramento' ? '23pt' : '20pt'}; line-height: 1.15; color: #1e3a8a; white-space: pre; letter-spacing: 0.02em; }
-    .qpg-paper-sheet .qpg-cursive-txt.trace { color: #94a3b8; opacity: 0.72; }
     .qpg-paper-sheet .qpg-pic-cell { border: 1.2px solid #0f172a; padding: 16px 6px 6px; text-align: center; vertical-align: middle; background: #fff; position: relative; }
     .qpg-paper-sheet .qpg-pic-num { position: absolute; top: 3px; left: 6px; font-weight: 800; font-size: ${subPt}pt; color: #0f172a; }
     .qpg-paper-sheet .qpg-pic-img { max-width: 100%; max-height: 2.8cm; width: auto; height: auto; object-fit: contain; display: block; margin: 0 auto; }
@@ -5304,7 +5246,7 @@ async function printQpgForSelectedStudents() {
     }).join('');
 
     const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(cls)} - ${qpgEscape(subject)} (${selected.length} Students)</title>
-      <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Cedarville+Cursive&family=Dancing+Script:wght@500;600;700&family=Edu+VIC+WA+NT+Beginner:wght@400;500;600&family=Playwrite+IN:wght@300;400&family=Poppins:wght@400;500;600;700;800&family=Sacramento&display=swap" rel="stylesheet">
+      <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
       <style>
         @page { size: A4; margin: 0.8cm 1.2cm; }
         html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -5549,7 +5491,7 @@ function printGeneratedQuestionPaper(skipMetaRead = false) {
     ? buildQpgPaperContentHtml({ examName: qpgPaper.examName, className: qpgPaper.className, subject: qpgPaper.subject })
     : buildQpgPaperContentHtml();
   const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(qpgPaper.className)} - ${qpgEscape(qpgPaper.subject)}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Cedarville+Cursive&family=Dancing+Script:wght@500;600;700&family=Edu+VIC+WA+NT+Beginner:wght@400;500;600&family=Playwrite+IN:wght@300;400&family=Poppins:wght@400;500;600;700;800&family=Sacramento&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
       @page { size: A4; margin: 0.8cm 1.2cm; }
       html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -6169,8 +6111,6 @@ function qpgMapWorksheetQuestion(q, sec) {
     t: q.t !== undefined ? q.t : undefined,
     o: q.o !== undefined ? q.o : undefined,
     maxNum: q.maxNum !== undefined ? q.maxNum : undefined,
-    repeatRows: q.repeatRows !== undefined ? q.repeatRows : undefined,
-    traceMode: q.traceMode !== undefined ? q.traceMode : undefined,
     marks: Number(q.marks) || Number(sec.marksEach) || 1,
     image: (q.image && q.image.dataUrl) ? q.image : null,
     subQuestions: [],
@@ -6423,148 +6363,4 @@ function openCreatedWorksheetInEditor() {
   renderQpgSections();
   updateQpgTotalBadge();
   scheduleQpgPreviewRefresh();
-}
-
-/* ==========================================================================
-   ENGLISH & CURSIVE WRITING AI WORKSHEET GENERATOR
-   ========================================================================== */
-let qpgEngGeneratedData = null;
-
-function openQpgEnglishAiModal() {
-  if (qpgIsReadOnly()) return;
-  qpgEngGeneratedData = null;
-  const modal = document.getElementById('qpgEnglishAiModal');
-  if (!modal) return;
-  const dl = document.getElementById('qpgMathsClassList');
-  if (dl && exData && Array.isArray(exData.classes)) {
-    dl.innerHTML = exData.classes.map(c => `<option value="${qpgEscape(c)}"></option>`).join('');
-  }
-  const clsInp = document.getElementById('qpgEngClass');
-  const activeCls = (document.getElementById('qpgClassName') || {}).value || qpgPaper.className || 'LKG';
-  if (clsInp && activeCls) clsInp.value = activeCls;
-  const stEl = document.getElementById('qpgEngStatus');
-  if (stEl) stEl.style.display = 'none';
-  const prevWrap = document.getElementById('qpgEngPreviewWrap');
-  if (prevWrap) prevWrap.style.display = 'none';
-  const applyBtn = document.getElementById('qpgEngApplyBtn');
-  if (applyBtn) applyBtn.disabled = true;
-  modal.style.display = 'flex';
-}
-
-function closeQpgEnglishAiModal() {
-  const modal = document.getElementById('qpgEnglishAiModal');
-  if (modal) modal.style.display = 'none';
-}
-
-async function runQpgEnglishAiGenerate() {
-  const runBtn = document.getElementById('qpgEngRunBtn');
-  const applyBtn = document.getElementById('qpgEngApplyBtn');
-  const statusEl = document.getElementById('qpgEngStatus');
-  const prevWrap = document.getElementById('qpgEngPreviewWrap');
-  const summaryEl = document.getElementById('qpgEngPreviewSummary');
-
-  const className = (document.getElementById('qpgEngClass') || {}).value || 'LKG';
-  const stage = (document.getElementById('qpgEngStage') || {}).value || 'stage2';
-  const traceMode = (document.getElementById('qpgEngTraceMode') || {}).value || 'trace+blank';
-  const repeatRows = Number((document.getElementById('qpgEngRows') || {}).value || 2);
-  const topic = (document.getElementById('qpgEngTopic') || {}).value || '';
-  const customPrompt = (document.getElementById('qpgEngCustomPrompt') || {}).value || '';
-
-  const formats = [];
-  if (document.getElementById('qpgEngFmtCursive')?.checked) formats.push('cursive');
-  if (document.getElementById('qpgEngFmtPhonics')?.checked) formats.push('phonics');
-  if (document.getElementById('qpgEngFmtOpposites')?.checked) formats.push('opposites');
-  if (document.getElementById('qpgEngFmtGrammar')?.checked) formats.push('grammar');
-  if (formats.length === 0) formats.push('cursive');
-
-  if (runBtn) {
-    runBtn.disabled = true;
-    runBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating English / Cursive worksheet...';
-  }
-  if (applyBtn) applyBtn.disabled = true;
-  if (statusEl) statusEl.style.display = 'none';
-
-  try {
-    const res = await apiCall('/api/examination/generator/english-cursive', 'POST', {
-      className,
-      stage,
-      traceMode,
-      repeatRows,
-      topic,
-      formats,
-      customPrompt
-    });
-    if (!res || res.status !== 'success' || !Array.isArray(res.sections) || res.sections.length === 0) {
-      throw new Error((res && res.message) || 'Could not generate worksheet.');
-    }
-    qpgEngGeneratedData = res;
-    if (statusEl) {
-      statusEl.style.display = 'block';
-      statusEl.style.background = '#ecfdf5';
-      statusEl.style.color = '#065f46';
-      statusEl.textContent = `Generated ${res.sections.length} section(s). Click "Add to Worksheet" to insert.`;
-    }
-    if (prevWrap && summaryEl) {
-      let html = `<strong>${qpgEscape(res.title || 'English Cursive Worksheet')}</strong>`;
-      res.sections.forEach((sec, idx) => {
-        const qs = Array.isArray(sec.questions) ? sec.questions : [];
-        html += `<div style="margin-top:8px;"><strong>${idx + 1}. ${qpgEscape(sec.heading || sec.sectionType)}</strong></div><ul style="margin:4px 0 0 18px;">`;
-        qs.slice(0, 6).forEach(q => {
-          const thumb = (q.image && q.image.dataUrl)
-            ? `<img src="${q.image.dataUrl}" style="height:34px;vertical-align:middle;border-radius:4px;border:1px solid #cbd5e1;margin-right:6px;">`
-            : '';
-          html += `<li>${thumb}${qpgEscape(q.text || '')}</li>`;
-        });
-        html += '</ul>';
-      });
-      summaryEl.innerHTML = html;
-      prevWrap.style.display = 'block';
-    }
-    if (applyBtn) applyBtn.disabled = false;
-  } catch (err) {
-    if (statusEl) {
-      statusEl.style.display = 'block';
-      statusEl.style.background = '#fef2f2';
-      statusEl.style.color = '#991b1b';
-      statusEl.textContent = err.message || 'Generation failed.';
-    }
-  } finally {
-    if (runBtn) {
-      runBtn.disabled = false;
-      runBtn.innerHTML = '<i class="fas fa-magic"></i> Generate English / Cursive Worksheet';
-    }
-  }
-}
-
-function applyQpgEnglishAiWorksheet() {
-  if (!qpgEngGeneratedData || !Array.isArray(qpgEngGeneratedData.sections)) return;
-  qpgPushUndoState();
-  const chosenFont = (document.getElementById('qpgEngFont') || {}).value;
-  if (chosenFont) {
-    qpgPaper.fontStyle = chosenFont;
-    const fSel = document.getElementById('qpgFontStyle');
-    if (fSel) fSel.value = chosenFont;
-  }
-  let added = 0;
-  qpgEngGeneratedData.sections.forEach(sc => {
-    const valid = (Array.isArray(sc.questions) ? sc.questions : []).filter(q =>
-      String(q.text || '').trim() || (q.image && q.image.dataUrl)
-    );
-    if (valid.length === 0) return;
-    const sec = qpgCreateSectionFromBlueprint(sc.sectionType || 'Cursive Writing (4-Line)', valid.length, sc.marksEach || 1);
-    if (sc.heading) sec.heading = sc.heading;
-    if (sc.gridCols) sec.gridCols = Number(sc.gridCols);
-    sec.questions = valid.map(q => qpgMapWorksheetQuestion(q, sec));
-    qpgPaper.sections.push(sec);
-    added += valid.length;
-  });
-  if (added > 0) {
-    renderQpgSections();
-    updateQpgTotalBadge();
-    scheduleQpgPreviewRefresh();
-    if (typeof showCopyNotification === 'function') {
-      showCopyNotification(`Added ${added} English / Cursive item(s)!`);
-    }
-  }
-  closeQpgEnglishAiModal();
 }
