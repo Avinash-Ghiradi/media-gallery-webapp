@@ -1608,6 +1608,38 @@ function buildPictureSvgDataUrl(kind, paramA = 3, paramB = 0) {
     inner += `<line x1="75" y1="56" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round"/>`;
     inner += `<circle cx="75" cy="56" r="2.5" fill="#0f172a"/>`;
     label = 'Name the angle';
+  } else if (kind === 'place_blocks') {
+    const tens = Math.max(1, Math.min(5, Number(paramA) || 2));
+    const ones = Math.max(1, Math.min(9, Number(paramB) || 3));
+    for (let t = 0; t < tens; t++) {
+      const rx = 14 + t * 14;
+      inner += `<rect x="${rx}" y="12" width="10" height="50" rx="1.5" fill="#bfdbfe" stroke="#1d4ed8" stroke-width="1.3"/>`;
+      for (let seg = 1; seg < 5; seg++) {
+        inner += `<line x1="${rx}" y1="${12 + seg * 10}" x2="${rx + 10}" y2="${12 + seg * 10}" stroke="#1d4ed8" stroke-width="0.8"/>`;
+      }
+    }
+    for (let o = 0; o < ones; o++) {
+      const ox = 94 + (o % 3) * 16;
+      const oy = 18 + Math.floor(o / 3) * 16;
+      inner += `<rect x="${ox}" y="${oy}" width="11" height="11" rx="1.5" fill="#fde68a" stroke="#b45309" stroke-width="1.3"/>`;
+    }
+    label = 'Tens & Ones = __';
+  } else if (kind === 'symmetry') {
+    const symMode = Number(paramA) % 4;
+    if (symMode === 0) {
+      inner += `<polygon points="80,12 110,60 50,60" fill="#dcfce7" stroke="#15803d" stroke-width="2"/>`;
+      inner += `<line x1="80" y1="8" x2="80" y2="66" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    } else if (symMode === 1) {
+      inner += `<rect x="44" y="16" width="72" height="40" fill="#dbeafe" stroke="#1d4ed8" stroke-width="2"/>`;
+      inner += `<line x1="80" y1="10" x2="80" y2="62" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    } else if (symMode === 2) {
+      inner += `<polygon points="48,14 112,26 100,60 56,56" fill="#fee2e2" stroke="#b91c1c" stroke-width="2"/>`;
+      inner += `<line x1="80" y1="8" x2="80" y2="64" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    } else {
+      inner += `<circle cx="80" cy="37" r="24" fill="#ede9fe" stroke="#6d28d9" stroke-width="2"/>`;
+      inner += `<line x1="48" y1="37" x2="112" y2="37" stroke="#dc2626" stroke-width="1.8" stroke-dasharray="4 3"/>`;
+    }
+    label = 'Symmetrical? (Y/N)';
   } else {
     // fraction pie
     const den = Math.max(2, Math.min(6, paramB || 4));
@@ -1691,11 +1723,18 @@ function getGradeThinkingProfile(className, difficulty, thinkingLevel) {
   return { gradeNum, minNum, maxNum, mulMaxA, mulMaxB, divMaxDivisor, divMaxQuotient, pedagogyNote };
 }
 
-function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count, formats, sumStyles }) {
+function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count, formats, sumStyles, includeHots }) {
   const n = Math.max(1, Math.min(500, Number(count) || 12));
   const prof = getGradeThinkingProfile(className, difficulty, thinkingLevel);
   const { minNum, maxNum, mulMaxA, mulMaxB, divMaxDivisor, divMaxQuotient } = prof;
   const rnd = (lo, hi) => Math.floor(Math.random() * (hi - lo + 1)) + lo;
+  const topicLower = String(topic || '').toLowerCase();
+  const isHots = Boolean(includeHots) || String(thinkingLevel || '').toLowerCase().includes('analytical') || String(thinkingLevel || '').toLowerCase().includes('hots') || String(difficulty || '').toLowerCase() === 'challenging';
+  const isMoneyTime = /money|time|rupee|clock|measure|cm|kg|litre/.test(topicLower);
+  const isFraction = /fraction|decimal|half|quarter|part/.test(topicLower);
+  const isPlaceValue = /place\s*value|expand|tens|ones|hundred|compar/.test(topicLower);
+  const isMulDiv = /multipl|table|divis|shar|factor/.test(topicLower);
+  const isSub = /subtract|borrow|diff|left/.test(topicLower);
 
   const styles = Array.isArray(sumStyles) && sumStyles.length > 0 ? sumStyles : ['vertical'];
   const expanded = [];
@@ -1790,11 +1829,81 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
   if (countFor('fill') > 0) {
     const cnt = countFor('fill');
     const qs = [];
+    const seenFill = new Set();
+    const buildFillItem = (idx) => {
+      if (isFraction && prof.gradeNum >= 2) {
+        const dens = [2, 3, 4, 5, 6];
+        const d = dens[idx % dens.length];
+        const nPart = rnd(1, d - 1);
+        if (idx % 3 === 0) {
+          const mult = rnd(2, 6);
+          const whole = d * mult;
+          return { text: `1/${d} of ${whole} = __`, ans: String(mult) };
+        }
+        if (idx % 3 === 1) {
+          return { text: `${nPart}/${d} + __/${d} = 1 whole`, ans: String(d - nPart) };
+        }
+        return { text: `In ${nPart}/${d}, the denominator is __`, ans: String(d) };
+      }
+      if (isMoneyTime && prof.gradeNum >= 1) {
+        const bank = [
+          () => { const h = rnd(2, 6); return { text: `${h} hours = __ minutes`, ans: String(h * 60) }; },
+          () => { const c = rnd(2, 9); return { text: `${c} coins of ₹5 = ₹__`, ans: String(c * 5) }; },
+          () => { const m = rnd(2, 8); return { text: `${m} m = __ cm`, ans: String(m * 100) }; },
+          () => { const r = rnd(15, 45); return { text: `₹50 - ₹${r} = ₹__`, ans: String(50 - r) }; },
+          () => ({ text: `1 day = __ hours`, ans: '24' }),
+          () => ({ text: `1 kilogram = __ grams`, ans: '1000' })
+        ];
+        return bank[idx % bank.length]();
+      }
+      if (isPlaceValue && prof.gradeNum >= 1) {
+        const val = rnd(Math.max(12, minNum), Math.min(maxNum, 999));
+        const t = Math.floor((val % 100) / 10);
+        const o = val % 10;
+        const h = Math.floor(val / 100);
+        if (h > 0 && idx % 3 === 0) return { text: `${h} hundreds + ${t} tens + ${o} ones = __`, ans: String(val) };
+        if (idx % 3 === 1) return { text: `In ${val}, the digit ${t} is in the __ place`, ans: 'tens' };
+        return { text: `${val} = ${Math.floor(val / 10) * 10} + __`, ans: String(o) };
+      }
+      if (isMulDiv && prof.gradeNum >= 2) {
+        const a = rnd(2, Math.min(12, mulMaxB));
+        const b = rnd(2, 10);
+        if (idx % 3 === 0) return { text: `${a} × __ = ${a * b}`, ans: String(b) };
+        if (idx % 3 === 1) return { text: `${a * b} ÷ ${a} = __`, ans: String(b) };
+        return { text: `${a} × 0 = __`, ans: '0' };
+      }
+      if (isSub || (!isHots && idx % 4 === 1)) {
+        const a = rnd(Math.max(2, minNum), Math.min(maxNum, 120));
+        const b = rnd(1, Math.min(a - 1, 45));
+        return { text: `${a} - __ = ${a - b}`, ans: String(b) };
+      }
+      if (isHots && prof.gradeNum >= 2 && idx % 3 === 0) {
+        const a = rnd(10, Math.min(maxNum, 80));
+        const b = rnd(5, 30);
+        const c = rnd(3, 18);
+        return { text: `(${a} + ${b}) - __ = ${a + b - c}`, ans: String(c) };
+      }
+      if (prof.gradeNum <= 0) {
+        const a = rnd(1, 10);
+        const b = rnd(1, 8);
+        return { text: `${a} + __ = ${a + b}`, ans: String(b) };
+      }
+      const a = rnd(Math.max(5, minNum), Math.min(maxNum, 150));
+      const b = rnd(3, Math.min(45, Math.max(8, Math.floor(maxNum / 3))));
+      if (idx % 4 === 2) return { text: `10 more than ${a} is __`, ans: String(a + 10) };
+      if (idx % 4 === 3 && prof.gradeNum >= 2) return { text: `Double of ${b} is __`, ans: String(b * 2) };
+      return { text: `${a} + __ = ${a + b}`, ans: String(b) };
+    };
     for (let i = 0; i < cnt; i++) {
-      const a = rnd(10, Math.min(maxNum, 90));
-      const b = rnd(5, 45);
-      qs.push({ text: `${a} + __ = ${a + b}`, marks: 1 });
-      answerKey.push(`Fill (${i + 1}): ${b}`);
+      let item = buildFillItem(i);
+      let tries = 0;
+      while (seenFill.has(item.text) && tries < 6) {
+        item = buildFillItem(i + tries + 1);
+        tries++;
+      }
+      seenFill.add(item.text);
+      qs.push({ text: item.text, marks: 1 });
+      answerKey.push(`Fill (${i + 1}): ${item.ans}`);
     }
     sections.push({
       sectionType: 'Fill in the Blanks',
@@ -1807,17 +1916,104 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
   if (countFor('mcq') > 0) {
     const cnt = countFor('mcq');
     const qs = [];
-    for (let i = 0; i < cnt; i++) {
-      const a = rnd(12, Math.min(maxNum, 80));
-      const b = rnd(4, 25);
+    const seenMcq = new Set();
+    const makeUniqueOpts = (ans, candidates) => {
+      const set = [String(ans)];
+      for (const c of candidates) {
+        const s = String(c);
+        if (s && !set.includes(s)) set.push(s);
+        if (set.length === 4) break;
+      }
+      let extra = 1;
+      while (set.length < 4) {
+        const nVal = Number(ans);
+        const cand = Number.isFinite(nVal) ? String(Math.max(0, nVal + extra)) : `Option ${extra}`;
+        if (!set.includes(cand)) set.push(cand);
+        extra++;
+      }
+      return set.sort(() => Math.random() - 0.5);
+    };
+    const buildMcqItem = (idx) => {
+      if (isFraction && prof.gradeNum >= 2) {
+        const d = [2, 3, 4, 5][idx % 4];
+        const whole = d * rnd(3, 8);
+        const ans = whole / d;
+        return {
+          text: `What is 1/${d} of ${whole}?`,
+          ans: String(ans),
+          opts: makeUniqueOpts(ans, [ans + 2, Math.max(1, ans - 1), whole - ans])
+        };
+      }
+      if (isMoneyTime && prof.gradeNum >= 1) {
+        if (idx % 3 === 0) {
+          const coins = rnd(3, 8);
+          const ans = coins * 5;
+          return { text: `How much do ${coins} coins of ₹5 make?`, ans: `₹${ans}`, opts: makeUniqueOpts(`₹${ans}`, [`₹${ans + 5}`, `₹${Math.max(5, ans - 5)}`, `₹${coins * 10}`]) };
+        }
+        if (idx % 3 === 1) {
+          const h = rnd(2, 5);
+          const ans = h * 60;
+          return { text: `How many minutes are there in ${h} hours?`, ans: `${ans} min`, opts: makeUniqueOpts(`${ans} min`, [`${ans - 30} min`, `${ans + 60} min`, `${h * 100} min`]) };
+        }
+        const paid = 100;
+        const cost = rnd(25, 75);
+        const ans = paid - cost;
+        return { text: `Riya buys a book for ₹${cost} and pays ₹100. How much change does she get?`, ans: `₹${ans}`, opts: makeUniqueOpts(`₹${ans}`, [`₹${ans + 10}`, `₹${Math.max(1, ans - 5)}`, `₹${cost}`]) };
+      }
+      if (isPlaceValue && prof.gradeNum >= 1) {
+        const h = rnd(1, 8), t = rnd(1, 9), o = rnd(1, 9);
+        const num = prof.gradeNum >= 2 ? (h * 100 + t * 10 + o) : (t * 10 + o);
+        const ans = prof.gradeNum >= 2 ? t * 10 : t * 10;
+        return {
+          text: `What is the place value of ${t} in ${num}?`,
+          ans: String(ans),
+          opts: makeUniqueOpts(ans, [t, t * 100, o])
+        };
+      }
+      if (isMulDiv && prof.gradeNum >= 2) {
+        const a = rnd(3, Math.min(12, mulMaxB));
+        const b = rnd(3, 12);
+        if (idx % 2 === 0) {
+          const ans = a * b;
+          return { text: `What is the product of ${a} and ${b}?`, ans: String(ans), opts: makeUniqueOpts(ans, [ans + a, Math.max(1, ans - b), a + b]) };
+        }
+        const ans = b;
+        return { text: `What is ${a * b} ÷ ${a}?`, ans: String(ans), opts: makeUniqueOpts(ans, [ans + 1, Math.max(1, ans - 1), a]) };
+      }
+      if (isHots && idx % 3 === 0 && prof.gradeNum >= 2) {
+        const x = rnd(8, 25);
+        const ans = x;
+        return {
+          text: `I am a number. Double of me plus 4 equals ${2 * x + 4}. Who am I?`,
+          ans: String(ans),
+          opts: makeUniqueOpts(ans, [ans + 2, Math.max(1, ans - 2), 2 * x])
+        };
+      }
+      const a = rnd(Math.max(4, minNum), Math.min(maxNum, 120));
+      const b = rnd(2, Math.min(35, Math.max(6, Math.floor(maxNum / 3))));
+      if (isSub || idx % 3 === 1) {
+        const big = Math.max(a, b) + 10;
+        const small = Math.min(a, b);
+        const ans = big - small;
+        return { text: `What is ${big} − ${small}?`, ans: String(ans), opts: makeUniqueOpts(ans, [ans + 10, Math.max(1, ans - 2), big + small]) };
+      }
       const ans = a + b;
-      const opts = [ans, ans + 10, Math.max(1, ans - 2), ans + 1].sort(() => Math.random() - 0.5);
+      return { text: `What is the sum of ${a} and ${b}?`, ans: String(ans), opts: makeUniqueOpts(ans, [ans + 10, Math.max(1, ans - 2), ans + 1]) };
+    };
+    for (let i = 0; i < cnt; i++) {
+      let item = buildMcqItem(i);
+      let tries = 0;
+      while (seenMcq.has(item.text) && tries < 6) {
+        item = buildMcqItem(i + tries + 1);
+        tries++;
+      }
+      seenMcq.add(item.text);
       qs.push({
-        text: `What is the sum of ${a} and ${b}?`,
+        text: item.text,
         marks: 1,
-        options: opts.map((v, idx) => ({ label: String.fromCharCode(65 + idx), text: String(v) }))
+        options: item.opts.map((v, idx) => ({ label: String.fromCharCode(65 + idx), text: String(v) }))
       });
-      answerKey.push(`MCQ (${i + 1}): ${ans}`);
+      answerKey.push(`MCQ (${i + 1}): ${item.ans}`);
     }
     sections.push({
       sectionType: 'MCQ',
@@ -1830,14 +2026,57 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
   if (countFor('word') > 0) {
     const cnt = countFor('word');
     const qs = [];
-    const templates = [
-      () => { const a = rnd(15, 75), b = rnd(10, 45); return { q: `A school library has ${a} storybooks and ${b} science books. How many books are there in total?`, a: a + b }; },
-      () => { const a = rnd(40, 120), b = rnd(12, 35); return { q: `Riya had ${a} pencils. She gave ${b} pencils to her classmates. How many pencils are left with her?`, a: a - b }; },
-      () => { const a = rnd(4, 12), b = rnd(3, 9); return { q: `There are ${a} rows of desks in a classroom with ${b} desks in each row. How many desks are there altogether?`, a: a * b }; },
-      () => { const a = rnd(4, 9), b = rnd(3, 8); return { q: `${a * b} chocolates are shared equally among ${a} students. How many chocolates does each student get?`, a: b }; }
-    ];
+    const seenWord = new Set();
+    const lo = Math.max(5, Math.min(minNum, 40));
+    const hi = Math.max(25, Math.min(maxNum, 450));
+    const templates = [];
+    if (isMoneyTime) {
+      templates.push(
+        () => { const a = rnd(25, 85), b = rnd(15, 65); return { q: `Aarav bought a notebook for ₹${a} and a geometry box for ₹${b}. How much money did he spend in total?`, a: `₹${a + b}` }; },
+        () => { const cost = rnd(35, 90); return { q: `Meera gave a ₹100 note to the shopkeeper for a pencil box costing ₹${cost}. How much change should she get back?`, a: `₹${100 - cost}` }; },
+        () => { const c = rnd(3, 8), p = rnd(12, 25); return { q: `One ice-cream costs ₹${p}. What is the cost of ${c} ice-creams?`, a: `₹${c * p}` }; },
+        () => { const h = rnd(2, 4); return { q: `A school bus takes ${h} hours to complete a picnic trip. How many minutes is that?`, a: `${h * 60} minutes` }; }
+      );
+    } else if (isFraction) {
+      templates.push(
+        () => { const d = rnd(3, 6), each = rnd(3, 8), tot = d * each; return { q: `There are ${tot} apples in a basket. 1/${d} of them are green. How many green apples are there?`, a: `${each} apples` }; },
+        () => { const n1 = rnd(1, 3), d = 5; return { q: `Kabir ate ${n1}/${d} of a chocolate bar and gave 1/${d} to his sister. What fraction of the bar did they eat altogether?`, a: `${n1 + 1}/${d}` }; },
+        () => { const total = rnd(2, 5) * 4; return { q: `Out of ${total} students in a bus, one-fourth are wearing caps. How many students are wearing caps?`, a: `${total / 4} students` }; }
+      );
+    } else if (isMulDiv) {
+      templates.push(
+        () => { const a = rnd(4, Math.min(15, mulMaxB)), b = rnd(3, 12); return { q: `There are ${a} rows of desks in a hall with ${b} desks in each row. How many desks are there altogether?`, a: a * b }; },
+        () => { const a = rnd(4, 9), b = rnd(4, 12); return { q: `${a * b} laddoos are packed equally into ${a} boxes. How many laddoos are in each box?`, a: b }; },
+        () => { const a = rnd(5, 12), b = rnd(6, 15); return { q: `A baker bakes ${b} trays of ${a} muffins each. How many muffins does the baker make?`, a: a * b }; }
+      );
+    } else {
+      templates.push(
+        () => { const a = rnd(lo, hi), b = rnd(lo, Math.max(lo + 5, Math.floor(hi / 2))); return { q: `A school library has ${a} storybooks and ${b} science books. How many books are there in total?`, a: a + b }; },
+        () => { const a = rnd(lo + 25, hi), b = rnd(lo, Math.min(a - 5, Math.floor(hi / 2))); return { q: `Riya had ${a} stickers. She gave ${b} stickers to her classmates. How many stickers are left with her?`, a: a - b }; },
+        () => { const a = rnd(3, Math.min(12, mulMaxB)), b = rnd(3, 10); return { q: `There are ${a} rows of trees in a garden with ${b} trees in each row. How many trees are there altogether?`, a: a * b }; },
+        () => { const a = rnd(3, 9), b = rnd(3, 9); return { q: `${a * b} chocolates are shared equally among ${a} students. How many chocolates does each student get?`, a: b }; }
+      );
+    }
+    if (isHots || prof.gradeNum >= 3) {
+      templates.push(
+        () => {
+          const a = rnd(20, 60), b = rnd(15, 45), c = rnd(10, 25);
+          return { q: `[HOTS] Rohan collected ${a} marbles on Monday and ${b} marbles on Tuesday. He lost ${c} marbles on Wednesday. How many marbles does he have now?`, a: a + b - c };
+        },
+        () => {
+          const packs = rnd(3, 6), perPack = rnd(6, 12), extra = rnd(2, 5);
+          return { q: `[HOTS] A teacher bought ${packs} packets of ${perPack} crayons each and ${extra} loose crayons. How many crayons did she buy in all?`, a: packs * perPack + extra };
+        }
+      );
+    }
     for (let i = 0; i < cnt; i++) {
-      const item = templates[i % templates.length]();
+      let item = templates[i % templates.length]();
+      let tries = 0;
+      while (seenWord.has(item.q) && tries < 6) {
+        item = templates[(i + tries + 1) % templates.length]();
+        tries++;
+      }
+      seenWord.add(item.q);
       qs.push({ text: item.q, marks: 2 });
       answerKey.push(`Word Problem (${i + 1}): ${item.a}`);
     }
@@ -2054,21 +2293,29 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
         else if (kind === 'pattern') { ansStr = 'Star'; picTitle = 'Next in pattern'; }
         else { picTitle = 'Count objects'; }
       } else if (prof.gradeNum <= 2) {
-        const modes = ['count', 'pic_add', 'pic_sub', 'compare_pic', 'shape', 'clock', 'money', 'tally', 'pattern'];
+        const modes = isPlaceValue
+          ? ['place_blocks', 'compare_pic', 'count', 'tally', 'pattern']
+          : (isMoneyTime ? ['clock', 'money', 'ruler', 'pic_add', 'pic_sub'] : ['count', 'pic_add', 'pic_sub', 'compare_pic', 'place_blocks', 'shape', 'clock', 'money', 'tally', 'pattern']);
         kind = modes[i % modes.length];
         if (kind === 'pic_add') { a = rnd(2, 5); b = rnd(1, 4); ansStr = String(a + b); picTitle = 'Picture Addition'; }
         else if (kind === 'pic_sub') { a = rnd(4, 8); b = rnd(1, a - 1); ansStr = String(a - b); picTitle = 'Picture Subtraction'; }
         else if (kind === 'compare_pic') { a = rnd(1, 5); b = rnd(1, 5); ansStr = a > b ? '>' : (a < b ? '<' : '='); picTitle = 'Compare groups'; }
+        else if (kind === 'place_blocks') { a = rnd(1, 4); b = rnd(1, 8); ansStr = String(a * 10 + b); picTitle = 'Count Tens & Ones'; }
         else if (kind === 'shape') { a = i % shapes.length; ansStr = shapes[a]; picTitle = 'Identify shape'; }
         else if (kind === 'clock') { a = rnd(1, 12); b = i % 2 === 0 ? 0 : 2; ansStr = `${a}:${b === 0 ? '00' : '30'}`; picTitle = 'Read the clock'; }
         else if (kind === 'money') { const cs = [1, 2, 5, 10]; a = [cs[rnd(0, 3)], cs[rnd(0, 3)], cs[rnd(0, 2)]]; ansStr = `₹${a.reduce((s, x) => s + x, 0)}`; picTitle = 'Count Rupees'; }
+        else if (kind === 'ruler') { a = rnd(2, 8); ansStr = `${a} cm`; picTitle = 'Measure length'; }
         else if (kind === 'tally') { a = rnd(3, 11); ansStr = String(a); picTitle = 'Tally marks'; }
         else if (kind === 'pattern') { ansStr = 'Star'; picTitle = 'Complete pattern'; }
         else { picTitle = 'Count objects'; }
       } else {
-        const modes = ['fraction', 'clock', 'money', 'ruler', 'tally', 'perimeter', 'angle', 'shape', 'pic_sub'];
+        const modes = isFraction
+          ? ['fraction', 'symmetry', 'perimeter', 'ruler']
+          : (isMoneyTime ? ['clock', 'money', 'ruler', 'perimeter'] : ['fraction', 'place_blocks', 'symmetry', 'clock', 'money', 'ruler', 'tally', 'perimeter', 'angle', 'shape', 'pic_sub']);
         kind = modes[i % modes.length];
         if (kind === 'fraction') { b = rnd(3, 6); a = rnd(1, b - 1); ansStr = `${a}/${b}`; picTitle = 'Shaded fraction'; }
+        else if (kind === 'place_blocks') { a = rnd(2, 5); b = rnd(1, 9); ansStr = String(a * 10 + b); picTitle = 'Count Tens & Ones'; }
+        else if (kind === 'symmetry') { a = i % 4; ansStr = a === 2 ? 'No' : 'Yes'; picTitle = 'Line of symmetry?'; }
         else if (kind === 'clock') { a = rnd(1, 12); b = i % 4; const mins = ['00', '15', '30', '45']; ansStr = `${a}:${mins[b]}`; picTitle = 'Read the clock'; }
         else if (kind === 'money') { const cs = [2, 5, 10, 20, 50]; a = [cs[rnd(0, 4)], cs[rnd(0, 4)], cs[rnd(0, 3)], cs[rnd(0, 2)]]; ansStr = `₹${a.reduce((s, x) => s + x, 0)}`; picTitle = 'Total Rupees'; }
         else if (kind === 'ruler') { a = rnd(2, 8); ansStr = `${a} cm`; picTitle = 'Measure length'; }
@@ -2138,7 +2385,7 @@ async function handleGenerateWorksheet(req, res) {
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
 
     if (isMaths) {
-      const baseWs = buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count: targetCount, formats, sumStyles });
+      const baseWs = buildDeterministicMathsWorksheet({ className, topic, difficulty, thinkingLevel, count: targetCount, formats, sumStyles, includeHots });
       const creativeTypes = ['Fill in the Blanks', 'MCQ', 'Short Answer'];
       const creativeSections = baseWs.sections.filter(s => creativeTypes.includes(s.sectionType));
       const creativeCount = creativeSections.reduce((acc, s) => acc + (Array.isArray(s.questions) ? s.questions.length : 0), 0);
