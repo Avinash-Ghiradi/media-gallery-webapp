@@ -5873,6 +5873,10 @@ function openQpgMathsAiModal() {
   const modal = document.getElementById('qpgMathsAiModal');
   if (!modal) return;
   const clsInp = document.getElementById('qpgMathsClass');
+  const dl = document.getElementById('qpgMathsClassList');
+  if (dl && exData && Array.isArray(exData.classes)) {
+    dl.innerHTML = exData.classes.map(c => `<option value="${qpgEscape(c)}"></option>`).join('');
+  }
   const activeCls = (document.getElementById('qpgClassName') || {}).value || qpgPaper.className || '';
   if (clsInp && activeCls) clsInp.value = activeCls;
   const statusEl = document.getElementById('qpgMathsStatus');
@@ -5903,6 +5907,7 @@ async function runQpgMathsAiGenerate() {
   const keyEl = document.getElementById('qpgMathsAnswerKeyBox');
 
   const className = (document.getElementById('qpgMathsClass') || {}).value || '';
+  const thinkingLevel = (document.getElementById('qpgMathsThinkingLevel') || {}).value || 'Application';
   const difficulty = (document.getElementById('qpgMathsDifficulty') || {}).value || 'Medium';
   const count = Number((document.getElementById('qpgMathsCount') || {}).value || 12);
   const topic = (document.getElementById('qpgMathsTopic') || {}).value || 'Mixed Practice';
@@ -5932,6 +5937,7 @@ async function runQpgMathsAiGenerate() {
       className,
       topic,
       difficulty,
+      thinkingLevel,
       count,
       formats,
       customPrompt,
