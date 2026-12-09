@@ -5950,6 +5950,7 @@ async function runQpgMathsAiGenerate() {
   if (document.getElementById('qpgMathsFmtNumNames')?.checked) formats.push('numnames');
   if (document.getElementById('qpgMathsFmtNumWords')?.checked) formats.push('numwords');
   if (document.getElementById('qpgMathsFmtTables')?.checked) formats.push('tables');
+  if (document.getElementById('qpgMathsFmtPictures')?.checked) formats.push('pictures');
   if (document.getElementById('qpgMathsFmtFill')?.checked) formats.push('fill');
   if (document.getElementById('qpgMathsFmtMcq')?.checked) formats.push('mcq');
   if (document.getElementById('qpgMathsFmtWord')?.checked) formats.push('word');
@@ -6051,7 +6052,7 @@ function qpgMapWorksheetQuestion(q, sec) {
     o: q.o !== undefined ? q.o : undefined,
     maxNum: q.maxNum !== undefined ? q.maxNum : undefined,
     marks: Number(q.marks) || Number(sec.marksEach) || 1,
-    image: null,
+    image: (q.image && q.image.dataUrl) ? q.image : null,
     subQuestions: [],
     options: mode === 'mcq'
       ? ((Array.isArray(q.options) && q.options.length > 0)
