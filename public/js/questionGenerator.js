@@ -1610,6 +1610,14 @@ function renderQpgSections() {
                 oninput="qpgPaper.sections[${secIdx}].heading = this.value; scheduleQpgPreviewRefresh();"
                 style="flex:1;min-width:140px;padding:5px 8px;border:1px solid #cbd5e1;border-radius:6px;font-weight:700;font-size:0.84rem;">
             `}
+            ${!sec.collapsed && (sec.mode === 'standard' || sec.mode === 'mathmissing' || sec.mode === 'mathbetween' || sec.mode === 'mathcompare' || sec.mode === 'mathhorizontal' || sec.mode === 'wordgrid' || (sec.questions || []).some(q => /_/.test(String((q && q.text) || '')))) ? `
+              <label title="Enter number of _ lines for blanks in this section (e.g. 2 for __)" style="display:inline-flex;align-items:center;gap:4px;font-size:0.72rem;font-weight:700;color:#334155;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 7px;">
+                _ Lines:
+                <input type="number" min="1" max="14" value="${sec.blankUnderscores || ''}" placeholder="Auto"
+                  oninput="const v=parseInt(this.value,10); qpgPaper.sections[${secIdx}].blankUnderscores=(v>=1&&v<=14)?v:''; scheduleQpgPreviewRefresh();"
+                  style="width:46px;padding:1px 4px;border:1px solid #cbd5e1;border-radius:4px;text-align:center;font-weight:700;font-size:0.74rem;">
+              </label>
+            ` : ''}
             ${!sec.collapsed && sec.mode === 'standard' ? `
               <select onchange="qpgPaper.sections[${secIdx}].answerStyle = this.value; renderQpgSections(); scheduleQpgPreviewRefresh();" title="Answer line / box style"
                 style="padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.74rem;font-weight:600;background:#f8fafc;">
@@ -3083,6 +3091,10 @@ function buildQpgPaperContentHtml(studentOverride = null) {
 
     const ansStyle = sec.answerStyle || 'none';
     const useRational = isMathPaper || String(sec.mode || '').startsWith('math');
+    const secBlankCount = Number(sec.blankUnderscores) || 0;
+    const secBlankWidthCm = secBlankCount > 0
+      ? (secBlankCount <= 2 ? (secBlankCount * 0.4) : (isMathPaper ? Math.min(8, secBlankCount * 0.45) : Math.min(12, secBlankCount * 0.65)))
+      : 0;
     const formatMathEscaped = (raw) => {
       const esc = qpgEscape(raw || '');
       return useRational ? qpgFormatRationalHtml(esc) : esc;
@@ -3090,8 +3102,10 @@ function buildQpgPaperContentHtml(studentOverride = null) {
     const formatQText = (raw) => {
       const out = formatMathEscaped(raw);
       return out.replace(/(^|\s)((?:_[ ]?)+)(?=\s|$|[.,;:!?])/g, (m, lead, underscores) => {
-        const cnt = Math.min(14, Math.max(1, (underscores.match(/_/g) || []).length));
-        const wCm = cnt <= 2 ? (cnt * 0.4) : (isMathPaper ? Math.min(4, cnt * 0.45) : Math.min(12, cnt * 0.65));
+        const cnt = secBlankCount > 0
+          ? secBlankCount
+          : Math.min(14, Math.max(1, (underscores.match(/_/g) || []).length));
+        const wCm = cnt <= 2 ? (cnt * 0.4) : (isMathPaper ? Math.min(8, cnt * 0.45) : Math.min(12, cnt * 0.65));
         return `${lead}<span class="qpg-blank-cm" style="width:${wCm}cm;"></span>`;
       });
     };
@@ -3373,7 +3387,7 @@ function buildQpgPaperContentHtml(studentOverride = null) {
           const tokens = String(q.text || '').trim().split(/[\s,]+/).filter(Boolean);
           return `<div class="qpg-missing-row">` +
             tokens.map(tok => /^[_?]+$/.test(tok)
-              ? `<span class="qpg-missing-blank"></span>`
+              ? `<span class="qpg-missing-blank"${secBlankWidthCm > 0 ? ` style="width:${secBlankWidthCm}cm;min-width:0;"` : ''}></span>`
               : `<span class="qpg-missing-num">${qpgEscape(tok)}</span>`
             ).join('') +
             `</div>`;
@@ -3388,7 +3402,7 @@ function buildQpgPaperContentHtml(studentOverride = null) {
             <div class="qpg-compare-item">
               <span class="q-num">${letter}</span>
               <span class="qpg-compare-num">${qpgFormatRationalHtml(qpgEscape(q.leftText || ''))}</span>
-              <span class="qpg-compare-line"></span>
+              <span class="qpg-compare-line"${secBlankWidthCm > 0 ? ` style="width:${secBlankWidthCm}cm;min-width:0;"` : ''}></span>
               <span class="qpg-compare-num">${qpgFormatRationalHtml(qpgEscape(q.rightText || ''))}</span>
             </div>
           `;
