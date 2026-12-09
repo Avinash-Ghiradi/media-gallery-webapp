@@ -2554,7 +2554,7 @@ function buildFallbackEducationalSvg(promptText) {
 
 app.post('/api/examination/generator/generate-image', auth.requireAuth, async (req, res) => {
   try {
-    const { prompt = '', style = 'Realistic Photo', className = '', subject = '' } = req.body || {};
+    const { prompt = '', style = 'Clipart Illustration', className = '', subject = '' } = req.body || {};
     const cleanPrompt = String(prompt || '').trim();
     if (!cleanPrompt) {
       return res.status(400).json({ status: 'error', message: 'Please enter a prompt describing the educational image.' });
@@ -2563,11 +2563,14 @@ app.post('/api/examination/generator/generate-image', auth.requireAuth, async (r
     const styleLower = String(style || '').toLowerCase();
     const isOutline = styleLower.includes('outline') || styleLower.includes('b&w');
     const isDiagram = styleLower.includes('diagram');
+    const isPhoto = styleLower.includes('photo');
     const realisticDesc = isOutline
-      ? `clean realistic black-and-white textbook line drawing of ${cleanPrompt} on pure white background, crisp educational outline`
+      ? `clean black-and-white school worksheet clipart line drawing of ${cleanPrompt} isolated on pure white background, crisp bold ink outlines, coloring book style, no shading`
       : (isDiagram
-        ? `realistic high-detail educational textbook diagram of ${cleanPrompt} on clean white background, clear natural look${className ? ` for ${className}` : ''}`
-        : `realistic high-resolution natural photograph / photorealistic educational image of ${cleanPrompt}, clear lighting, clean background, no watermark${subject ? `, ${subject}` : ''}`);
+        ? `clean educational textbook clipart diagram of ${cleanPrompt} isolated on pure white background, crisp vector-style illustration with clear shapes${className ? ` for ${className}` : ''}`
+        : (isPhoto
+          ? `realistic high-resolution natural photograph of ${cleanPrompt}, clear lighting, clean white background, no watermark${subject ? `, ${subject}` : ''}`
+          : `clean school educational clipart illustration of ${cleanPrompt}, isolated on pure white background, crisp clean outlines, vibrant flat vector clipart style, kid-friendly textbook art, no text, no watermark${subject ? `, ${subject}` : ''}`));
 
     if (apiKey) {
       // 1. Try Gemini native image generation models
