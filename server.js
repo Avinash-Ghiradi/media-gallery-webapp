@@ -2554,42 +2554,128 @@ function buildFallbackEducationalSvg(promptText) {
 
 app.post('/api/examination/generator/generate-image', auth.requireAuth, async (req, res) => {
   try {
-    const { prompt = '', style = 'Labeled Diagram', className = '', subject = '' } = req.body || {};
+    const { prompt = '', style = 'Realistic Photo', className = '', subject = '' } = req.body || {};
     const cleanPrompt = String(prompt || '').trim();
     if (!cleanPrompt) {
       return res.status(400).json({ status: 'error', message: 'Please enter a prompt describing the educational image.' });
     }
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
+    const styleLower = String(style || '').toLowerCase();
+    const isOutline = styleLower.includes('outline') || styleLower.includes('b&w');
+    const isDiagram = styleLower.includes('diagram');
+    const realisticDesc = isOutline
+      ? `clean realistic black-and-white textbook line drawing of ${cleanPrompt} on pure white background, crisp educational outline`
+      : (isDiagram
+        ? `realistic high-detail educational textbook diagram of ${cleanPrompt} on clean white background, clear natural look${className ? ` for ${className}` : ''}`
+        : `realistic high-resolution natural photograph / photorealistic educational image of ${cleanPrompt}, clear lighting, clean background, no watermark${subject ? `, ${subject}` : ''}`);
 
     if (apiKey) {
-      // 1. Try Gemini native image generation first
+      // 1. Try Gemini native image generation models
+      const geminiImgModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation'];
+      for (const mName of geminiImgModels) {
+        try {
+          const imgUrl = `https://generativelanguage.googleapis.com/v1beta/models/${mName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+          const imgResp = await fetch(imgUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: realisticDesc }] }],
+              generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+            })
+          });
+          if (imgResp.ok) {
+            const imgJson = await imgResp.json();
+            const parts = imgJson?.candidates?.[0]?.content?.parts || [];
+            const inlinePart = parts.find(p => p.inlineData && p.inlineData.data);
+            if (inlinePart) {
+              const mime = inlinePart.inlineData.mimeType || 'image/png';
+              return res.json({
+                status: 'success',
+                dataUrl: `data:${mime};base64,${inlinePart.inlineData.data}`,
+                source: 'gemini-image'
+              });
+            }
+          }
+        } catch (_) {}
+      }
+
+      // 1b. Try Imagen 3 predict endpoint
       try {
-        const imgUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-image:generateContent?key=${encodeURIComponent(apiKey)}`;
-        const imgPrompt = `Create a clean, high-contrast educational ${style} for a school worksheet${className ? ` (${className})` : ''}${subject ? ` in ${subject}` : ''}: ${cleanPrompt}. Use a pure white background, clear bold lines, and crisp readable educational details suitable for black-and-white or color school printing.`;
-        const imgResp = await fetch(imgUrl, {
+        const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(apiKey)}`;
+        const imResp = await fetch(imagenUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{ parts: [{ text: imgPrompt }] }],
-            generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+            instances: [{ prompt: realisticDesc }],
+            parameters: { sampleCount: 1, aspectRatio: '4:3' }
           })
         });
-        if (imgResp.ok) {
-          const imgJson = await imgResp.json();
-          const parts = imgJson?.candidates?.[0]?.content?.parts || [];
-          const inlinePart = parts.find(p => p.inlineData && p.inlineData.data);
-          if (inlinePart) {
-            const mime = inlinePart.inlineData.mimeType || 'image/png';
+        if (imResp.ok) {
+          const imJson = await imResp.json();
+          const b64Img = imJson?.predictions?.[0]?.bytesBase64Encoded;
+          if (b64Img) {
+            const mime = imJson?.predictions?.[0]?.mimeType || 'image/png';
             return res.json({
               status: 'success',
-              dataUrl: `data:${mime};base64,${inlinePart.inlineData.data}`,
-              source: 'gemini-image'
+              dataUrl: `data:${mime};base64,${b64Img}`,
+              source: 'imagen-3'
             });
           }
         }
       } catch (_) {}
+    }
 
-      // 2. Fallback: Ask Gemini text model to generate a crisp, labeled educational SVG
+    // 2. Realistic AI raster image generation via Pollinations
+    try {
+      const seed = Math.floor(Math.random() * 100000);
+      const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(realisticDesc)}?width=640&height=420&nologo=true&seed=${seed}`;
+      const ctrl = new AbortController();
+      const tId = setTimeout(() => ctrl.abort(), 16000);
+      const pResp = await fetch(pollUrl, { signal: ctrl.signal });
+      clearTimeout(tId);
+      const cType = String(pResp.headers.get('content-type') || '');
+      if (pResp.ok && cType.startsWith('image/')) {
+        const buf = Buffer.from(await pResp.arrayBuffer());
+        if (buf.length > 2000) {
+          return res.json({
+            status: 'success',
+            dataUrl: `data:${cType.split(';')[0]};base64,${buf.toString('base64')}`,
+            source: 'pollinations-ai'
+          });
+        }
+      }
+    } catch (_) {}
+
+    // 3. Real photograph fallback via Wikimedia Commons
+    try {
+      const wikiApi = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrnamespace=6&gsrsearch=${encodeURIComponent(cleanPrompt + ' filetype:bitmap')}&gsrlimit=4&prop=imageinfo&iiprop=url|mime&iiurlwidth=640&format=json&origin=*`;
+      const wResp = await fetch(wikiApi);
+      if (wResp.ok) {
+        const wJson = await wResp.json();
+        const pages = Object.values((wJson && wJson.query && wJson.query.pages) || {}).sort((a, b) => (a.index || 99) - (b.index || 99));
+        for (const pg of pages) {
+          const info = pg && pg.imageinfo && pg.imageinfo[0];
+          const imgSrc = info && (info.thumburl || info.url);
+          const mime = String((info && info.mime) || '');
+          if (imgSrc && (mime.includes('jpeg') || mime.includes('png') || mime.includes('webp'))) {
+            const imgFetch = await fetch(imgSrc);
+            if (imgFetch.ok) {
+              const buf = Buffer.from(await imgFetch.arrayBuffer());
+              if (buf.length > 2000) {
+                return res.json({
+                  status: 'success',
+                  dataUrl: `data:${mime};base64,${buf.toString('base64')}`,
+                  source: 'wikimedia-photo'
+                });
+              }
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    // 4. Vector SVG fallback if all raster generators are unreachable
+    if (apiKey) {
       const svgSysPrompt = [
         'You are an educational illustrator creating crisp, printable vector diagrams for school worksheets.',
         `Create a clean, well-proportioned SVG diagram for: "${cleanPrompt}"`,
@@ -2625,7 +2711,6 @@ app.post('/api/examination/generator/generate-image', auth.requireAuth, async (r
       }
     }
 
-    // 3. Offline / built-in educational SVG fallback
     const fbSvg = buildFallbackEducationalSvg(cleanPrompt);
     return res.json({
       status: 'success',
