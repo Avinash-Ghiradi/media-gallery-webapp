@@ -658,6 +658,12 @@ async function clearQpgLogo() {
 function getQpgResolvedFontFamily() {
   const style = qpgPaper.fontStyle || 'auto';
   const subLower = String(qpgPaper.subject || '').toLowerCase();
+  if (style === 'edu-cursive') {
+    return "'Edu VIC WA NT Beginner', 'Playwrite IN', cursive";
+  }
+  if (style === 'sacramento') {
+    return "'Sacramento', 'Edu VIC WA NT Beginner', cursive";
+  }
   if (style === 'playwrite-in') {
     return "'Playwrite IN', 'Dancing Script', cursive";
   }
@@ -3793,7 +3799,7 @@ function buildQpgPaperContentHtml(studentOverride = null) {
     .qpg-paper-sheet .qpg-fourline-guide .fl-mid1 { position: absolute; left: 0; right: 0; top: 0.56cm; border-top: 1px dashed #60a5fa; }
     .qpg-paper-sheet .qpg-fourline-guide .fl-mid2 { position: absolute; left: 0; right: 0; top: 1.02cm; border-top: 1.2px solid #2563eb; }
     .qpg-paper-sheet .qpg-fourline-guide .fl-bot { position: absolute; left: 0; right: 0; top: 1.38cm; border-top: 1px solid #ef4444; }
-    .qpg-paper-sheet .qpg-cursive-txt { position: absolute; left: 8px; top: 0.16cm; font-family: ${['playwrite-in','dancing-script','cedarville'].includes(qpgPaper.fontStyle) ? getQpgResolvedFontFamily() : "'Playwrite IN', 'Dancing Script', 'Cedarville Cursive', cursive"} !important; font-size: 19pt; line-height: 1.15; color: #0f172a; white-space: pre; letter-spacing: 0.03em; }
+    .qpg-paper-sheet .qpg-cursive-txt { position: absolute; left: 8px; top: 0.14cm; font-family: ${['edu-cursive','sacramento','playwrite-in','dancing-script','cedarville'].includes(qpgPaper.fontStyle) ? getQpgResolvedFontFamily() : "'Edu VIC WA NT Beginner', 'Sacramento', 'Playwrite IN', cursive"} !important; font-size: ${qpgPaper.fontStyle === 'sacramento' ? '23pt' : '20pt'}; line-height: 1.15; color: #1e3a8a; white-space: pre; letter-spacing: 0.02em; }
     .qpg-paper-sheet .qpg-cursive-txt.trace { color: #94a3b8; opacity: 0.72; }
     .qpg-paper-sheet .qpg-pic-cell { border: 1.2px solid #0f172a; padding: 16px 6px 6px; text-align: center; vertical-align: middle; background: #fff; position: relative; }
     .qpg-paper-sheet .qpg-pic-num { position: absolute; top: 3px; left: 6px; font-weight: 800; font-size: ${subPt}pt; color: #0f172a; }
@@ -5298,7 +5304,7 @@ async function printQpgForSelectedStudents() {
     }).join('');
 
     const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(cls)} - ${qpgEscape(subject)} (${selected.length} Students)</title>
-      <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Cedarville+Cursive&family=Dancing+Script:wght@500;600;700&family=Playwrite+IN:wght@300;400&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+      <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Cedarville+Cursive&family=Dancing+Script:wght@500;600;700&family=Edu+VIC+WA+NT+Beginner:wght@400;500;600&family=Playwrite+IN:wght@300;400&family=Poppins:wght@400;500;600;700;800&family=Sacramento&display=swap" rel="stylesheet">
       <style>
         @page { size: A4; margin: 0.8cm 1.2cm; }
         html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -5543,7 +5549,7 @@ function printGeneratedQuestionPaper(skipMetaRead = false) {
     ? buildQpgPaperContentHtml({ examName: qpgPaper.examName, className: qpgPaper.className, subject: qpgPaper.subject })
     : buildQpgPaperContentHtml();
   const printHtml = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${qpgEscape(qpgPaper.className)} - ${qpgEscape(qpgPaper.subject)}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Cedarville+Cursive&family=Dancing+Script:wght@500;600;700&family=Playwrite+IN:wght@300;400&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Cedarville+Cursive&family=Dancing+Script:wght@500;600;700&family=Edu+VIC+WA+NT+Beginner:wght@400;500;600&family=Playwrite+IN:wght@300;400&family=Poppins:wght@400;500;600;700;800&family=Sacramento&display=swap" rel="stylesheet">
     <style>
       @page { size: A4; margin: 0.8cm 1.2cm; }
       html, body { margin: 0; padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
