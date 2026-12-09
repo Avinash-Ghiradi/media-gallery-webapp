@@ -1,3 +1,4 @@
+process.env.TZ = 'Asia/Kolkata';
 const crypto = require('crypto');
 const express = require('express');
 const session = require('express-session');
