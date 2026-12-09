@@ -1462,16 +1462,21 @@ async function publishToFacebookPage(cfg, mediaItems, caption) {
 
   if (photos.length > 1) {
     const attachedMedia = [];
+    let lastFbErr = '';
     for (const ph of photos.slice(0, 10)) {
       const ur = await fetch(`${base}/${cfg.fbPageId}/photos`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ url: ph.publicMediaUrl, published: false, access_token: cfg.fbAccessToken })
       });
-      const uj = await ur.json();
-      if (ur.ok && uj.id) attachedMedia.push({ media_fbid: uj.id });
+      const uj = await ur.json().catch(() => ({}));
+      if (ur.ok && uj.id) {
+        attachedMedia.push({ media_fbid: uj.id });
+      } else {
+        lastFbErr = (uj.error && uj.error.message) || `HTTP ${ur.status}`;
+      }
     }
-    if (attachedMedia.length === 0) return { ok: false, error: 'Failed to upload photos to Facebook.' };
+    if (attachedMedia.length === 0) return { ok: false, error: lastFbErr || 'Failed to upload photos to Facebook.' };
     const fr = await fetch(`${base}/${cfg.fbPageId}/feed`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1527,6 +1532,7 @@ async function publishToInstagram(cfg, mediaItems, caption) {
     await waitForIgContainer(base, creationId, cfg.igAccessToken);
   } else {
     const childIds = [];
+    let lastIgErr = '';
     for (const it of mediaItems.slice(0, 10)) {
       const cBody = it.mediaType === 'video'
         ? { media_type: 'VIDEO', video_url: it.publicMediaUrl, is_carousel_item: true, access_token: cfg.igAccessToken }
@@ -1536,13 +1542,15 @@ async function publishToInstagram(cfg, mediaItems, caption) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(cBody)
       });
-      const cj = await cr.json();
+      const cj = await cr.json().catch(() => ({}));
       if (cr.ok && cj.id) {
         await waitForIgContainer(base, cj.id, cfg.igAccessToken);
         childIds.push(cj.id);
+      } else {
+        lastIgErr = (cj.error && cj.error.message) || `HTTP ${cr.status}`;
       }
     }
-    if (childIds.length === 0) return { ok: false, error: 'Failed to create Instagram carousel items.' };
+    if (childIds.length === 0) return { ok: false, error: lastIgErr || 'Failed to create Instagram carousel items.' };
     const mr = await fetch(`${base}/${cfg.igUserId}/media`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1647,23 +1655,40 @@ socialService.registerSocialPublishers({
 });
 
 app.get('/api/public/drive-media/:fileId', async (req, res) => {
+  const fileId = String(req.params.fileId || '').replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!fileId) return res.status(400).send('Invalid file ID');
+  const isVideo = req.query.type === 'video';
+
   try {
-    const fileId = String(req.params.fileId || '').replace(/[^a-zA-Z0-9_-]/g, '');
-    if (!fileId) return res.status(400).send('Invalid file ID');
     const drive = googleService.getDriveClient ? googleService.getDriveClient() : null;
-    if (!drive) {
-      return res.redirect(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`);
+    if (drive) {
+      const meta = await drive.files.get({ fileId, fields: 'mimeType,name,size', supportsAllDrives: true });
+      const mime = (meta.data && meta.data.mimeType) || (isVideo ? 'video/mp4' : 'image/jpeg');
+      res.setHeader('Content-Type', mime);
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+      if (meta.data && meta.data.size) res.setHeader('Content-Length', String(meta.data.size));
+      if (req.method === 'HEAD') return res.end();
+      const streamRes = await drive.files.get({ fileId, alt: 'media', supportsAllDrives: true }, { responseType: 'stream' });
+      streamRes.data.on('error', () => {
+        if (!res.headersSent) res.status(500).end();
+      });
+      return streamRes.data.pipe(res);
     }
-    const meta = await drive.files.get({ fileId, fields: 'mimeType,name,size', supportsAllDrives: true });
-    const mime = (meta.data && meta.data.mimeType) || (req.query.type === 'video' ? 'video/mp4' : 'image/jpeg');
-    res.setHeader('Content-Type', mime);
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-    if (meta.data && meta.data.size) res.setHeader('Content-Length', String(meta.data.size));
-    const streamRes = await drive.files.get({ fileId, alt: 'media', supportsAllDrives: true }, { responseType: 'stream' });
-    streamRes.data.on('error', () => {
-      if (!res.headersSent) res.status(500).end();
-    });
-    streamRes.data.pipe(res);
+  } catch (e) {}
+
+  try {
+    if (!isVideo) {
+      const cdnRes = await fetch(`https://lh3.googleusercontent.com/d/${encodeURIComponent(fileId)}=w1600`);
+      if (cdnRes.ok) {
+        const buf = Buffer.from(await cdnRes.arrayBuffer());
+        res.setHeader('Content-Type', cdnRes.headers.get('content-type') || 'image/jpeg');
+        res.setHeader('Cache-Control', 'public, max-age=86400');
+        res.setHeader('Content-Length', String(buf.length));
+        if (req.method === 'HEAD') return res.end();
+        return res.send(buf);
+      }
+    }
+    return res.redirect(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`);
   } catch (err) {
     if (!res.headersSent) res.status(404).send('Media not found');
   }
