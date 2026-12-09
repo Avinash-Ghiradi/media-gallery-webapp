@@ -181,7 +181,10 @@ function initQuestionPaperGenerator() {
   const prevCls = clsSel.value;
   const prevSub = subSel.value;
 
-  const exams = exData.examNames || [];
+  const exams = [...(exData.examNames || [])];
+  if (!exams.some(e => String(e).trim().toLowerCase() === 'worksheet')) {
+    exams.push('Worksheet');
+  }
   examSel.innerHTML = '<option value="">Select Exam</option>' +
     exams.map(e => `<option value="${qpgEscape(e)}">${qpgEscape(e)}</option>`).join('');
   if (prevExam && exams.includes(prevExam)) examSel.value = prevExam;
@@ -6018,4 +6021,175 @@ function applyQpgMathsAiWorksheet() {
     }
   }
   closeQpgMathsAiModal();
+}
+
+/* ==========================================================================
+   SEPARATE WORKSHEETS TAB (CLASS -> SUBJECT -> CREATE WORKSHEET)
+   ========================================================================== */
+let wsLastGeneratedData = null;
+
+function initWorksheetsTab() {
+  if (!exData) return;
+  const clsSel = document.getElementById('wsClassName');
+  if (!clsSel) return;
+  const prevCls = clsSel.value;
+  const classes = exData.classes || [];
+  clsSel.innerHTML = '<option value="">Select Class</option>' +
+    classes.map(c => `<option value="${qpgEscape(c)}">${qpgEscape(c)}</option>`).join('');
+  if (prevCls && classes.includes(prevCls)) clsSel.value = prevCls;
+  else if (classes.length > 0) clsSel.value = classes[0];
+  populateWsSubjects();
+}
+
+function populateWsSubjects() {
+  const clsSel = document.getElementById('wsClassName');
+  const subSel = document.getElementById('wsSubject');
+  if (!subSel || !exData) return;
+  const selectedClass = clsSel ? clsSel.value : '';
+  const clsKey = String(selectedClass || '').trim().toLowerCase();
+  const mapSubs = (exData.classSubjectsMap && clsKey)
+    ? (exData.classSubjectsMap[selectedClass] || exData.classSubjectsMap[clsKey] || null)
+    : null;
+  let classSubs = (Array.isArray(mapSubs) && mapSubs.length > 0)
+    ? [...mapSubs]
+    : [...(exData.subjects || [])];
+
+  if (!exData.isAdmin && clsKey) {
+    const editableOnly = classSubs.filter(s => qpgCanEditClassSubject(selectedClass, s));
+    if (editableOnly.length > 0) classSubs = editableOnly;
+  }
+
+  const prev = subSel.value;
+  subSel.innerHTML = '<option value="">Select Subject</option>' +
+    classSubs.map(s => `<option value="${qpgEscape(s)}">${qpgEscape(s)}</option>`).join('');
+  if (prev && classSubs.includes(prev)) subSel.value = prev;
+  else if (classSubs.length > 0) subSel.value = classSubs[0];
+  onWsSubjectChanged();
+}
+
+function onWsSubjectChanged() {
+  const sub = ((document.getElementById('wsSubject') || {}).value || '').toLowerCase();
+  const isMaths = sub.includes('math') || sub === 'arithmetic';
+  const fmtWrap = document.getElementById('wsMathsFormatsWrap');
+  const chipsWrap = document.getElementById('wsQuickTopicChips');
+  if (fmtWrap) fmtWrap.style.display = isMaths ? 'block' : 'none';
+  if (chipsWrap) chipsWrap.style.display = isMaths ? 'flex' : 'none';
+}
+
+async function createAiWorksheetFromTab() {
+  const className = (document.getElementById('wsClassName') || {}).value || '';
+  const subject = (document.getElementById('wsSubject') || {}).value || '';
+  const difficulty = (document.getElementById('wsDifficulty') || {}).value || 'Medium';
+  const count = Number((document.getElementById('wsCount') || {}).value || 12);
+  const topic = (document.getElementById('wsTopic') || {}).value || 'Mixed Practice';
+  const btn = document.getElementById('wsCreateBtn');
+  const statusEl = document.getElementById('wsStatusText');
+  const cardEl = document.getElementById('wsResultCard');
+  const prevEl = document.getElementById('wsResultPreview');
+  const keyEl = document.getElementById('wsResultAnswerKey');
+
+  if (!className || !subject) {
+    if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = 'Please select Class and Subject first.'; }
+    return;
+  }
+
+  const formats = [];
+  if (document.getElementById('wsFmtVertical')?.checked) formats.push('vertical');
+  if (document.getElementById('wsFmtCompare')?.checked) formats.push('compare');
+  if (document.getElementById('wsFmtFill')?.checked) formats.push('fill');
+  if (document.getElementById('wsFmtMcq')?.checked) formats.push('mcq');
+  if (document.getElementById('wsFmtWord')?.checked) formats.push('word');
+
+  if (btn) btn.disabled = true;
+  if (statusEl) { statusEl.style.color = '#92400e'; statusEl.textContent = 'Creating worksheet...'; }
+
+  try {
+    const res = await apiCall('/api/examination/generator/worksheet', 'POST', {
+      className,
+      subject,
+      topic,
+      difficulty,
+      count,
+      formats
+    });
+    if (!res || res.status !== 'success' || !Array.isArray(res.sections)) {
+      throw new Error((res && res.message) || 'Could not create worksheet.');
+    }
+    wsLastGeneratedData = { ...res, className, subject };
+    if (statusEl) { statusEl.style.color = '#166534'; statusEl.textContent = `Worksheet ready (${res.sections.length} section(s))!`; }
+    if (cardEl && prevEl) {
+      let html = `<div style="font-weight:800;font-size:0.95rem;margin-bottom:8px;">${qpgEscape(res.title || `${className} ${subject} Worksheet`)}</div>`;
+      res.sections.forEach((sec, idx) => {
+        const qs = Array.isArray(sec.questions) ? sec.questions : [];
+        html += `<div style="margin-top:8px;"><strong>${idx + 1}. ${qpgEscape(sec.heading || sec.sectionType)}</strong></div><ol style="margin:4px 0 0 20px;">`;
+        qs.forEach(q => {
+          html += `<li>${qpgEscape(String(q.text || '').replace(/\n/g, ' '))}</li>`;
+        });
+        html += '</ol>';
+      });
+      prevEl.innerHTML = html;
+      if (keyEl && Array.isArray(res.answerKey) && res.answerKey.length > 0) {
+        keyEl.style.display = 'block';
+        keyEl.innerHTML = `<strong>Answer Key:</strong> ${res.answerKey.map(k => qpgEscape(k)).join(' &nbsp;|&nbsp; ')}`;
+      } else if (keyEl) {
+        keyEl.style.display = 'none';
+      }
+      cardEl.style.display = 'block';
+    }
+  } catch (err) {
+    if (statusEl) { statusEl.style.color = '#dc2626'; statusEl.textContent = err.message || 'Worksheet generation failed.'; }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function openCreatedWorksheetInEditor() {
+  if (!wsLastGeneratedData) return;
+  const data = wsLastGeneratedData;
+  if (typeof switchExaminationView === 'function') switchExaminationView('generator');
+
+  const examSel = document.getElementById('qpgExamName');
+  const clsSel = document.getElementById('qpgClassName');
+  const subSel = document.getElementById('qpgSubject');
+  if (examSel) examSel.value = 'Worksheet';
+  if (clsSel && data.className) {
+    clsSel.value = data.className;
+    populateQpgSubjects(data.subject);
+  }
+  if (subSel && data.subject) subSel.value = data.subject;
+
+  qpgPushUndoState();
+  qpgPaper.examName = 'Worksheet';
+  qpgPaper.className = data.className || '';
+  qpgPaper.subject = data.subject || '';
+  if (data.instructions) {
+    qpgPaper.instructions = data.instructions;
+    const instEl = document.getElementById('qpgInstructions');
+    if (instEl) instEl.value = data.instructions;
+  }
+  qpgPaper.sections = [];
+  (data.sections || []).forEach(sc => {
+    const valid = (Array.isArray(sc.questions) ? sc.questions : []).filter(q => String(q.text || '').trim());
+    if (valid.length === 0) return;
+    const sec = qpgCreateSectionFromBlueprint(sc.sectionType || 'Short Answer', valid.length, sc.marksEach || valid[0].marks || 1);
+    if (sc.heading) sec.heading = sc.heading;
+    if (sc.mathOp) sec.mathOp = sc.mathOp;
+    sec.questions = valid.map(q => ({
+      text: String(q.text || '').trim(),
+      marks: Number(q.marks) || Number(sc.marksEach) || 1,
+      image: null,
+      subQuestions: [],
+      options: sec.mode === 'mcq'
+        ? ((Array.isArray(q.options) && q.options.length > 0)
+            ? q.options.map((o, i) => ({ label: o.label || String.fromCharCode(65 + i), text: String(o.text || '').trim(), image: null }))
+            : [{ label: 'A', text: '', image: null }, { label: 'B', text: '', image: null }, { label: 'C', text: '', image: null }, { label: 'D', text: '', image: null }])
+        : [],
+      pairs: []
+    }));
+    qpgPaper.sections.push(sec);
+  });
+
+  renderQpgSections();
+  updateQpgTotalBadge();
+  scheduleQpgPreviewRefresh();
 }
