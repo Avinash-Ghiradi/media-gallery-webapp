@@ -1908,6 +1908,7 @@ function buildDeterministicMathsWorksheet({ className, topic, difficulty, thinki
     sections.push({
       sectionType: 'Fill in the Blanks',
       heading: 'Fill in the blanks:',
+      gridCols: 1,
       marksEach: 1,
       questions: qs
     });
@@ -2367,7 +2368,7 @@ function buildSubjectFallbackWorksheet({ className, subject, topic, difficulty, 
     title: `${className || ''} ${cleanSub} Worksheet — ${cleanTopic}`.trim(),
     instructions: 'Read each question carefully and write neat answers.',
     sections: [
-      { sectionType: 'Fill in the Blanks', heading: 'Fill in the blanks:', marksEach: 1, questions: fillQs },
+      { sectionType: 'Fill in the Blanks', heading: 'Fill in the blanks:', gridCols: 1, marksEach: 1, questions: fillQs },
       { sectionType: 'Short Answer', heading: 'Answer the following:', marksEach: 2, questions: shortQs }
     ],
     answerKey: [],
