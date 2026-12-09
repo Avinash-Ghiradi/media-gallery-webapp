@@ -6152,6 +6152,17 @@ function applyQpgMathsAiWorksheet() {
 
     if (targetSecIdx >= 0 && qpgPaper.sections[targetSecIdx]) {
       const targetSec = qpgPaper.sections[targetSecIdx];
+      const hasContent = (item) => {
+        if (!item) return false;
+        if (String(item.text || '').trim() || String(item.leftText || '').trim() || String(item.rightText || '').trim()) return true;
+        if (item.image && item.image.dataUrl) return true;
+        if (item.h !== undefined || item.t !== undefined || item.o !== undefined) return true;
+        if (Array.isArray(item.subQuestions) && item.subQuestions.some(sq => String((sq && sq.text) || '').trim())) return true;
+        if (Array.isArray(item.options) && item.options.some(o => String((o && o.text) || '').trim())) return true;
+        if (Array.isArray(item.pairs) && item.pairs.some(p => String((p && p.leftText) || '').trim() || String((p && p.rightText) || '').trim())) return true;
+        return false;
+      };
+      targetSec.questions = (targetSec.questions || []).filter(hasContent);
       valid.forEach(q => {
         targetSec.questions.push(qpgMapWorksheetQuestion(q, targetSec));
         added++;
