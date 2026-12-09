@@ -5934,6 +5934,7 @@ async function runQpgMathsAiGenerate() {
   if (document.getElementById('qpgMathsFmtExpand')?.checked) formats.push('expand');
   if (document.getElementById('qpgMathsFmtNumNames')?.checked) formats.push('numnames');
   if (document.getElementById('qpgMathsFmtNumWords')?.checked) formats.push('numwords');
+  if (document.getElementById('qpgMathsFmtTables')?.checked) formats.push('tables');
   if (document.getElementById('qpgMathsFmtFill')?.checked) formats.push('fill');
   if (document.getElementById('qpgMathsFmtMcq')?.checked) formats.push('mcq');
   if (document.getElementById('qpgMathsFmtWord')?.checked) formats.push('word');
