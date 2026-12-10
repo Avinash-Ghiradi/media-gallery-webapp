@@ -1822,6 +1822,11 @@ function printSubstitutionSheetPdf() {
     hour12: true
   });
 
+  const photoLogoEl = document.getElementById('photoLogoAdminImg') || document.getElementById('lcBannerWatermarkLogo') || document.getElementById('school-logo');
+  const brandingLogoUrl = (typeof schoolLogo !== 'undefined' && schoolLogo && schoolLogo.src)
+    ? schoolLogo.src
+    : ((photoLogoEl && photoLogoEl.src) || 'https://lh3.googleusercontent.com/d/1stbNALlpjg5CCGlXXX84l29UoolnvrbN');
+
   const rowsHtml = subs.map((s, idx) => `
     <tr>
       <td class="c-no">${idx + 1}</td>
@@ -1882,8 +1887,22 @@ function printSubstitutionSheetPdf() {
   .hdr-top {
     background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
     color: #ffffff;
-    padding: 14px 18px;
-    text-align: center;
+    padding: 12px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: left;
+  }
+  .hdr-logo {
+    width: 58px;
+    height: 58px;
+    object-fit: contain;
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 4px;
+    border: 2px solid rgba(255,255,255,0.85);
+    flex-shrink: 0;
   }
   .school-name {
     font-size: 21px;
@@ -2017,9 +2036,12 @@ function printSubstitutionSheetPdf() {
   <div class="sheet">
     <div class="hdr-card">
       <div class="hdr-top">
-        <h1 class="school-name">SUCCESS SCHOOL INDI</h1>
-        <div class="school-tag">Education for Excellence</div>
-        <div class="school-addr">Bhyavanti Nagar, Indi, Karnataka &nbsp;|&nbsp; &#128222; +91 99648 82070</div>
+        ${brandingLogoUrl ? `<img class="hdr-logo" src="${escapeLcHtml(brandingLogoUrl)}" alt="School Branding Logo">` : ''}
+        <div>
+          <h1 class="school-name">SUCCESS SCHOOL INDI</h1>
+          <div class="school-tag">Education for Excellence</div>
+          <div class="school-addr">Bhyavanti Nagar, Indi, Karnataka &nbsp;|&nbsp; &#128222; +91 99648 82070</div>
+        </div>
       </div>
       <div class="hdr-meta">
         <div class="doc-title">TEACHER SUBSTITUTION SIGNATURE SHEET</div>
