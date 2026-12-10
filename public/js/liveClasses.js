@@ -1120,7 +1120,7 @@ function toggleClassStrengthsPanel() {
   const panel = document.getElementById('lcStrengthsPanel');
   if (!panel) return;
   if (panel.style.display === 'none') {
-    const code = window.prompt('Enter Principal Code to unlock Class Strengths:');
+    const code = window.prompt('Type UPDATE to unlock Class Strengths:');
     if (code === null) return;
     const enteredCode = code.trim();
     if (enteredCode !== 'UPDATE' && enteredCode !== 'Principal@123') {
