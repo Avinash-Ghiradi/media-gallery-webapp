@@ -2776,8 +2776,18 @@
             </select>
           </div>
           <div>
+            <label for="qpgMathsPageMode" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:5px;">Full Page AI Layout</label>
+            <select id="qpgMathsPageMode" onchange="updateQpgMathsFullPageCount()" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;background:#fffbeb;color:#92400e;">
+              <option value="1" selected>1 Full A4 Page (Auto)</option>
+              <option value="2">2 Full A4 Pages (Auto)</option>
+              <option value="3">3 Full A4 Pages (Auto)</option>
+              <option value="4">4 Full A4 Pages (Auto)</option>
+              <option value="0">Custom Question Count</option>
+            </select>
+          </div>
+          <div>
             <label for="qpgMathsCount" style="display:block;font-size:0.72rem;font-weight:700;color:#475569;text-transform:uppercase;letter-spacing:0.03em;margin-bottom:5px;">Total Questions</label>
-            <input type="number" id="qpgMathsCount" min="1" max="500" value="12" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;background:#ffffff;color:#0f172a;">
+            <input type="number" id="qpgMathsCount" min="1" max="500" value="18" oninput="const pm=document.getElementById('qpgMathsPageMode'); if(pm) pm.value='0';" style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;background:#ffffff;color:#0f172a;">
           </div>
         </div>
 
@@ -2820,7 +2830,7 @@
             <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsStyleVertical" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Vertical Style</label>
             <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsStyleHorizontal" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Horizontal Style</label>
           </div>
-          <div id="qpgMathsFormatsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:7px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:0.79rem;font-weight:600;color:#1e293b;">
+          <div id="qpgMathsFormatsGrid" onchange="updateQpgMathsFullPageCount()" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(195px,1fr));gap:7px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;font-size:0.79rem;font-weight:600;color:#1e293b;">
             <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtAdd" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Addition (+)</label>
             <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtSub" checked style="width:auto!important;height:auto!important;accent-color:#d97706;"> Subtraction (–)</label>
             <label style="display:flex;align-items:center;gap:7px;padding:6px 9px;background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;cursor:pointer;margin:0;"><input type="checkbox" id="qpgMathsFmtMul" style="width:auto!important;height:auto!important;accent-color:#d97706;"> Multiplication (×)</label>
@@ -3097,10 +3107,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=400"></script>
-  <script src="/js/homework.js?v=400"></script>
-  <script src="/js/liveClasses.js?v=400"></script>
-  <script src="/js/examination.js?v=400"></script>
-  <script src="/js/questionGenerator.js?v=400"></script>
+  <script src="/js/app.js?v=401"></script>
+  <script src="/js/homework.js?v=401"></script>
+  <script src="/js/liveClasses.js?v=401"></script>
+  <script src="/js/examination.js?v=401"></script>
+  <script src="/js/questionGenerator.js?v=401"></script>
 </body>
 </html>
