@@ -1605,7 +1605,7 @@ async function loadSubstitutionBoard() {
 
     renderSubstitutionAbsentPeriods();
     renderSavedSubstitutionsList(res.savedSubstitutions || []);
-    updateSubstitutionWhatsappBox(res.whatsappText || '', '');
+    updateSubstitutionWhatsappBox(res.whatsappText || '', res.pdfUrl || '');
   } catch (err) {
     if (savedEl) savedEl.innerHTML = '<p style="color:#ef4444;">Error loading substitution board.</p>';
   }
