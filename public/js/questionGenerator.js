@@ -6719,167 +6719,226 @@ function renderQpgPicWsEditor() {
 
 const QPG_WHATSAPP_EMOJI_CATEGORIES = [
   {
-    key: 'food',
-    label: '🍎 Food & Fruits',
+    key: 'smileys',
+    label: '😀 Smileys & People',
     items: [
-      ['🍎', 'Apple'], ['🍏', 'Green Apple'], ['🍐', 'Pear'], ['🍊', 'Orange'], ['🍋', 'Lemon'],
-      ['🍌', 'Banana'], ['🍉', 'Watermelon'], ['🍇', 'Grapes'], ['🍓', 'Strawberry'], ['🫐', 'Blueberries'],
-      ['🍈', 'Melon'], ['🍒', 'Cherries'], ['🍑', 'Peach'], ['🥭', 'Mango'], ['🍍', 'Pineapple'],
-      ['🥥', 'Coconut'], ['🥝', 'Kiwi'], ['🍅', 'Tomato'], ['🍆', 'Brinjal'], ['🥑', 'Avocado'],
-      ['🥦', 'Broccoli'], ['🥬', 'Leafy Greens'], ['🥒', 'Cucumber'], ['🌶️', 'Chilli'], ['🫑', 'Capsicum'],
-      ['🌽', 'Corn'], ['🥕', 'Carrot'], ['🫒', 'Olive'], ['🧄', 'Garlic'], ['🧅', 'Onion'],
-      ['🥔', 'Potato'], ['🍠', 'Sweet Potato'], ['🫛', 'Peas'], ['🍄', 'Mushroom'], ['🥜', 'Peanuts'],
-      ['🍞', 'Bread'], ['🥐', 'Croissant'], ['🥖', 'Baguette'], ['🥨', 'Pretzel'], ['🥞', 'Pancakes'],
-      ['🧇', 'Waffle'], ['🧀', 'Cheese'], ['🍗', 'Chicken'], ['🍖', 'Meat'], ['🌭', 'Hot Dog'],
-      ['🍔', 'Burger'], ['🍟', 'French Fries'], ['🍕', 'Pizza'], ['🥪', 'Sandwich'], ['🌮', 'Taco'],
-      ['🥚', 'Eggs'], ['🍳', 'Omelette'], ['🥣', 'Cereal'], ['🥗', 'Salad'], ['🍿', 'Popcorn'],
-      ['🍚', 'Rice'], ['🍛', 'Curry Rice'], ['🍜', 'Noodles'], ['🍝', 'Pasta'], ['🍣', 'Sushi'],
-      ['🍦', 'Ice Cream'], ['🍧', 'Shaved Ice'], ['🍩', 'Donut'], ['🍪', 'Cookies'], ['🎂', 'Cake'],
-      ['🧁', 'Cupcake'], ['🥧', 'Pie'], ['🍫', 'Chocolate'], ['🍬', 'Candy'], ['🍭', 'Lollipop'],
-      ['🍯', 'Honey'], ['🥛', 'Milk'], ['☕', 'Tea'], ['🧃', 'Juice'], ['🥤', 'Cold Drink']
+      ['😀', 'Grinning'], ['😃', 'Smiley'], ['😄', 'Smile'], ['😁', 'Grin'], ['😆', 'Laughing'],
+      ['🥹', 'Holding Tears'], ['😅', 'Sweat Smile'], ['😂', 'Joy'], ['🤣', 'ROFL'], ['🥲', 'Tear Smile'],
+      ['😊', 'Blush'], ['😇', 'Innocent'], ['🙂', 'Slightly Smiling'], ['🙃', 'Upside Down'], ['😉', 'Wink'],
+      ['😌', 'Relieved'], ['😍', 'Heart Eyes'], ['🥰', 'Smiling Hearts'], ['😘', 'Kissing Heart'], ['😗', 'Kissing'],
+      ['😙', 'Kissing Smiling'], ['😚', 'Kissing Closed'], ['😋', 'Yum'], ['😛', 'Stuck Out Tongue'], ['😝', 'Squinting Tongue'],
+      ['😜', 'Winking Tongue'], ['🤪', 'Zany'], ['🤨', 'Raised Eyebrow'], ['🧐', 'Monocle'], ['🤓', 'Nerd'],
+      ['😎', 'Sunglasses'], ['🥸', 'Disguised'], ['🤩', 'Star Struck'], ['🥳', 'Partying'], ['😏', 'Smirk'],
+      ['😒', 'Unamused'], ['😞', 'Disappointed'], ['😔', 'Pensive'], ['😟', 'Worried'], ['😕', 'Confused'],
+      ['🙁', 'Slightly Frowning'], ['☹️', 'Frowning'], ['😣', 'Persevere'], ['😖', 'Confounded'], ['😫', 'Tired'],
+      ['😩', 'Weary'], ['🥺', 'Pleading'], ['😢', 'Cry'], ['😭', 'Sob'], ['😤', 'Triumph'],
+      ['😠', 'Angry'], ['😡', 'Rage'], ['🤬', 'Cursing'], ['🤯', 'Exploding Head'], ['😳', 'Flushed'],
+      ['🥵', 'Hot'], ['🥶', 'Cold'], ['😱', 'Scream'], ['😨', 'Fearful'], ['😰', 'Cold Sweat'],
+      ['😥', 'Sad Relieved'], ['😓', 'Sweat'], ['🤗', 'Hugging'], ['🤔', 'Thinking'], ['🫣', 'Peeking Eye'],
+      ['🤭', 'Hand Over Mouth'], ['🤫', 'Shushing'], ['🫡', 'Saluting'], ['🫠', 'Melting'], ['🤥', 'Lying'],
+      ['😶', 'No Mouth'], ['🫥', 'Dotted Line'], ['😐', 'Neutral'], ['😑', 'Expressionless'], ['🫨', 'Shaking'],
+      ['😬', 'Grimacing'], ['🙄', 'Rolling Eyes'], ['😯', 'Hushed'], ['😦', 'Frowning Open'], ['😧', 'Anguished'],
+      ['😮', 'Open Mouth'], ['😲', 'Astonished'], ['🥱', 'Yawning'], ['😴', 'Sleeping'], ['🤤', 'Drooling'],
+      ['😪', 'Sleepy'], ['😮‍💨', 'Exhaling'], ['😵', 'Dizzy'], ['🤐', 'Zipper Mouth'], ['🥴', 'Woozy'],
+      ['🤢', 'Nauseated'], ['🤮', 'Vomiting'], ['🤧', 'Sneezing'], ['😷', 'Mask'], ['🤒', 'Thermometer'],
+      ['🤕', 'Bandage'], ['🤑', 'Money Mouth'], ['🤠', 'Cowboy'], ['😈', 'Smiling Devil'], ['👿', 'Angry Devil'],
+      ['👹', 'Ogre'], ['👺', 'Goblin'], ['🤡', 'Clown'], ['💩', 'Poop'], ['👻', 'Ghost'],
+      ['💀', 'Skull'], ['☠️', 'Skull Crossbones'], ['👽', 'Alien'], ['👾', 'Space Invader'], ['🤖', 'Robot'],
+      ['🎃', 'Pumpkin'], ['😺', 'Smiley Cat'], ['😸', 'Grin Cat'], ['😹', 'Joy Cat'], ['😻', 'Heart Cat'],
+      ['😼', 'Smirk Cat'], ['😽', 'Kiss Cat'], ['🙀', 'Scream Cat'], ['😿', 'Cry Cat'], ['😾', 'Pout Cat'],
+      ['🫶', 'Heart Hands'], ['🤲', 'Palms Up'], ['👐', 'Open Hands'], ['🙌', 'Raising Hands'], ['👏', 'Clap'],
+      ['🤝', 'Handshake'], ['👍', 'Thumbs Up'], ['👎', 'Thumbs Down'], ['👊', 'Fist'], ['✊', 'Raised Fist'],
+      ['✌️', 'Victory'], ['🤞', 'Crossed Fingers'], ['🤟', 'Love You'], ['🤘', 'Rock'], ['👌', 'OK Hand'],
+      ['🤌', 'Pinched Fingers'], ['🤏', 'Pinching'], ['👈', 'Point Left'], ['👉', 'Point Right'], ['👆', 'Point Up'],
+      ['👇', 'Point Down'], ['☝️', 'Index Up'], ['✋', 'Raised Hand'], ['🖐️', 'Splayed Hand'], ['👋', 'Wave'],
+      ['🤙', 'Call Me'], ['💪', 'Muscle'], ['✍️', 'Writing Hand'], ['🙏', 'Folded Hands'], ['🦶', 'Foot'],
+      ['🦵', 'Leg'], ['🦷', 'Tooth'], ['👅', 'Tongue'], ['👂', 'Ear'], ['👃', 'Nose'],
+      ['👣', 'Footprints'], ['👁️', 'Eye'], ['👀', 'Eyes'], ['🫀', 'Heart Organ'], ['🫁', 'Lungs'], ['🧠', 'Brain'],
+      ['👶', 'Baby'], ['👧', 'Girl'], ['🧒', 'Child'], ['👦', 'Boy'], ['👩', 'Woman'], ['👨', 'Man'],
+      ['👵', 'Grandma'], ['👴', 'Grandpa'], ['👮', 'Police'], ['👷', 'Worker'], ['🕵️', 'Detective'],
+      ['👩‍⚕️', 'Doctor'], ['👩‍🌾', 'Farmer'], ['👩‍🍳', 'Chef'], ['👩‍🎓', 'Student'], ['👩‍🏫', 'Teacher'],
+      ['👩‍🏭', 'Welder'], ['👩‍💻', 'Technologist'], ['👩‍🔬', 'Scientist'], ['👩‍🎨', 'Artist'], ['👩‍🚒', 'Firefighter'],
+      ['👩‍✈️', 'Pilot'], ['👩‍🚀', 'Astronaut'], ['👩‍⚖️', 'Judge'], ['🤴', 'Prince'], ['👸', 'Princess'],
+      ['🦸', 'Superhero'], ['🎅', 'Santa'], ['🧙', 'Wizard'], ['🧚', 'Fairy'], ['👼', 'Angel'],
+      ['🏃', 'Runner'], ['🚶', 'Walker'], ['💃', 'Dancer'], ['🕺', 'Dancing Man'], ['🧘', 'Yoga'],
+      ['🧥', 'Coat'], ['🥼', 'Lab Coat'], ['🦺', 'Safety Vest'], ['👚', 'Blouse'], ['👕', 'T-Shirt'],
+      ['👖', 'Jeans'], ['👔', 'Shirt Tie'], ['👗', 'Dress'], ['👘', 'Kimono'], ['🥻', 'Sari'],
+      ['👟', 'Sneaker'], ['👞', 'Shoe'], ['🥾', 'Boot'], ['🧦', 'Socks'], ['🧤', 'Gloves'],
+      ['🧣', 'Scarf'], ['🎩', 'Top Hat'], ['🧢', 'Cap'], ['👒', 'Sun Hat'], ['🎓', 'Graduation Cap'],
+      ['👑', 'Crown'], ['💍', 'Ring'], ['👜', 'Handbag'], ['💼', 'Briefcase'], ['🎒', 'Backpack'],
+      ['🧳', 'Luggage'], ['👓', 'Glasses'], ['🕶️', 'Sunglasses'], ['🥽', 'Goggles'], ['☂️', 'Umbrella']
     ]
   },
   {
     key: 'animals',
-    label: '🦁 Animals & Birds',
+    label: '🐻 Animals & Nature',
     items: [
-      ['🐶', 'Dog'], ['🐱', 'Cat'], ['🐭', 'Mouse'], ['🐹', 'Hamster'], ['🐰', 'Rabbit'],
-      ['🦊', 'Fox'], ['🐻', 'Bear'], ['🐼', 'Panda'], ['🐨', 'Koala'], ['🐯', 'Tiger'],
-      ['🦁', 'Lion'], ['🐮', 'Cow'], ['🐷', 'Pig'], ['🐸', 'Frog'], ['🐵', 'Monkey'],
-      ['🐔', 'Hen'], ['🐧', 'Penguin'], ['🐦', 'Bird'], ['🐤', 'Chick'], ['🦆', 'Duck'],
-      ['🦅', 'Eagle'], ['🦉', 'Owl'], ['🦚', 'Peacock'], ['🦜', 'Parrot'], ['🦢', 'Swan'],
-      ['🦩', 'Flamingo'], ['🐝', 'Bee'], ['🦋', 'Butterfly'], ['🐌', 'Snail'], ['🐞', 'Ladybug'],
-      ['🐜', 'Ant'], ['🕷️', 'Spider'], ['🐢', 'Turtle'], ['🐍', 'Snake'], ['🦎', 'Lizard'],
-      ['🐊', 'Crocodile'], ['🦕', 'Dinosaur'], ['🦖', 'T-Rex'], ['🐳', 'Whale'], ['🐬', 'Dolphin'],
-      ['🐟', 'Fish'], ['🐠', 'Tropical Fish'], ['🐙', 'Octopus'], ['🦀', 'Crab'], ['🦈', 'Shark'],
-      ['🐘', 'Elephant'], ['🦒', 'Giraffe'], ['🦓', 'Zebra'], ['🐆', 'Leopard'], ['🐎', 'Horse'],
-      ['🐪', 'Camel'], ['🦘', 'Kangaroo'], ['🐄', 'Cow'], ['🐃', 'Buffalo'], ['🐑', 'Sheep'],
-      ['🐐', 'Goat'], ['🦌', 'Deer'], ['🐕', 'Dog'], ['🐈', 'Cat'], ['🐓', 'Rooster']
+      ['🐶', 'Dog Face'], ['🐱', 'Cat Face'], ['🐭', 'Mouse Face'], ['🐹', 'Hamster'], ['🐰', 'Rabbit Face'],
+      ['🦊', 'Fox'], ['🐻', 'Bear'], ['🐼', 'Panda'], ['🐻‍❄️', 'Polar Bear'], ['🐨', 'Koala'],
+      ['🐯', 'Tiger Face'], ['🦁', 'Lion'], ['🐮', 'Cow Face'], ['🐷', 'Pig Face'], ['🐽', 'Pig Nose'],
+      ['🐸', 'Frog'], ['🐵', 'Monkey Face'], ['🙈', 'See No Evil'], ['🙉', 'Hear No Evil'], ['🙊', 'Speak No Evil'],
+      ['🐒', 'Monkey'], ['🐔', 'Chicken'], ['🐧', 'Penguin'], ['🐦', 'Bird'], ['🐤', 'Baby Chick'],
+      ['🐣', 'Hatching Chick'], ['🐥', 'Chick'], ['🦆', 'Duck'], ['🦅', 'Eagle'], ['🦉', 'Owl'],
+      ['🦇', 'Bat'], ['🐺', 'Wolf'], ['🐗', 'Boar'], ['🐴', 'Horse Face'], ['🦄', 'Unicorn'],
+      ['🐝', 'Bee'], ['🪱', 'Worm'], ['🐛', 'Caterpillar'], ['🦋', 'Butterfly'], ['🐌', 'Snail'],
+      ['🐞', 'Ladybug'], ['🐜', 'Ant'], ['🪰', 'Fly'], ['🪲', 'Beetle'], ['🪳', 'Cockroach'],
+      ['🦟', 'Mosquito'], ['🦗', 'Cricket Insect'], ['🕷️', 'Spider'], ['🕸️', 'Spider Web'], ['🦂', 'Scorpion'],
+      ['🐢', 'Turtle'], ['🐍', 'Snake'], ['🦎', 'Lizard'], ['🦖', 'T-Rex'], ['🦕', 'Dinosaur'],
+      ['🐙', 'Octopus'], ['🦑', 'Squid'], ['🪼', 'Jellyfish'], ['🦐', 'Shrimp'], ['🦞', 'Lobster'],
+      ['🦀', 'Crab'], ['🐡', 'Blowfish'], ['🐠', 'Tropical Fish'], ['🐟', 'Fish'], ['🐬', 'Dolphin'],
+      ['🐳', 'Spouting Whale'], ['🐋', 'Whale'], ['🦈', 'Shark'], ['🦭', 'Seal'], ['🐊', 'Crocodile'],
+      ['🐅', 'Tiger'], ['🐆', 'Leopard'], ['🦓', 'Zebra'], ['🦍', 'Gorilla'], ['🦧', 'Orangutan'],
+      ['🐘', 'Elephant'], ['🦛', 'Hippo'], ['🦏', 'Rhino'], ['🐪', 'Camel'], ['🐫', 'Two-Hump Camel'],
+      ['🦒', 'Giraffe'], ['🦘', 'Kangaroo'], ['🦬', 'Bison'], ['🐃', 'Water Buffalo'], ['🐂', 'Ox'],
+      ['🐄', 'Cow'], ['🫏', 'Donkey'], ['🐎', 'Horse'], ['🐖', 'Pig'], ['🐏', 'Ram'],
+      ['🐑', 'Sheep'], ['🦙', 'Llama'], ['🐐', 'Goat'], ['🦌', 'Deer'], ['🐕', 'Dog'],
+      ['🐩', 'Poodle'], ['🐈', 'Cat'], ['🪶', 'Feather'], ['🪽', 'Wing'], ['🐓', 'Rooster'],
+      ['🦃', 'Turkey'], ['🦚', 'Peacock'], ['🦜', 'Parrot'], ['🦢', 'Swan'], ['🦩', 'Flamingo'],
+      ['🕊️', 'Dove'], ['🐇', 'Rabbit'], ['🦝', 'Raccoon'], ['🦨', 'Skunk'], ['🦡', 'Badger'],
+      ['🦫', 'Beaver'], ['🦦', 'Otter'], ['🦥', 'Sloth'], ['🐁', 'Mouse'], ['🐀', 'Rat'],
+      ['🐿️', 'Chipmunk'], ['🦔', 'Hedgehog'], ['🐾', 'Paw Prints'], ['🐉', 'Dragon'], ['🌵', 'Cactus'],
+      ['🎄', 'Christmas Tree'], ['🌲', 'Pine Tree'], ['🌳', 'Tree'], ['🌴', 'Palm Tree'], ['🪵', 'Wood Log'],
+      ['🌱', 'Seedling'], ['🌿', 'Herb'], ['☘️', 'Shamrock'], ['🍀', 'Four Leaf Clover'], ['🪴', 'Potted Plant'],
+      ['🎋', 'Bamboo'], ['🍃', 'Leaves'], ['🍂', 'Fallen Leaf'], ['🍁', 'Maple Leaf'], ['🪺', 'Nest Eggs'],
+      ['🍄', 'Mushroom'], ['🐚', 'Seashell'], ['🪸', 'Coral'], ['🪨', 'Rock'], ['🌾', 'Rice Plant'],
+      ['💐', 'Bouquet'], ['🌷', 'Tulip'], ['🌹', 'Rose'], ['🪷', 'Lotus'], ['🌺', 'Hibiscus'],
+      ['🌸', 'Cherry Blossom'], ['🌼', 'Daisy'], ['🌻', 'Sunflower'], ['🌞', 'Sun Face'], ['🌝', 'Full Moon Face'],
+      ['🌛', 'First Quarter Moon'], ['🌜', 'Last Quarter Moon'], ['🌚', 'New Moon Face'], ['🌕', 'Full Moon'], ['🌓', 'Half Moon'],
+      ['🌙', 'Crescent Moon'], ['🌍', 'Earth Africa'], ['🌎', 'Earth Americas'], ['🌏', 'Earth Asia'], ['🪐', 'Saturn'],
+      ['💫', 'Dizzy Star'], ['⭐', 'Star'], ['🌟', 'Glowing Star'], ['✨', 'Sparkles'], ['⚡', 'Lightning'],
+      ['☄️', 'Comet'], ['💥', 'Collision'], ['🔥', 'Fire'], ['🌪️', 'Tornado'], ['🌈', 'Rainbow'],
+      ['☀️', 'Sun'], ['🌤️', 'Sun Behind Small Cloud'], ['⛅', 'Sun Behind Cloud'], ['☁️', 'Cloud'], ['🌦️', 'Sun Behind Rain'],
+      ['🌧️', 'Rain Cloud'], ['⛈️', 'Thunderstorm'], ['🌨️', 'Snow Cloud'], ['❄️', 'Snowflake'], ['☃️', 'Snowman'],
+      ['⛄', 'Snowman Without Snow'], ['🌬️', 'Wind Face'], ['💧', 'Droplet'], ['💦', 'Sweat Droplets'], ['🫧', 'Bubbles'],
+      ['☔', 'Umbrella Rain'], ['🌊', 'Ocean Wave']
     ]
   },
   {
-    key: 'transport',
-    label: '🚗 Transport',
+    key: 'food',
+    label: '🍔 Food & Drink',
     items: [
-      ['🚗', 'Car'], ['🚕', 'Taxi'], ['🚙', 'Jeep'], ['🚌', 'Bus'], ['🚎', 'Trolleybus'],
-      ['🏎️', 'Race Car'], ['🚓', 'Police Car'], ['🚑', 'Ambulance'], ['🚒', 'Fire Engine'], ['🚐', 'Van'],
-      ['🚚', 'Truck'], ['🚛', 'Lorry'], ['🚜', 'Tractor'], ['🚲', 'Bicycle'], ['🛵', 'Scooter'],
-      ['🏍️', 'Motorcycle'], ['🛺', 'Auto'], ['🚂', 'Steam Train'], ['🚆', 'Train'], ['🚇', 'Metro'],
-      ['🚊', 'Tram'], ['✈️', 'Airplane'], ['🚁', 'Helicopter'], ['🚀', 'Rocket'], ['🛸', 'Spaceship'],
-      ['⛵', 'Boat'], ['🚤', 'Speedboat'], ['🛥️', 'Yacht'], ['🚢', 'Ship'], ['🛶', 'Canoe'],
-      ['🚦', 'Traffic Light'], ['⛽', 'Fuel Pump'], ['🛞', 'Wheel']
+      ['🍏', 'Green Apple'], ['🍎', 'Apple'], ['🍐', 'Pear'], ['🍊', 'Orange'], ['🍋', 'Lemon'],
+      ['🍋‍🟩', 'Lime'], ['🍌', 'Banana'], ['🍉', 'Watermelon'], ['🍇', 'Grapes'], ['🍓', 'Strawberry'],
+      ['🫐', 'Blueberries'], ['🍈', 'Melon'], ['🍒', 'Cherries'], ['🍑', 'Peach'], ['🥭', 'Mango'],
+      ['🍍', 'Pineapple'], ['🥥', 'Coconut'], ['🥝', 'Kiwi'], ['🍅', 'Tomato'], ['🍆', 'Eggplant'],
+      ['🥑', 'Avocado'], ['🫛', 'Peas'], ['🥦', 'Broccoli'], ['🥬', 'Leafy Green'], ['🥒', 'Cucumber'],
+      ['🌶️', 'Hot Pepper'], ['🫑', 'Bell Pepper'], ['🌽', 'Corn'], ['🥕', 'Carrot'], ['🫒', 'Olive'],
+      ['🧄', 'Garlic'], ['🧅', 'Onion'], ['🥔', 'Potato'], ['🍠', 'Sweet Potato'], ['🫚', 'Ginger'],
+      ['🥐', 'Croissant'], ['🥯', 'Bagel'], ['🍞', 'Bread'], ['🥖', 'Baguette'], ['🥨', 'Pretzel'],
+      ['🧀', 'Cheese'], ['🥚', 'Egg'], ['🍳', 'Cooking Egg'], ['🧈', 'Butter'], ['🥞', 'Pancakes'],
+      ['🧇', 'Waffle'], ['🥓', 'Bacon'], ['🥩', 'Meat'], ['🍗', 'Poultry Leg'], ['🍖', 'Meat on Bone'],
+      ['🦴', 'Bone'], ['🌭', 'Hot Dog'], ['🍔', 'Burger'], ['🍟', 'French Fries'], ['🍕', 'Pizza'],
+      ['🫓', 'Flatbread'], ['🥪', 'Sandwich'], ['🥙', 'Stuffed Flatbread'], ['🧆', 'Falafel'], ['🌮', 'Taco'],
+      ['🌯', 'Burrito'], ['🥗', 'Green Salad'], ['🥘', 'Pan of Food'], ['🥫', 'Canned Food'], ['🫙', 'Jar'],
+      ['🍝', 'Spaghetti'], ['🍜', 'Noodles'], ['🍲', 'Pot of Food'], ['🍛', 'Curry Rice'], ['🍣', 'Sushi'],
+      ['🍱', 'Bento Box'], ['🥟', 'Dumpling'], ['🍤', 'Shrimp'], ['🍙', 'Rice Ball'], ['🍚', 'Cooked Rice'],
+      ['🍿', 'Popcorn'], ['🍩', 'Donut'], ['🍪', 'Cookies'], ['🌰', 'Chestnut'], ['🥜', 'Peanuts'],
+      ['🫘', 'Beans'], ['🍯', 'Honey Pot'], ['🥛', 'Milk'], ['🍼', 'Baby Bottle'], ['🫖', 'Teapot'],
+      ['☕', 'Hot Beverage'], ['🍵', 'Teacup'], ['🧃', 'Juice Box'], ['🥤', 'Cup with Straw'], ['🧋', 'Bubble Tea'],
+      ['🍦', 'Ice Cream'], ['🍧', 'Shaved Ice'], ['🍨', 'Ice Cream Bowl'], ['🥧', 'Pie'], ['🧁', 'Cupcake'],
+      ['🍰', 'Cake Slice'], ['🎂', 'Birthday Cake'], ['🍮', 'Custard'], ['🍭', 'Lollipop'], ['🍬', 'Candy'],
+      ['🍫', 'Chocolate'], ['🧊', 'Ice'], ['🥄', 'Spoon'], ['🍴', 'Fork and Knife'], ['🍽️', 'Plate Cutlery']
     ]
   },
   {
-    key: 'nature',
-    label: '🌳 Nature & Weather',
+    key: 'activity',
+    label: '⚽ Activity',
     items: [
-      ['☀️', 'Sun'], ['🌤️', 'Partly Sunny'], ['⛅', 'Cloudy'], ['🌧️', 'Rain'], ['⛈️', 'Thunderstorm'],
-      ['🌩️', 'Lightning'], ['❄️', 'Snowflake'], ['☃️', 'Snowman'], ['🌈', 'Rainbow'], ['☁️', 'Cloud'],
-      ['🌙', 'Moon'], ['⭐', 'Star'], ['🌟', 'Shining Star'], ['🌍', 'Earth'], ['💧', 'Water Drop'],
-      ['🔥', 'Fire'], ['🌊', 'Wave'], ['☂️', 'Umbrella'], ['🌳', 'Tree'], ['🌲', 'Pine Tree'],
-      ['🌴', 'Palm Tree'], ['🌵', 'Cactus'], ['🌱', 'Seedling'], ['🌿', 'Herb'], ['🍀', 'Clover'],
-      ['🍁', 'Maple Leaf'], ['🍂', 'Dry Leaf'], ['🌻', 'Sunflower'], ['🌹', 'Rose'], ['🌺', 'Hibiscus'],
-      ['🌷', 'Tulip'], ['🌼', 'Blossom'], ['💐', 'Bouquet'], ['⛰️', 'Mountain'], ['🌋', 'Volcano'], ['🪨', 'Rock']
+      ['⚽', 'Soccer Ball'], ['🏀', 'Basketball'], ['🏈', 'American Football'], ['⚾', 'Baseball'], ['🥎', 'Softball'],
+      ['🎾', 'Tennis'], ['🏐', 'Volleyball'], ['🏉', 'Rugby'], ['🥏', 'Flying Disc'], ['🎱', 'Pool 8 Ball'],
+      ['🪀', 'Yo-Yo'], ['🏓', 'Ping Pong'], ['🏸', 'Badminton'], ['🏒', 'Ice Hockey'], ['🏑', 'Field Hockey'],
+      ['🏏', 'Cricket'], ['🪃', 'Boomerang'], ['🥅', 'Goal Net'], ['⛳', 'Golf'], ['🪁', 'Kite'],
+      ['🛝', 'Playground Slide'], ['🏹', 'Bow and Arrow'], ['🎣', 'Fishing'], ['🤿', 'Diving Mask'], ['🥊', 'Boxing Glove'],
+      ['🥋', 'Martial Arts'], ['🛹', 'Skateboard'], ['🛼', 'Roller Skate'], ['🛷', 'Sled'], ['⛸️', 'Ice Skate'],
+      ['🎿', 'Skis'], ['🏂', 'Snowboarder'], ['🏋️', 'Weight Lifter'], ['🤸', 'Cartwheel'], ['🏊', 'Swimmer'],
+      ['🚴', 'Cyclist'], ['🏆', 'Trophy'], ['🥇', '1st Medal'], ['🥈', '2nd Medal'], ['🥉', '3rd Medal'],
+      ['🏅', 'Sports Medal'], ['🎖️', 'Military Medal'], ['🎗️', 'Ribbon'], ['🎟️', 'Tickets'], ['🎪', 'Circus Tent'],
+      ['🎭', 'Performing Arts'], ['🩰', 'Ballet Shoes'], ['🎨', 'Artist Palette'], ['🎬', 'Clapper Board'], ['🎤', 'Microphone'],
+      ['🎧', 'Headphones'], ['🎼', 'Musical Score'], ['🎹', 'Piano'], ['🥁', 'Drum'], ['🎷', 'Saxophone'],
+      ['🎺', 'Trumpet'], ['🎸', 'Guitar'], ['🪕', 'Banjo'], ['🎻', 'Violin'], ['🪈', 'Flute'],
+      ['🎲', 'Game Die'], ['♟️', 'Chess Pawn'], ['🎯', 'Bullseye'], ['🎳', 'Bowling'], ['🎮', 'Video Game'], ['🧩', 'Puzzle Piece']
     ]
   },
   {
-    key: 'school',
-    label: '✏️ School & Objects',
+    key: 'travel',
+    label: '🚗 Travel & Places',
     items: [
-      ['📚', 'Books'], ['📖', 'Open Book'], ['📕', 'Book'], ['📓', 'Notebook'], ['✏️', 'Pencil'],
-      ['🖊️', 'Pen'], ['🖍️', 'Crayon'], ['🖌️', 'Paintbrush'], ['📏', 'Ruler'], ['📐', 'Set Square'],
-      ['✂️', 'Scissors'], ['📎', 'Paperclip'], ['🎒', 'School Bag'], ['👓', 'Glasses'], ['🕒', 'Clock'],
-      ['⌚', 'Watch'], ['🔔', 'Bell'], ['🧲', 'Magnet'], ['🔬', 'Microscope'], ['🔭', 'Telescope'],
-      ['🌐', 'Globe'], ['💻', 'Computer'], ['📱', 'Mobile'], ['📷', 'Camera'], ['📺', 'TV'],
-      ['💡', 'Bulb'], ['🔋', 'Battery'], ['🔑', 'Key'], ['🔒', 'Lock'], ['🪑', 'Chair'],
-      ['🚪', 'Door'], ['🎁', 'Gift'], ['🎈', 'Balloon'], ['🏆', 'Trophy'], ['🥇', 'Medal']
+      ['🚗', 'Car'], ['🚕', 'Taxi'], ['🚙', 'SUV'], ['🚌', 'Bus'], ['🚎', 'Trolleybus'],
+      ['🏎️', 'Racing Car'], ['🚓', 'Police Car'], ['🚑', 'Ambulance'], ['🚒', 'Fire Engine'], ['🚐', 'Minibus'],
+      ['🛻', 'Pickup Truck'], ['🚚', 'Delivery Truck'], ['🚛', 'Articulated Lorry'], ['🚜', 'Tractor'], ['🦯', 'White Cane'],
+      ['🦽', 'Manual Wheelchair'], ['🦼', 'Motorized Wheelchair'], ['🛴', 'Kick Scooter'], ['🚲', 'Bicycle'], ['🛵', 'Motor Scooter'],
+      ['🏍️', 'Motorcycle'], ['🛺', 'Auto Rickshaw'], ['🛞', 'Wheel'], ['🚨', 'Police Light'], ['🚔', 'Oncoming Police'],
+      ['🚍', 'Oncoming Bus'], ['🚘', 'Oncoming Car'], ['🚖', 'Oncoming Taxi'], ['🚡', 'Aerial Tramway'], ['🚠', 'Mountain Cableway'],
+      ['🚟', 'Suspension Railway'], ['🚃', 'Railway Car'], ['🚋', 'Tram Car'], ['🚞', 'Mountain Railway'], ['🚝', 'Monorail'],
+      ['🚄', 'High-Speed Train'], ['🚅', 'Bullet Train'], ['🚈', 'Light Rail'], ['🚂', 'Locomotive'], ['🚆', 'Train'],
+      ['🚇', 'Metro'], ['🚊', 'Tram'], ['🚉', 'Station'], ['✈️', 'Airplane'], ['🛫', 'Airplane Departure'],
+      ['🛬', 'Airplane Arrival'], ['🛩️', 'Small Airplane'], ['💺', 'Seat'], ['🛰️', 'Satellite'], ['🚀', 'Rocket'],
+      ['🛸', 'Flying Saucer'], ['🚁', 'Helicopter'], ['🛶', 'Canoe'], ['⛵', 'Sailboat'], ['🚤', 'Speedboat'],
+      ['🛥️', 'Motor Boat'], ['🛳️', 'Passenger Ship'], ['⛴️', 'Ferry'], ['🚢', 'Ship'], ['🛟', 'Ring Buoy'],
+      ['⚓', 'Anchor'], ['🪝', 'Hook'], ['⛽', 'Fuel Pump'], ['🚧', 'Construction'], ['🚦', 'Vertical Traffic Light'],
+      ['🚥', 'Horizontal Traffic Light'], ['🚏', 'Bus Stop'], ['🗺️', 'World Map'], ['🗽', 'Statue of Liberty'], ['🗼', 'Tokyo Tower'],
+      ['🏰', 'Castle'], ['🏯', 'Japanese Castle'], ['🏟️', 'Stadium'], ['🎡', 'Ferris Wheel'], ['🎢', 'Roller Coaster'],
+      ['⛲', 'Fountain'], ['⛱️', 'Beach Umbrella'], ['🏖️', 'Beach'], ['🏝️', 'Desert Island'], ['🏜️', 'Desert'],
+      ['🌋', 'Volcano'], ['⛰️', 'Mountain'], ['🏔️', 'Snow Mountain'], ['🗻', 'Mount Fuji'], ['🏕️', 'Camping'],
+      ['⛺', 'Tent'], ['🛖', 'Hut'], ['🏠', 'House'], ['🏡', 'House Garden'], ['🏘️', 'Houses'],
+      ['🏢', 'Office Building'], ['🏣', 'Post Office'], ['🏥', 'Hospital'], ['🏦', 'Bank'], ['🏨', 'Hotel'],
+      ['🏪', 'Convenience Store'], ['🏫', 'School'], ['🏬', 'Department Store'], ['🏭', 'Factory'], ['🏯', 'Castle'],
+      ['💒', 'Wedding'], ['⛪', 'Church'], ['🕌', 'Mosque'], ['🛕', 'Hindu Temple'], ['🕍', 'Synagogue'],
+      ['⛩️', 'Shinto Shrine'], ['🛤️', 'Railway Track'], ['🛣️', 'Motorway'], ['🌅', 'Sunrise'], ['🌇', 'Sunset'], ['🌉', 'Bridge at Night']
     ]
   },
   {
-    key: 'sports',
-    label: '⚽ Sports & Shapes',
+    key: 'objects',
+    label: '💡 Objects',
     items: [
-      ['⚽', 'Football'], ['🏀', 'Basketball'], ['🏏', 'Cricket'], ['🎾', 'Tennis'], ['🏸', 'Badminton'],
-      ['♟️', 'Chess'], ['🪁', 'Kite'], ['🥁', 'Drum'], ['🎸', 'Guitar'], ['🎻', 'Violin'],
-      ['🔴', 'Red Circle'], ['🔵', 'Blue Circle'], ['🟡', 'Yellow Circle'], ['🟢', 'Green Circle'],
-      ['🟠', 'Orange Circle'], ['🟣', 'Purple Circle'], ['🟥', 'Red Square'], ['🟦', 'Blue Square'],
-      ['🟨', 'Yellow Square'], ['🟩', 'Green Square'], ['🔺', 'Triangle'], ['🔶', 'Diamond'],
-      ['❤️', 'Heart'], ['💛', 'Yellow Heart'], ['💚', 'Green Heart'], ['💙', 'Blue Heart'], ['✅', 'Tick']
+      ['⌚', 'Watch'], ['📱', 'Mobile Phone'], ['📲', 'Phone Arrow'], ['💻', 'Laptop'], ['⌨️', 'Keyboard'],
+      ['🖥️', 'Desktop Computer'], ['🖨️', 'Printer'], ['🖱️', 'Computer Mouse'], ['🕹️', 'Joystick'], ['💿', 'Optical Disk'],
+      ['💾', 'Floppy Disk'], ['📀', 'DVD'], ['📷', 'Camera'], ['📸', 'Camera Flash'], ['📹', 'Video Camera'],
+      ['🎥', 'Movie Camera'], ['📞', 'Telephone Receiver'], ['☎️', 'Telephone'], ['📺', 'Television'], ['📻', 'Radio'],
+      ['🎙️', 'Studio Microphone'], ['🧭', 'Compass'], ['⏱️', 'Stopwatch'], ['⏲️', 'Timer Clock'], ['⏰', 'Alarm Clock'],
+      ['🕰️', 'Mantelpiece Clock'], ['⌛', 'Hourglass'], ['⏳', 'Hourglass Flowing'], ['📡', 'Satellite Antenna'], ['🔋', 'Battery'],
+      ['🪫', 'Low Battery'], ['🔌', 'Electric Plug'], ['💡', 'Light Bulb'], ['🔦', 'Flashlight'], ['🕯️', 'Candle'],
+      ['🪔', 'Diya Lamp'], ['🧯', 'Fire Extinguisher'], ['💵', 'Dollar Bill'], ['🪙', 'Coin'], ['💰', 'Money Bag'],
+      ['💳', 'Credit Card'], ['🪪', 'ID Card'], ['💎', 'Gem Stone'], ['⚖️', 'Balance Scale'], ['🪜', 'Ladder'],
+      ['🧰', 'Toolbox'], ['🪛', 'Screwdriver'], ['🔧', 'Wrench'], ['🔨', 'Hammer'], ['🛠️', 'Hammer and Wrench'],
+      ['⛏️', 'Pick'], ['🪓', 'Axe'], ['🪚', 'Carpentry Saw'], ['🔩', 'Nut and Bolt'], ['⚙️', 'Gear'],
+      ['🧱', 'Brick'], ['⛓️', 'Chains'], ['🧲', 'Magnet'], ['🔫', 'Water Pistol'], ['💣', 'Bomb'],
+      ['🔪', 'Kitchen Knife'], ['🛡️', 'Shield'], ['🏺', 'Amphora'], ['🔮', 'Crystal Ball'], ['🧿', 'Nazar Amulet'],
+      ['🔭', 'Telescope'], ['🔬', 'Microscope'], ['🩻', 'X-Ray'], ['🩹', 'Bandage'], ['🩺', 'Stethoscope'],
+      ['💊', 'Pill'], ['💉', 'Syringe'], ['🩸', 'Drop of Blood'], ['🧬', 'DNA'], ['🦠', 'Microbe'],
+      ['🧫', 'Petri Dish'], ['🧪', 'Test Tube'], ['🌡️', 'Thermometer'], ['🧹', 'Broom'], ['🧺', 'Basket'],
+      ['🧻', 'Roll of Paper'], ['🚽', 'Toilet'], ['🚰', 'Potable Water'], ['🚿', 'Shower'], ['🛁', 'Bathtub'],
+      ['🧼', 'Soap'], ['🪥', 'Toothbrush'], ['🧽', 'Sponge'], ['🪣', 'Bucket'], ['🧴', 'Lotion Bottle'],
+      ['🛎️', 'Bellhop Bell'], ['🔑', 'Key'], ['🗝️', 'Old Key'], ['🚪', 'Door'], ['🪑', 'Chair'],
+      ['🛋️', 'Couch and Lamp'], ['🛏️', 'Bed'], ['🧸', 'Teddy Bear'], ['🖼️', 'Framed Picture'], ['🪞', 'Mirror'],
+      ['🪟', 'Window'], ['🛍️', 'Shopping Bags'], ['🛒', 'Shopping Cart'], ['🎁', 'Wrapped Gift'], ['🎈', 'Balloon'],
+      ['🎀', 'Ribbon Bow'], ['🪄', 'Magic Wand'], ['🎊', 'Confetti Ball'], ['🎉', 'Party Popper'], ['🏮', 'Lantern'],
+      ['🪩', 'Mirror Ball'], ['✉️', 'Envelope'], ['📩', 'Envelope Arrow'], ['📧', 'E-Mail'], ['💌', 'Love Letter'],
+      ['📦', 'Package'], ['🏷️', 'Label'], ['📫', 'Mailbox'], ['📯', 'Postal Horn'], ['📜', 'Scroll'],
+      ['📄', 'Page'], ['📃', 'Page with Curl'], ['🧾', 'Receipt'], ['📊', 'Bar Chart'], ['📈', 'Chart Increasing'],
+      ['📉', 'Chart Decreasing'], ['🗒️', 'Spiral Notepad'], ['🗓️', 'Spiral Calendar'], ['📅', 'Calendar'], ['📆', 'Tear-Off Calendar'],
+      ['🗑️', 'Wastebasket'], ['📋', 'Clipboard'], ['📁', 'File Folder'], ['📂', 'Open File Folder'], ['📰', 'Newspaper'],
+      ['📓', 'Notebook'], ['📔', 'Notebook Decorative'], ['📒', 'Ledger'], ['📕', 'Closed Book'], ['📗', 'Green Book'],
+      ['📘', 'Blue Book'], ['📙', 'Orange Book'], ['📚', 'Books'], ['📖', 'Open Book'], ['🔖', 'Bookmark'],
+      ['🧷', 'Safety Pin'], ['🔗', 'Link'], ['📎', 'Paperclip'], ['🖇️', 'Linked Paperclips'], ['📐', 'Triangular Ruler'],
+      ['📏', 'Straight Ruler'], ['🧮', 'Abacus'], ['📌', 'Pushpin'], ['📍', 'Round Pushpin'], ['✂️', 'Scissors'],
+      ['🖊️', 'Pen'], ['🖋️', 'Fountain Pen'], ['🖌️', 'Paintbrush'], ['🖍️', 'Crayon'], ['📝', 'Memo'],
+      ['✏️', 'Pencil'], ['🔍', 'Magnifying Glass Left'], ['🔎', 'Magnifying Glass Right'], ['🔏', 'Locked with Pen'], ['🔐', 'Locked with Key'],
+      ['🔒', 'Locked'], ['🔓', 'Unlocked']
     ]
   },
   {
-    key: 'smileys',
-    label: '😀 Smileys & Emotions',
+    key: 'symbols',
+    label: '❤️ Symbols & Shapes',
     items: [
-      ['😀', 'Grinning'], ['😃', 'Big Smile'], ['😄', 'Happy'], ['😁', 'Beaming'], ['😆', 'Laughing'],
-      ['🥹', 'Holding Tears'], ['😅', 'Sweat Smile'], ['😂', 'Joy'], ['🤣', 'ROFL'], ['🥲', 'Tear Smile'],
-      ['☺️', 'Blush'], ['😊', 'Smiling'], ['😇', 'Angel'], ['🙂', 'Slight Smile'], ['🙃', 'Upside Down'],
-      ['😉', 'Wink'], ['😌', 'Relieved'], ['😍', 'Heart Eyes'], ['🥰', 'Love Hearts'], ['😘', 'Blow Kiss'],
-      ['😗', 'Kiss'], ['😙', 'Kiss Smile'], ['😚', 'Kiss Closed Eyes'], ['😋', 'Yummy'], ['😛', 'Tongue'],
-      ['😝', 'Squint Tongue'], ['😜', 'Wink Tongue'], ['🤪', 'Zany'], ['🤨', 'Raised Eyebrow'], ['🧐', 'Monocle'],
-      ['🤓', 'Nerd'], ['😎', 'Sunglasses'], ['🥸', 'Disguise'], ['🤩', 'Star Struck'], ['🥳', 'Party'],
-      ['😏', 'Smirk'], ['😒', 'Unamused'], ['😞', 'Disappointed'], ['😔', 'Pensive'], ['😟', 'Worried'],
-      ['😕', 'Confused'], ['🙁', 'Slight Frown'], ['☹️', 'Frown'], ['😣', 'Persevere'], ['😖', 'Confounded'],
-      ['😫', 'Tired'], ['😩', 'Weary'], ['🥺', 'Pleading'], ['😢', 'Crying'], ['😭', 'Sobbing'],
-      ['😤', 'Triumph'], ['😠', 'Angry'], ['😡', 'Very Angry'], ['🤬', 'Cursing'], ['🤯', 'Mind Blown'],
-      ['😳', 'Flushed'], ['🥵', 'Hot'], ['🥶', 'Cold'], ['😱', 'Screaming'], ['😨', 'Fearful'],
-      ['😰', 'Anxious'], ['😥', 'Sad Sweat'], ['😓', 'Downcast'], ['🤗', 'Hugging'], ['🤔', 'Thinking'],
-      ['🫣', 'Peeking'], ['🤭', 'Giggle'], ['🫢', 'Gasp'], ['🫡', 'Salute'], ['🤫', 'Shush'],
-      ['🫠', 'Melting'], ['🤥', 'Liar'], ['😶', 'No Mouth'], ['😐', 'Neutral'], ['😑', 'Expressionless'],
-      ['😬', 'Grimace'], ['🙄', 'Eye Roll'], ['😯', 'Hushed'], ['😦', 'Frowning'], ['😧', 'Anguished'],
-      ['😮', 'Open Mouth'], ['😲', 'Astonished'], ['🥱', 'Yawn'], ['😴', 'Sleeping'], ['🤤', 'Drooling'],
-      ['😪', 'Sleepy'], ['😵', 'Dizzy'], ['🤐', 'Zipper Mouth'], ['🥴', 'Woozy'], ['🤢', 'Nauseated'],
-      ['🤮', 'Vomiting'], ['🤧', 'Sneezing'], ['😷', 'Mask'], ['🤒', 'Thermometer'], ['🤕', 'Bandage'],
-      ['🤑', 'Money Face'], ['🤠', 'Cowboy'], ['😈', 'Smiling Imp'], ['👿', 'Angry Imp'], ['🤡', 'Clown'],
-      ['👻', 'Ghost'], ['💀', 'Skull'], ['👽', 'Alien'], ['🤖', 'Robot'], ['🎃', 'Pumpkin'],
-      ['😺', 'Happy Cat'], ['😹', 'Laugh Cat'], ['😻', 'Love Cat'], ['😽', 'Kiss Cat'], ['🙀', 'Scared Cat']
-    ]
-  },
-  {
-    key: 'hands',
-    label: '👋 Hands & Body Parts',
-    items: [
-      ['🫶', 'Heart Hands'], ['🤲', 'Palms Up'], ['👐', 'Open Hands'], ['🙌', 'Raising Hands'], ['👏', 'Clap'],
-      ['🤝', 'Handshake'], ['👍', 'Thumbs Up'], ['👎', 'Thumbs Down'], ['👊', 'Fist'], ['✊', 'Raised Fist'],
-      ['🤞', 'Crossed Fingers'], ['✌️', 'Victory'], ['🫰', 'Finger Heart'], ['🤟', 'Love You'], ['🤘', 'Rock On'],
-      ['👌', 'OK Hand'], ['🤌', 'Pinched Fingers'], ['🤏', 'Pinch'], ['👈', 'Point Left'], ['👉', 'Point Right'],
-      ['👆', 'Point Up'], ['👇', 'Point Down'], ['☝️', 'Index Up'], ['✋', 'Raised Hand'], ['🖐️', 'Five Fingers'],
-      ['👋', 'Wave'], ['🤙', 'Call Me'], ['💪', 'Strong Arm'], ['🦾', 'Robot Arm'], ['✍️', 'Writing Hand'],
-      ['🙏', 'Namaste / Pray'], ['🦶', 'Foot'], ['🦵', 'Leg'], ['👄', 'Lips / Mouth'], ['🫦', 'Biting Lip'],
-      ['🦷', 'Tooth'], ['👅', 'Tongue'], ['👂', 'Ear'], ['🦻', 'Hearing Aid'], ['👃', 'Nose'],
-      ['👣', 'Footprints'], ['👁️', 'Eye'], ['👀', 'Eyes'], ['🫀', 'Heart Organ'], ['🫁', 'Lungs'],
-      ['🧠', 'Brain'], ['🗣️', 'Speaking Head']
-    ]
-  },
-  {
-    key: 'people',
-    label: '🧑 People & Professions',
-    items: [
-      ['👶', 'Baby'], ['👧', 'Girl'], ['👦', 'Boy'], ['👩', 'Woman'], ['👨', 'Man'],
-      ['👵', 'Grandma'], ['👴', 'Grandpa'], ['👳', 'Turban'], ['🧕', 'Hijab'], ['👮', 'Police'],
-      ['👷', 'Builder'], ['💂', 'Guard'], ['🕵️', 'Detective'], ['👩‍⚕️', 'Doctor'], ['👨‍⚕️', 'Male Doctor'],
-      ['👩‍🌾', 'Farmer'], ['👨‍🌾', 'Male Farmer'], ['👩‍🍳', 'Chef'], ['👨‍🍳', 'Male Chef'], ['👩‍🎓', 'Student'],
-      ['👨‍🎓', 'Graduate'], ['👩‍🎤', 'Singer'], ['👩‍🏫', 'Teacher'], ['👨‍🏫', 'Male Teacher'], ['👩‍🏭', 'Worker'],
-      ['👩‍💻', 'Coder'], ['👩‍🔧', 'Mechanic'], ['👩‍🔬', 'Scientist'], ['👩‍🎨', 'Artist'], ['👩‍🚒', 'Firefighter'],
-      ['👩‍✈️', 'Pilot'], ['👩‍🚀', 'Astronaut'], ['👩‍⚖️', 'Judge'], ['👰', 'Bride'], ['🤵', 'Groom'],
-      ['👸', 'Princess'], ['🤴', 'Prince'], ['🥷', 'Ninja'], ['🦸', 'Superhero'], ['🎅', 'Santa'],
-      ['🧙', 'Wizard'], ['🧚', 'Fairy'], ['👼', 'Angel Baby'], ['💃', 'Dancer'], ['🕺', 'Dancing'],
-      ['🚶', 'Walking'], ['🏃', 'Running'], ['🙇', 'Bowing'], ['🙋', 'Raising Hand'], ['🤷', 'Shrug']
-    ]
-  },
-  {
-    key: 'clothing',
-    label: '👕 Clothing & Accessories',
-    items: [
-      ['🧥', 'Coat'], ['🥼', 'Lab Coat'], ['🦺', 'Safety Vest'], ['👚', 'Top / Blouse'], ['👕', 'T-Shirt'],
-      ['👖', 'Jeans'], ['🩳', 'Shorts'], ['👔', 'Shirt & Tie'], ['👗', 'Dress'], ['👘', 'Kimono'],
-      ['🥻', 'Saree'], ['🩱', 'Swimsuit'], ['🩴', 'Slipper'], ['🥿', 'Flat Shoe'], ['👠', 'Heel'],
-      ['👡', 'Sandal'], ['👢', 'Boot'], ['👞', 'Shoe'], ['👟', 'Sneaker'], ['🥾', 'Hiking Boot'],
-      ['🧦', 'Socks'], ['🧤', 'Gloves'], ['🧣', 'Scarf'], ['🎩', 'Top Hat'], ['🧢', 'Cap'],
-      ['👒', 'Sun Hat'], ['🎓', 'Graduation Cap'], ['⛑️', 'Helmet'], ['👑', 'Crown'], ['💍', 'Ring'],
-      ['👛', 'Purse'], ['👜', 'Handbag'], ['💼', 'Briefcase'], ['🎒', 'Backpack'], ['🧳', 'Luggage'],
-      ['👓', 'Glasses'], ['🕶️', 'Sunglasses'], ['🥽', 'Goggles'], ['🌂', 'Umbrella'], ['🧶', 'Yarn']
+      ['❤️', 'Red Heart'], ['🧡', 'Orange Heart'], ['💛', 'Yellow Heart'], ['💚', 'Green Heart'], ['💙', 'Blue Heart'],
+      ['💜', 'Purple Heart'], ['🩷', 'Pink Heart'], ['🖤', 'Black Heart'], ['🤍', 'White Heart'], ['💔', 'Broken Heart'],
+      ['🔴', 'Red Circle'], ['🟠', 'Orange Circle'], ['🟡', 'Yellow Circle'], ['🟢', 'Green Circle'], ['🔵', 'Blue Circle'],
+      ['🟣', 'Purple Circle'], ['🟤', 'Brown Circle'], ['⚫', 'Black Circle'], ['⚪', 'White Circle'], ['🟥', 'Red Square'],
+      ['🟧', 'Orange Square'], ['🟨', 'Yellow Square'], ['🟩', 'Green Square'], ['🟦', 'Blue Square'], ['🟪', 'Purple Square'],
+      ['🔺', 'Red Triangle Up'], ['🔻', 'Red Triangle Down'], ['🔶', 'Orange Diamond'], ['🔷', 'Blue Diamond'], ['⭐', 'Star'],
+      ['✅', 'Check Mark'], ['❌', 'Cross Mark'], ['❓', 'Question Mark'], ['❗', 'Exclamation Mark'], ['💯', '100 Score'],
+      ['🔔', 'Bell'], ['🔇', 'Muted'], ['🔊', 'Speaker'], ['🎵', 'Musical Note'], ['🎶', 'Musical Notes']
     ]
   }
 ];
@@ -6921,10 +6980,10 @@ function selectQpgPicWsEmojiCat(catKey) {
 function renderQpgPicWsEmojiCats() {
   const wrap = document.getElementById('qpgPicWsEmojiCats');
   if (!wrap) return;
-  const tabs = [{ key: 'all', label: 'All Emojis' }, ...QPG_WHATSAPP_EMOJI_CATEGORIES];
+  const tabs = [{ key: 'all', label: '✨ All' }, ...QPG_WHATSAPP_EMOJI_CATEGORIES];
   wrap.innerHTML = tabs.map(t => {
     const active = qpgPicWsEmojiCat === t.key;
-    return `<button type="button" onclick="selectQpgPicWsEmojiCat('${t.key}')" style="padding:3px 8px;border-radius:999px;border:1px solid ${active ? '#15803d' : '#cbd5e1'};background:${active ? '#16a34a' : '#ffffff'};color:${active ? '#ffffff' : '#334155'};font-size:0.71rem;font-weight:700;cursor:pointer;">${t.label}</button>`;
+    return `<button type="button" onclick="selectQpgPicWsEmojiCat('${t.key}')" style="padding:4px 9px;border-radius:8px;border:1px solid ${active ? '#22c55e' : '#374151'};background:${active ? '#16a34a' : '#111827'};color:${active ? '#ffffff' : '#cbd5e1'};font-size:0.72rem;font-weight:700;cursor:pointer;">${t.label}</button>`;
   }).join('');
 }
 
@@ -6932,23 +6991,21 @@ function renderQpgPicWsEmojiGrid() {
   const grid = document.getElementById('qpgPicWsEmojiGrid');
   if (!grid) return;
   const q = String(document.getElementById('qpgPicWsEmojiSearch')?.value || '').trim().toLowerCase();
-  const list = [];
+  let html = '';
   QPG_WHATSAPP_EMOJI_CATEGORIES.forEach(cat => {
     if (qpgPicWsEmojiCat !== 'all' && cat.key !== qpgPicWsEmojiCat) return;
-    cat.items.forEach(([emoji, name]) => {
-      if (!q || name.toLowerCase().includes(q) || emoji.includes(q)) {
-        list.push([emoji, name]);
-      }
-    });
+    const filtered = cat.items.filter(([emoji, name]) => !q || name.toLowerCase().includes(q) || emoji.includes(q));
+    if (filtered.length === 0) return;
+    html += `<div style="font-size:0.74rem;font-weight:800;color:#94a3b8;margin:6px 0 4px;">${cat.label}</div>`;
+    html += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:4px;margin-bottom:8px;">`;
+    html += filtered.map(([emoji, name]) => `
+      <button type="button" title="${qpgEscape(name)}" onclick="pickQpgPicWsEmoji('${emoji}', '${qpgEscape(name)}')"
+        style="border:none;background:transparent;border-radius:7px;padding:4px 0;font-size:1.4rem;cursor:pointer;line-height:1.15;"
+        onmouseenter="this.style.background='#334155'" onmouseleave="this.style.background='transparent'">${emoji}</button>
+    `).join('');
+    html += `</div>`;
   });
-  if (list.length === 0) {
-    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#64748b;font-size:0.76rem;padding:10px;">No matching emoji found.</div>';
-    return;
-  }
-  grid.innerHTML = list.map(([emoji, name]) => `
-    <button type="button" title="${qpgEscape(name)}" onclick="pickQpgPicWsEmoji('${emoji}', '${qpgEscape(name)}')"
-      style="border:1px solid #e2e8f0;background:#ffffff;border-radius:6px;padding:4px 0;font-size:1.25rem;cursor:pointer;line-height:1.1;">${emoji}</button>
-  `).join('');
+  grid.innerHTML = html || '<div style="text-align:center;color:#94a3b8;font-size:0.78rem;padding:14px;">No matching emoji found.</div>';
 }
 
 function pickQpgPicWsEmoji(emoji, labelName) {
