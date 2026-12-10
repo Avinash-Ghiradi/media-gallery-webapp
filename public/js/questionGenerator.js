@@ -6809,14 +6809,77 @@ const QPG_WHATSAPP_EMOJI_CATEGORIES = [
     ]
   },
   {
-    key: 'people',
-    label: '😊 People & Faces',
+    key: 'smileys',
+    label: '😀 Smileys & Emotions',
     items: [
-      ['😀', 'Happy'], ['😂', 'Laugh'], ['😉', 'Wink'], ['😎', 'Cool'], ['🤔', 'Think'],
-      ['😢', 'Sad'], ['😡', 'Angry'], ['😲', 'Surprised'], ['👦', 'Boy'], ['👧', 'Girl'],
-      ['👶', 'Baby'], ['👨', 'Man'], ['👩', 'Woman'], ['👴', 'Grandpa'], ['👵', 'Grandma'],
-      ['👩‍🏫', 'Teacher'], ['👨‍🎓', 'Student'], ['👩‍⚕️', 'Doctor'], ['👮', 'Police'], ['👨‍🌾', 'Farmer'],
-      ['👨‍🍳', 'Chef'], ['👩‍🚒', 'Firefighter'], ['👩‍🚀', 'Astronaut'], ['👋', 'Wave'], ['👏', 'Clap'], ['👍', 'Thumbs Up']
+      ['😀', 'Grinning'], ['😃', 'Big Smile'], ['😄', 'Happy'], ['😁', 'Beaming'], ['😆', 'Laughing'],
+      ['🥹', 'Holding Tears'], ['😅', 'Sweat Smile'], ['😂', 'Joy'], ['🤣', 'ROFL'], ['🥲', 'Tear Smile'],
+      ['☺️', 'Blush'], ['😊', 'Smiling'], ['😇', 'Angel'], ['🙂', 'Slight Smile'], ['🙃', 'Upside Down'],
+      ['😉', 'Wink'], ['😌', 'Relieved'], ['😍', 'Heart Eyes'], ['🥰', 'Love Hearts'], ['😘', 'Blow Kiss'],
+      ['😗', 'Kiss'], ['😙', 'Kiss Smile'], ['😚', 'Kiss Closed Eyes'], ['😋', 'Yummy'], ['😛', 'Tongue'],
+      ['😝', 'Squint Tongue'], ['😜', 'Wink Tongue'], ['🤪', 'Zany'], ['🤨', 'Raised Eyebrow'], ['🧐', 'Monocle'],
+      ['🤓', 'Nerd'], ['😎', 'Sunglasses'], ['🥸', 'Disguise'], ['🤩', 'Star Struck'], ['🥳', 'Party'],
+      ['😏', 'Smirk'], ['😒', 'Unamused'], ['😞', 'Disappointed'], ['😔', 'Pensive'], ['😟', 'Worried'],
+      ['😕', 'Confused'], ['🙁', 'Slight Frown'], ['☹️', 'Frown'], ['😣', 'Persevere'], ['😖', 'Confounded'],
+      ['😫', 'Tired'], ['😩', 'Weary'], ['🥺', 'Pleading'], ['😢', 'Crying'], ['😭', 'Sobbing'],
+      ['😤', 'Triumph'], ['😠', 'Angry'], ['😡', 'Very Angry'], ['🤬', 'Cursing'], ['🤯', 'Mind Blown'],
+      ['😳', 'Flushed'], ['🥵', 'Hot'], ['🥶', 'Cold'], ['😱', 'Screaming'], ['😨', 'Fearful'],
+      ['😰', 'Anxious'], ['😥', 'Sad Sweat'], ['😓', 'Downcast'], ['🤗', 'Hugging'], ['🤔', 'Thinking'],
+      ['🫣', 'Peeking'], ['🤭', 'Giggle'], ['🫢', 'Gasp'], ['🫡', 'Salute'], ['🤫', 'Shush'],
+      ['🫠', 'Melting'], ['🤥', 'Liar'], ['😶', 'No Mouth'], ['😐', 'Neutral'], ['😑', 'Expressionless'],
+      ['😬', 'Grimace'], ['🙄', 'Eye Roll'], ['😯', 'Hushed'], ['😦', 'Frowning'], ['😧', 'Anguished'],
+      ['😮', 'Open Mouth'], ['😲', 'Astonished'], ['🥱', 'Yawn'], ['😴', 'Sleeping'], ['🤤', 'Drooling'],
+      ['😪', 'Sleepy'], ['😵', 'Dizzy'], ['🤐', 'Zipper Mouth'], ['🥴', 'Woozy'], ['🤢', 'Nauseated'],
+      ['🤮', 'Vomiting'], ['🤧', 'Sneezing'], ['😷', 'Mask'], ['🤒', 'Thermometer'], ['🤕', 'Bandage'],
+      ['🤑', 'Money Face'], ['🤠', 'Cowboy'], ['😈', 'Smiling Imp'], ['👿', 'Angry Imp'], ['🤡', 'Clown'],
+      ['👻', 'Ghost'], ['💀', 'Skull'], ['👽', 'Alien'], ['🤖', 'Robot'], ['🎃', 'Pumpkin'],
+      ['😺', 'Happy Cat'], ['😹', 'Laugh Cat'], ['😻', 'Love Cat'], ['😽', 'Kiss Cat'], ['🙀', 'Scared Cat']
+    ]
+  },
+  {
+    key: 'hands',
+    label: '👋 Hands & Body Parts',
+    items: [
+      ['🫶', 'Heart Hands'], ['🤲', 'Palms Up'], ['👐', 'Open Hands'], ['🙌', 'Raising Hands'], ['👏', 'Clap'],
+      ['🤝', 'Handshake'], ['👍', 'Thumbs Up'], ['👎', 'Thumbs Down'], ['👊', 'Fist'], ['✊', 'Raised Fist'],
+      ['🤞', 'Crossed Fingers'], ['✌️', 'Victory'], ['🫰', 'Finger Heart'], ['🤟', 'Love You'], ['🤘', 'Rock On'],
+      ['👌', 'OK Hand'], ['🤌', 'Pinched Fingers'], ['🤏', 'Pinch'], ['👈', 'Point Left'], ['👉', 'Point Right'],
+      ['👆', 'Point Up'], ['👇', 'Point Down'], ['☝️', 'Index Up'], ['✋', 'Raised Hand'], ['🖐️', 'Five Fingers'],
+      ['👋', 'Wave'], ['🤙', 'Call Me'], ['💪', 'Strong Arm'], ['🦾', 'Robot Arm'], ['✍️', 'Writing Hand'],
+      ['🙏', 'Namaste / Pray'], ['🦶', 'Foot'], ['🦵', 'Leg'], ['👄', 'Lips / Mouth'], ['🫦', 'Biting Lip'],
+      ['🦷', 'Tooth'], ['👅', 'Tongue'], ['👂', 'Ear'], ['🦻', 'Hearing Aid'], ['👃', 'Nose'],
+      ['👣', 'Footprints'], ['👁️', 'Eye'], ['👀', 'Eyes'], ['🫀', 'Heart Organ'], ['🫁', 'Lungs'],
+      ['🧠', 'Brain'], ['🗣️', 'Speaking Head']
+    ]
+  },
+  {
+    key: 'people',
+    label: '🧑 People & Professions',
+    items: [
+      ['👶', 'Baby'], ['👧', 'Girl'], ['👦', 'Boy'], ['👩', 'Woman'], ['👨', 'Man'],
+      ['👵', 'Grandma'], ['👴', 'Grandpa'], ['👳', 'Turban'], ['🧕', 'Hijab'], ['👮', 'Police'],
+      ['👷', 'Builder'], ['💂', 'Guard'], ['🕵️', 'Detective'], ['👩‍⚕️', 'Doctor'], ['👨‍⚕️', 'Male Doctor'],
+      ['👩‍🌾', 'Farmer'], ['👨‍🌾', 'Male Farmer'], ['👩‍🍳', 'Chef'], ['👨‍🍳', 'Male Chef'], ['👩‍🎓', 'Student'],
+      ['👨‍🎓', 'Graduate'], ['👩‍🎤', 'Singer'], ['👩‍🏫', 'Teacher'], ['👨‍🏫', 'Male Teacher'], ['👩‍🏭', 'Worker'],
+      ['👩‍💻', 'Coder'], ['👩‍🔧', 'Mechanic'], ['👩‍🔬', 'Scientist'], ['👩‍🎨', 'Artist'], ['👩‍🚒', 'Firefighter'],
+      ['👩‍✈️', 'Pilot'], ['👩‍🚀', 'Astronaut'], ['👩‍⚖️', 'Judge'], ['👰', 'Bride'], ['🤵', 'Groom'],
+      ['👸', 'Princess'], ['🤴', 'Prince'], ['🥷', 'Ninja'], ['🦸', 'Superhero'], ['🎅', 'Santa'],
+      ['🧙', 'Wizard'], ['🧚', 'Fairy'], ['👼', 'Angel Baby'], ['💃', 'Dancer'], ['🕺', 'Dancing'],
+      ['🚶', 'Walking'], ['🏃', 'Running'], ['🙇', 'Bowing'], ['🙋', 'Raising Hand'], ['🤷', 'Shrug']
+    ]
+  },
+  {
+    key: 'clothing',
+    label: '👕 Clothing & Accessories',
+    items: [
+      ['🧥', 'Coat'], ['🥼', 'Lab Coat'], ['🦺', 'Safety Vest'], ['👚', 'Top / Blouse'], ['👕', 'T-Shirt'],
+      ['👖', 'Jeans'], ['🩳', 'Shorts'], ['👔', 'Shirt & Tie'], ['👗', 'Dress'], ['👘', 'Kimono'],
+      ['🥻', 'Saree'], ['🩱', 'Swimsuit'], ['🩴', 'Slipper'], ['🥿', 'Flat Shoe'], ['👠', 'Heel'],
+      ['👡', 'Sandal'], ['👢', 'Boot'], ['👞', 'Shoe'], ['👟', 'Sneaker'], ['🥾', 'Hiking Boot'],
+      ['🧦', 'Socks'], ['🧤', 'Gloves'], ['🧣', 'Scarf'], ['🎩', 'Top Hat'], ['🧢', 'Cap'],
+      ['👒', 'Sun Hat'], ['🎓', 'Graduation Cap'], ['⛑️', 'Helmet'], ['👑', 'Crown'], ['💍', 'Ring'],
+      ['👛', 'Purse'], ['👜', 'Handbag'], ['💼', 'Briefcase'], ['🎒', 'Backpack'], ['🧳', 'Luggage'],
+      ['👓', 'Glasses'], ['🕶️', 'Sunglasses'], ['🥽', 'Goggles'], ['🌂', 'Umbrella'], ['🧶', 'Yarn']
     ]
   }
 ];
