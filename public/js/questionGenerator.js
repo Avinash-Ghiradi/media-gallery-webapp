@@ -7442,3 +7442,129 @@ function printQpgPictureWsPdf() {
     setTimeout(doPrint, 2500);
   }
 }
+
+
+/* ==========================================================================
+   SHARED WHATSAPP EMOJI PICKER FOR PREPARE QUESTION PAPER (TEXT & IMAGE)
+   ========================================================================== */
+let qpgSharedEmojiMode = 'text';
+let qpgSharedEmojiCat = 'all';
+let qpgEmojiTargetInput = null;
+
+document.addEventListener('focusin', (ev) => {
+  const t = ev.target;
+  if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA')) return;
+  if (t.tagName === 'INPUT' && !['text', 'search', ''].includes((t.type || 'text').toLowerCase())) return;
+  if (t.closest('#qpgSectionsList') || t.closest('#qpgSectionsContainer')) {
+    qpgEmojiTargetInput = t;
+  }
+});
+
+function openQpgSharedEmojiModal(mode = 'text') {
+  qpgSharedEmojiMode = mode;
+  const modal = document.getElementById('qpgSharedEmojiModal');
+  const searchInp = document.getElementById('qpgSharedEmojiSearch');
+  if (searchInp) searchInp.value = '';
+  if (modal) modal.style.display = 'flex';
+  renderQpgSharedEmojiCats();
+  renderQpgSharedEmojiGrid();
+}
+
+function closeQpgSharedEmojiModal() {
+  const modal = document.getElementById('qpgSharedEmojiModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function selectQpgSharedEmojiCat(catKey) {
+  qpgSharedEmojiCat = catKey;
+  renderQpgSharedEmojiCats();
+  renderQpgSharedEmojiGrid();
+}
+
+function renderQpgSharedEmojiCats() {
+  const wrap = document.getElementById('qpgSharedEmojiCats');
+  if (!wrap) return;
+  const tabs = [{ key: 'all', label: '✨ All' }, ...QPG_WHATSAPP_EMOJI_CATEGORIES];
+  wrap.innerHTML = tabs.map(t => {
+    const active = qpgSharedEmojiCat === t.key;
+    return `<button type="button" onclick="selectQpgSharedEmojiCat('${t.key}')" style="padding:4px 9px;border-radius:8px;border:1px solid ${active ? '#22c55e' : '#374151'};background:${active ? '#16a34a' : '#111827'};color:${active ? '#ffffff' : '#cbd5e1'};font-size:0.72rem;font-weight:700;cursor:pointer;">${t.label}</button>`;
+  }).join('');
+}
+
+function renderQpgSharedEmojiGrid() {
+  const grid = document.getElementById('qpgSharedEmojiGrid');
+  if (!grid) return;
+  const q = String(document.getElementById('qpgSharedEmojiSearch')?.value || '').trim().toLowerCase();
+  let html = '';
+  QPG_WHATSAPP_EMOJI_CATEGORIES.forEach(cat => {
+    if (qpgSharedEmojiCat !== 'all' && cat.key !== qpgSharedEmojiCat) return;
+    const filtered = cat.items.filter(([emoji, name]) => !q || name.toLowerCase().includes(q) || emoji.includes(q));
+    if (filtered.length === 0) return;
+    html += `<div style="font-size:0.74rem;font-weight:800;color:#94a3b8;margin:6px 0 4px;">${cat.label}</div>`;
+    html += `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px;margin-bottom:8px;">`;
+    html += filtered.map(([emoji, name]) => `
+      <button type="button" title="${qpgEscape(name)}" onclick="pickQpgSharedEmoji('${emoji}')"
+        style="border:none;background:transparent;border-radius:7px;padding:4px 0;font-size:1.45rem;cursor:pointer;line-height:1.15;"
+        onmouseenter="this.style.background='#334155'" onmouseleave="this.style.background='transparent'">${emoji}</button>
+    `).join('');
+    html += `</div>`;
+  });
+  grid.innerHTML = html || '<div style="text-align:center;color:#94a3b8;font-size:0.78rem;padding:14px;">No matching emoji found.</div>';
+}
+
+async function pickQpgSharedEmoji(emoji) {
+  if (qpgSharedEmojiMode === 'image') {
+    closeQpgSharedEmojiModal();
+    const hex = qpgEmojiToTwemojiHex(emoji);
+    try {
+      const resp = await fetch(qpgTwemojiUrl(hex));
+      if (resp.ok) {
+        let svgText = await resp.text();
+        if (!/\bwidth\s*=/.test(svgText)) {
+          svgText = svgText.replace(/<svg/i, '<svg width="360" height="360"');
+        }
+        const b64 = btoa(unescape(encodeURIComponent(svgText)));
+        qpgLoadImgToCropCanvas(`data:image/svg+xml;base64,${b64}`, true);
+        return;
+      }
+    } catch (_) {}
+    // Fallback: draw native emoji onto an untainted PNG canvas
+    const c = document.createElement('canvas');
+    c.width = 360;
+    c.height = 360;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 360, 360);
+    ctx.font = '240px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, 180, 195);
+    qpgLoadImgToCropCanvas(c.toDataURL('image/png'), true);
+    return;
+  }
+
+  // Text insertion mode into active/last-focused question paper field
+  const target = (qpgEmojiTargetInput && document.body.contains(qpgEmojiTargetInput))
+    ? qpgEmojiTargetInput
+    : document.querySelector('#qpgSectionsList input[type="text"], #qpgSectionsList textarea, #qpgSectionsContainer input[type="text"], #qpgSectionsContainer textarea');
+
+  if (!target) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(emoji).catch(() => {});
+    }
+    if (typeof showCopyNotification === 'function') showCopyNotification(`Copied ${emoji} — paste into any question!`);
+    closeQpgSharedEmojiModal();
+    return;
+  }
+
+  const start = typeof target.selectionStart === 'number' ? target.selectionStart : target.value.length;
+  const end = typeof target.selectionEnd === 'number' ? target.selectionEnd : target.value.length;
+  target.value = target.value.slice(0, start) + emoji + target.value.slice(end);
+  target.dispatchEvent(new Event('input', { bubbles: true }));
+  closeQpgSharedEmojiModal();
+  target.focus();
+  if (typeof target.setSelectionRange === 'function') {
+    const pos = start + emoji.length;
+    target.setSelectionRange(pos, pos);
+  }
+}
