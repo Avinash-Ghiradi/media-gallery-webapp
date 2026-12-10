@@ -5923,6 +5923,7 @@ function openQpgMathsAiModal(preselectTarget = 'new') {
   if (prevWrap) prevWrap.style.display = 'none';
   const applyBtn = document.getElementById('qpgMathsApplyBtn');
   if (applyBtn) applyBtn.disabled = true;
+  if (typeof updateQpgMathsFullPageCount === 'function') updateQpgMathsFullPageCount();
   modal.style.display = 'flex';
 }
 
@@ -6011,6 +6012,46 @@ function setQpgMathsTopic(topicText) {
     setChk('qpgMathsFmtMcq', true);
     setChk('qpgMathsFmtWord', true);
   }
+  updateQpgMathsFullPageCount();
+}
+
+function updateQpgMathsFullPageCount() {
+  const pageSel = document.getElementById('qpgMathsPageMode');
+  const countInp = document.getElementById('qpgMathsCount');
+  if (!pageSel || !countInp) return;
+  const pages = parseInt(pageSel.value, 10) || 0;
+  if (pages <= 0) return;
+
+  const isVert = !!document.getElementById('qpgMathsStyleVertical')?.checked;
+  const weights = [
+    ['qpgMathsFmtAdd', isVert ? 18 : 22],
+    ['qpgMathsFmtSub', isVert ? 18 : 22],
+    ['qpgMathsFmtMul', isVert ? 18 : 22],
+    ['qpgMathsFmtDiv', 16],
+    ['qpgMathsFmtCompare', 24],
+    ['qpgMathsFmtCircle', 20],
+    ['qpgMathsFmtOrder', 16],
+    ['qpgMathsFmtNumberLine', 14],
+    ['qpgMathsFmtAbacus', 16],
+    ['qpgMathsFmtBetween', 24],
+    ['qpgMathsFmtMissing', 22],
+    ['qpgMathsFmtExpand', 20],
+    ['qpgMathsFmtNumNames', 20],
+    ['qpgMathsFmtNumWords', 16],
+    ['qpgMathsFmtTables', 8],
+    ['qpgMathsFmtPictures', 14],
+    ['qpgMathsFmtFill', 12],
+    ['qpgMathsFmtMcq', 12],
+    ['qpgMathsFmtWord', 10]
+  ];
+  const selectedCaps = weights
+    .filter(([id]) => document.getElementById(id)?.checked)
+    .map(([, cap]) => cap);
+  const basePage1Cap = selectedCaps.length > 0
+    ? Math.round(selectedCaps.reduce((s, c) => s + c, 0) / selectedCaps.length)
+    : 18;
+  const extraPagesCap = Math.round(basePage1Cap * 1.25) * Math.max(0, pages - 1);
+  countInp.value = Math.max(4, Math.min(500, basePage1Cap + extraPagesCap));
 }
 
 function applyQpgMathsPreset(preset) {
@@ -6057,6 +6098,7 @@ function applyQpgMathsPreset(preset) {
     if (horizEl) horizEl.checked = true;
     ['qpgMathsFmtAdd', 'qpgMathsFmtSub', 'qpgMathsFmtMul', 'qpgMathsFmtCompare', 'qpgMathsFmtOrder', 'qpgMathsFmtFill', 'qpgMathsFmtMcq', 'qpgMathsFmtWord'].forEach(id => setChk(id, true));
   }
+  updateQpgMathsFullPageCount();
 }
 
 function copyQpgMathsAnswerKey() {
@@ -6295,6 +6337,14 @@ function applyQpgMathsAiWorksheet() {
   }
 
   if (added > 0) {
+    const pageMode = parseInt((document.getElementById('qpgMathsPageMode') || {}).value || '0', 10) || 0;
+    if (pageMode > 0 && targetSecIdx < 0) {
+      const pSel = document.getElementById('qpgNumPages');
+      if (pSel) pSel.value = String(pageMode);
+      if (typeof changeQpgNumPages === 'function') {
+        qpgPaper.numPages = pageMode;
+      }
+    }
     renderQpgSections();
     updateQpgTotalBadge();
     scheduleQpgPreviewRefresh();
