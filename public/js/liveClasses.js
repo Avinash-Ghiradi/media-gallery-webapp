@@ -1794,8 +1794,11 @@ function copySubstitutionMessage() {
 function sendSubstitutionToWhatsApp() {
   const ta = document.getElementById('lcSubWhatsappText');
   if (!ta || !ta.value) return;
-  const url = `https://wa.me/?text=${encodeURIComponent(ta.value)}`;
-  window.open(url, '_blank', 'noopener');
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(ta.value).catch(() => {});
+  }
+  const url = `https://api.whatsapp.com/send?text=${encodeURIComponent(ta.value)}`;
+  window.open(url, '_blank', 'noopener,noreferrer');
 }
 
 function openMySubstitutionsFromBanner() {
