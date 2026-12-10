@@ -6529,3 +6529,549 @@ function openCreatedWorksheetInEditor() {
   updateQpgTotalBadge();
   scheduleQpgPreviewRefresh();
 }
+
+
+/* ==========================================================================
+   KIDS VISUAL PICTURE WORKSHEET BUILDER (TICK & CIRCLE A4 COLOR PDF)
+   ========================================================================== */
+function qpgTwemojiUrl(hex) {
+  return `https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/${hex}.svg`;
+}
+
+const QPG_PIC_WS_PRESETS = {
+  food: {
+    title: 'FOOD WORKSHEET',
+    sec1Heading: 'I. Tick the healthy food.',
+    sec1Rows: [
+      { items: [{ label: 'Apple', emoji: '🍎', hex: '1f34e' }, { label: 'Burger', emoji: '🍔', hex: '1f354' }, { label: 'Pizza', emoji: '🍕', hex: '1f355' }] },
+      { items: [{ label: 'Chocolate', emoji: '🍫', hex: '1f36b' }, { label: 'Carrot', emoji: '🥕', hex: '1f955' }, { label: 'Chips', emoji: '🍟', hex: '1f35f' }] },
+      { items: [{ label: 'French Fries', emoji: '🍟', hex: '1f35f' }, { label: 'Donut', emoji: '🍩', hex: '1f369' }, { label: 'Tomato', emoji: '🍅', hex: '1f345' }] }
+    ],
+    sec2Heading: 'II. Circle the following.',
+    sec2Rows: [
+      { prompt: 'Circle the fruit.', items: [{ label: 'Apple', emoji: '🍎', hex: '1f34e' }, { label: 'Eggs', emoji: '🥚', hex: '1f95a' }, { label: 'Cookies', emoji: '🍪', hex: '1f36a' }, { label: 'Peas', emoji: '🫛', hex: '1fadb' }] },
+      { prompt: 'Circle the milk product.', items: [{ label: 'Orange', emoji: '🍊', hex: '1f34a' }, { label: 'Carrot', emoji: '🥕', hex: '1f955' }, { label: 'Milk', emoji: '🥛', hex: '1f95b' }, { label: 'Rice', emoji: '🍚', hex: '1f35a' }] },
+      { prompt: 'Circle the meat product.', items: [{ label: 'Banana', emoji: '🍌', hex: '1f34c' }, { label: 'Fish', emoji: '🐟', hex: '1f41f' }, { label: 'Bread', emoji: '🍞', hex: '1f35e' }, { label: 'Potato', emoji: '🥔', hex: '1f954' }] }
+    ]
+  },
+  animals: {
+    title: 'ANIMALS & BIRDS WORKSHEET',
+    sec1Heading: 'I. Tick the wild animals.',
+    sec1Rows: [
+      { items: [{ label: 'Lion', emoji: '🦁', hex: '1f981' }, { label: 'Cow', emoji: '🐄', hex: '1f404' }, { label: 'Dog', emoji: '🐕', hex: '1f415' }] },
+      { items: [{ label: 'Cat', emoji: '🐈', hex: '1f408' }, { label: 'Elephant', emoji: '🐘', hex: '1f418' }, { label: 'Goat', emoji: '🐐', hex: '1f410' }] },
+      { items: [{ label: 'Sheep', emoji: '🐑', hex: '1f411' }, { label: 'Rabbit', emoji: '🐇', hex: '1f407' }, { label: 'Tiger', emoji: '🐯', hex: '1f42f' }] }
+    ],
+    sec2Heading: 'II. Circle the following.',
+    sec2Rows: [
+      { prompt: 'Circle the bird.', items: [{ label: 'Parrot', emoji: '🦜', hex: '1f99c' }, { label: 'Horse', emoji: '🐎', hex: '1f40e' }, { label: 'Frog', emoji: '🐸', hex: '1f438' }, { label: 'Ant', emoji: '🐜', hex: '1f41c' }] },
+      { prompt: 'Circle the water animal.', items: [{ label: 'Camel', emoji: '🐪', hex: '1f42a' }, { label: 'Monkey', emoji: '🐒', hex: '1f412' }, { label: 'Whale', emoji: '🐋', hex: '1f40b' }, { label: 'Hen', emoji: '🐓', hex: '1f413' }] },
+      { prompt: 'Circle the farm animal.', items: [{ label: 'Bear', emoji: '🐻', hex: '1f43b' }, { label: 'Cow', emoji: '🐄', hex: '1f404' }, { label: 'Eagle', emoji: '🦅', hex: '1f985' }, { label: 'Snake', emoji: '🐍', hex: '1f40d' }] }
+    ]
+  },
+  transport: {
+    title: 'TRANSPORT WORKSHEET',
+    sec1Heading: 'I. Tick the land transport.',
+    sec1Rows: [
+      { items: [{ label: 'Bus', emoji: '🚌', hex: '1f68c' }, { label: 'Ship', emoji: '🚢', hex: '1f6a2' }, { label: 'Airplane', emoji: '✈️', hex: '2708' }] },
+      { items: [{ label: 'Boat', emoji: '⛵', hex: '26f5' }, { label: 'Car', emoji: '🚗', hex: '1f697' }, { label: 'Helicopter', emoji: '🚁', hex: '1f681' }] },
+      { items: [{ label: 'Rocket', emoji: '🚀', hex: '1f680' }, { label: 'Yacht', emoji: '🛥️', hex: '1f6e5' }, { label: 'Train', emoji: '🚆', hex: '1f686' }] }
+    ],
+    sec2Heading: 'II. Circle the following.',
+    sec2Rows: [
+      { prompt: 'Circle the air transport.', items: [{ label: 'Airplane', emoji: '✈️', hex: '2708' }, { label: 'Truck', emoji: '🚚', hex: '1f69a' }, { label: 'Bicycle', emoji: '🚲', hex: '1f6b2' }, { label: 'Boat', emoji: '⛵', hex: '26f5' }] },
+      { prompt: 'Circle the water transport.', items: [{ label: 'Scooter', emoji: '🛵', hex: '1f6f5' }, { label: 'Car', emoji: '🚗', hex: '1f697' }, { label: 'Ship', emoji: '🚢', hex: '1f6a2' }, { label: 'Train', emoji: '🚆', hex: '1f686' }] },
+      { prompt: 'Circle the two-wheeler.', items: [{ label: 'Bus', emoji: '🚌', hex: '1f68c' }, { label: 'Bicycle', emoji: '🚲', hex: '1f6b2' }, { label: 'Auto', emoji: '🛺', hex: '1f6fa' }, { label: 'Van', emoji: '🚐', hex: '1f690' }] }
+    ]
+  },
+  shapes: {
+    title: 'SHAPES & COLOURS WORKSHEET',
+    sec1Heading: 'I. Tick the round objects.',
+    sec1Rows: [
+      { items: [{ label: 'Ball', emoji: '⚽', hex: '26bd' }, { label: 'Book', emoji: '📕', hex: '1f4d5' }, { label: 'Gift Box', emoji: '🎁', hex: '1f381' }] },
+      { items: [{ label: 'Scale', emoji: '📏', hex: '1f4cf' }, { label: 'Clock', emoji: '🕒', hex: '1f552' }, { label: 'Envelope', emoji: '✉️', hex: '2709' }] },
+      { items: [{ label: 'TV', emoji: '📺', hex: '1f4fa' }, { label: 'Door', emoji: '🚪', hex: '1f6aa' }, { label: 'Wheel', emoji: '🛞', hex: '1f6de' }] }
+    ],
+    sec2Heading: 'II. Circle the following.',
+    sec2Rows: [
+      { prompt: 'Circle the red fruit.', items: [{ label: 'Strawberry', emoji: '🍓', hex: '1f353' }, { label: 'Banana', emoji: '🍌', hex: '1f34c' }, { label: 'Grapes', emoji: '🍇', hex: '1f347' }, { label: 'Kiwi', emoji: '🥝', hex: '1f95d' }] },
+      { prompt: 'Circle the yellow item.', items: [{ label: 'Eggplant', emoji: '🍆', hex: '1f346' }, { label: 'Carrot', emoji: '🥕', hex: '1f955' }, { label: 'Lemon', emoji: '🍋', hex: '1f34b' }, { label: 'Broccoli', emoji: '🥦', hex: '1f966' }] },
+      { prompt: 'Circle the green vegetable.', items: [{ label: 'Tomato', emoji: '🍅', hex: '1f345' }, { label: 'Peas', emoji: '🫛', hex: '1fadb' }, { label: 'Corn', emoji: '🌽', hex: '1f33d' }, { label: 'Potato', emoji: '🥔', hex: '1f954' }] }
+    ]
+  },
+  nature: {
+    title: 'NATURE & WEATHER WORKSHEET',
+    sec1Heading: 'I. Tick the living things.',
+    sec1Rows: [
+      { items: [{ label: 'Tree', emoji: '🌳', hex: '1f333' }, { label: 'Chair', emoji: '🪑', hex: '1fa91' }, { label: 'Rock', emoji: '🪨', hex: '1faa8' }] },
+      { items: [{ label: 'Pencil', emoji: '✏️', hex: '270f' }, { label: 'Bird', emoji: '🐦', hex: '1f426' }, { label: 'Bag', emoji: '🎒', hex: '1f392' }] },
+      { items: [{ label: 'Cup', emoji: '☕', hex: '2615' }, { label: 'Ball', emoji: '⚽', hex: '26bd' }, { label: 'Butterfly', emoji: '🦋', hex: '1f98b' }] }
+    ],
+    sec2Heading: 'II. Circle the following.',
+    sec2Rows: [
+      { prompt: 'Circle the flower.', items: [{ label: 'Sunflower', emoji: '🌻', hex: '1f33b' }, { label: 'Cloud', emoji: '☁️', hex: '2601' }, { label: 'Moon', emoji: '🌙', hex: '1f319' }, { label: 'Rock', emoji: '🪨', hex: '1faa8' }] },
+      { prompt: 'Circle the sunny-day item.', items: [{ label: 'Umbrella', emoji: '☂️', hex: '2602' }, { label: 'Snowman', emoji: '☃️', hex: '2603' }, { label: 'Sunglasses', emoji: '🕶️', hex: '1f576' }, { label: 'Gloves', emoji: '🧤', hex: '1f9e4' }] },
+      { prompt: 'Circle the rainy-day item.', items: [{ label: 'Sun', emoji: '☀️', hex: '2600' }, { label: 'Umbrella', emoji: '☂️', hex: '2602' }, { label: 'Ice Cream', emoji: '🍦', hex: '1f366' }, { label: 'Cap', emoji: '🧢', hex: '1f9e2' }] }
+    ]
+  }
+};
+
+let qpgPicWsState = null;
+
+function openQpgPictureWsModal() {
+  const modal = document.getElementById('qpgPictureWsModal');
+  if (!modal) return;
+  if (!qpgPicWsState) {
+    loadQpgPicWsPreset('food');
+  } else {
+    renderQpgPicWsEditor();
+    renderQpgPicWsPreview();
+  }
+  modal.style.display = 'flex';
+}
+
+function closeQpgPictureWsModal() {
+  const modal = document.getElementById('qpgPictureWsModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function loadQpgPicWsPreset(key) {
+  const src = QPG_PIC_WS_PRESETS[key] || QPG_PIC_WS_PRESETS.food;
+  qpgPicWsState = JSON.parse(JSON.stringify(src));
+  const titleInp = document.getElementById('qpgPicWsTitle');
+  if (titleInp) titleInp.value = qpgPicWsState.title;
+  renderQpgPicWsEditor();
+  renderQpgPicWsPreview();
+}
+
+function uploadQpgPicWsItemImg(secNum, rowIdx, itemIdx, inputEl) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    const rows = secNum === 1 ? qpgPicWsState.sec1Rows : qpgPicWsState.sec2Rows;
+    if (rows[rowIdx] && rows[rowIdx].items[itemIdx]) {
+      rows[rowIdx].items[itemIdx].customImg = reader.result;
+      renderQpgPicWsEditor();
+      renderQpgPicWsPreview();
+    }
+  };
+  reader.readAsDataURL(file);
+}
+
+function renderQpgPicWsEditor() {
+  const wrap = document.getElementById('qpgPicWsEditorWrap');
+  if (!wrap || !qpgPicWsState) return;
+  let html = `
+    <div style="border:1px solid #bfdbfe;border-radius:10px;padding:9px;background:#eff6ff;">
+      <div style="font-size:0.74rem;font-weight:800;color:#1e40af;margin-bottom:5px;">Section I Heading (Tick Box)</div>
+      <input type="text" value="${qpgEscape(qpgPicWsState.sec1Heading)}" oninput="qpgPicWsState.sec1Heading=this.value; renderQpgPicWsPreview();"
+        style="width:100%;padding:6px 8px;border:1px solid #93c5fd;border-radius:7px;font-size:0.8rem;font-weight:700;margin-bottom:7px;">
+      ${qpgPicWsState.sec1Rows.map((r, rIdx) => `
+        <div style="display:flex;gap:5px;align-items:center;margin-bottom:5px;">
+          <span style="font-weight:800;font-size:0.76rem;color:#db2777;width:18px;">${rIdx + 1}.</span>
+          ${r.items.map((it, iIdx) => `
+            <label title="Click to upload custom image" style="display:flex;align-items:center;gap:4px;flex:1;background:#ffffff;border:1px solid #cbd5e1;border-radius:7px;padding:3px 6px;cursor:pointer;">
+              <span style="font-size:1rem;">${it.emoji}</span>
+              <input type="text" value="${qpgEscape(it.label)}" onclick="event.stopPropagation()" oninput="qpgPicWsState.sec1Rows[${rIdx}].items[${iIdx}].label=this.value; renderQpgPicWsPreview();"
+                style="width:100%;border:none;outline:none;font-size:0.75rem;font-weight:600;background:transparent;">
+              <input type="file" accept="image/*" style="display:none;" onchange="uploadQpgPicWsItemImg(1, ${rIdx}, ${iIdx}, this)">
+            </label>
+          `).join('')}
+        </div>
+      `).join('')}
+    </div>
+    <div style="border:1px solid #ddd6fe;border-radius:10px;padding:9px;background:#f5f3ff;">
+      <div style="font-size:0.74rem;font-weight:800;color:#5b21b6;margin-bottom:5px;">Section II Heading (Circle)</div>
+      <input type="text" value="${qpgEscape(qpgPicWsState.sec2Heading)}" oninput="qpgPicWsState.sec2Heading=this.value; renderQpgPicWsPreview();"
+        style="width:100%;padding:6px 8px;border:1px solid #c4b5fd;border-radius:7px;font-size:0.8rem;font-weight:700;margin-bottom:7px;">
+      ${qpgPicWsState.sec2Rows.map((r, rIdx) => `
+        <div style="background:#ffffff;border:1px solid #e2e8f0;border-radius:8px;padding:6px;margin-bottom:6px;">
+          <div style="display:flex;gap:5px;align-items:center;margin-bottom:5px;">
+            <span style="font-weight:800;font-size:0.76rem;color:#db2777;width:18px;">${rIdx + 1}.</span>
+            <input type="text" value="${qpgEscape(r.prompt)}" oninput="qpgPicWsState.sec2Rows[${rIdx}].prompt=this.value; renderQpgPicWsPreview();"
+              style="flex:1;padding:4px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;font-weight:700;">
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;">
+            ${r.items.map((it, iIdx) => `
+              <label title="Click to upload custom image" style="display:flex;align-items:center;gap:3px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 5px;cursor:pointer;">
+                <span style="font-size:0.9rem;">${it.emoji}</span>
+                <input type="text" value="${qpgEscape(it.label)}" onclick="event.stopPropagation()" oninput="qpgPicWsState.sec2Rows[${rIdx}].items[${iIdx}].label=this.value; renderQpgPicWsPreview();"
+                  style="width:100%;border:none;outline:none;font-size:0.72rem;font-weight:600;background:transparent;">
+                <input type="file" accept="image/*" style="display:none;" onchange="uploadQpgPicWsItemImg(2, ${rIdx}, ${iIdx}, this)">
+              </label>
+            `).join('')}
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `;
+  wrap.innerHTML = html;
+}
+
+function buildQpgPicWsSheetHtml() {
+  if (!qpgPicWsState) return '';
+  const schoolName = (document.getElementById('qpgPicWsSchool') || {}).value || 'SUCCESS ENGLISH MEDIUM SCHOOL, INDI';
+  const ribbonTitle = (document.getElementById('qpgPicWsTitle') || {}).value || qpgPicWsState.title || 'WORKSHEET';
+  const photoLogoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
+  const logoSrc = (typeof qpgPaper !== 'undefined' && qpgPaper.logoDataUrl)
+    ? qpgPaper.logoDataUrl
+    : (typeof qpgSavedExamLogoUrl !== 'undefined' && qpgSavedExamLogoUrl ? qpgSavedExamLogoUrl : ((photoLogoEl && photoLogoEl.src) || ''));
+
+  const renderImg = (it, sizePx = 56) => {
+    const src = it.customImg || qpgTwemojiUrl(it.hex);
+    return `
+      <div style="width:${sizePx}px;height:${sizePx}px;display:flex;align-items:center;justify-content:center;margin:0 auto;">
+        <img src="${src}" alt="${qpgEscape(it.label)}" style="max-width:100%;max-height:100%;object-fit:contain;"
+          onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+        <span style="display:none;font-size:${Math.round(sizePx * 0.72)}px;line-height:1;align-items:center;justify-content:center;">${it.emoji}</span>
+      </div>
+    `;
+  };
+
+  const sec1Html = qpgPicWsState.sec1Rows.map((row, idx) => `
+    <div class="pws-row1">
+      <div class="pws-num">${idx + 1}</div>
+      <div class="pws-items3">
+        ${row.items.map(it => `
+          <div class="pws-item3">
+            <div class="pws-pic-row">
+              ${renderImg(it, 54)}
+              <div class="pws-tickbox"></div>
+            </div>
+            <div class="pws-lbl-pill">${qpgEscape(it.label)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  const sec2Html = qpgPicWsState.sec2Rows.map((row, idx) => `
+    <div class="pws-row2">
+      <div class="pws-num">${idx + 1}</div>
+      <div class="pws-prompt-pill">${qpgEscape(row.prompt)}</div>
+      <div class="pws-items4">
+        ${row.items.map(it => `
+          <div class="pws-item4">
+            <div class="pws-circle-ring">${renderImg(it, 44)}</div>
+            <div class="pws-lbl-plain">${qpgEscape(it.label)}</div>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `).join('');
+
+  return `
+    <div class="pws-page">
+      <div class="pws-hdr">
+        ${logoSrc ? `<img class="pws-logo" src="${qpgEscape(logoSrc)}" alt="Logo">` : ''}
+        <div class="pws-hdr-main">
+          <div class="pws-school">${qpgEscape(schoolName)}</div>
+          <div class="pws-ribbon-wrap">
+            <span class="pws-ribbon-accent"></span>
+            <span class="pws-ribbon">${qpgEscape(ribbonTitle)}</span>
+            <span class="pws-ribbon-accent"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="pws-meta-bar">
+        <span>Class : <span class="pws-line" style="width:65px;"></span></span>
+        <span>Name : <span class="pws-line" style="width:130px;"></span></span>
+        <span>Roll No. : <span class="pws-line" style="width:45px;"></span></span>
+        <span>Date : <span class="pws-line" style="width:72px;"></span></span>
+      </div>
+
+      <div class="pws-sec-hdr">
+        <div class="pws-sec-pill">${qpgEscape(qpgPicWsState.sec1Heading)}</div>
+        <div class="pws-marks-pill">${qpgPicWsState.sec1Rows.length} &times; 1 = ${qpgPicWsState.sec1Rows.length}</div>
+      </div>
+      <div class="pws-box">${sec1Html}</div>
+
+      <div class="pws-sec-hdr" style="margin-top:10px;">
+        <div class="pws-sec-pill">${qpgEscape(qpgPicWsState.sec2Heading)}</div>
+        <div class="pws-marks-pill">${qpgPicWsState.sec2Rows.length} &times; 1 = ${qpgPicWsState.sec2Rows.length}</div>
+      </div>
+      <div class="pws-box">${sec2Html}</div>
+    </div>
+  `;
+}
+
+function getQpgPicWsStyles() {
+  return `
+    .pws-page {
+      background: #ffffff;
+      border: 2.2px solid #16a34a;
+      border-radius: 14px;
+      padding: 12px 14px;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      color: #0f172a;
+      box-sizing: border-box;
+    }
+    .pws-hdr {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .pws-logo {
+      width: 58px;
+      height: 58px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .pws-hdr-main {
+      flex: 1;
+      text-align: center;
+    }
+    .pws-school {
+      font-size: 17px;
+      font-weight: 900;
+      color: #1e3a8a;
+      letter-spacing: 0.4px;
+      line-height: 1.15;
+    }
+    .pws-ribbon-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 4px;
+    }
+    .pws-ribbon {
+      background: linear-gradient(135deg, #15803d, #16a34a);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      padding: 3px 22px;
+      border-radius: 4px;
+    }
+    .pws-ribbon-accent {
+      display: inline-block;
+      width: 6px;
+      height: 22px;
+      background: #eab308;
+      transform: skewX(-16deg);
+      border-radius: 2px;
+    }
+    .pws-meta-bar {
+      border: 1.5px solid #2563eb;
+      border-radius: 9px;
+      padding: 6px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      background: #f8fafc;
+    }
+    .pws-line {
+      display: inline-block;
+      border-bottom: 1.2px solid #334155;
+      height: 11px;
+    }
+    .pws-sec-hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .pws-sec-pill {
+      background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
+      color: #ffffff;
+      font-weight: 800;
+      font-size: 12.5px;
+      padding: 4px 16px;
+      border-radius: 999px;
+    }
+    .pws-marks-pill {
+      background: #dcfce7;
+      border: 1.2px solid #86efac;
+      color: #14532d;
+      font-weight: 800;
+      font-size: 11.5px;
+      padding: 3px 11px;
+      border-radius: 8px;
+    }
+    .pws-box {
+      border: 1.5px solid #86efac;
+      border-radius: 12px;
+      padding: 4px 10px;
+      background: #ffffff;
+    }
+    .pws-row1 {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 0;
+      border-bottom: 1px solid #bbf7d0;
+    }
+    .pws-row1:last-child { border-bottom: none; }
+    .pws-num {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      border: 1.8px solid #ec4899;
+      color: #1e3a8a;
+      font-weight: 900;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .pws-items3 {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+    }
+    .pws-item3 {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .pws-pic-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .pws-tickbox {
+      width: 22px;
+      height: 22px;
+      border: 1.8px solid #1e3a8a;
+      border-radius: 6px;
+      background: #ffffff;
+      flex-shrink: 0;
+    }
+    .pws-lbl-pill {
+      background: #fef9c3;
+      border: 1px solid #fde047;
+      color: #0f172a;
+      font-weight: 800;
+      font-size: 10.5px;
+      padding: 2px 12px;
+      border-radius: 999px;
+      text-align: center;
+    }
+    .pws-row2 {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 0;
+      border-bottom: 1px solid #bbf7d0;
+    }
+    .pws-row2:last-child { border-bottom: none; }
+    .pws-prompt-pill {
+      width: 102px;
+      background: #f3e8ff;
+      border: 1px solid #d8b4fe;
+      color: #1e293b;
+      font-weight: 800;
+      font-size: 10.5px;
+      padding: 7px 8px;
+      border-radius: 10px;
+      line-height: 1.25;
+      flex-shrink: 0;
+    }
+    .pws-items4 {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .pws-item4 {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+    }
+    .pws-circle-ring {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 1.6px dashed #1d4ed8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #ffffff;
+    }
+    .pws-lbl-plain {
+      font-weight: 800;
+      font-size: 10.5px;
+      color: #0f172a;
+      text-align: center;
+    }
+  `;
+}
+
+function renderQpgPicWsPreview() {
+  const host = document.getElementById('qpgPicWsPreviewHost');
+  if (!host) return;
+  host.innerHTML = `<style>${getQpgPicWsStyles()}</style>${buildQpgPicWsSheetHtml()}`;
+}
+
+function printQpgPictureWsPdf() {
+  const sheetHtml = buildQpgPicWsSheetHtml();
+  if (!sheetHtml) return;
+  const fullHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Kids Picture Worksheet</title>
+<style>
+  @page { size: A4 portrait; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  ${getQpgPicWsStyles()}
+</style>
+</head>
+<body>${sheetHtml}</body>
+</html>`;
+
+  const oldFrame = document.getElementById('qpgPicWsPrintFrame');
+  if (oldFrame) oldFrame.remove();
+  const iframe = document.createElement('iframe');
+  iframe.id = 'qpgPicWsPrintFrame';
+  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow ? iframe.contentWindow.document : iframe.contentDocument;
+  doc.open();
+  doc.write(fullHtml);
+  doc.close();
+
+  const imgs = Array.from(doc.querySelectorAll('img'));
+  let done = false;
+  const doPrint = () => {
+    if (done) return;
+    done = true;
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (_) {}
+  };
+  let remaining = imgs.filter(img => !img.complete).length;
+  if (remaining === 0) {
+    setTimeout(doPrint, 120);
+  } else {
+    const onOne = () => {
+      remaining--;
+      if (remaining <= 0) setTimeout(doPrint, 100);
+    };
+    imgs.forEach(img => {
+      if (!img.complete) {
+        img.onload = onOne;
+        img.onerror = onOne;
+      }
+    });
+    setTimeout(doPrint, 2500);
+  }
+}
