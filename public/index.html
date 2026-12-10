@@ -2939,6 +2939,18 @@
           </div>
 
           <div id="qpgPicWsEditorWrap" style="display:flex;flex-direction:column;gap:8px;max-height:54vh;overflow-y:auto;padding-right:4px;"></div>
+
+          <!-- WhatsApp Emoji Picker Drawer -->
+          <div id="qpgPicWsEmojiDrawer" style="display:none;border:1.5px solid #16a34a;border-radius:12px;background:#f0fdf4;padding:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+              <span style="font-size:0.78rem;font-weight:800;color:#166534;"><i class="far fa-smile"></i> Pick WhatsApp Emoji</span>
+              <input type="text" id="qpgPicWsEmojiSearch" placeholder="Search (e.g. mango, lion, bus, book)..." oninput="renderQpgPicWsEmojiGrid()"
+                style="flex:1;padding:4px 8px;border:1px solid #86efac;border-radius:7px;font-size:0.76rem;background:#ffffff;">
+              <button type="button" onclick="closeQpgPicWsEmojiPicker()" style="border:none;background:#dcfce7;color:#166534;border-radius:6px;padding:3px 8px;font-weight:800;cursor:pointer;">&times;</button>
+            </div>
+            <div id="qpgPicWsEmojiCats" style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:7px;"></div>
+            <div id="qpgPicWsEmojiGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(36px,1fr));gap:4px;max-height:175px;overflow-y:auto;background:#ffffff;border:1px solid #bbf7d0;border-radius:8px;padding:6px;"></div>
+          </div>
         </div>
 
         <!-- Right: Live A4 Preview -->
@@ -3165,10 +3177,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=402"></script>
-  <script src="/js/homework.js?v=402"></script>
-  <script src="/js/liveClasses.js?v=402"></script>
-  <script src="/js/examination.js?v=402"></script>
-  <script src="/js/questionGenerator.js?v=402"></script>
+  <script src="/js/app.js?v=403"></script>
+  <script src="/js/homework.js?v=403"></script>
+  <script src="/js/liveClasses.js?v=403"></script>
+  <script src="/js/examination.js?v=403"></script>
+  <script src="/js/questionGenerator.js?v=403"></script>
 </body>
 </html>
