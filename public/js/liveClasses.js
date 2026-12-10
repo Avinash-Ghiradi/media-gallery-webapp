@@ -1885,24 +1885,31 @@ function printSubstitutionSheetPdf() {
     margin-bottom: 14px;
   }
   .hdr-top {
-    background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
-    color: #ffffff;
-    padding: 12px 18px;
+    background: #ffffff;
+    color: #0f172a;
+    padding: 12px 18px 10px;
     display: flex;
+    flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: 14px;
-    text-align: left;
+    text-align: center;
   }
   .hdr-logo {
-    width: 58px;
-    height: 58px;
-    object-fit: contain;
-    background: #ffffff;
-    border-radius: 10px;
-    padding: 4px;
-    border: 2px solid rgba(255,255,255,0.85);
-    flex-shrink: 0;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 0;
+    display: block;
+    margin: 0 auto;
+  }
+  .hdr-top .school-addr {
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+    margin-top: 6px;
   }
   .school-name {
     font-size: 21px;
@@ -2036,12 +2043,11 @@ function printSubstitutionSheetPdf() {
   <div class="sheet">
     <div class="hdr-card">
       <div class="hdr-top">
-        ${brandingLogoUrl ? `<img class="hdr-logo" src="${escapeLcHtml(brandingLogoUrl)}" alt="School Branding Logo">` : ''}
-        <div>
-          <h1 class="school-name">SUCCESS SCHOOL INDI</h1>
-          <div class="school-tag">Education for Excellence</div>
-          <div class="school-addr">Bhyavanti Nagar, Indi, Karnataka &nbsp;|&nbsp; &#128222; +91 99648 82070</div>
-        </div>
+        ${brandingLogoUrl
+          ? `<img class="hdr-logo" src="${escapeLcHtml(brandingLogoUrl)}" alt="School Branding Logo">`
+          : `<h1 class="school-name" style="color:#1e3a8a;">SUCCESS SCHOOL INDI</h1><div class="school-tag">Education for Excellence</div>`
+        }
+        <div class="school-addr">Bhyavanti Nagar, Indi, Karnataka &nbsp;|&nbsp; &#128222; +91 99648 82070</div>
       </div>
       <div class="hdr-meta">
         <div class="doc-title">TEACHER SUBSTITUTION SIGNATURE SHEET</div>
