@@ -1896,10 +1896,10 @@ function printSubstitutionSheetPdf() {
   }
   .hdr-logo-wrap {
     width: 40%;
-    background: #ffffff;
-    border-radius: 10px;
-    padding: 6px 12px;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    background: transparent;
+    border-radius: 0;
+    padding: 0;
+    box-shadow: none;
     display: flex;
     align-items: center;
     justify-content: center;
