@@ -1909,7 +1909,193 @@ function computeTimetableSubstitutionState(timetableRows, bellTimingsRows, subst
   };
 }
 
-async function getSubstitutionBoard(sessionUser, dateStr) {
+function signSubstitutionPdfDate(dateStr) {
+  const norm = normalizeDateStr(dateStr || todayIso());
+  return crypto.createHmac('sha256', String(config.sessionSecret || 'sub-pdf-secret'))
+    .update(`sub-pdf:${norm}`)
+    .digest('hex')
+    .slice(0, 24);
+}
+
+function pdfEsc(str) {
+  return String(str || '')
+    .replace(/[^\x20-\x7E]/g, ' ')
+    .replace(/\\/g, '\\\\')
+    .replace(/\(/g, '\\(')
+    .replace(/\)/g, '\\)');
+}
+
+function pdfTrunc(str, maxLen) {
+  const s = String(str || '').replace(/[^\x20-\x7E]/g, ' ').trim();
+  return s.length > maxLen ? `${s.slice(0, Math.max(1, maxLen - 3))}...` : s;
+}
+
+function buildSubstitutionPdfBuffer(dateStr, entries) {
+  const dayName = getDayNameFromDate(dateStr);
+  const friendly = formatDateFriendly(dateStr);
+  const sorted = [...(entries || [])].sort((a, b) => Number(a.period) - Number(b.period));
+
+  const pageWidth = 595.28;
+  const pageHeight = 841.89;
+  const marginX = 34;
+  const tableW = pageWidth - marginX * 2;
+  const colWidths = [26, 86, 42, 74, 110, 114, 75]; // sums to 527 ~ tableW (527.28)
+  const colStarts = [];
+  let cx = marginX;
+  for (const w of colWidths) {
+    colStarts.push(cx);
+    cx += w;
+  }
+
+  const rowsPerPage = 20;
+  const chunks = [];
+  for (let i = 0; i < sorted.length; i += rowsPerPage) {
+    chunks.push(sorted.slice(i, i + rowsPerPage));
+  }
+  if (chunks.length === 0) chunks.push([]);
+
+  const pageStreams = chunks.map((chunk, pIdx) => {
+    const ops = [];
+    const drawText = (font, size, x, y, text) => {
+      ops.push(`BT /${font} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm (${pdfEsc(text)}) Tj ET`);
+    };
+    const drawLine = (x1, y1, x2, y2, lw = 0.7) => {
+      ops.push(`${lw} w ${x1.toFixed(2)} ${y1.toFixed(2)} m ${x2.toFixed(2)} ${y2.toFixed(2)} l S`);
+    };
+
+    // Header
+    ops.push('0.06 0.09 0.16 rg');
+    drawText('F2', 16, marginX, 800, 'SUCCESS SCHOOL INDI');
+    ops.push('0.28 0.33 0.41 rg');
+    drawText('F1', 9.5, marginX, 785, 'Education for Excellence  |  Bhyavanti Nagar, Indi, Karnataka  |  +91 99648 82070');
+    ops.push('0.12 0.25 0.69 RG');
+    drawLine(marginX, 776, pageWidth - marginX, 776, 1.4);
+
+    ops.push('0.06 0.09 0.16 rg');
+    drawText('F2', 12.5, marginX, 756, 'TEACHER SUBSTITUTION LIST & SIGNATURE SHEET');
+    drawText('F1', 10, marginX, 740, `Date: ${dayName}, ${friendly}    |    Total Substitutions: ${sorted.length}${chunks.length > 1 ? `    |    Page ${pIdx + 1}/${chunks.length}` : ''}`);
+
+    // Table Header
+    const hdrTop = 724;
+    const hdrH = 22;
+    const hdrBottom = hdrTop - hdrH;
+    ops.push('0.93 0.95 0.98 rg');
+    ops.push(`${marginX.toFixed(2)} ${hdrBottom.toFixed(2)} ${tableW.toFixed(2)} ${hdrH} re f`);
+    ops.push('0.20 0.25 0.33 RG');
+    drawLine(marginX, hdrTop, marginX + tableW, hdrTop, 0.9);
+    drawLine(marginX, hdrBottom, marginX + tableW, hdrBottom, 0.9);
+
+    const headers = ['No.', 'Class', 'Period', 'Subject', 'In Place Of', 'Substitute Teacher', 'Signature'];
+    ops.push('0.06 0.09 0.16 rg');
+    headers.forEach((h, idx) => {
+      drawText('F2', 8.5, colStarts[idx] + 4, hdrBottom + 7, h);
+    });
+
+    const rowH = 26;
+    let curTop = hdrBottom;
+    if (chunk.length === 0) {
+      const rowBot = curTop - rowH;
+      drawLine(marginX, rowBot, marginX + tableW, rowBot, 0.6);
+      drawText('F1', 9.5, marginX + 10, rowBot + 9, 'No substitutions recorded for this date.');
+      curTop = rowBot;
+    } else {
+      chunk.forEach((item, idx) => {
+        const globalIdx = pIdx * rowsPerPage + idx + 1;
+        const rowBot = curTop - rowH;
+        if (idx % 2 === 1) {
+          ops.push('0.98 0.98 0.99 rg');
+          ops.push(`${marginX.toFixed(2)} ${rowBot.toFixed(2)} ${tableW.toFixed(2)} ${rowH} re f`);
+        }
+        ops.push('0.06 0.09 0.16 rg');
+        drawText('F1', 8.5, colStarts[0] + 5, rowBot + 9, String(globalIdx));
+        drawText('F2', 8.5, colStarts[1] + 4, rowBot + 9, pdfTrunc(item.className || '', 15));
+        drawText('F1', 8.5, colStarts[2] + 12, rowBot + 9, String(item.period || ''));
+        drawText('F1', 8.5, colStarts[3] + 4, rowBot + 9, pdfTrunc(item.subject || 'General', 13));
+        drawText('F1', 8.5, colStarts[4] + 4, rowBot + 9, pdfTrunc(item.absentTeacher || '', 20));
+        drawText('F2', 8.5, colStarts[5] + 4, rowBot + 9, pdfTrunc(item.substituteTeacher || '', 21));
+        ops.push('0.70 0.74 0.80 RG');
+        drawLine(marginX, rowBot, marginX + tableW, rowBot, 0.5);
+        curTop = rowBot;
+      });
+    }
+
+    // Vertical grid lines
+    ops.push('0.70 0.74 0.80 RG');
+    colStarts.forEach(xPos => drawLine(xPos, hdrTop, xPos, curTop, 0.6));
+    drawLine(marginX + tableW, hdrTop, marginX + tableW, curTop, 0.6);
+
+    // Footer Signature
+    const sigY = Math.max(58, curTop - 46);
+    ops.push('0.28 0.33 0.41 rg');
+    drawText('F1', 9, marginX, sigY, 'Prepared By: ______________________');
+    drawText('F1', 9, pageWidth - marginX - 180, sigY, 'Principal Signature: ______________________');
+
+    return ops.join('\n');
+  });
+
+  const objects = [];
+  const addObj = (body) => {
+    objects.push(body);
+    return objects.length;
+  };
+
+  const f1Id = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');
+  const f2Id = addObj('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>');
+  const pagesId = addObj('PAGES_PLACEHOLDER');
+  const pageIds = [];
+
+  for (const streamStr of pageStreams) {
+    const streamLen = Buffer.byteLength(streamStr, 'latin1');
+    const contentId = addObj(`<< /Length ${streamLen} >>\nstream\n${streamStr}\nendstream`);
+    const pageId = addObj(
+      `<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Resources << /Font << /F1 ${f1Id} 0 R /F2 ${f2Id} 0 R >> >> /Contents ${contentId} 0 R >>`
+    );
+    pageIds.push(pageId);
+  }
+
+  objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map(id => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`;
+  const catalogId = addObj(`<< /Type /Catalog /Pages ${pagesId} 0 R >>`);
+
+  let pdf = '%PDF-1.4\n';
+  const offsets = [0];
+  for (let i = 0; i < objects.length; i++) {
+    offsets.push(Buffer.byteLength(pdf, 'latin1'));
+    pdf += `${i + 1} 0 obj\n${objects[i]}\nendobj\n`;
+  }
+  const xrefOffset = Buffer.byteLength(pdf, 'latin1');
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  for (let i = 1; i <= objects.length; i++) {
+    pdf += `${String(offsets[i]).padStart(10, '0')} 00000 n \n`;
+  }
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root ${catalogId} 0 R >>\nstartxref\n${xrefOffset}\n%%EOF\n`;
+  return Buffer.from(pdf, 'latin1');
+}
+
+async function getSubstitutionPdfData(dateStr) {
+  const targetDate = normalizeDateStr(dateStr || todayIso());
+  let timetableRows = [];
+  let bellTimingsRows = [];
+  let substitutionsRows = [];
+  if (config.gasWebAppUrl) {
+    const gasBundle = await callGasBridge('getHomeworkBundle');
+    if (gasBundle && gasBundle.status === 'success') {
+      timetableRows = gasBundle.timetable || [];
+      bellTimingsRows = gasBundle.bellTimings || [];
+      substitutionsRows = gasBundle.substitutions || [];
+    }
+  }
+  const state = computeTimetableSubstitutionState(timetableRows, bellTimingsRows, substitutionsRows, targetDate);
+  const buffer = buildSubstitutionPdfBuffer(targetDate, state.savedSubstitutions);
+  return {
+    date: targetDate,
+    friendlyDate: formatDateFriendly(targetDate),
+    dayName: state.dayName,
+    entries: state.savedSubstitutions,
+    buffer
+  };
+}
+
+async function getSubstitutionBoard(sessionUser, dateStr, publicOrigin = '') {
   const profile = await resolveTeacherProfile(sessionUser);
   if (!profile.isAdmin) {
     return { status: 'error', message: 'Only Principal / Admin can manage substitutions.' };
@@ -1929,8 +2115,29 @@ async function getSubstitutionBoard(sessionUser, dateStr) {
   }
 
   const state = computeTimetableSubstitutionState(timetableRows, bellTimingsRows, substitutionsRows, targetDate);
+  let pdfUrl = '';
+  if (state.savedSubstitutions.length > 0) {
+    if (config.gasWebAppUrl) {
+      try {
+        const pdfRes = await callGasBridge('generateSubstitutionPdf', {
+          date: targetDate,
+          friendlyDate: formatDateFriendly(targetDate),
+          dayName: state.dayName,
+          items: state.savedSubstitutions,
+          entries: state.savedSubstitutions
+        });
+        if (pdfRes && pdfRes.status === 'success' && pdfRes.pdfUrl) {
+          pdfUrl = pdfRes.pdfUrl;
+        }
+      } catch (_) {}
+    }
+    if (!pdfUrl && publicOrigin) {
+      pdfUrl = `${publicOrigin}/api/public/substitution-pdf?date=${encodeURIComponent(targetDate)}&sig=${signSubstitutionPdfDate(targetDate)}`;
+    }
+  }
+
   const whatsappText = state.savedSubstitutions.length > 0
-    ? formatSubstitutionWhatsAppText(targetDate, state.savedSubstitutions, '')
+    ? formatSubstitutionWhatsAppText(targetDate, state.savedSubstitutions, pdfUrl)
     : '';
 
   return {
@@ -1942,11 +2149,12 @@ async function getSubstitutionBoard(sessionUser, dateStr) {
     teacherPeriods: state.teacherPeriods,
     freeTeachersByPeriod: state.freeTeachersByPeriod,
     savedSubstitutions: state.savedSubstitutions,
+    pdfUrl,
     whatsappText
   };
 }
 
-async function saveSubstitutions(sessionUser, payload) {
+async function saveSubstitutions(sessionUser, payload, publicOrigin = '') {
   const profile = await resolveTeacherProfile(sessionUser);
   if (!profile.isAdmin) {
     return { status: 'error', message: 'Only Principal / Admin can assign substitutions.' };
@@ -2018,6 +2226,9 @@ async function saveSubstitutions(sessionUser, payload) {
     }
   } catch (err) {
     console.warn('[Substitution] PDF generation failed:', err.message);
+  }
+  if (!pdfUrl && allDateSubs.length > 0 && publicOrigin) {
+    pdfUrl = `${publicOrigin}/api/public/substitution-pdf?date=${encodeURIComponent(targetDate)}&sig=${signSubstitutionPdfDate(targetDate)}`;
   }
 
   const whatsappText = formatSubstitutionWhatsAppText(targetDate, allDateSubs, pdfUrl);
@@ -4077,6 +4288,8 @@ module.exports = {
   getSubstitutionBoard,
   saveSubstitutions,
   deleteSubstitution,
+  signSubstitutionPdfDate,
+  getSubstitutionPdfData,
   getExaminationData,
   saveExamPattern,
   deleteExamPattern,
