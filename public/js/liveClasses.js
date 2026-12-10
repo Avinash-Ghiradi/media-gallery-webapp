@@ -1801,6 +1801,281 @@ function sendSubstitutionToWhatsApp() {
   window.open(url, '_blank', 'noopener,noreferrer');
 }
 
+function printSubstitutionSheetPdf() {
+  const subs = (lcSubBoardData && Array.isArray(lcSubBoardData.savedSubstitutions))
+    ? [...lcSubBoardData.savedSubstitutions].sort((a, b) => Number(a.period) - Number(b.period))
+    : [];
+  if (subs.length === 0) {
+    showStatus('No saved substitutions for this date to print.', 'error');
+    return;
+  }
+  const dayName = (lcSubBoardData && lcSubBoardData.dayName) || '';
+  const friendlyDate = (lcSubBoardData && lcSubBoardData.friendlyDate) || (document.getElementById('lcSubDate')?.value || '');
+  const dateLabel = [dayName, friendlyDate].filter(Boolean).join(', ');
+  const generatedIst = new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+
+  const rowsHtml = subs.map((s, idx) => `
+    <tr>
+      <td class="c-no">${idx + 1}</td>
+      <td class="c-class">${escapeLcHtml(s.className || '')}</td>
+      <td class="c-per"><span class="per-pill">P-${escapeLcHtml(String(s.period || ''))}</span></td>
+      <td class="c-sub">${escapeLcHtml(s.subject || 'General')}</td>
+      <td class="c-abs">${escapeLcHtml(s.absentTeacher || '')}</td>
+      <td class="c-rep">${escapeLcHtml(s.substituteTeacher || '')}</td>
+      <td class="c-sig"></td>
+    </tr>
+  `).join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Substitution Sheet — ${escapeLcHtml(dateLabel)}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    color: #0f172a;
+    background: #ffffff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .toolbar {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 10px 14px;
+    background: #f1f5f9;
+    border-bottom: 1px solid #cbd5e1;
+  }
+  .toolbar button {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    background: #1d4ed8;
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .sheet {
+    max-width: 794px;
+    margin: 0 auto;
+    padding: 18px 20px;
+  }
+  .hdr-card {
+    border: 2px solid #1e3a8a;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-bottom: 14px;
+  }
+  .hdr-top {
+    background: linear-gradient(135deg, #1e3a8a, #1d4ed8);
+    color: #ffffff;
+    padding: 14px 18px;
+    text-align: center;
+  }
+  .school-name {
+    font-size: 21px;
+    font-weight: 900;
+    letter-spacing: 0.8px;
+    margin: 0;
+  }
+  .school-tag {
+    font-size: 11.5px;
+    font-style: italic;
+    opacity: 0.92;
+    margin-top: 2px;
+  }
+  .school-addr {
+    font-size: 10.5px;
+    opacity: 0.9;
+    margin-top: 4px;
+  }
+  .hdr-meta {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 16px;
+    background: #eff6ff;
+    border-top: 1px solid #bfdbfe;
+    font-size: 12.5px;
+  }
+  .doc-title {
+    font-weight: 800;
+    color: #1e3a8a;
+    font-size: 13.5px;
+    letter-spacing: 0.3px;
+  }
+  .meta-pills {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-weight: 700;
+    color: #1e293b;
+  }
+  .pill {
+    background: #ffffff;
+    border: 1px solid #93c5fd;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 12px;
+  }
+  thead th {
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 700;
+    text-align: left;
+    padding: 9px 8px;
+    border: 1px solid #334155;
+    font-size: 11.5px;
+  }
+  tbody td {
+    padding: 9px 8px;
+    border: 1px solid #cbd5e1;
+    vertical-align: middle;
+  }
+  tbody tr:nth-child(even) {
+    background: #f8fafc;
+  }
+  .c-no { width: 34px; text-align: center; font-weight: 700; color: #475569; }
+  .c-class { font-weight: 700; color: #0f172a; width: 16%; }
+  .c-per { width: 62px; text-align: center; }
+  .per-pill {
+    display: inline-block;
+    background: #dbeafe;
+    color: #1e40af;
+    border: 1px solid #93c5fd;
+    border-radius: 6px;
+    padding: 2px 7px;
+    font-weight: 800;
+    font-size: 11px;
+  }
+  .c-sub { width: 13%; color: #334155; font-weight: 600; }
+  .c-abs { width: 21%; color: #475569; }
+  .c-rep { width: 22%; font-weight: 800; color: #15803d; }
+  .c-sig { width: 16%; height: 32px; }
+  .note-box {
+    margin-top: 14px;
+    padding: 9px 12px;
+    border: 1px dashed #94a3b8;
+    border-radius: 8px;
+    background: #f8fafc;
+    font-size: 11px;
+    color: #475569;
+  }
+  .sig-footer {
+    margin-top: 38px;
+    display: flex;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e293b;
+  }
+  .sig-col {
+    width: 220px;
+    text-align: center;
+  }
+  .sig-line {
+    border-top: 1.5px solid #334155;
+    padding-top: 6px;
+  }
+  .gen-stamp {
+    margin-top: 18px;
+    text-align: right;
+    font-size: 10px;
+    color: #64748b;
+  }
+  @media print {
+    .toolbar { display: none !important; }
+    .sheet { padding: 0; }
+  }
+</style>
+</head>
+<body>
+  <div class="toolbar">
+    <button type="button" onclick="window.print()">Print / Save as PDF</button>
+  </div>
+  <div class="sheet">
+    <div class="hdr-card">
+      <div class="hdr-top">
+        <h1 class="school-name">SUCCESS SCHOOL INDI</h1>
+        <div class="school-tag">Education for Excellence</div>
+        <div class="school-addr">Bhyavanti Nagar, Indi, Karnataka &nbsp;|&nbsp; &#128222; +91 99648 82070</div>
+      </div>
+      <div class="hdr-meta">
+        <div class="doc-title">TEACHER SUBSTITUTION SIGNATURE SHEET</div>
+        <div class="meta-pills">
+          <span class="pill">&#128197; ${escapeLcHtml(dateLabel)}</span>
+          <span class="pill">Total: ${subs.length}</span>
+        </div>
+      </div>
+    </div>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="text-align:center;">No.</th>
+          <th>Class</th>
+          <th style="text-align:center;">Period</th>
+          <th>Subject</th>
+          <th>In Place Of</th>
+          <th>Substitute Teacher</th>
+          <th>Signature</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${rowsHtml}
+      </tbody>
+    </table>
+
+    <div class="note-box">
+      <strong>Instructions:</strong> Respected substitute teachers are requested to sign in the Signature column before/after engaging the assigned period and maintain class discipline.
+    </div>
+
+    <div class="sig-footer">
+      <div class="sig-col"><div class="sig-line">Prepared By (Coordinator)</div></div>
+      <div class="sig-col"><div class="sig-line">Principal Signature</div></div>
+    </div>
+
+    <div class="gen-stamp">Generated on ${escapeLcHtml(generatedIst)} IST</div>
+  </div>
+  <script>
+    window.addEventListener('load', function() {
+      setTimeout(function() { window.print(); }, 250);
+    });
+  </script>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank');
+  if (!win) {
+    showStatus('Please allow pop-ups to open the Print / Save PDF view.', 'error');
+    return;
+  }
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+}
+
 function openMySubstitutionsFromBanner() {
   if (typeof switchModule === 'function') {
     switchModule('liveClasses');
