@@ -1885,8 +1885,8 @@ function printSubstitutionSheetPdf() {
     margin-bottom: 14px;
   }
   .hdr-top {
-    background: #ffffff;
-    color: #0f172a;
+    background: linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 100%);
+    color: #ffffff;
     padding: 12px 18px 10px;
     display: flex;
     flex-direction: column;
@@ -1894,22 +1894,29 @@ function printSubstitutionSheetPdf() {
     justify-content: center;
     text-align: center;
   }
-  .hdr-logo {
+  .hdr-logo-wrap {
     width: 40%;
-    max-width: 40%;
-    height: auto;
-    background: transparent;
-    border: none;
-    border-radius: 0;
-    padding: 0;
-    display: block;
+    background: #ffffff;
+    border-radius: 10px;
+    padding: 6px 12px;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     margin: 0 auto;
   }
+  .hdr-logo {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    display: block;
+  }
   .hdr-top .school-addr {
-    color: #475569;
-    font-size: 11px;
+    color: #e0e7ff;
+    font-size: 10.5px;
     font-weight: 600;
-    margin-top: 6px;
+    margin-top: 7px;
+    letter-spacing: 0.2px;
   }
   .school-name {
     font-size: 21px;
@@ -1957,49 +1964,59 @@ function printSubstitutionSheetPdf() {
     padding: 3px 10px;
     font-size: 11.5px;
   }
+  .tbl-wrap {
+    border: 1.5px solid #1e3a8a;
+    border-radius: 10px;
+    overflow: hidden;
+    margin-top: 10px;
+  }
   table {
     width: 100%;
     table-layout: fixed;
     border-collapse: collapse;
-    margin-top: 10px;
     font-size: 11.5px;
-    border: 1.5px solid #0f172a;
   }
   thead th {
-    background: #0f172a;
+    background: #1e3a8a;
     color: #ffffff;
     font-weight: 700;
     text-align: left;
-    padding: 8px 7px;
-    border: 1.2px solid #0f172a;
-    font-size: 11px;
+    padding: 9px 8px;
+    border-right: 1px solid rgba(255,255,255,0.22);
+    border-bottom: 1.5px solid #1e3a8a;
+    font-size: 10.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
   }
+  thead th:last-child { border-right: none; }
   tbody td {
-    padding: 9px 7px;
-    border: 1.2px solid #1e293b;
+    padding: 10px 8px;
+    border-top: 1px solid #cbd5e1;
+    border-right: 1px solid #cbd5e1;
     vertical-align: middle;
     word-wrap: break-word;
   }
+  tbody td:last-child { border-right: none; }
   tbody tr:nth-child(even) {
     background: #f8fafc;
   }
-  .c-no { width: 34px; text-align: center; font-weight: 700; color: #475569; }
+  .c-no { width: 6%; text-align: center; font-weight: 700; color: #475569; }
   .c-class { font-weight: 700; color: #0f172a; width: 16%; }
-  .c-per { width: 62px; text-align: center; }
+  .c-per { width: 9%; text-align: center; }
   .per-pill {
     display: inline-block;
-    background: #dbeafe;
+    background: #eff6ff;
     color: #1e40af;
     border: 1px solid #93c5fd;
     border-radius: 6px;
     padding: 2px 7px;
     font-weight: 800;
-    font-size: 11px;
+    font-size: 10.5px;
   }
   .c-sub { width: 13%; color: #334155; font-weight: 600; }
-  .c-abs { width: 21%; color: #475569; }
-  .c-rep { width: 22%; font-weight: 800; color: #15803d; }
-  .c-sig { width: 16%; height: 32px; }
+  .c-abs { width: 20%; color: #475569; }
+  .c-rep { width: 21%; font-weight: 800; color: #047857; }
+  .c-sig { width: 15%; height: 34px; }
   .note-box {
     margin-top: 14px;
     padding: 9px 12px;
@@ -2044,8 +2061,8 @@ function printSubstitutionSheetPdf() {
     <div class="hdr-card">
       <div class="hdr-top">
         ${brandingLogoUrl
-          ? `<img class="hdr-logo" src="${escapeLcHtml(brandingLogoUrl)}" alt="School Branding Logo">`
-          : `<h1 class="school-name" style="color:#1e3a8a;">SUCCESS SCHOOL INDI</h1><div class="school-tag">Education for Excellence</div>`
+          ? `<div class="hdr-logo-wrap"><img class="hdr-logo" src="${escapeLcHtml(brandingLogoUrl)}" alt="School Branding Logo"></div>`
+          : `<h1 class="school-name">SUCCESS SCHOOL INDI</h1><div class="school-tag">Education for Excellence</div>`
         }
         <div class="school-addr">Bhyavanti Nagar, Indi, Karnataka &nbsp;|&nbsp; &#128222; +91 99648 82070</div>
       </div>
@@ -2058,22 +2075,24 @@ function printSubstitutionSheetPdf() {
       </div>
     </div>
 
-    <table>
-      <thead>
-        <tr>
-          <th style="text-align:center;">No.</th>
-          <th>Class</th>
-          <th style="text-align:center;">Period</th>
-          <th>Subject</th>
-          <th>In Place Of</th>
-          <th>Substitute Teacher</th>
-          <th>Signature</th>
-        </tr>
-      </thead>
-      <tbody>
-        ${rowsHtml}
-      </tbody>
-    </table>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="text-align:center;">No.</th>
+            <th>Class</th>
+            <th style="text-align:center;">Period</th>
+            <th>Subject</th>
+            <th>In Place Of</th>
+            <th>Substitute Teacher</th>
+            <th>Signature</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${rowsHtml}
+        </tbody>
+      </table>
+    </div>
 
     <div class="note-box">
       <strong>Instructions:</strong> Respected substitute teachers are requested to sign in the Signature column before/after engaging the assigned period and maintain class discipline.
