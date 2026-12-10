@@ -949,9 +949,31 @@ app.post('/api/live-classes/strengths', auth.requireAuth, async (req, res) => {
   }
 });
 
+function getRequestOrigin(req) {
+  const proto = String(req.headers['x-forwarded-proto'] || req.protocol || 'https').split(',')[0].trim();
+  const host = String(req.headers['x-forwarded-host'] || req.get('host') || '').split(',')[0].trim();
+  return host ? `${proto}://${host}` : '';
+}
+
+app.get('/api/public/substitution-pdf', async (req, res) => {
+  try {
+    const dateStr = String(req.query.date || '').trim();
+    const sig = String(req.query.sig || '').trim();
+    if (!dateStr || !sig || sig !== homeworkService.signSubstitutionPdfDate(dateStr)) {
+      return res.status(403).send('Invalid or expired Substitution PDF link.');
+    }
+    const data = await homeworkService.getSubstitutionPdfData(dateStr);
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', `inline; filename="Substitution_${data.date}.pdf"`);
+    res.send(data.buffer);
+  } catch (err) {
+    res.status(500).send('Failed to generate Substitution PDF.');
+  }
+});
+
 app.get('/api/live-classes/substitutions', auth.requireAuth, async (req, res) => {
   try {
-    const result = await homeworkService.getSubstitutionBoard(req.session.user, req.query.date || '');
+    const result = await homeworkService.getSubstitutionBoard(req.session.user, req.query.date || '', getRequestOrigin(req));
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
@@ -960,7 +982,7 @@ app.get('/api/live-classes/substitutions', auth.requireAuth, async (req, res) =>
 
 app.post('/api/live-classes/substitutions', auth.requireAuth, async (req, res) => {
   try {
-    const result = await homeworkService.saveSubstitutions(req.session.user, req.body || {});
+    const result = await homeworkService.saveSubstitutions(req.session.user, req.body || {}, getRequestOrigin(req));
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
