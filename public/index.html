@@ -2037,6 +2037,9 @@
                 <button type="button" id="qpgMathsAiBtn" class="btn-secondary lc-inline-btn" onclick="openQpgMathsAiModal()" style="background:#fef3c7;border-color:#fde68a;color:#b45309;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Generate a Maths AI Worksheet for any class &amp; topic">
                   <i class="fas fa-calculator"></i> Maths AI Worksheet
                 </button>
+                <button type="button" id="qpgPictureWsBtn" class="btn-secondary lc-inline-btn" onclick="openQpgPictureWsModal()" style="background:#dcfce7;border-color:#86efac;color:#15803d;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Create colorful Kids Picture Worksheets (Tick, Circle) with A4 Print / PDF">
+                  <i class="fas fa-shapes"></i> Picture Worksheet
+                </button>
                 <button type="button" id="qpgAiScanBtn" class="btn-secondary lc-inline-btn" onclick="openQpgAiScanModal('photo')" style="background:#f5f3ff;border-color:#ddd6fe;color:#6d28d9;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;">
                   <i class="fas fa-magic"></i> AI Scan / Paste Paper
                 </button>
@@ -2902,6 +2905,61 @@
     </div>
   </div>
 
+  <!-- Kids Visual Picture Worksheet Builder Modal -->
+  <div id="qpgPictureWsModal" class="confirmation-modal" style="display:none;align-items:center;justify-content:center;padding:12px;">
+    <div style="background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.38);max-width:980px;width:100%;max-height:94vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
+      <div style="background:linear-gradient(135deg,#15803d,#16a34a);color:#ffffff;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:9px;font-weight:800;font-size:1rem;">
+          <i class="fas fa-shapes"></i> Kids Visual Picture Worksheet (Tick &amp; Circle A4)
+        </div>
+        <button type="button" onclick="closeQpgPictureWsModal()" style="width:32px;height:32px;border-radius:8px;border:none;background:rgba(255,255,255,0.2);color:#ffffff;font-size:1.15rem;cursor:pointer;">&times;</button>
+      </div>
+
+      <div style="padding:14px 18px;overflow-y:auto;display:grid;grid-template-columns:1fr 1.15fr;gap:14px;align-items:start;">
+        <!-- Left: Controls & Editor -->
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:8px 10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:10px;">
+            <span style="font-size:0.74rem;font-weight:800;color:#166534;">Topic Packs:</span>
+            <button type="button" onclick="loadQpgPicWsPreset('food')" style="padding:4px 9px;border-radius:999px;border:1px solid #86efac;background:#ffffff;color:#166534;font-size:0.74rem;font-weight:700;cursor:pointer;">🍎 Food</button>
+            <button type="button" onclick="loadQpgPicWsPreset('animals')" style="padding:4px 9px;border-radius:999px;border:1px solid #86efac;background:#ffffff;color:#166534;font-size:0.74rem;font-weight:700;cursor:pointer;">🐾 Animals</button>
+            <button type="button" onclick="loadQpgPicWsPreset('transport')" style="padding:4px 9px;border-radius:999px;border:1px solid #86efac;background:#ffffff;color:#166534;font-size:0.74rem;font-weight:700;cursor:pointer;">🚗 Transport</button>
+            <button type="button" onclick="loadQpgPicWsPreset('shapes')" style="padding:4px 9px;border-radius:999px;border:1px solid #86efac;background:#ffffff;color:#166534;font-size:0.74rem;font-weight:700;cursor:pointer;">🔺 Shapes</button>
+            <button type="button" onclick="loadQpgPicWsPreset('nature')" style="padding:4px 9px;border-radius:999px;border:1px solid #86efac;background:#ffffff;color:#166534;font-size:0.74rem;font-weight:700;cursor:pointer;">🌿 Nature</button>
+          </div>
+
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <div>
+              <label style="display:block;font-size:0.72rem;font-weight:700;color:#475569;margin-bottom:3px;">School Header Name</label>
+              <input type="text" id="qpgPicWsSchool" value="SUCCESS ENGLISH MEDIUM SCHOOL, INDI" oninput="renderQpgPicWsPreview()" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.8rem;font-weight:700;">
+            </div>
+            <div>
+              <label style="display:block;font-size:0.72rem;font-weight:700;color:#475569;margin-bottom:3px;">Worksheet Ribbon Title</label>
+              <input type="text" id="qpgPicWsTitle" value="FOOD WORKSHEET" oninput="renderQpgPicWsPreview()" style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.8rem;font-weight:700;">
+            </div>
+          </div>
+
+          <div id="qpgPicWsEditorWrap" style="display:flex;flex-direction:column;gap:8px;max-height:54vh;overflow-y:auto;padding-right:4px;"></div>
+        </div>
+
+        <!-- Right: Live A4 Preview -->
+        <div style="background:#e2e8f0;border-radius:12px;padding:10px;border:1px solid #cbd5e1;max-height:68vh;overflow:auto;">
+          <div style="font-size:0.74rem;font-weight:700;color:#334155;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+            <span><i class="fas fa-eye"></i> Live A4 Worksheet Preview</span>
+            <span style="color:#15803d;">Click any item picture on the left to replace photo</span>
+          </div>
+          <div id="qpgPicWsPreviewHost" style="background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 4px 14px rgba(15,23,42,0.14);"></div>
+        </div>
+      </div>
+
+      <div style="padding:12px 18px;background:#f8fafc;border-top:1px solid #e2e8f0;display:flex;gap:10px;justify-content:flex-end;flex-shrink:0;">
+        <button type="button" onclick="closeQpgPictureWsModal()" style="padding:9px 16px;border:1px solid #cbd5e1;border-radius:9px;background:#ffffff;color:#334155;font-weight:700;font-size:0.84rem;cursor:pointer;">Close</button>
+        <button type="button" onclick="printQpgPictureWsPdf()" style="padding:9px 20px;border:none;border-radius:9px;background:linear-gradient(135deg,#15803d,#16a34a);color:#ffffff;font-weight:800;font-size:0.84rem;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+          <i class="fas fa-print"></i> Print / Save A4 PDF
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Class Students List & Personalized Question Paper Modal -->
   <div id="qpgStudentsModal" class="confirmation-modal" style="display:none;align-items:center;justify-content:center;padding:12px;">
     <div style="background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.38);max-width:640px;width:100%;max-height:92vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #e2e8f0;">
@@ -3107,10 +3165,10 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=401"></script>
-  <script src="/js/homework.js?v=401"></script>
-  <script src="/js/liveClasses.js?v=401"></script>
-  <script src="/js/examination.js?v=401"></script>
-  <script src="/js/questionGenerator.js?v=401"></script>
+  <script src="/js/app.js?v=402"></script>
+  <script src="/js/homework.js?v=402"></script>
+  <script src="/js/liveClasses.js?v=402"></script>
+  <script src="/js/examination.js?v=402"></script>
+  <script src="/js/questionGenerator.js?v=402"></script>
 </body>
 </html>
