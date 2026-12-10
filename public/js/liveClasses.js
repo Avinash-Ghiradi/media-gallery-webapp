@@ -2077,6 +2077,15 @@ function printSubstitutionSheetPdf() {
 
     <div class="tbl-wrap">
       <table>
+        <colgroup>
+          <col style="width:5%;">
+          <col style="width:15%;">
+          <col style="width:8%;">
+          <col style="width:11%;">
+          <col style="width:23%;">
+          <col style="width:24%;">
+          <col style="width:14%;">
+        </colgroup>
         <thead>
           <tr>
             <th style="text-align:center;">No.</th>
@@ -2085,7 +2094,7 @@ function printSubstitutionSheetPdf() {
             <th>Subject</th>
             <th>In Place Of</th>
             <th>Substitute Teacher</th>
-            <th>Signature</th>
+            <th style="text-align:center;">Signature</th>
           </tr>
         </thead>
         <tbody>
