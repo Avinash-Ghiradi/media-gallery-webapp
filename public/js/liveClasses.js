@@ -1895,9 +1895,9 @@ function printSubstitutionSheetPdf() {
     text-align: center;
   }
   .hdr-logo {
-    width: auto;
+    width: 40%;
+    max-width: 40%;
     height: auto;
-    max-width: 100%;
     background: transparent;
     border: none;
     border-radius: 0;
@@ -1959,23 +1959,26 @@ function printSubstitutionSheetPdf() {
   }
   table {
     width: 100%;
+    table-layout: fixed;
     border-collapse: collapse;
-    margin-top: 8px;
-    font-size: 12px;
+    margin-top: 10px;
+    font-size: 11.5px;
+    border: 1.5px solid #0f172a;
   }
   thead th {
     background: #0f172a;
     color: #ffffff;
     font-weight: 700;
     text-align: left;
-    padding: 9px 8px;
-    border: 1px solid #334155;
-    font-size: 11.5px;
+    padding: 8px 7px;
+    border: 1.2px solid #0f172a;
+    font-size: 11px;
   }
   tbody td {
-    padding: 9px 8px;
-    border: 1px solid #cbd5e1;
+    padding: 9px 7px;
+    border: 1.2px solid #1e293b;
     vertical-align: middle;
+    word-wrap: break-word;
   }
   tbody tr:nth-child(even) {
     background: #f8fafc;
@@ -2037,9 +2040,6 @@ function printSubstitutionSheetPdf() {
 </style>
 </head>
 <body>
-  <div class="toolbar">
-    <button type="button" onclick="window.print()">Print / Save as PDF</button>
-  </div>
   <div class="sheet">
     <div class="hdr-card">
       <div class="hdr-top">
@@ -2086,22 +2086,41 @@ function printSubstitutionSheetPdf() {
 
     <div class="gen-stamp">Generated on ${escapeLcHtml(generatedIst)} IST</div>
   </div>
-  <script>
-    window.addEventListener('load', function() {
-      setTimeout(function() { window.print(); }, 250);
-    });
-  </script>
 </body>
 </html>`;
 
-  const win = window.open('', '_blank');
-  if (!win) {
-    showStatus('Please allow pop-ups to open the Print / Save PDF view.', 'error');
-    return;
+  const oldFrame = document.getElementById('lcSubPrintFrame');
+  if (oldFrame) oldFrame.remove();
+  const iframe = document.createElement('iframe');
+  iframe.id = 'lcSubPrintFrame';
+  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow ? iframe.contentWindow.document : iframe.contentDocument;
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  const triggerPrint = () => {
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (_) {}
+  };
+  const logoImg = doc.querySelector('.hdr-logo');
+  if (logoImg && !logoImg.complete) {
+    let printed = false;
+    const once = () => {
+      if (printed) return;
+      printed = true;
+      setTimeout(triggerPrint, 80);
+    };
+    logoImg.onload = once;
+    logoImg.onerror = once;
+    setTimeout(once, 1500);
+  } else {
+    setTimeout(triggerPrint, 120);
   }
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
 }
 
 function openMySubstitutionsFromBanner() {
