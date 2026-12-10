@@ -6664,25 +6664,29 @@ function renderQpgPicWsEditor() {
   if (!wrap || !qpgPicWsState) return;
   let html = `
     <div style="border:1px solid #bfdbfe;border-radius:10px;padding:9px;background:#eff6ff;">
-      <div style="font-size:0.74rem;font-weight:800;color:#1e40af;margin-bottom:5px;">Section I Heading (Tick Box)</div>
+      <div style="font-size:0.74rem;font-weight:800;color:#1e40af;margin-bottom:5px;">Section I Heading (Tick Box) — Click Emoji to Change or 📷 to Upload</div>
       <input type="text" value="${qpgEscape(qpgPicWsState.sec1Heading)}" oninput="qpgPicWsState.sec1Heading=this.value; renderQpgPicWsPreview();"
         style="width:100%;padding:6px 8px;border:1px solid #93c5fd;border-radius:7px;font-size:0.8rem;font-weight:700;margin-bottom:7px;">
       ${qpgPicWsState.sec1Rows.map((r, rIdx) => `
         <div style="display:flex;gap:5px;align-items:center;margin-bottom:5px;">
           <span style="font-weight:800;font-size:0.76rem;color:#db2777;width:18px;">${rIdx + 1}.</span>
           ${r.items.map((it, iIdx) => `
-            <label title="Click to upload custom image" style="display:flex;align-items:center;gap:4px;flex:1;background:#ffffff;border:1px solid #cbd5e1;border-radius:7px;padding:3px 6px;cursor:pointer;">
-              <span style="font-size:1rem;">${it.emoji}</span>
-              <input type="text" value="${qpgEscape(it.label)}" onclick="event.stopPropagation()" oninput="qpgPicWsState.sec1Rows[${rIdx}].items[${iIdx}].label=this.value; renderQpgPicWsPreview();"
-                style="width:100%;border:none;outline:none;font-size:0.75rem;font-weight:600;background:transparent;">
-              <input type="file" accept="image/*" style="display:none;" onchange="uploadQpgPicWsItemImg(1, ${rIdx}, ${iIdx}, this)">
-            </label>
+            <div style="display:flex;align-items:center;gap:3px;flex:1;background:#ffffff;border:1px solid #cbd5e1;border-radius:7px;padding:3px 5px;">
+              <button type="button" title="Pick WhatsApp Emoji" onclick="openQpgPicWsEmojiPicker(1, ${rIdx}, ${iIdx})"
+                style="border:1px solid #e2e8f0;background:#f8fafc;border-radius:5px;padding:1px 4px;font-size:1rem;cursor:pointer;line-height:1.1;">${it.emoji}</button>
+              <input type="text" value="${qpgEscape(it.label)}" oninput="qpgPicWsState.sec1Rows[${rIdx}].items[${iIdx}].label=this.value; renderQpgPicWsPreview();"
+                style="width:100%;min-width:0;border:none;outline:none;font-size:0.75rem;font-weight:600;background:transparent;">
+              <label title="Upload custom photo" style="cursor:pointer;color:#64748b;font-size:0.75rem;margin:0;flex-shrink:0;">
+                <i class="fas fa-camera"></i>
+                <input type="file" accept="image/*" style="display:none;" onchange="uploadQpgPicWsItemImg(1, ${rIdx}, ${iIdx}, this)">
+              </label>
+            </div>
           `).join('')}
         </div>
       `).join('')}
     </div>
     <div style="border:1px solid #ddd6fe;border-radius:10px;padding:9px;background:#f5f3ff;">
-      <div style="font-size:0.74rem;font-weight:800;color:#5b21b6;margin-bottom:5px;">Section II Heading (Circle)</div>
+      <div style="font-size:0.74rem;font-weight:800;color:#5b21b6;margin-bottom:5px;">Section II Heading (Circle) — Click Emoji to Change or 📷 to Upload</div>
       <input type="text" value="${qpgEscape(qpgPicWsState.sec2Heading)}" oninput="qpgPicWsState.sec2Heading=this.value; renderQpgPicWsPreview();"
         style="width:100%;padding:6px 8px;border:1px solid #c4b5fd;border-radius:7px;font-size:0.8rem;font-weight:700;margin-bottom:7px;">
       ${qpgPicWsState.sec2Rows.map((r, rIdx) => `
@@ -6694,12 +6698,16 @@ function renderQpgPicWsEditor() {
           </div>
           <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;">
             ${r.items.map((it, iIdx) => `
-              <label title="Click to upload custom image" style="display:flex;align-items:center;gap:3px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:3px 5px;cursor:pointer;">
-                <span style="font-size:0.9rem;">${it.emoji}</span>
-                <input type="text" value="${qpgEscape(it.label)}" onclick="event.stopPropagation()" oninput="qpgPicWsState.sec2Rows[${rIdx}].items[${iIdx}].label=this.value; renderQpgPicWsPreview();"
-                  style="width:100%;border:none;outline:none;font-size:0.72rem;font-weight:600;background:transparent;">
-                <input type="file" accept="image/*" style="display:none;" onchange="uploadQpgPicWsItemImg(2, ${rIdx}, ${iIdx}, this)">
-              </label>
+              <div style="display:flex;align-items:center;gap:2px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:6px;padding:2px 4px;">
+                <button type="button" title="Pick WhatsApp Emoji" onclick="openQpgPicWsEmojiPicker(2, ${rIdx}, ${iIdx})"
+                  style="border:1px solid #e2e8f0;background:#ffffff;border-radius:4px;padding:1px 3px;font-size:0.9rem;cursor:pointer;line-height:1.1;">${it.emoji}</button>
+                <input type="text" value="${qpgEscape(it.label)}" oninput="qpgPicWsState.sec2Rows[${rIdx}].items[${iIdx}].label=this.value; renderQpgPicWsPreview();"
+                  style="width:100%;min-width:0;border:none;outline:none;font-size:0.72rem;font-weight:600;background:transparent;">
+                <label title="Upload custom photo" style="cursor:pointer;color:#64748b;font-size:0.7rem;margin:0;flex-shrink:0;">
+                  <i class="fas fa-camera"></i>
+                  <input type="file" accept="image/*" style="display:none;" onchange="uploadQpgPicWsItemImg(2, ${rIdx}, ${iIdx}, this)">
+                </label>
+              </div>
             `).join('')}
           </div>
         </div>
@@ -6707,6 +6715,192 @@ function renderQpgPicWsEditor() {
     </div>
   `;
   wrap.innerHTML = html;
+}
+
+const QPG_WHATSAPP_EMOJI_CATEGORIES = [
+  {
+    key: 'food',
+    label: '🍎 Food & Fruits',
+    items: [
+      ['🍎', 'Apple'], ['🍏', 'Green Apple'], ['🍐', 'Pear'], ['🍊', 'Orange'], ['🍋', 'Lemon'],
+      ['🍌', 'Banana'], ['🍉', 'Watermelon'], ['🍇', 'Grapes'], ['🍓', 'Strawberry'], ['🫐', 'Blueberries'],
+      ['🍈', 'Melon'], ['🍒', 'Cherries'], ['🍑', 'Peach'], ['🥭', 'Mango'], ['🍍', 'Pineapple'],
+      ['🥥', 'Coconut'], ['🥝', 'Kiwi'], ['🍅', 'Tomato'], ['🍆', 'Brinjal'], ['🥑', 'Avocado'],
+      ['🥦', 'Broccoli'], ['🥬', 'Leafy Greens'], ['🥒', 'Cucumber'], ['🌶️', 'Chilli'], ['🫑', 'Capsicum'],
+      ['🌽', 'Corn'], ['🥕', 'Carrot'], ['🫒', 'Olive'], ['🧄', 'Garlic'], ['🧅', 'Onion'],
+      ['🥔', 'Potato'], ['🍠', 'Sweet Potato'], ['🫛', 'Peas'], ['🍄', 'Mushroom'], ['🥜', 'Peanuts'],
+      ['🍞', 'Bread'], ['🥐', 'Croissant'], ['🥖', 'Baguette'], ['🥨', 'Pretzel'], ['🥞', 'Pancakes'],
+      ['🧇', 'Waffle'], ['🧀', 'Cheese'], ['🍗', 'Chicken'], ['🍖', 'Meat'], ['🌭', 'Hot Dog'],
+      ['🍔', 'Burger'], ['🍟', 'French Fries'], ['🍕', 'Pizza'], ['🥪', 'Sandwich'], ['🌮', 'Taco'],
+      ['🥚', 'Eggs'], ['🍳', 'Omelette'], ['🥣', 'Cereal'], ['🥗', 'Salad'], ['🍿', 'Popcorn'],
+      ['🍚', 'Rice'], ['🍛', 'Curry Rice'], ['🍜', 'Noodles'], ['🍝', 'Pasta'], ['🍣', 'Sushi'],
+      ['🍦', 'Ice Cream'], ['🍧', 'Shaved Ice'], ['🍩', 'Donut'], ['🍪', 'Cookies'], ['🎂', 'Cake'],
+      ['🧁', 'Cupcake'], ['🥧', 'Pie'], ['🍫', 'Chocolate'], ['🍬', 'Candy'], ['🍭', 'Lollipop'],
+      ['🍯', 'Honey'], ['🥛', 'Milk'], ['☕', 'Tea'], ['🧃', 'Juice'], ['🥤', 'Cold Drink']
+    ]
+  },
+  {
+    key: 'animals',
+    label: '🦁 Animals & Birds',
+    items: [
+      ['🐶', 'Dog'], ['🐱', 'Cat'], ['🐭', 'Mouse'], ['🐹', 'Hamster'], ['🐰', 'Rabbit'],
+      ['🦊', 'Fox'], ['🐻', 'Bear'], ['🐼', 'Panda'], ['🐨', 'Koala'], ['🐯', 'Tiger'],
+      ['🦁', 'Lion'], ['🐮', 'Cow'], ['🐷', 'Pig'], ['🐸', 'Frog'], ['🐵', 'Monkey'],
+      ['🐔', 'Hen'], ['🐧', 'Penguin'], ['🐦', 'Bird'], ['🐤', 'Chick'], ['🦆', 'Duck'],
+      ['🦅', 'Eagle'], ['🦉', 'Owl'], ['🦚', 'Peacock'], ['🦜', 'Parrot'], ['🦢', 'Swan'],
+      ['🦩', 'Flamingo'], ['🐝', 'Bee'], ['🦋', 'Butterfly'], ['🐌', 'Snail'], ['🐞', 'Ladybug'],
+      ['🐜', 'Ant'], ['🕷️', 'Spider'], ['🐢', 'Turtle'], ['🐍', 'Snake'], ['🦎', 'Lizard'],
+      ['🐊', 'Crocodile'], ['🦕', 'Dinosaur'], ['🦖', 'T-Rex'], ['🐳', 'Whale'], ['🐬', 'Dolphin'],
+      ['🐟', 'Fish'], ['🐠', 'Tropical Fish'], ['🐙', 'Octopus'], ['🦀', 'Crab'], ['🦈', 'Shark'],
+      ['🐘', 'Elephant'], ['🦒', 'Giraffe'], ['🦓', 'Zebra'], ['🐆', 'Leopard'], ['🐎', 'Horse'],
+      ['🐪', 'Camel'], ['🦘', 'Kangaroo'], ['🐄', 'Cow'], ['🐃', 'Buffalo'], ['🐑', 'Sheep'],
+      ['🐐', 'Goat'], ['🦌', 'Deer'], ['🐕', 'Dog'], ['🐈', 'Cat'], ['🐓', 'Rooster']
+    ]
+  },
+  {
+    key: 'transport',
+    label: '🚗 Transport',
+    items: [
+      ['🚗', 'Car'], ['🚕', 'Taxi'], ['🚙', 'Jeep'], ['🚌', 'Bus'], ['🚎', 'Trolleybus'],
+      ['🏎️', 'Race Car'], ['🚓', 'Police Car'], ['🚑', 'Ambulance'], ['🚒', 'Fire Engine'], ['🚐', 'Van'],
+      ['🚚', 'Truck'], ['🚛', 'Lorry'], ['🚜', 'Tractor'], ['🚲', 'Bicycle'], ['🛵', 'Scooter'],
+      ['🏍️', 'Motorcycle'], ['🛺', 'Auto'], ['🚂', 'Steam Train'], ['🚆', 'Train'], ['🚇', 'Metro'],
+      ['🚊', 'Tram'], ['✈️', 'Airplane'], ['🚁', 'Helicopter'], ['🚀', 'Rocket'], ['🛸', 'Spaceship'],
+      ['⛵', 'Boat'], ['🚤', 'Speedboat'], ['🛥️', 'Yacht'], ['🚢', 'Ship'], ['🛶', 'Canoe'],
+      ['🚦', 'Traffic Light'], ['⛽', 'Fuel Pump'], ['🛞', 'Wheel']
+    ]
+  },
+  {
+    key: 'nature',
+    label: '🌳 Nature & Weather',
+    items: [
+      ['☀️', 'Sun'], ['🌤️', 'Partly Sunny'], ['⛅', 'Cloudy'], ['🌧️', 'Rain'], ['⛈️', 'Thunderstorm'],
+      ['🌩️', 'Lightning'], ['❄️', 'Snowflake'], ['☃️', 'Snowman'], ['🌈', 'Rainbow'], ['☁️', 'Cloud'],
+      ['🌙', 'Moon'], ['⭐', 'Star'], ['🌟', 'Shining Star'], ['🌍', 'Earth'], ['💧', 'Water Drop'],
+      ['🔥', 'Fire'], ['🌊', 'Wave'], ['☂️', 'Umbrella'], ['🌳', 'Tree'], ['🌲', 'Pine Tree'],
+      ['🌴', 'Palm Tree'], ['🌵', 'Cactus'], ['🌱', 'Seedling'], ['🌿', 'Herb'], ['🍀', 'Clover'],
+      ['🍁', 'Maple Leaf'], ['🍂', 'Dry Leaf'], ['🌻', 'Sunflower'], ['🌹', 'Rose'], ['🌺', 'Hibiscus'],
+      ['🌷', 'Tulip'], ['🌼', 'Blossom'], ['💐', 'Bouquet'], ['⛰️', 'Mountain'], ['🌋', 'Volcano'], ['🪨', 'Rock']
+    ]
+  },
+  {
+    key: 'school',
+    label: '✏️ School & Objects',
+    items: [
+      ['📚', 'Books'], ['📖', 'Open Book'], ['📕', 'Book'], ['📓', 'Notebook'], ['✏️', 'Pencil'],
+      ['🖊️', 'Pen'], ['🖍️', 'Crayon'], ['🖌️', 'Paintbrush'], ['📏', 'Ruler'], ['📐', 'Set Square'],
+      ['✂️', 'Scissors'], ['📎', 'Paperclip'], ['🎒', 'School Bag'], ['👓', 'Glasses'], ['🕒', 'Clock'],
+      ['⌚', 'Watch'], ['🔔', 'Bell'], ['🧲', 'Magnet'], ['🔬', 'Microscope'], ['🔭', 'Telescope'],
+      ['🌐', 'Globe'], ['💻', 'Computer'], ['📱', 'Mobile'], ['📷', 'Camera'], ['📺', 'TV'],
+      ['💡', 'Bulb'], ['🔋', 'Battery'], ['🔑', 'Key'], ['🔒', 'Lock'], ['🪑', 'Chair'],
+      ['🚪', 'Door'], ['🎁', 'Gift'], ['🎈', 'Balloon'], ['🏆', 'Trophy'], ['🥇', 'Medal']
+    ]
+  },
+  {
+    key: 'sports',
+    label: '⚽ Sports & Shapes',
+    items: [
+      ['⚽', 'Football'], ['🏀', 'Basketball'], ['🏏', 'Cricket'], ['🎾', 'Tennis'], ['🏸', 'Badminton'],
+      ['♟️', 'Chess'], ['🪁', 'Kite'], ['🥁', 'Drum'], ['🎸', 'Guitar'], ['🎻', 'Violin'],
+      ['🔴', 'Red Circle'], ['🔵', 'Blue Circle'], ['🟡', 'Yellow Circle'], ['🟢', 'Green Circle'],
+      ['🟠', 'Orange Circle'], ['🟣', 'Purple Circle'], ['🟥', 'Red Square'], ['🟦', 'Blue Square'],
+      ['🟨', 'Yellow Square'], ['🟩', 'Green Square'], ['🔺', 'Triangle'], ['🔶', 'Diamond'],
+      ['❤️', 'Heart'], ['💛', 'Yellow Heart'], ['💚', 'Green Heart'], ['💙', 'Blue Heart'], ['✅', 'Tick']
+    ]
+  },
+  {
+    key: 'people',
+    label: '😊 People & Faces',
+    items: [
+      ['😀', 'Happy'], ['😂', 'Laugh'], ['😉', 'Wink'], ['😎', 'Cool'], ['🤔', 'Think'],
+      ['😢', 'Sad'], ['😡', 'Angry'], ['😲', 'Surprised'], ['👦', 'Boy'], ['👧', 'Girl'],
+      ['👶', 'Baby'], ['👨', 'Man'], ['👩', 'Woman'], ['👴', 'Grandpa'], ['👵', 'Grandma'],
+      ['👩‍🏫', 'Teacher'], ['👨‍🎓', 'Student'], ['👩‍⚕️', 'Doctor'], ['👮', 'Police'], ['👨‍🌾', 'Farmer'],
+      ['👨‍🍳', 'Chef'], ['👩‍🚒', 'Firefighter'], ['👩‍🚀', 'Astronaut'], ['👋', 'Wave'], ['👏', 'Clap'], ['👍', 'Thumbs Up']
+    ]
+  }
+];
+
+let qpgPicWsEmojiTarget = null;
+let qpgPicWsEmojiCat = 'all';
+
+function qpgEmojiToTwemojiHex(emoji) {
+  const cps = [];
+  for (const ch of String(emoji || '')) {
+    const cp = ch.codePointAt(0);
+    if (cp && cp !== 0xfe0f) cps.push(cp.toString(16));
+  }
+  return cps.join('-');
+}
+
+function openQpgPicWsEmojiPicker(secNum, rowIdx, itemIdx) {
+  qpgPicWsEmojiTarget = { secNum, rowIdx, itemIdx };
+  const drawer = document.getElementById('qpgPicWsEmojiDrawer');
+  const searchInp = document.getElementById('qpgPicWsEmojiSearch');
+  if (searchInp) searchInp.value = '';
+  if (drawer) drawer.style.display = 'block';
+  renderQpgPicWsEmojiCats();
+  renderQpgPicWsEmojiGrid();
+}
+
+function closeQpgPicWsEmojiPicker() {
+  const drawer = document.getElementById('qpgPicWsEmojiDrawer');
+  if (drawer) drawer.style.display = 'none';
+  qpgPicWsEmojiTarget = null;
+}
+
+function selectQpgPicWsEmojiCat(catKey) {
+  qpgPicWsEmojiCat = catKey;
+  renderQpgPicWsEmojiCats();
+  renderQpgPicWsEmojiGrid();
+}
+
+function renderQpgPicWsEmojiCats() {
+  const wrap = document.getElementById('qpgPicWsEmojiCats');
+  if (!wrap) return;
+  const tabs = [{ key: 'all', label: 'All Emojis' }, ...QPG_WHATSAPP_EMOJI_CATEGORIES];
+  wrap.innerHTML = tabs.map(t => {
+    const active = qpgPicWsEmojiCat === t.key;
+    return `<button type="button" onclick="selectQpgPicWsEmojiCat('${t.key}')" style="padding:3px 8px;border-radius:999px;border:1px solid ${active ? '#15803d' : '#cbd5e1'};background:${active ? '#16a34a' : '#ffffff'};color:${active ? '#ffffff' : '#334155'};font-size:0.71rem;font-weight:700;cursor:pointer;">${t.label}</button>`;
+  }).join('');
+}
+
+function renderQpgPicWsEmojiGrid() {
+  const grid = document.getElementById('qpgPicWsEmojiGrid');
+  if (!grid) return;
+  const q = String(document.getElementById('qpgPicWsEmojiSearch')?.value || '').trim().toLowerCase();
+  const list = [];
+  QPG_WHATSAPP_EMOJI_CATEGORIES.forEach(cat => {
+    if (qpgPicWsEmojiCat !== 'all' && cat.key !== qpgPicWsEmojiCat) return;
+    cat.items.forEach(([emoji, name]) => {
+      if (!q || name.toLowerCase().includes(q) || emoji.includes(q)) {
+        list.push([emoji, name]);
+      }
+    });
+  });
+  if (list.length === 0) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;color:#64748b;font-size:0.76rem;padding:10px;">No matching emoji found.</div>';
+    return;
+  }
+  grid.innerHTML = list.map(([emoji, name]) => `
+    <button type="button" title="${qpgEscape(name)}" onclick="pickQpgPicWsEmoji('${emoji}', '${qpgEscape(name)}')"
+      style="border:1px solid #e2e8f0;background:#ffffff;border-radius:6px;padding:4px 0;font-size:1.25rem;cursor:pointer;line-height:1.1;">${emoji}</button>
+  `).join('');
+}
+
+function pickQpgPicWsEmoji(emoji, labelName) {
+  if (!qpgPicWsEmojiTarget || !qpgPicWsState) return;
+  const { secNum, rowIdx, itemIdx } = qpgPicWsEmojiTarget;
+  const rows = secNum === 1 ? qpgPicWsState.sec1Rows : qpgPicWsState.sec2Rows;
+  const item = rows[rowIdx] && rows[rowIdx].items[itemIdx];
+  if (!item) return;
+  item.emoji = emoji;
+  item.hex = qpgEmojiToTwemojiHex(emoji);
+  item.label = labelName || item.label;
+  delete item.customImg;
+  closeQpgPicWsEmojiPicker();
+  renderQpgPicWsEditor();
+  renderQpgPicWsPreview();
 }
 
 function buildQpgPicWsSheetHtml() {
