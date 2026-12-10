@@ -1295,9 +1295,14 @@ function qpgRender8Handles(targetExpr) {
 function qpgRenderImageWidget(imgObj, targetExpr) {
   if (!imgObj || !imgObj.dataUrl) {
     return `
-      <button type="button" class="qpg-img-add-btn" onclick="openQpgImageModal(${targetExpr})">
-        <i class="fas fa-camera"></i> + Image (2×2 cm)
-      </button>
+      <span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap;">
+        <button type="button" class="qpg-img-add-btn" onclick="openQpgImageModal(${targetExpr})">
+          <i class="fas fa-camera"></i> + Image (2×2 cm)
+        </button>
+        <button type="button" class="qpg-img-add-btn" style="background:#f0fdf4;border-color:#86efac;color:#15803d;" title="Insert resizable WhatsApp Emoji (drag corners to resize)" onclick="openQpgSharedEmojiModal('direct-image', ${targetExpr})">
+          <i class="far fa-smile"></i> Emoji
+        </button>
+      </span>
     `;
   }
   const w = Number(imgObj.widthCm || 2).toFixed(2).replace(/\.00$/, '');
@@ -1775,6 +1780,11 @@ function renderQpgSections() {
                 <input type="checkbox" ${sec.pageBreakBefore ? 'checked' : ''} onchange="qpgPaper.sections[${secIdx}].pageBreakBefore = this.checked; scheduleQpgPreviewRefresh();" style="width:auto!important;height:auto!important;margin:0!important;padding:0!important;">
                 New Page
               </label>
+            ` : ''}
+            ${!sec.collapsed ? `
+              <button type="button" class="qpg-mini-btn" onclick="event.stopPropagation(); openQpgSectionEmojiModal(${secIdx})" title="Add resizable WhatsApp Emoji or Text Emoji to this section" style="padding:3px 8px;font-size:0.72rem;background:#f0fdf4;border-color:#86efac;color:#15803d;font-weight:700;">
+                <i class="far fa-smile"></i> Emoji
+              </button>
             ` : ''}
             <span class="qpg-marks-tag" style="${sec.collapsed ? 'padding:2px 7px;font-size:0.68rem;' : ''}">${secMarks}M</span>
           </div>
@@ -7449,6 +7459,8 @@ function printQpgPictureWsPdf() {
    ========================================================================== */
 let qpgSharedEmojiMode = 'text';
 let qpgSharedEmojiCat = 'all';
+let qpgSharedEmojiTarget = null;
+let qpgSharedEmojiSecIdx = null;
 let qpgEmojiTargetInput = null;
 
 document.addEventListener('focusin', (ev) => {
@@ -7460,10 +7472,39 @@ document.addEventListener('focusin', (ev) => {
   }
 });
 
-function openQpgSharedEmojiModal(mode = 'text') {
+function qpgSetSharedEmojiMode(mode) {
   qpgSharedEmojiMode = mode;
+  const imgBtn = document.getElementById('qpgEmojiModeImgBtn');
+  const txtBtn = document.getElementById('qpgEmojiModeTextBtn');
+  if (imgBtn) {
+    const active = mode === 'direct-image';
+    imgBtn.style.background = active ? '#16a34a' : '#1f2937';
+    imgBtn.style.borderColor = active ? '#22c55e' : '#374151';
+    imgBtn.style.color = active ? '#ffffff' : '#cbd5e1';
+  }
+  if (txtBtn) {
+    const active = mode === 'text';
+    txtBtn.style.background = active ? '#16a34a' : '#1f2937';
+    txtBtn.style.borderColor = active ? '#22c55e' : '#374151';
+    txtBtn.style.color = active ? '#ffffff' : '#cbd5e1';
+  }
+}
+
+function openQpgSectionEmojiModal(secIdx) {
+  qpgSharedEmojiSecIdx = secIdx;
+  qpgSharedEmojiTarget = null;
+  openQpgSharedEmojiModal('direct-image', null);
+}
+
+function openQpgSharedEmojiModal(mode = 'text', targetObj = null) {
+  qpgSharedEmojiMode = mode;
+  if (targetObj) qpgSharedEmojiTarget = targetObj;
+  else if (mode !== 'direct-image') qpgSharedEmojiTarget = null;
   const modal = document.getElementById('qpgSharedEmojiModal');
   const searchInp = document.getElementById('qpgSharedEmojiSearch');
+  const modeBar = document.getElementById('qpgSharedEmojiModeBar');
+  if (modeBar) modeBar.style.display = mode === 'image' ? 'none' : 'flex';
+  if (mode !== 'image') qpgSetSharedEmojiMode(mode);
   if (searchInp) searchInp.value = '';
   if (modal) modal.style.display = 'flex';
   renderQpgSharedEmojiCats();
@@ -7512,34 +7553,72 @@ function renderQpgSharedEmojiGrid() {
   grid.innerHTML = html || '<div style="text-align:center;color:#94a3b8;font-size:0.78rem;padding:14px;">No matching emoji found.</div>';
 }
 
+async function qpgBuildEmojiDataUrl(emoji) {
+  const hex = qpgEmojiToTwemojiHex(emoji);
+  try {
+    const resp = await fetch(qpgTwemojiUrl(hex));
+    if (resp.ok) {
+      let svgText = await resp.text();
+      if (!/\bwidth\s*=/.test(svgText)) {
+        svgText = svgText.replace(/<svg/i, '<svg width="360" height="360"');
+      }
+      const b64 = btoa(unescape(encodeURIComponent(svgText)));
+      return `data:image/svg+xml;base64,${b64}`;
+    }
+  } catch (_) {}
+  const c = document.createElement('canvas');
+  c.width = 360;
+  c.height = 360;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, 360, 360);
+  ctx.font = '240px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(emoji, 180, 195);
+  return c.toDataURL('image/png');
+}
+
 async function pickQpgSharedEmoji(emoji) {
   if (qpgSharedEmojiMode === 'image') {
     closeQpgSharedEmojiModal();
-    const hex = qpgEmojiToTwemojiHex(emoji);
-    try {
-      const resp = await fetch(qpgTwemojiUrl(hex));
-      if (resp.ok) {
-        let svgText = await resp.text();
-        if (!/\bwidth\s*=/.test(svgText)) {
-          svgText = svgText.replace(/<svg/i, '<svg width="360" height="360"');
+    const dataUrl = await qpgBuildEmojiDataUrl(emoji);
+    qpgLoadImgToCropCanvas(dataUrl, true);
+    return;
+  }
+
+  if (qpgSharedEmojiMode === 'direct-image') {
+    closeQpgSharedEmojiModal();
+    const dataUrl = await qpgBuildEmojiDataUrl(emoji);
+    let target = qpgSharedEmojiTarget;
+    if (!target && typeof qpgSharedEmojiSecIdx === 'number' && qpgPaper.sections[qpgSharedEmojiSecIdx]) {
+      const sec = qpgPaper.sections[qpgSharedEmojiSecIdx];
+      sec.questions = sec.questions || [];
+      let qIdx = sec.questions.findIndex(q => !q || !q.image || !q.image.dataUrl);
+      if (qIdx < 0) {
+        if (sec.mode === 'pictures') {
+          sec.questions.push({ text: '', marks: sec.marksEach || 1, image: null, options: [], pairs: [], subQuestions: [] });
+          qIdx = sec.questions.length - 1;
+        } else {
+          qIdx = Math.max(0, sec.questions.length - 1);
+          if (sec.questions.length === 0) {
+            sec.questions.push({ text: '', marks: sec.marksEach || 1, image: null, options: [], pairs: [], subQuestions: [] });
+          }
         }
-        const b64 = btoa(unescape(encodeURIComponent(svgText)));
-        qpgLoadImgToCropCanvas(`data:image/svg+xml;base64,${b64}`, true);
-        return;
       }
-    } catch (_) {}
-    // Fallback: draw native emoji onto an untainted PNG canvas
-    const c = document.createElement('canvas');
-    c.width = 360;
-    c.height = 360;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, 360, 360);
-    ctx.font = '240px "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(emoji, 180, 195);
-    qpgLoadImgToCropCanvas(c.toDataURL('image/png'), true);
+      target = { secIdx: qpgSharedEmojiSecIdx, qIdx };
+    }
+    const ref = target ? qpgGetImageObjRef(target) : null;
+    if (ref && ref.parent) {
+      qpgPushUndoState();
+      ref.parent[ref.key] = { dataUrl, widthCm: 2, heightCm: 2, rotateDeg: 0 };
+      qpgSelectedImgTarget = target;
+      renderQpgSections();
+      scheduleQpgPreviewRefresh();
+      if (typeof showCopyNotification === 'function') {
+        showCopyNotification(`Added ${emoji} as resizable image! Drag any corner/side circle to resize.`);
+      }
+    }
     return;
   }
 
