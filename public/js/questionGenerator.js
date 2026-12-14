@@ -1270,7 +1270,11 @@ function qpgRemoveMatchPair(secIdx, qIdx, pairIdx) {
 function qpgGetImageObjRef(target) {
   if (!target) return null;
   const sec = qpgPaper.sections[target.secIdx];
-  const q = sec && sec.questions[target.qIdx];
+  if (!sec) return null;
+  if (target.qIdx == null) {
+    return { parent: sec, key: 'image' };
+  }
+  const q = sec.questions[target.qIdx];
   if (!q) return null;
   if (target.subIdx != null && q.subQuestions && q.subQuestions[target.subIdx]) {
     return { parent: q.subQuestions[target.subIdx], key: 'image' };
@@ -1827,6 +1831,10 @@ function renderQpgSections() {
                 style="width:100%;padding:6px 10px;border:1px dashed #cbd5e1;border-radius:6px;font-size:0.8rem;background:#f8fafc;">${qpgEscape(sec.passage || '')}</textarea>
             </div>
           ` : ''}
+          <div style="margin-bottom:8px;padding:6px 8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="font-size:0.72rem;font-weight:700;color:#475569;">Main Question Image:</span>
+            ${qpgRenderImageWidget(sec.image, `{secIdx:${secIdx}}`)}
+          </div>
 
           <div class="qpg-questions-list">
             ${(sec.questions || []).map((q, qIdx) => {
@@ -3666,6 +3674,7 @@ function buildQpgPaperContentHtml(studentOverride = null) {
             <span class="sec-marks">${markFormula}</span>
           </div>
           ${sec.passage ? `<div class="sec-passage">${qpgEscape(sec.passage)}</div>` : ''}
+          ${qStartOffset === 0 && sec.image && sec.image.dataUrl ? imgHtml(sec.image) : ''}
         ` : `<div style="font-size:${subPt}pt;font-weight:700;color:#475569;margin-bottom:6px;">${roman[sIdx] || (sIdx + 1)}. ${qpgEscape(sec.heading || sec.questionType)} (Contd.)</div>`}
         ${qsHtml}
       </div>
@@ -7579,71 +7588,176 @@ async function qpgBuildEmojiDataUrl(emoji) {
   return c.toDataURL('image/png');
 }
 
-async function pickQpgSharedEmoji(emoji) {
+let qpgEmojiStripTokens = [];
+
+function renderQpgEmojiStripBar() {
+  const bar = document.getElementById('qpgEmojiStripBar');
+  const toksEl = document.getElementById('qpgEmojiStripTokens');
+  const chk = document.getElementById('qpgEmojiBuildStripChk');
+  const show = (chk && chk.checked) || qpgEmojiStripTokens.length > 0;
+  if (bar) bar.style.display = show ? 'flex' : 'none';
+  if (toksEl) {
+    toksEl.textContent = qpgEmojiStripTokens.length > 0
+      ? qpgEmojiStripTokens.join(' ')
+      : 'Click emojis or + / − / = to build strip...';
+  }
+}
+
+function qpgAddEmojiStripOp(op) {
+  const chk = document.getElementById('qpgEmojiBuildStripChk');
+  if (chk) chk.checked = true;
+  qpgEmojiStripTokens.push(op);
+  renderQpgEmojiStripBar();
+}
+
+function qpgClearEmojiStrip() {
+  qpgEmojiStripTokens = [];
+  renderQpgEmojiStripBar();
+}
+
+async function qpgBuildEmojiStripDataUrl(tokens) {
+  const list = Array.isArray(tokens) && tokens.length > 0 ? tokens : ['😀'];
+  const cellW = 74;
+  const h = 84;
+  const w = Math.max(84, list.length * cellW + 16);
+  const ops = new Set(['+', '−', '-', '×', '÷', '=', '☐', '?']);
+
+  const cache = {};
+  const uniqueEmojis = [...new Set(list.filter(t => !ops.has(t)))];
+  await Promise.all(uniqueEmojis.map(async (em) => {
+    const hex = qpgEmojiToTwemojiHex(em);
+    try {
+      const resp = await fetch(qpgTwemojiUrl(hex));
+      if (resp.ok) {
+        let svg = await resp.text();
+        const m = svg.match(/<svg[^>]*>([\s\S]*?)<\/svg>/i);
+        const vb = (svg.match(/viewBox=["']([^"']+)["']/i) || [])[1] || '0 0 36 36';
+        if (m) cache[em] = { vb, inner: m[1] };
+      }
+    } catch (_) {}
+  }));
+
+  let body = '';
+  list.forEach((tok, idx) => {
+    const x = 8 + idx * cellW;
+    if (tok === '☐') {
+      body += `<rect x="${x + 14}" y="18" width="46" height="46" rx="7" fill="#ffffff" stroke="#0f172a" stroke-width="3"/>`;
+    } else if (ops.has(tok)) {
+      body += `<text x="${x + cellW / 2}" y="54" text-anchor="middle" font-family="Arial, sans-serif" font-size="42" font-weight="900" fill="#0f172a">${qpgEscape(tok)}</text>`;
+    } else if (cache[tok]) {
+      body += `<svg x="${x + 7}" y="12" width="60" height="60" viewBox="${cache[tok].vb}">${cache[tok].inner}</svg>`;
+    } else {
+      body += `<text x="${x + cellW / 2}" y="58" text-anchor="middle" font-family="Segoe UI Emoji, Apple Color Emoji, Noto Color Emoji, sans-serif" font-size="50">${tok}</text>`;
+    }
+  });
+
+  const fullSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><rect width="${w}" height="${h}" fill="#ffffff" fill-opacity="0"/>${body}</svg>`;
+  const b64 = btoa(unescape(encodeURIComponent(fullSvg)));
+  return {
+    dataUrl: `data:image/svg+xml;base64,${b64}`,
+    widthCm: Number(Math.min(15, Math.max(2, list.length * 1.15)).toFixed(2)),
+    heightCm: 1.5
+  };
+}
+
+async function qpgApplyEmojiImageResult(tokens) {
+  const list = Array.isArray(tokens) && tokens.length > 0 ? tokens : ['😀'];
+  closeQpgSharedEmojiModal();
+  const built = list.length === 1 && !['+', '−', '-', '×', '÷', '=', '☐', '?'].includes(list[0])
+    ? { dataUrl: await qpgBuildEmojiDataUrl(list[0]), widthCm: 2, heightCm: 2 }
+    : await qpgBuildEmojiStripDataUrl(list);
+
   if (qpgSharedEmojiMode === 'image') {
-    closeQpgSharedEmojiModal();
-    const dataUrl = await qpgBuildEmojiDataUrl(emoji);
-    qpgLoadImgToCropCanvas(dataUrl, true);
+    qpgLoadImgToCropCanvas(built.dataUrl, true);
     return;
   }
 
-  if (qpgSharedEmojiMode === 'direct-image') {
-    closeQpgSharedEmojiModal();
-    const dataUrl = await qpgBuildEmojiDataUrl(emoji);
-    let target = qpgSharedEmojiTarget;
-    if (!target && typeof qpgSharedEmojiSecIdx === 'number' && qpgPaper.sections[qpgSharedEmojiSecIdx]) {
-      const sec = qpgPaper.sections[qpgSharedEmojiSecIdx];
-      sec.questions = sec.questions || [];
-      let qIdx = sec.questions.findIndex(q => !q || !q.image || !q.image.dataUrl);
-      if (qIdx < 0) {
-        if (sec.mode === 'pictures') {
+  let target = qpgSharedEmojiTarget;
+  if (!target && typeof qpgSharedEmojiSecIdx === 'number' && qpgPaper.sections[qpgSharedEmojiSecIdx]) {
+    const sec = qpgPaper.sections[qpgSharedEmojiSecIdx];
+    sec.questions = sec.questions || [];
+    let qIdx = sec.questions.findIndex(q => !q || !q.image || !q.image.dataUrl);
+    if (qIdx < 0) {
+      if (sec.mode === 'pictures') {
+        sec.questions.push({ text: '', marks: sec.marksEach || 1, image: null, options: [], pairs: [], subQuestions: [] });
+        qIdx = sec.questions.length - 1;
+      } else {
+        qIdx = Math.max(0, sec.questions.length - 1);
+        if (sec.questions.length === 0) {
           sec.questions.push({ text: '', marks: sec.marksEach || 1, image: null, options: [], pairs: [], subQuestions: [] });
-          qIdx = sec.questions.length - 1;
-        } else {
-          qIdx = Math.max(0, sec.questions.length - 1);
-          if (sec.questions.length === 0) {
-            sec.questions.push({ text: '', marks: sec.marksEach || 1, image: null, options: [], pairs: [], subQuestions: [] });
-          }
         }
       }
-      target = { secIdx: qpgSharedEmojiSecIdx, qIdx };
     }
-    const ref = target ? qpgGetImageObjRef(target) : null;
-    if (ref && ref.parent) {
-      qpgPushUndoState();
-      ref.parent[ref.key] = { dataUrl, widthCm: 2, heightCm: 2, rotateDeg: 0 };
-      qpgSelectedImgTarget = target;
-      renderQpgSections();
-      scheduleQpgPreviewRefresh();
-      if (typeof showCopyNotification === 'function') {
-        showCopyNotification(`Added ${emoji} as resizable image! Drag any corner/side circle to resize.`);
-      }
+    target = { secIdx: qpgSharedEmojiSecIdx, qIdx };
+  }
+  const ref = target ? qpgGetImageObjRef(target) : null;
+  if (ref && ref.parent) {
+    qpgPushUndoState();
+    ref.parent[ref.key] = { dataUrl: built.dataUrl, widthCm: built.widthCm, heightCm: built.heightCm, rotateDeg: 0 };
+    qpgSelectedImgTarget = target;
+    renderQpgSections();
+    scheduleQpgPreviewRefresh();
+    if (typeof showCopyNotification === 'function') {
+      showCopyNotification(`Added ${list.join(' ')} as resizable image! Drag any corner/side circle to resize.`);
     }
+  }
+}
+
+async function qpgCommitEmojiStrip() {
+  if (qpgEmojiStripTokens.length === 0) return;
+  const tokens = [...qpgEmojiStripTokens];
+  qpgEmojiStripTokens = [];
+  const chk = document.getElementById('qpgEmojiBuildStripChk');
+  if (chk) chk.checked = false;
+  renderQpgEmojiStripBar();
+  if (qpgSharedEmojiMode === 'text') {
+    await qpgInsertTextIntoTarget(tokens.join(' '));
     return;
   }
+  await qpgApplyEmojiImageResult(tokens);
+}
 
-  // Text insertion mode into active/last-focused question paper field
+async function qpgInsertTextIntoTarget(str) {
   const target = (qpgEmojiTargetInput && document.body.contains(qpgEmojiTargetInput))
     ? qpgEmojiTargetInput
     : document.querySelector('#qpgSectionsList input[type="text"], #qpgSectionsList textarea, #qpgSectionsContainer input[type="text"], #qpgSectionsContainer textarea');
 
   if (!target) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(emoji).catch(() => {});
+      navigator.clipboard.writeText(str).catch(() => {});
     }
-    if (typeof showCopyNotification === 'function') showCopyNotification(`Copied ${emoji} — paste into any question!`);
+    if (typeof showCopyNotification === 'function') showCopyNotification(`Copied ${str} — paste into any question!`);
     closeQpgSharedEmojiModal();
     return;
   }
 
   const start = typeof target.selectionStart === 'number' ? target.selectionStart : target.value.length;
   const end = typeof target.selectionEnd === 'number' ? target.selectionEnd : target.value.length;
-  target.value = target.value.slice(0, start) + emoji + target.value.slice(end);
+  target.value = target.value.slice(0, start) + str + target.value.slice(end);
   target.dispatchEvent(new Event('input', { bubbles: true }));
   closeQpgSharedEmojiModal();
   target.focus();
   if (typeof target.setSelectionRange === 'function') {
-    const pos = start + emoji.length;
+    const pos = start + str.length;
     target.setSelectionRange(pos, pos);
   }
+}
+
+async function pickQpgSharedEmoji(emoji) {
+  const repeat = Math.max(1, Math.min(15, parseInt(document.getElementById('qpgEmojiRepeatCount')?.value || '1', 10) || 1));
+  const repeated = Array.from({ length: repeat }, () => emoji);
+  const buildStrip = !!document.getElementById('qpgEmojiBuildStripChk')?.checked;
+
+  if (buildStrip) {
+    qpgEmojiStripTokens.push(...repeated);
+    renderQpgEmojiStripBar();
+    return;
+  }
+
+  if (qpgSharedEmojiMode === 'image' || qpgSharedEmojiMode === 'direct-image') {
+    await qpgApplyEmojiImageResult(repeated);
+    return;
+  }
+
+  await qpgInsertTextIntoTarget(repeated.join(' '));
 }
