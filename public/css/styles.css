@@ -7147,7 +7147,36 @@ select.lc-day-select:focus {
   text-align: center;
 }
 
+.comp-form-grid-1 {
+  display: grid;
+  grid-template-columns: 1fr 0.7fr 1.1fr 1.8fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.comp-form-grid-2 {
+  display: grid;
+  grid-template-columns: 1.3fr 0.9fr 1.2fr 1.4fr;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
 @media (max-width: 768px) {
+  .comp-form-grid-1 {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .comp-form-grid-1 .comp-col-cat,
+  .comp-form-grid-1 .comp-col-subcat {
+    grid-column: 1 / -1;
+  }
+
+  .comp-form-grid-2 {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
   .section-switcher {
     display: flex !important;
     flex-wrap: nowrap !important;
