@@ -1063,6 +1063,10 @@ function printCompEntrySheetPdf() {
     </tr>
   `).join('');
 
+  const catBg = cat === 'Sports' ? '#dcfce7' : '#f3e8ff';
+  const catBorder = cat === 'Sports' ? '#16a34a' : '#9333ea';
+  const catColor = cat === 'Sports' ? '#166534' : '#6b21a8';
+
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -1075,7 +1079,11 @@ function printCompEntrySheetPdf() {
   .hdr img { width: 50px; height: 50px; object-fit: contain; }
   .hdr h1 { margin: 0; font-size: 17px; color: #15803d; }
   .hdr p { margin: 2px 0 0; font-size: 11px; color: #475569; font-weight: 600; }
-  .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; font-size: 11px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; }
+  .hero-meta { display: grid; grid-template-columns: 1fr 1fr 1.4fr; gap: 8px; margin-bottom: 8px; }
+  .hero-box { border-radius: 7px; padding: 7px 10px; border: 2px solid #cbd5e1; background: #f8fafc; }
+  .hero-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 800; color: #475569; margin-bottom: 2px; }
+  .hero-val { font-size: 14px; font-weight: 900; color: #0f172a; }
+  .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; font-size: 11px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
   table { width: 100%; border-collapse: collapse; font-size: 11px; }
   th { background: #15803d; color: #fff; text-align: left; padding: 7px 6px; border: 1px solid #15803d; }
   td { padding: 8px 6px; border: 1px solid #94a3b8; height: 22px; }
@@ -1093,10 +1101,21 @@ function printCompEntrySheetPdf() {
       <p>Eligible Students List for Performance &amp; Position Recording (Quota-Full Students Excluded)</p>
     </div>
   </div>
+  <div class="hero-meta">
+    <div class="hero-box" style="background:#eff6ff;border-color:#2563eb;">
+      <div class="hero-lbl" style="color:#1d4ed8;">Class / Section</div>
+      <div class="hero-val" style="color:#1e3a8a;">${escapeCompHtml(cls)} (${escapeCompHtml(sec)})</div>
+    </div>
+    <div class="hero-box" style="background:${catBg};border-color:${catBorder};">
+      <div class="hero-lbl" style="color:${catColor};">Category</div>
+      <div class="hero-val" style="color:${catColor};">${escapeCompHtml(cat)}</div>
+    </div>
+    <div class="hero-box" style="background:#fef9c3;border-color:#ca8a04;">
+      <div class="hero-lbl" style="color:#854d0e;">Competition</div>
+      <div class="hero-val" style="color:#713f12;">${escapeCompHtml(compName)}</div>
+    </div>
+  </div>
   <div class="meta">
-    <div><strong>Class / Sec:</strong> ${escapeCompHtml(cls)} (${escapeCompHtml(sec)})</div>
-    <div><strong>Category:</strong> ${escapeCompHtml(cat)}</div>
-    <div><strong>Competition:</strong> ${escapeCompHtml(compName)}</div>
     <div><strong>Date:</strong> ${escapeCompHtml(dateVal || '—')}</div>
     <div><strong>Venue:</strong> ${escapeCompHtml(venue)}</div>
     <div><strong>Eligible:</strong> ${eligible.length} / ${students.length} (Max ${maxSlots} slots)</div>
