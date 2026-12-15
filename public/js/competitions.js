@@ -151,6 +151,8 @@ function switchCompetitionsView(viewName, presetCategory = '') {
   }
   const activeBtn = document.getElementById(activeBtnId);
   if (activeBtn) activeBtn.classList.add('active');
+  const floatSaveBtn = document.getElementById('compSaveBulkBtn');
+  if (floatSaveBtn) floatSaveBtn.style.display = compActiveView === 'entry' ? 'inline-flex' : 'none';
   if (compActiveView === 'entry') {
     renderCompEntryStudentsTable();
   } else {
@@ -502,6 +504,12 @@ function renderCompEntryStudentsTable() {
   const eligibleCount = rows.filter(r => r.slotsLeft > 0).length;
   const readyRows = rows.filter(r => r.prize);
   const previewPts = readyRows.reduce((s, r) => s + r.pts, 0);
+  const floatSaveBtn = document.getElementById('compSaveBulkBtn');
+  if (floatSaveBtn && !floatSaveBtn.disabled) {
+    floatSaveBtn.innerHTML = readyRows.length > 0
+      ? `<i class="fas fa-save"></i> Save Achievements (${readyRows.length})`
+      : `<i class="fas fa-save"></i> Save Achievements`;
+  }
 
   if (statsEl) {
     statsEl.innerHTML = [
