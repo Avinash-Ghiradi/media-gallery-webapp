@@ -720,3 +720,146 @@ function printCompCertificatesA4() {
     } catch (_) {}
   }, 300);
 }
+
+
+function getFilteredCompetitionRecords() {
+  const catF = document.getElementById('compFilterCategory')?.value || '';
+  const clsF = document.getElementById('compFilterClass')?.value || '';
+  return (compData.achievements || []).filter(a =>
+    (!catF || a.category === catF) && (!clsF || a.className === clsF)
+  );
+}
+
+function exportCompetitionsExcel() {
+  const list = getFilteredCompetitionRecords();
+  if (list.length === 0) {
+    if (typeof showStatus === 'function') showStatus('No competition records to export.', 'warning');
+    return;
+  }
+  if (typeof XLSX === 'undefined') {
+    if (typeof showStatus === 'function') showStatus('Excel library is still loading. Please try again.', 'error');
+    return;
+  }
+  const rows = list.map((a, idx) => ({
+    'S.No': idx + 1,
+    'Student Name': a.studentName || '',
+    'Roll No': a.rollNo || '',
+    'Class': a.className || '',
+    'Section': a.section || '',
+    'Category': a.category || '',
+    'Sub Category': a.subCategory || '',
+    'Competition Name': a.competitionName || '',
+    'Prize': a.prize || '',
+    'Points': Number(a.points) || 0,
+    'Date': a.date || '',
+    'Venue': a.venue || '',
+    'Recorded By': a.createdBy || ''
+  }));
+  const ws = XLSX.utils.json_to_sheet(rows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Competitions');
+  const istDate = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+  XLSX.writeFile(wb, `Competition_Achievements_${istDate}.xlsx`);
+  if (typeof showStatus === 'function') showStatus(`Downloaded ${list.length} record(s) to Excel (.xlsx)!`, 'success');
+}
+
+function printCompetitionsRecords() {
+  const list = getFilteredCompetitionRecords();
+  if (list.length === 0) {
+    if (typeof showStatus === 'function') showStatus('No competition records to print.', 'warning');
+    return;
+  }
+  const catF = document.getElementById('compFilterCategory')?.value || 'All Categories';
+  const clsF = document.getElementById('compFilterClass')?.value || 'All Classes';
+  const logoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
+  const logoSrc = (logoEl && logoEl.src) || '';
+  const totalPts = list.reduce((s, a) => s + (Number(a.points) || 0), 0);
+  const gold = list.filter(a => a.prize === 'Gold').length;
+  const silver = list.filter(a => a.prize === 'Silver').length;
+  const bronze = list.filter(a => a.prize === 'Bronze').length;
+  const generatedIst = new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
+  });
+
+  const rowsHtml = list.map((a, idx) => `
+    <tr>
+      <td style="text-align:center;">${idx + 1}</td>
+      <td style="font-weight:700;">${escapeCompHtml(a.studentName || '')}${a.rollNo ? ` (#${escapeCompHtml(a.rollNo)})` : ''}</td>
+      <td>${escapeCompHtml(a.className || '')}</td>
+      <td>${escapeCompHtml(a.category || '')}</td>
+      <td>${escapeCompHtml(a.competitionName || a.subCategory || '')}</td>
+      <td style="font-weight:700;">${escapeCompHtml(a.prize || '')}</td>
+      <td style="text-align:center;font-weight:800;">${Number(a.points) || 0}</td>
+      <td>${escapeCompHtml(a.date || '')}</td>
+    </tr>
+  `).join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Competition Achievements Report</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .hdr { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 10px; }
+  .hdr img { width: 52px; height: 52px; object-fit: contain; }
+  .hdr h1 { margin: 0; font-size: 17px; color: #1e3a8a; }
+  .hdr p { margin: 2px 0 0; font-size: 11px; color: #475569; font-weight: 600; }
+  .meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { background: #1e3a8a; color: #fff; text-align: left; padding: 7px 6px; border: 1px solid #1e3a8a; }
+  td { padding: 6px; border: 1px solid #cbd5e1; }
+  tr:nth-child(even) { background: #f8fafc; }
+  .stamp { margin-top: 14px; text-align: right; font-size: 10px; color: #64748b; }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
+    <div>
+      <h1>SUCCESS SCHOOL INDI — COMPETITION ACHIEVEMENTS REPORT</h1>
+      <p>Filter: ${escapeCompHtml(catF)} | ${escapeCompHtml(clsF)}</p>
+    </div>
+  </div>
+  <div class="meta">
+    <span>Total Records: ${list.length}</span>
+    <span>Gold: ${gold} | Silver: ${silver} | Bronze: ${bronze}</span>
+    <span>Total Points: ${totalPts}</span>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="text-align:center;width:32px;">No.</th>
+        <th>Student</th>
+        <th>Class</th>
+        <th>Category</th>
+        <th>Competition</th>
+        <th>Prize</th>
+        <th style="text-align:center;">Pts</th>
+        <th>Date</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="stamp">Generated on ${escapeCompHtml(generatedIst)} IST</div>
+</body>
+</html>`;
+
+  const oldFrame = document.getElementById('compRecordsPrintFrame');
+  if (oldFrame) oldFrame.remove();
+  const iframe = document.createElement('iframe');
+  iframe.id = 'compRecordsPrintFrame';
+  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  document.body.appendChild(iframe);
+  const doc = iframe.contentWindow ? iframe.contentWindow.document : iframe.contentDocument;
+  doc.open();
+  doc.write(html);
+  doc.close();
+  setTimeout(() => {
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (_) {}
+  }, 250);
+}
