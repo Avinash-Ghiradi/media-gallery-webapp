@@ -2301,6 +2301,17 @@ async function getExaminationData(sessionUser) {
       classStrengths = gasBundle.classStrengths || {};
     }
   }
+  try {
+    const sheetStMap = await readClassStudentsFromSheet();
+    if (sheetStMap && typeof sheetStMap === 'object') {
+      Object.entries(sheetStMap).forEach(([k, list]) => {
+        const nk = normalizeExamClass(k).toLowerCase();
+        if (nk && Array.isArray(list) && list.length > 0) {
+          classStudentsMap[nk] = list;
+        }
+      });
+    }
+  } catch (_) {}
 
   const sheetExamNames = uniqueList([
     ...examTimetable.map(e => e.examName),
@@ -2860,7 +2871,10 @@ async function saveGeneratedQuestionPaper(sessionUser, payload = {}) {
     paperStatus,
     paperData: payload.paperData || {}
   });
-  if (gasRes && gasRes.status === 'success') return { ...gasRes, paperStatus };
+  if (gasRes && gasRes.status === 'success') {
+    examinationCacheData = null;
+    return { ...gasRes, paperStatus };
+  }
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save question paper.' };
 }
 
@@ -2896,7 +2910,10 @@ async function deleteGeneratedQuestionPaper(sessionUser, payload = {}) {
     className,
     subject
   });
-  if (gasRes && gasRes.status === 'success') return gasRes;
+  if (gasRes && gasRes.status === 'success') {
+    examinationCacheData = null;
+    return gasRes;
+  }
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to delete question paper.' };
 }
 
@@ -2950,6 +2967,105 @@ async function saveExamTimetable(sessionUser, payload = {}) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save examination timetable.' };
 }
 
+let compSheetsEnsured = false;
+async function ensureExtraSheetTabs() {
+  if (compSheetsEnsured) return true;
+  const sheets = getSheetsClient();
+  if (!sheets || !config.homeworkSheetId) return false;
+  try {
+    const ss = await sheets.spreadsheets.get({ spreadsheetId: config.homeworkSheetId });
+    const existingTitles = new Set((ss.data.sheets || []).map(s => s.properties.title));
+    const needed = ['Competitions', 'ClassStudents'].filter(t => !existingTitles.has(t));
+    if (needed.length > 0) {
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId: config.homeworkSheetId,
+        requestBody: { requests: needed.map(title => ({ addSheet: { properties: { title } } })) }
+      });
+    }
+    const specs = [
+      { tab: 'Competitions', headers: ['ID', 'Class', 'Section', 'StudentName', 'RollNo', 'Category', 'SubCategory', 'CompetitionName', 'Prize', 'Points', 'Date', 'Venue', 'CreatedBy', 'CreatedAt'] },
+      { tab: 'ClassStudents', headers: ['Class', 'RollNo', 'StudentName', 'UpdatedBy'] }
+    ];
+    for (const sp of specs) {
+      const ex = await sheets.spreadsheets.values.get({ spreadsheetId: config.homeworkSheetId, range: `${sp.tab}!A1:N2` });
+      if (!ex.data.values || ex.data.values.length === 0) {
+        await sheets.spreadsheets.values.update({
+          spreadsheetId: config.homeworkSheetId,
+          range: `${sp.tab}!A1`,
+          valueInputOption: 'USER_ENTERED',
+          requestBody: { values: [sp.headers] }
+        });
+      }
+    }
+    compSheetsEnsured = true;
+    return true;
+  } catch (e) {
+    console.warn('[Sheets] ensureExtraSheetTabs failed:', e.message);
+    return false;
+  }
+}
+
+async function readClassStudentsFromSheet() {
+  const ok = await ensureExtraSheetTabs();
+  const sheets = getSheetsClient();
+  if (!ok || !sheets || !config.homeworkSheetId) return null;
+  try {
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: config.homeworkSheetId,
+      range: 'ClassStudents!A2:D10000'
+    });
+    const rows = res.data.values || [];
+    const map = {};
+    rows.forEach(r => {
+      const cls = String(r[0] || '').trim();
+      const rollNo = String(r[1] || '').trim();
+      const name = String(r[2] || '').trim();
+      if (!cls || !name) return;
+      if (!map[cls]) map[cls] = [];
+      map[cls].push({ rollNo, name });
+    });
+    return map;
+  } catch (e) {
+    console.warn('[Sheets] readClassStudentsFromSheet failed:', e.message);
+    return null;
+  }
+}
+
+async function writeClassStudentsToSheet(className, students, updatedBy) {
+  const ok = await ensureExtraSheetTabs();
+  const sheets = getSheetsClient();
+  if (!ok || !sheets || !config.homeworkSheetId) return false;
+  try {
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: config.homeworkSheetId,
+      range: 'ClassStudents!A2:D10000'
+    });
+    const existing = (res.data.values || []).filter(r =>
+      String(r[0] || '').trim().toLowerCase() !== className.toLowerCase()
+    );
+    const newRows = students.map(s => [className, s.rollNo, s.name, updatedBy]);
+    const allRows = [
+      ['Class', 'RollNo', 'StudentName', 'UpdatedBy'],
+      ...existing,
+      ...newRows
+    ];
+    await sheets.spreadsheets.values.clear({
+      spreadsheetId: config.homeworkSheetId,
+      range: 'ClassStudents!A1:D10000'
+    });
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: config.homeworkSheetId,
+      range: 'ClassStudents!A1',
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: allRows }
+    });
+    return true;
+  } catch (e) {
+    console.warn('[Sheets] writeClassStudentsToSheet failed:', e.message);
+    return false;
+  }
+}
+
 async function saveClassStudents(sessionUser, payload = {}) {
   const profile = await resolveTeacherProfile(sessionUser);
   const className = normalizeExamClass(payload.className || '');
@@ -2960,15 +3076,18 @@ async function saveClassStudents(sessionUser, payload = {}) {
       })).filter(st => st.name)
     : [];
   if (!className) return { status: 'error', message: 'Class name is required.' };
-  if (!config.gasWebAppUrl) {
-    return { status: 'success', localOnly: true, className, students };
+  const updatedBy = profile.teacherName || profile.username || '';
+  const sheetSaved = await writeClassStudentsToSheet(className, students, updatedBy);
+  let gasRes = null;
+  if (config.gasWebAppUrl) {
+    try {
+      gasRes = await callGasBridge('saveClassStudents', { className, students, updatedBy });
+    } catch (_) {}
   }
-  const gasRes = await callGasBridge('saveClassStudents', {
-    className,
-    students,
-    updatedBy: profile.teacherName || profile.username || ''
-  });
-  if (gasRes && gasRes.status === 'success') return { ...gasRes, students };
+  examinationCacheData = null;
+  if (sheetSaved || (gasRes && gasRes.status === 'success')) {
+    return { status: 'success', className, students, savedToSheet: sheetSaved };
+  }
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save class students.' };
 }
 
@@ -2990,6 +3109,69 @@ function writeCompetitionsStore(store) {
   }
 }
 
+async function readCompetitionsFromSheet() {
+  const ok = await ensureExtraSheetTabs();
+  const sheets = getSheetsClient();
+  if (!ok || !sheets || !config.homeworkSheetId) return null;
+  try {
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: config.homeworkSheetId,
+      range: 'Competitions!A2:N10000'
+    });
+    const rows = res.data.values || [];
+    return rows
+      .filter(r => r[0] && r[3])
+      .map(r => ({
+        id: String(r[0] || ''),
+        className: String(r[1] || ''),
+        section: String(r[2] || 'A'),
+        studentName: String(r[3] || ''),
+        rollNo: String(r[4] || ''),
+        category: String(r[5] || 'Cultural'),
+        subCategory: String(r[6] || ''),
+        competitionName: String(r[7] || ''),
+        prize: String(r[8] || ''),
+        points: Number(r[9]) || 0,
+        date: String(r[10] || ''),
+        venue: String(r[11] || ''),
+        createdBy: String(r[12] || ''),
+        createdAt: String(r[13] || '')
+      }));
+  } catch (e) {
+    console.warn('[Sheets] readCompetitionsFromSheet failed:', e.message);
+    return null;
+  }
+}
+
+async function writeCompetitionsToSheet(achievements) {
+  writeCompetitionsStore({ achievements });
+  const ok = await ensureExtraSheetTabs();
+  const sheets = getSheetsClient();
+  if (!ok || !sheets || !config.homeworkSheetId) return false;
+  try {
+    const headers = ['ID', 'Class', 'Section', 'StudentName', 'RollNo', 'Category', 'SubCategory', 'CompetitionName', 'Prize', 'Points', 'Date', 'Venue', 'CreatedBy', 'CreatedAt'];
+    const rows = (achievements || []).map(a => [
+      a.id || '', a.className || '', a.section || '', a.studentName || '', a.rollNo || '',
+      a.category || '', a.subCategory || '', a.competitionName || '', a.prize || '',
+      Number(a.points) || 0, a.date || '', a.venue || '', a.createdBy || '', a.createdAt || ''
+    ]);
+    await sheets.spreadsheets.values.clear({
+      spreadsheetId: config.homeworkSheetId,
+      range: 'Competitions!A1:N10000'
+    });
+    await sheets.spreadsheets.values.update({
+      spreadsheetId: config.homeworkSheetId,
+      range: 'Competitions!A1',
+      valueInputOption: 'USER_ENTERED',
+      requestBody: { values: [headers, ...rows] }
+    });
+    return true;
+  } catch (e) {
+    console.warn('[Sheets] writeCompetitionsToSheet failed:', e.message);
+    return false;
+  }
+}
+
 function getPrizePoints(prize) {
   const p = String(prize || '').toLowerCase();
   if (p.includes('gold') || p === '1' || p === '1st') return 5;
@@ -3008,7 +3190,8 @@ function normalizePrizeLabel(prize) {
 
 async function getCompetitionsData(sessionUser) {
   const profile = await resolveTeacherProfile(sessionUser);
-  const store = readCompetitionsStore();
+  const sheetAch = await readCompetitionsFromSheet();
+  const store = sheetAch !== null ? { achievements: sheetAch } : readCompetitionsStore();
   let classes = [...DEFAULT_CLASSES];
   let classStudents = {};
   let classStrengths = {};
@@ -3016,7 +3199,15 @@ async function getCompetitionsData(sessionUser) {
     const ex = await getExaminationData(sessionUser);
     if (ex && ex.status === 'success') {
       if (Array.isArray(ex.classes) && ex.classes.length > 0) classes = ex.classes;
-      if (ex.classStudents && typeof ex.classStudents === 'object') classStudents = ex.classStudents;
+      if (ex.classStudents && typeof ex.classStudents === 'object') classStudents = { ...ex.classStudents };
+    }
+  } catch (_) {}
+  try {
+    const sheetStudents = await readClassStudentsFromSheet();
+    if (sheetStudents && typeof sheetStudents === 'object') {
+      Object.entries(sheetStudents).forEach(([k, v]) => {
+        if (Array.isArray(v) && v.length > 0) classStudents[k] = v;
+      });
     }
   } catch (_) {}
   try {
@@ -3057,8 +3248,8 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
   if (!competitionName) return { status: 'error', message: 'Please enter a Competition Name.' };
   if (entries.length === 0) return { status: 'error', message: 'Please select at least one prize.' };
 
-  const store = readCompetitionsStore();
-  const existing = Array.isArray(store.achievements) ? store.achievements : [];
+  const sheetAch = await readCompetitionsFromSheet();
+  const existing = sheetAch !== null ? sheetAch : (Array.isArray(readCompetitionsStore().achievements) ? readCompetitionsStore().achievements : []);
   const added = [];
   const skipped = [];
 
@@ -3101,30 +3292,30 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
     });
   });
 
-  store.achievements = [...added, ...existing];
-  writeCompetitionsStore(store);
+  const updatedList = [...added, ...existing];
+  await writeCompetitionsToSheet(updatedList);
 
   return {
     status: 'success',
     addedCount: added.length,
     skipped,
-    achievements: store.achievements,
+    achievements: updatedList,
     message: skipped.length > 0
-      ? `Saved ${added.length} achievement(s). Skipped ${skipped.length} student(s) who already reached the 5-per-category limit.`
-      : `Saved ${added.length} achievement(s) successfully!`
+      ? `Saved ${added.length} achievement(s) to Google Sheet. Skipped ${skipped.length} student(s) who already reached the 5-per-category limit.`
+      : `Saved ${added.length} achievement(s) to Google Sheet!`
   };
 }
 
 async function deleteCompetitionEntry(sessionUser, id) {
   await resolveTeacherProfile(sessionUser);
-  const store = readCompetitionsStore();
-  const before = store.achievements.length;
-  store.achievements = (store.achievements || []).filter(a => String(a.id) !== String(id));
-  if (store.achievements.length === before) {
+  const sheetAch = await readCompetitionsFromSheet();
+  const list = sheetAch !== null ? sheetAch : (readCompetitionsStore().achievements || []);
+  const filtered = list.filter(a => String(a.id) !== String(id));
+  if (filtered.length === list.length) {
     return { status: 'error', message: 'Achievement record not found.' };
   }
-  writeCompetitionsStore(store);
-  return { status: 'success', achievements: store.achievements };
+  await writeCompetitionsToSheet(filtered);
+  return { status: 'success', achievements: filtered };
 }
 
 let secretChatAllowedCache = null;
