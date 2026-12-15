@@ -18,7 +18,8 @@ function escapeCompHtml(str) {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function initializeCompetitionsTab() {
@@ -455,7 +456,13 @@ async function saveBulkCompetitions() {
       compPendingPrizes = {};
       renderCompEntryStudentsTable();
       renderCompetitionsDashboard();
-      if (typeof showStatus === 'function') showStatus(res.message || 'Achievements saved!', 'success');
+      if (typeof showStatus === 'function') {
+        showStatus(res.message || 'Achievements saved to Google Sheet!', res.savedToSheet === false ? 'warning' : 'success');
+      }
+      if (res.sheetError && typeof showStatus === 'function') {
+        console.warn('Competitions sheet save warning:', res.sheetError);
+      }
+      switchCompetitionsView('dashboard');
     } else {
       if (typeof showStatus === 'function') showStatus((res && res.message) || 'Failed to save.', 'error');
     }
