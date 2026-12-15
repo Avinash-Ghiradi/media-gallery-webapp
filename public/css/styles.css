@@ -7167,11 +7167,14 @@ select.lc-day-select:focus {
 
   .section-switch-btn {
     flex: 0 0 auto !important;
-    padding: 0.44rem 0.72rem 0.52rem !important;
+    width: auto !important;
+    min-width: max-content !important;
+    padding: 0.42rem 0.75rem 0.5rem !important;
     font-size: 0.75rem !important;
-    gap: 0.3rem !important;
+    gap: 0.32rem !important;
     white-space: nowrap !important;
     min-height: 36px !important;
+    border-radius: 12px 12px 0 0 !important;
     scroll-snap-align: start;
   }
 
