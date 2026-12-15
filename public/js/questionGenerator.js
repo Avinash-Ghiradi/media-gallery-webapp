@@ -5317,10 +5317,11 @@ function renderQpgStudentsList() {
   if (qpgBulkEditMode) {
     container.innerHTML = `
       <div style="overflow-x:auto;border:1px solid #cbd5e1;border-radius:8px;">
-        <table style="width:100%;border-collapse:collapse;font-size:0.78rem;min-width:860px;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.78rem;min-width:930px;">
           <thead>
             <tr style="background:#f1f5f9;text-align:left;border-bottom:1px solid #cbd5e1;">
               <th style="padding:6px;width:54px;">Roll</th>
+              <th style="padding:6px;width:62px;text-align:center;">Photo</th>
               <th style="padding:6px;min-width:160px;">Full Name</th>
               <th style="padding:6px;width:55px;">Sec</th>
               <th style="padding:6px;width:85px;">Gender</th>
@@ -5335,6 +5336,15 @@ function renderQpgStudentsList() {
             ${qpgModalStudents.map((st, idx) => `
               <tr style="border-bottom:1px solid #f1f5f9;">
                 <td style="padding:4px;"><input type="text" value="${qpgEscape(st.rollNo || '')}" oninput="qpgModalStudents[${idx}].rollNo=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;text-align:center;"></td>
+                <td style="padding:4px;text-align:center;">
+                  <input type="file" id="qpgRowPhotoInput_${idx}" accept="image/*" style="display:none;" onchange="uploadQpgRowPhoto(${idx}, this)">
+                  <button type="button" onclick="document.getElementById('qpgRowPhotoInput_${idx}').click()" title="Upload student photo"
+                    style="padding:2px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;width:36px;height:40px;overflow:hidden;">
+                    ${st.photoUrl
+                      ? `<img src="${qpgEscape(st.photoUrl)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:4px;">`
+                      : `<i class="fas fa-camera" style="color:#2563eb;font-size:0.9rem;"></i>`}
+                  </button>
+                </td>
                 <td style="padding:4px;"><input type="text" value="${qpgEscape(st.name || '')}" oninput="qpgModalStudents[${idx}].name=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;font-weight:600;"></td>
                 <td style="padding:4px;"><input type="text" value="${qpgEscape(st.section || 'A')}" oninput="qpgModalStudents[${idx}].section=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;text-align:center;"></td>
                 <td style="padding:4px;"><input type="text" value="${qpgEscape(st.gender || '')}" oninput="qpgModalStudents[${idx}].gender=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;"></td>
@@ -5685,6 +5695,20 @@ function resizeStudentPhotoFile(file, maxW = 240, maxH = 280) {
     };
     reader.readAsDataURL(file);
   });
+}
+
+async function uploadQpgRowPhoto(idx, input) {
+  const file = input && input.files && input.files[0];
+  if (!file || !qpgModalStudents[idx]) return;
+  try {
+    qpgModalStudents[idx].photoUrl = await resizeStudentPhotoFile(file);
+    renderQpgStudentsList();
+    showStatus(`Photo added for ${qpgModalStudents[idx].name || 'student'}. Click Save List to save.`, 'info');
+  } catch (_) {
+    showStatus('Failed to load photo.', 'error');
+  } finally {
+    input.value = '';
+  }
 }
 
 async function bulkUploadQpgStudentPhotos(input) {
