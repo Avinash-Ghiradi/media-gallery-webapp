@@ -5355,6 +5355,7 @@ function renderQpgStudentsList() {
     <div style="display:flex;gap:6px;align-items:center;padding:5px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
       <input type="checkbox" ${st.selected !== false ? 'checked' : ''} onchange="qpgModalStudents[${idx}].selected=this.checked;"
         style="width:auto!important;height:auto!important;margin:0!important;">
+      ${st.photoUrl ? `<img src="${qpgEscape(st.photoUrl)}" alt="" style="width:28px;height:32px;object-fit:cover;border-radius:5px;border:1px solid #cbd5e1;flex-shrink:0;">` : ''}
       <input type="text" value="${qpgEscape(st.rollNo)}" placeholder="Roll"
         oninput="qpgModalStudents[${idx}].rollNo=this.value;"
         style="width:56px;padding:4px 6px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;text-align:center;font-weight:700;background:#fff;">
@@ -5659,6 +5660,82 @@ function exportQpgStudentsExcel() {
     a.download = `Students_${safeCls}.csv`;
     a.click();
     showStatus(`Saved ${clean.length} student(s) to Students_${safeCls}.csv`, 'success');
+  }
+}
+
+function resizeStudentPhotoFile(file, maxW = 240, maxH = 280) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Read failed'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => resolve(String(reader.result || ''));
+      img.onload = () => {
+        const scale = Math.min(1, maxW / img.width, maxH / img.height);
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        resolve(canvas.toDataURL('image/jpeg', 0.82));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function bulkUploadQpgStudentPhotos(input) {
+  const files = input && input.files ? Array.from(input.files) : [];
+  if (files.length === 0) return;
+  if (!qpgModalStudents || qpgModalStudents.length === 0) {
+    showStatus('Load or add students in this class first before uploading photos.', 'warning');
+    input.value = '';
+    return;
+  }
+
+  let matched = 0;
+  let unmatched = 0;
+  const norm = (s) => String(s || '').trim().toLowerCase().replace(/[_\-]+/g, ' ').replace(/\s+/g, ' ');
+
+  showStatus(`Processing ${files.length} photo(s)...`, 'info');
+  for (const file of files) {
+    const rawBase = file.name.replace(/\.[^.]+$/, '').trim();
+    const cleanBase = norm(rawBase);
+    const numBase = /^\d+$/.test(rawBase) ? String(parseInt(rawBase, 10)) : '';
+
+    const idx = qpgModalStudents.findIndex(st => {
+      const adm = norm(st.admissionNumber || st.studentId || st.id || '');
+      const roll = String(st.rollNo || '').trim();
+      const rollNum = /^\d+$/.test(roll) ? String(parseInt(roll, 10)) : '';
+      const name = norm(st.name || '');
+      if (adm && adm === cleanBase) return true;
+      if (roll && (norm(roll) === cleanBase || (numBase && rollNum === numBase))) return true;
+      if (name && (name === cleanBase || name.includes(cleanBase))) return true;
+      return false;
+    });
+
+    if (idx >= 0) {
+      try {
+        qpgModalStudents[idx].photoUrl = await resizeStudentPhotoFile(file);
+        matched++;
+      } catch (_) {
+        unmatched++;
+      }
+    } else {
+      unmatched++;
+    }
+  }
+
+  input.value = '';
+  renderQpgStudentsList();
+  if (matched > 0) {
+    await saveQpgClassStudents();
+    showStatus(`Uploaded ${matched} student photo(s) to Supabase${unmatched > 0 ? ` (${unmatched} filename(s) did not match Roll/Admission/Name)` : ''}!`, 'success');
+  } else {
+    showStatus(`No filenames matched students in this class. Name files by Roll No (e.g. 01.jpg), Admission No, or Student Name.`, 'warning');
   }
 }
 
