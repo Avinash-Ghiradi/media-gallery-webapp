@@ -5496,7 +5496,7 @@ async function printQpgForSelectedStudents() {
 function exportQpgStudentsExcel() {
   const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || 'Class';
   const clean = qpgModalStudents
-    .map((s, i) => ({ rollNo: String(s.rollNo || (i + 1)).trim(), name: String(s.name || '').trim() }))
+    .map((s, i) => ({ ...s, rollNo: String(s.rollNo || (i + 1)).trim(), name: String(s.name || '').trim() }))
     .filter(s => s.name);
   if (clean.length === 0) {
     showStatus('No students to export for this class.', 'warning');
@@ -5504,15 +5504,43 @@ function exportQpgStudentsExcel() {
   }
   const safeCls = cls.replace(/[^a-z0-9_-]+/gi, '_');
   if (typeof XLSX !== 'undefined') {
-    const rows = clean.map(s => ({ 'Roll No': s.rollNo, 'Student Name': s.name, 'Class': cls }));
+    const rows = clean.map(s => ({
+      admission_number: s.admissionNumber || s.studentId || '',
+      full_name: s.name || '',
+      first_name: s.firstName || '',
+      last_name: s.lastName || '',
+      class_name: cls,
+      section_name: s.section || 'A',
+      roll_number: s.rollNo || '',
+      academic_year: s.academicYear || '',
+      admission_date: s.admissionDate || '',
+      admission_type: s.admissionType || 'Regular',
+      gender: s.gender || '',
+      dob: s.dob || '',
+      blood_group: s.bloodGroup || '',
+      father_name: s.fatherName || '',
+      father_phone: s.fatherPhone || s.phone || '',
+      mother_name: s.motherName || '',
+      mother_phone: s.motherPhone || '',
+      emergency_contact: s.emergencyContact || '',
+      address: s.address || '',
+      city: s.city || '',
+      state: s.state || '',
+      pin_code: s.pinCode || '',
+      transport_mode: s.transportMode || '',
+      sats_number: s.satsNumber || '',
+      pen_number: s.penNumber || '',
+      udise_number: s.udiseNumber || '',
+      apaar_id: s.apaarId || '',
+      status: s.status || 'active'
+    }));
     const ws = XLSX.utils.json_to_sheet(rows);
-    ws['!cols'] = [{ wch: 10 }, { wch: 32 }, { wch: 14 }];
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, safeCls.slice(0, 31) || 'Students');
     XLSX.writeFile(wb, `Students_${safeCls}.xlsx`);
     showStatus(`Saved ${clean.length} student(s) to Students_${safeCls}.xlsx`, 'success');
   } else {
-    const csvLines = ['Roll No,Student Name,Class', ...clean.map(s => `"${s.rollNo.replace(/"/g, '""')}","${s.name.replace(/"/g, '""')}","${cls.replace(/"/g, '""')}"`)];
+    const csvLines = ['roll_number,full_name,class_name', ...clean.map(s => `"${s.rollNo.replace(/"/g, '""')}","${s.name.replace(/"/g, '""')}","${cls.replace(/"/g, '""')}"`)];
     const blob = new Blob(['\uFEFF' + csvLines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -5578,13 +5606,35 @@ function importQpgStudentsExcel(input) {
       }
 
       const hdr = rows[0].map(c => String(c || '').trim().toLowerCase().replace(/\s+/g, '_'));
-      const fullNameIdx = hdr.findIndex(h => h === 'full_name' || h === 'student_name' || h === 'name');
-      const firstNameIdx = hdr.findIndex(h => h === 'first_name');
-      const lastNameIdx = hdr.findIndex(h => h === 'last_name');
-      const classIdx = hdr.findIndex(h => h === 'class_name' || h === 'class' || h === 'grade' || h === 'standard');
-      const sectionIdx = hdr.findIndex(h => h === 'section_name' || h === 'section' || h === 'sec');
+      const col = (names) => hdr.findIndex(h => names.includes(h));
+      const fullNameIdx = col(['full_name', 'student_name', 'name']);
+      const firstNameIdx = col(['first_name']);
+      const lastNameIdx = col(['last_name']);
+      const classIdx = col(['class_name', 'class', 'grade', 'standard']);
+      const sectionIdx = col(['section_name', 'section', 'sec']);
       const rollIdx = hdr.findIndex(h => h === 'roll_number' || h === 'roll_no' || h === 'rollno' || h.includes('roll') || h === 'no' || h === 'sl' || h === 'sr');
-      const statusIdx = hdr.findIndex(h => h === 'status');
+      const statusIdx = col(['status']);
+      const admNoIdx = col(['admission_number', 'admission_no', 'student_id']);
+      const acadYrIdx = col(['academic_year']);
+      const admDateIdx = col(['admission_date']);
+      const admTypeIdx = col(['admission_type']);
+      const genderIdx = col(['gender']);
+      const dobIdx = col(['dob', 'date_of_birth']);
+      const bloodIdx = col(['blood_group']);
+      const fatherNameIdx = col(['father_name']);
+      const fatherPhoneIdx = col(['father_phone', 'phone']);
+      const motherNameIdx = col(['mother_name']);
+      const motherPhoneIdx = col(['mother_phone']);
+      const emergIdx = col(['emergency_contact']);
+      const addrIdx = col(['address']);
+      const cityIdx = col(['city']);
+      const stateIdx = col(['state']);
+      const pinIdx = col(['pin_code', 'pincode']);
+      const transpIdx = col(['transport_mode']);
+      const satsIdx = col(['sats_number']);
+      const penIdx = col(['pen_number']);
+      const udiseIdx = col(['udise_number']);
+      const apaarIdx = col(['apaar_id']);
 
       const hasHeader = fullNameIdx >= 0 || firstNameIdx >= 0 || classIdx >= 0 || rollIdx >= 0;
       const startIdx = hasHeader ? 1 : 0;
@@ -5595,26 +5645,57 @@ function importQpgStudentsExcel(input) {
       const byClass = {};
       let totalAdded = 0;
 
+      const cell = (r, idx) => (idx >= 0 && r[idx] != null ? String(r[idx]).trim() : '');
+
       for (let i = startIdx; i < rows.length; i++) {
         const r = rows[i] || [];
         if (statusIdx >= 0) {
-          const stVal = String(r[statusIdx] || '').trim().toLowerCase();
+          const stVal = cell(r, statusIdx).toLowerCase();
           if (stVal && !['active', '1', 'true', 'yes'].includes(stVal)) continue;
         }
         let name = '';
-        if (fullNameIdx >= 0) name = String(r[fullNameIdx] || '').trim();
-        else if (firstNameIdx >= 0) name = [r[firstNameIdx], lastNameIdx >= 0 ? r[lastNameIdx] : ''].map(x => String(x || '').trim()).filter(Boolean).join(' ');
-        else name = String(r[fallbackNameCol] || '').trim();
+        if (fullNameIdx >= 0) name = cell(r, fullNameIdx);
+        else if (firstNameIdx >= 0) name = [cell(r, firstNameIdx), cell(r, lastNameIdx)].filter(Boolean).join(' ');
+        else name = cell(r, fallbackNameCol);
         if (!name) continue;
 
-        const rawCls = classIdx >= 0 ? String(r[classIdx] || '').trim() : '';
-        const rawSec = sectionIdx >= 0 ? String(r[sectionIdx] || '').trim() : '';
+        const rawCls = cell(r, classIdx);
+        const rawSec = cell(r, sectionIdx);
         const targetCls = rawCls ? resolveQpgExcelClassName(rawCls, rawSec, availableClasses) : activeCls;
         if (!byClass[targetCls]) byClass[targetCls] = [];
-        const rawRoll = rollIdx >= 0 ? String(r[rollIdx] || '').trim() : '';
+        const rawRoll = cell(r, rollIdx);
+        const admNo = cell(r, admNoIdx);
         byClass[targetCls].push({
+          id: admNo || undefined,
+          studentId: admNo,
+          admissionNumber: admNo,
           rollNo: rawRoll || String(byClass[targetCls].length + 1),
           name,
+          firstName: cell(r, firstNameIdx),
+          lastName: cell(r, lastNameIdx),
+          section: rawSec || 'A',
+          academicYear: cell(r, acadYrIdx),
+          admissionDate: cell(r, admDateIdx),
+          admissionType: cell(r, admTypeIdx) || 'Regular',
+          gender: cell(r, genderIdx),
+          dob: cell(r, dobIdx),
+          bloodGroup: cell(r, bloodIdx),
+          fatherName: cell(r, fatherNameIdx),
+          fatherPhone: cell(r, fatherPhoneIdx),
+          phone: cell(r, fatherPhoneIdx) || cell(r, emergIdx),
+          motherName: cell(r, motherNameIdx),
+          motherPhone: cell(r, motherPhoneIdx),
+          emergencyContact: cell(r, emergIdx),
+          address: cell(r, addrIdx),
+          city: cell(r, cityIdx),
+          state: cell(r, stateIdx),
+          pinCode: cell(r, pinIdx),
+          transportMode: cell(r, transpIdx),
+          satsNumber: cell(r, satsIdx),
+          penNumber: cell(r, penIdx),
+          udiseNumber: cell(r, udiseIdx),
+          apaarId: cell(r, apaarIdx),
+          status: cell(r, statusIdx) || 'active',
           selected: true
         });
         totalAdded++;
@@ -5641,6 +5722,7 @@ function importQpgStudentsExcel(input) {
           ? exData.classStudentsMap[clsKey]
           : [];
         const merged = [...existingList, ...list].map((s, idx) => ({
+          ...s,
           rollNo: String(s.rollNo || (idx + 1)).trim(),
           name: String(s.name || '').trim()
         })).filter(s => s.name);
