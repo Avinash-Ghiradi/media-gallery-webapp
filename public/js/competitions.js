@@ -293,6 +293,24 @@ function onCompPrizeSelect(key, prizeVal) {
   renderCompEntryStudentsTable();
 }
 
+function getCompStudentsForClass(cls) {
+  const clsKey = String(cls || '').trim().toLowerCase();
+  if (compData.classStudents && Array.isArray(compData.classStudents[cls]) && compData.classStudents[cls].length > 0) {
+    return compData.classStudents[cls];
+  }
+  if (typeof exData !== 'undefined' && exData && exData.classStudentsMap && Array.isArray(exData.classStudentsMap[clsKey]) && exData.classStudentsMap[clsKey].length > 0) {
+    return exData.classStudentsMap[clsKey];
+  }
+  try {
+    const raw = localStorage.getItem(`qpg_students_${clsKey}`);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch (_) {}
+  return [];
+}
+
 function renderCompEntryStudentsTable() {
   const wrap = document.getElementById('compEntryTableWrap');
   const statsEl = document.getElementById('compEntryStatsRow');
@@ -301,7 +319,7 @@ function renderCompEntryStudentsTable() {
   const cls = document.getElementById('compEntryClass')?.value || '';
   const sec = document.getElementById('compEntrySection')?.value || 'A';
   const cat = document.getElementById('compEntryCategory')?.value || 'Cultural';
-  const students = (compData.classStudents && Array.isArray(compData.classStudents[cls])) ? compData.classStudents[cls] : [];
+  const students = getCompStudentsForClass(cls);
   const allAch = Array.isArray(compData.achievements) ? compData.achievements : [];
 
   const rows = students.map((st, idx) => {
@@ -399,7 +417,7 @@ async function saveBulkCompetitions() {
   const date = document.getElementById('compEntryDate')?.value || '';
   const venue = (document.getElementById('compEntryVenue')?.value || '').trim();
 
-  const students = (compData.classStudents && Array.isArray(compData.classStudents[cls])) ? compData.classStudents[cls] : [];
+  const students = getCompStudentsForClass(cls);
   const entries = [];
   students.forEach((st, idx) => {
     const key = `${cls}__${st.name}__${st.rollNo || idx + 1}`;
