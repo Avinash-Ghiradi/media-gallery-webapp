@@ -5646,6 +5646,28 @@ function importQpgStudentsExcel(input) {
       let totalAdded = 0;
 
       const cell = (r, idx) => (idx >= 0 && r[idx] != null ? String(r[idx]).trim() : '');
+      const formatExcelDateDdMmYyyy = (raw) => {
+        const s = String(raw || '').trim();
+        if (!s) return '';
+        if (/^\d{4,5}(\.\d+)?$/.test(s)) {
+          const num = Math.floor(Number(s));
+          if (num >= 1000 && num <= 90000) {
+            const dt = new Date(Date.UTC(1899, 11, 30) + num * 86400000);
+            const dd = String(dt.getUTCDate()).padStart(2, '0');
+            const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+            const yyyy = dt.getUTCFullYear();
+            return `${dd}/${mm}/${yyyy}`;
+          }
+        }
+        const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (iso) return `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}/${iso[1]}`;
+        const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+        if (dmy) {
+          const yr = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+          return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${yr}`;
+        }
+        return s;
+      };
 
       for (let i = startIdx; i < rows.length; i++) {
         const r = rows[i] || [];
@@ -5675,10 +5697,10 @@ function importQpgStudentsExcel(input) {
           lastName: cell(r, lastNameIdx),
           section: rawSec || 'A',
           academicYear: cell(r, acadYrIdx),
-          admissionDate: cell(r, admDateIdx),
+          admissionDate: formatExcelDateDdMmYyyy(cell(r, admDateIdx)),
           admissionType: cell(r, admTypeIdx) || 'Regular',
           gender: cell(r, genderIdx),
-          dob: cell(r, dobIdx),
+          dob: formatExcelDateDdMmYyyy(cell(r, dobIdx)),
           bloodGroup: cell(r, bloodIdx),
           fatherName: cell(r, fatherNameIdx),
           fatherPhone: cell(r, fatherPhoneIdx),
