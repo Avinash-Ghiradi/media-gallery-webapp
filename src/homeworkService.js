@@ -3091,19 +3091,40 @@ async function saveClassStudents(sessionUser, payload = {}) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save class students.' };
 }
 
+const COMP_SETTINGS_ID = '__COMP_SETTINGS__';
+const DEFAULT_MAX_COMP_SLOTS = 5;
+
+function normalizeMaxCompSlots(val) {
+  const n = parseInt(val, 10);
+  if (!Number.isFinite(n) || n < 1) return DEFAULT_MAX_COMP_SLOTS;
+  return Math.min(50, n);
+}
+
 function readCompetitionsStore() {
   try {
     if (fs.existsSync(COMPETITIONS_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(COMPETITIONS_FILE, 'utf8'));
-      if (parsed && Array.isArray(parsed.achievements)) return parsed;
+      if (parsed && Array.isArray(parsed.achievements)) {
+        return {
+          achievements: parsed.achievements.filter(a => a && a.id !== COMP_SETTINGS_ID),
+          maxSlotsPerCategory: normalizeMaxCompSlots(parsed.maxSlotsPerCategory)
+        };
+      }
     }
   } catch (_) {}
-  return { achievements: [] };
+  return { achievements: [], maxSlotsPerCategory: DEFAULT_MAX_COMP_SLOTS };
 }
 
 function writeCompetitionsStore(store) {
   try {
-    fs.writeFileSync(COMPETITIONS_FILE, JSON.stringify({ achievements: store.achievements || [] }, null, 2));
+    const prev = readCompetitionsStore();
+    const maxSlots = store.maxSlotsPerCategory != null
+      ? normalizeMaxCompSlots(store.maxSlotsPerCategory)
+      : prev.maxSlotsPerCategory;
+    fs.writeFileSync(COMPETITIONS_FILE, JSON.stringify({
+      achievements: (store.achievements || []).filter(a => a && a.id !== COMP_SETTINGS_ID),
+      maxSlotsPerCategory: maxSlots
+    }, null, 2));
   } catch (e) {
     console.warn('[Competitions] Write failed:', e.message);
   }
@@ -3114,22 +3135,31 @@ async function readCompetitionsFromSupabase() {
   try {
     const rows = await supabaseSecretChatRequest('GET', 'competition_achievements?select=*&order=created_at.desc');
     if (!Array.isArray(rows)) return null;
-    return rows.map(r => ({
-      id: String(r.id || ''),
-      className: String(r.class_name || ''),
-      section: String(r.section || 'A'),
-      studentName: String(r.student_name || ''),
-      rollNo: String(r.roll_no || ''),
-      category: String(r.category || 'Cultural'),
-      subCategory: String(r.sub_category || ''),
-      competitionName: String(r.competition_name || ''),
-      prize: String(r.prize || ''),
-      points: Number(r.points) || 0,
-      date: String(r.event_date || ''),
-      venue: String(r.venue || ''),
-      createdBy: String(r.created_by || ''),
-      createdAt: String(r.created_at || '')
-    }));
+    let maxSlotsPerCategory = null;
+    const achievements = [];
+    rows.forEach(r => {
+      if (String(r.id || '') === COMP_SETTINGS_ID) {
+        maxSlotsPerCategory = normalizeMaxCompSlots(r.points);
+        return;
+      }
+      achievements.push({
+        id: String(r.id || ''),
+        className: String(r.class_name || ''),
+        section: String(r.section || 'A'),
+        studentName: String(r.student_name || ''),
+        rollNo: String(r.roll_no || ''),
+        category: String(r.category || 'Cultural'),
+        subCategory: String(r.sub_category || ''),
+        competitionName: String(r.competition_name || ''),
+        prize: String(r.prize || ''),
+        points: Number(r.points) || 0,
+        date: String(r.event_date || ''),
+        venue: String(r.venue || ''),
+        createdBy: String(r.created_by || ''),
+        createdAt: String(r.created_at || '')
+      });
+    });
+    return { achievements, maxSlotsPerCategory };
   } catch (e) {
     console.warn('[Supabase] readCompetitionsFromSupabase failed:', e.message);
     return null;
@@ -3261,16 +3291,21 @@ function normalizePrizeLabel(prize) {
 
 async function getCompetitionsData(sessionUser) {
   const profile = await resolveTeacherProfile(sessionUser);
-  const supaAch = await readCompetitionsFromSupabase();
+  const supaRes = await readCompetitionsFromSupabase();
+  const supaAch = supaRes ? supaRes.achievements : null;
   const sheetAch = await readCompetitionsFromSheet();
-  const localAch = readCompetitionsStore().achievements || [];
+  const localStore = readCompetitionsStore();
+  const localAch = localStore.achievements || [];
+  const maxSlotsPerCategory = (supaRes && supaRes.maxSlotsPerCategory != null)
+    ? supaRes.maxSlotsPerCategory
+    : localStore.maxSlotsPerCategory;
   let mergedAch = [];
   if (Array.isArray(supaAch) && supaAch.length > 0) {
     mergedAch = supaAch;
-    writeCompetitionsStore({ achievements: mergedAch });
+    writeCompetitionsStore({ achievements: mergedAch, maxSlotsPerCategory });
   } else if (Array.isArray(sheetAch) && sheetAch.length > 0) {
     mergedAch = sheetAch;
-    writeCompetitionsStore({ achievements: mergedAch });
+    writeCompetitionsStore({ achievements: mergedAch, maxSlotsPerCategory });
   } else {
     mergedAch = localAch;
   }
@@ -3306,6 +3341,7 @@ async function getCompetitionsData(sessionUser) {
   return {
     status: 'success',
     achievements: store.achievements || [],
+    maxSlotsPerCategory,
     classes,
     classStudents,
     classStrengths,
@@ -3331,9 +3367,14 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
   if (!competitionName) return { status: 'error', message: 'Please enter a Competition Name.' };
   if (entries.length === 0) return { status: 'error', message: 'Please select at least one prize.' };
 
-  const supaAch = await readCompetitionsFromSupabase();
+  const supaRes = await readCompetitionsFromSupabase();
+  const supaAch = supaRes ? supaRes.achievements : null;
   const sheetAch = await readCompetitionsFromSheet();
-  const localAch = readCompetitionsStore().achievements || [];
+  const localStore = readCompetitionsStore();
+  const localAch = localStore.achievements || [];
+  const maxSlots = (supaRes && supaRes.maxSlotsPerCategory != null)
+    ? supaRes.maxSlotsPerCategory
+    : localStore.maxSlotsPerCategory;
   const existing = (Array.isArray(supaAch) && supaAch.length > 0)
     ? supaAch
     : ((Array.isArray(sheetAch) && sheetAch.length > 0) ? sheetAch : localAch);
@@ -3356,7 +3397,7 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
       String(a.category || '') === category
     ).length;
 
-    if (currentCatCount >= 5) {
+    if (currentCatCount >= maxSlots) {
       skipped.push(studentName);
       return;
     }
@@ -3397,14 +3438,59 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
     sheetError: (!savedToCloud && ((supaWrite && supaWrite.error) || (sheetWrite && sheetWrite.error))) || '',
     achievements: updatedList,
     message: skipped.length > 0
-      ? `Saved ${added.length} achievement(s)${storageLabel ? ' to ' + storageLabel : ''}. Skipped ${skipped.length} student(s) (max 5 per category).`
+      ? `Saved ${added.length} achievement(s)${storageLabel ? ' to ' + storageLabel : ''}. Skipped ${skipped.length} student(s) (max ${maxSlots} per category).`
       : `Saved ${added.length} achievement(s)${storageLabel ? ' to ' + storageLabel : ''}!`
+  };
+}
+
+async function saveCompetitionSettings(sessionUser, payload = {}) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  if (!profile.isAdmin) {
+    return { status: 'error', message: 'Only Admin can change the maximum slot limit.' };
+  }
+  const maxSlotsPerCategory = normalizeMaxCompSlots(payload.maxSlotsPerCategory);
+  const store = readCompetitionsStore();
+  writeCompetitionsStore({ achievements: store.achievements || [], maxSlotsPerCategory });
+
+  let savedToSupabase = false;
+  if (isSupabaseSecretChatConfigured()) {
+    try {
+      await supabaseSecretChatRequest('POST', 'competition_achievements', [{
+        id: COMP_SETTINGS_ID,
+        class_name: '',
+        section: '',
+        student_name: 'SETTINGS',
+        roll_no: '',
+        category: 'Settings',
+        sub_category: 'max_slots',
+        competition_name: 'Max Slots Per Category',
+        prize: String(maxSlotsPerCategory),
+        points: maxSlotsPerCategory,
+        event_date: '',
+        venue: '',
+        created_by: profile.teacherName || profile.username || '',
+        created_at: new Date().toISOString()
+      }], {
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      });
+      savedToSupabase = true;
+    } catch (e) {
+      console.warn('[Supabase] saveCompetitionSettings failed:', e.message);
+    }
+  }
+
+  return {
+    status: 'success',
+    maxSlotsPerCategory,
+    savedToSupabase,
+    message: `Max slots per category updated to ${maxSlotsPerCategory}${savedToSupabase ? ' (saved to Supabase)' : ''}.`
   };
 }
 
 async function deleteCompetitionEntry(sessionUser, id) {
   await resolveTeacherProfile(sessionUser);
-  const supaAch = await readCompetitionsFromSupabase();
+  const supaRes = await readCompetitionsFromSupabase();
+  const supaAch = supaRes ? supaRes.achievements : null;
   const sheetAch = await readCompetitionsFromSheet();
   const list = (Array.isArray(supaAch) && supaAch.length > 0)
     ? supaAch
@@ -4741,6 +4827,7 @@ module.exports = {
   getExaminationData,
   getCompetitionsData,
   saveBulkCompetitions,
+  saveCompetitionSettings,
   deleteCompetitionEntry,
   saveExamPattern,
   deleteExamPattern,
