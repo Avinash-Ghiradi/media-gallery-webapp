@@ -2302,14 +2302,25 @@ async function getExaminationData(sessionUser) {
     }
   }
   try {
-    const sheetStMap = await readClassStudentsFromSheet();
-    if (sheetStMap && typeof sheetStMap === 'object') {
-      Object.entries(sheetStMap).forEach(([k, list]) => {
+    const supaStMap = await readClassStudentsFromSupabase();
+    if (supaStMap && typeof supaStMap === 'object') {
+      classStudentsMap = {};
+      Object.entries(supaStMap).forEach(([k, list]) => {
         const nk = normalizeExamClass(k).toLowerCase();
-        if (nk && Array.isArray(list) && list.length > 0) {
+        if (nk && Array.isArray(list)) {
           classStudentsMap[nk] = list;
         }
       });
+    } else {
+      const sheetStMap = await readClassStudentsFromSheet();
+      if (sheetStMap && typeof sheetStMap === 'object') {
+        Object.entries(sheetStMap).forEach(([k, list]) => {
+          const nk = normalizeExamClass(k).toLowerCase();
+          if (nk && Array.isArray(list) && list.length > 0) {
+            classStudentsMap[nk] = list;
+          }
+        });
+      }
     }
   } catch (_) {}
 
@@ -3005,6 +3016,157 @@ async function ensureExtraSheetTabs() {
   }
 }
 
+async function readClassStudentsFromSupabase() {
+  if (!isSupabaseSecretChatConfigured()) return null;
+  try {
+    const rows = await supabaseSecretChatRequest('GET', 'class_students?select=*&order=roll_no.asc');
+    if (!Array.isArray(rows)) return null;
+    const map = {};
+    rows.forEach(r => {
+      const cls = normalizeExamClass(r.class_name || '');
+      const name = String(r.student_name || '').trim();
+      if (!cls || !name) return;
+      if (!map[cls]) map[cls] = [];
+      map[cls].push({
+        id: String(r.id || ''),
+        studentId: String(r.student_id || ''),
+        rollNo: String(r.roll_no || '').trim(),
+        name,
+        section: String(r.section || 'A').trim(),
+        firstName: String(r.first_name || ''),
+        fatherName: String(r.father_name || ''),
+        lastName: String(r.last_name || ''),
+        motherName: String(r.mother_name || ''),
+        gender: String(r.gender || ''),
+        bloodGroup: String(r.blood_group || ''),
+        dob: String(r.dob || ''),
+        phone: String(r.phone || ''),
+        email: String(r.email || ''),
+        address: String(r.address || ''),
+        admissionType: String(r.admission_type || 'Regular'),
+        satsNumber: String(r.sats_number || ''),
+        penNumber: String(r.pen_number || ''),
+        photoUrl: String(r.photo_url || '')
+      });
+    });
+    return map;
+  } catch (e) {
+    console.warn('[Supabase] readClassStudentsFromSupabase failed:', e.message);
+    return null;
+  }
+}
+
+async function writeClassStudentsToSupabase(className, students, updatedBy) {
+  if (!isSupabaseSecretChatConfigured()) return false;
+  try {
+    await supabaseSecretChatRequest('DELETE', `class_students?class_name=eq.${encodeURIComponent(className)}`);
+    if (Array.isArray(students) && students.length > 0) {
+      const nowIso = new Date().toISOString();
+      const rows = students.map((s, idx) => ({
+        id: String(s.id || s.studentId || `${className.toLowerCase().replace(/[^a-z0-9]/g, '')}_${String(s.rollNo || idx + 1)}_${Date.now()}_${idx}`),
+        student_id: String(s.studentId || ''),
+        class_name: className,
+        section: String(s.section || 'A').trim(),
+        roll_no: String(s.rollNo != null ? s.rollNo : (idx + 1)).trim(),
+        student_name: String(s.name || '').trim(),
+        first_name: String(s.firstName || ''),
+        father_name: String(s.fatherName || ''),
+        last_name: String(s.lastName || ''),
+        mother_name: String(s.motherName || ''),
+        gender: String(s.gender || ''),
+        blood_group: String(s.bloodGroup || ''),
+        dob: String(s.dob || ''),
+        phone: String(s.phone || ''),
+        email: String(s.email || ''),
+        address: String(s.address || ''),
+        admission_type: String(s.admissionType || 'Regular'),
+        sats_number: String(s.satsNumber || ''),
+        pen_number: String(s.penNumber || ''),
+        photo_url: String(s.photoUrl || ''),
+        updated_by: updatedBy || '',
+        updated_at: nowIso
+      }));
+      await supabaseSecretChatRequest('POST', 'class_students', rows, {
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      });
+    }
+    return true;
+  } catch (e) {
+    console.warn('[Supabase] writeClassStudentsToSupabase failed:', e.message);
+    return false;
+  }
+}
+
+function getStudentClassCode(cls) {
+  const s = String(cls || '').trim().toLowerCase();
+  if (s.includes('nursery')) return 'NR';
+  if (s.includes('lkg')) return 'LK';
+  if (s.includes('ukg')) return 'UK';
+  const m = s.match(/(\d+)/);
+  if (m) return `${m[1]}ND`.slice(0, 3);
+  return 'ST';
+}
+
+async function addSingleStudentToSupabase(sessionUser, payload = {}) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const className = normalizeExamClass(payload.className || '');
+  const section = String(payload.section || 'A').replace(/^Section\s+/i, '').trim() || 'A';
+  const firstName = String(payload.firstName || '').trim();
+  const fatherName = String(payload.fatherName || '').trim();
+  const lastName = String(payload.lastName || '').trim();
+  const rollNo = String(payload.rollNo || '').trim();
+  const fullName = String(payload.studentName || '').trim() ||
+    [firstName, fatherName ? fatherName.charAt(0).toUpperCase() : '', lastName].filter(Boolean).join(' ');
+
+  if (!className) return { status: 'error', message: 'Class is required.' };
+  if (!fullName) return { status: 'error', message: 'Student name is required.' };
+
+  const updatedBy = profile.teacherName || profile.username || '';
+  const supaMap = await readClassStudentsFromSupabase();
+  const existingList = (supaMap && Array.isArray(supaMap[className])) ? [...supaMap[className]] : [];
+
+  const yy = String(new Date().getFullYear()).slice(-2);
+  const seq = String(existingList.length + 1).padStart(4, '0');
+  const studentId = String(payload.studentId || '').trim() || `${yy}${getStudentClassCode(className)}${section.charAt(0).toUpperCase()}${seq}`;
+
+  const newStudent = {
+    id: studentId,
+    studentId,
+    rollNo: rollNo || String(existingList.length + 1),
+    name: fullName,
+    section,
+    firstName,
+    fatherName,
+    lastName,
+    motherName: String(payload.motherName || '').trim(),
+    gender: String(payload.gender || '').trim(),
+    bloodGroup: String(payload.bloodGroup || '').trim(),
+    dob: String(payload.dob || '').trim(),
+    phone: String(payload.phone || '').trim(),
+    email: String(payload.email || '').trim(),
+    address: String(payload.address || '').trim(),
+    admissionType: String(payload.admissionType || 'Regular').trim(),
+    satsNumber: String(payload.satsNumber || '').trim(),
+    penNumber: String(payload.penNumber || '').trim(),
+    photoUrl: String(payload.photoUrl || '').trim()
+  };
+
+  existingList.push(newStudent);
+  const supaSaved = await writeClassStudentsToSupabase(className, existingList, updatedBy);
+  examinationCacheData = null;
+
+  if (!supaSaved) {
+    return { status: 'error', message: 'Failed to save student to Supabase. Make sure class_students table is created.' };
+  }
+  return {
+    status: 'success',
+    student: newStudent,
+    className,
+    students: existingList,
+    message: `Student "${fullName}" (${studentId}) saved to Supabase!`
+  };
+}
+
 async function readClassStudentsFromSheet() {
   const ok = await ensureExtraSheetTabs();
   const sheets = getSheetsClient();
@@ -3072,21 +3234,31 @@ async function saveClassStudents(sessionUser, payload = {}) {
   const students = Array.isArray(payload.students)
     ? payload.students.map((st, idx) => ({
         rollNo: String(st.rollNo != null ? st.rollNo : (idx + 1)).trim(),
-        name: String(st.name || '').trim()
+        name: String(st.name || '').trim(),
+        section: String(st.section || 'A').trim(),
+        studentId: String(st.studentId || '')
       })).filter(st => st.name)
     : [];
   if (!className) return { status: 'error', message: 'Class name is required.' };
   const updatedBy = profile.teacherName || profile.username || '';
+  const supaSaved = await writeClassStudentsToSupabase(className, students, updatedBy);
   const sheetSaved = await writeClassStudentsToSheet(className, students, updatedBy);
   let gasRes = null;
-  if (config.gasWebAppUrl) {
+  if (!supaSaved && config.gasWebAppUrl) {
     try {
       gasRes = await callGasBridge('saveClassStudents', { className, students, updatedBy });
     } catch (_) {}
   }
   examinationCacheData = null;
-  if (sheetSaved || (gasRes && gasRes.status === 'success')) {
-    return { status: 'success', className, students, savedToSheet: sheetSaved };
+  if (supaSaved || sheetSaved || (gasRes && gasRes.status === 'success')) {
+    return {
+      status: 'success',
+      className,
+      students,
+      savedToSupabase: supaSaved,
+      savedToSheet: sheetSaved,
+      message: supaSaved ? `Saved ${students.length} student(s) for ${className} to Supabase!` : undefined
+    };
   }
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save class students.' };
 }
@@ -3338,11 +3510,16 @@ async function getCompetitionsData(sessionUser) {
     }
   } catch (_) {}
   try {
-    const sheetStudents = await readClassStudentsFromSheet();
-    if (sheetStudents && typeof sheetStudents === 'object') {
-      Object.entries(sheetStudents).forEach(([k, v]) => {
-        if (Array.isArray(v) && v.length > 0) classStudents[k] = v;
-      });
+    const supaStudents = await readClassStudentsFromSupabase();
+    if (supaStudents && typeof supaStudents === 'object') {
+      classStudents = supaStudents;
+    } else {
+      const sheetStudents = await readClassStudentsFromSheet();
+      if (sheetStudents && typeof sheetStudents === 'object') {
+        Object.entries(sheetStudents).forEach(([k, v]) => {
+          if (Array.isArray(v) && v.length > 0) classStudents[k] = v;
+        });
+      }
     }
   } catch (_) {}
   try {
@@ -4866,6 +5043,7 @@ module.exports = {
   getGeneratedQuestionPaper,
   deleteGeneratedQuestionPaper,
   saveClassStudents,
+  addSingleStudentToSupabase,
   saveExamTimetable,
   getSecretChatPeers,
   getSecretChatUnreadStatus,
