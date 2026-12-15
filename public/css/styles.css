@@ -5980,13 +5980,11 @@ select.lc-day-select:focus {
   }
 
   .ex-tab-button span {
-    display: block !important;
-    font-size: 0.65rem !important;
-    line-height: 1.15 !important;
+    display: none !important;
   }
 
   .ex-tab-button i {
-    font-size: 1.05rem !important;
+    font-size: 1.15rem !important;
     margin: 0 !important;
   }
 }
@@ -7230,7 +7228,6 @@ select.lc-day-select:focus {
     display: none;
   }
 
-  #examinationSubNav,
   #homeworkSubNav,
   #liveClassesSubNav {
     overflow-x: auto !important;
@@ -7242,13 +7239,26 @@ select.lc-day-select:focus {
     padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom)) !important;
   }
 
-  #examinationSubNav::-webkit-scrollbar,
+  #examinationSubNav {
+    justify-content: space-around !important;
+    gap: 0 !important;
+    padding: 0.35rem 0.25rem calc(0.35rem + env(safe-area-inset-bottom)) !important;
+  }
+
   #homeworkSubNav::-webkit-scrollbar,
   #liveClassesSubNav::-webkit-scrollbar {
     display: none;
   }
 
-  .ex-tab-button,
+  .ex-tab-button {
+    flex: 1 !important;
+    min-width: 0 !important;
+    padding: 0.45rem 0.2rem !important;
+    min-height: 46px !important;
+    justify-content: center !important;
+    align-items: center !important;
+  }
+
   .hw-tab-button,
   #liveClassesSubNav .tab-button {
     flex: 0 0 auto !important;
