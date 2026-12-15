@@ -3029,7 +3029,8 @@ async function readClassStudentsFromSupabase() {
       if (!map[cls]) map[cls] = [];
       map[cls].push({
         id: String(r.id || ''),
-        studentId: String(r.student_id || ''),
+        studentId: String(r.student_id || r.admission_number || ''),
+        admissionNumber: String(r.admission_number || r.student_id || ''),
         rollNo: String(r.roll_no || '').trim(),
         name,
         section: String(r.section || 'A').trim(),
@@ -3037,15 +3038,27 @@ async function readClassStudentsFromSupabase() {
         fatherName: String(r.father_name || ''),
         lastName: String(r.last_name || ''),
         motherName: String(r.mother_name || ''),
+        academicYear: String(r.academic_year || ''),
+        admissionDate: String(r.admission_date || ''),
         gender: String(r.gender || ''),
         bloodGroup: String(r.blood_group || ''),
         dob: String(r.dob || ''),
-        phone: String(r.phone || ''),
+        phone: String(r.phone || r.father_phone || ''),
+        fatherPhone: String(r.father_phone || r.phone || ''),
+        motherPhone: String(r.mother_phone || ''),
+        emergencyContact: String(r.emergency_contact || ''),
         email: String(r.email || ''),
         address: String(r.address || ''),
+        city: String(r.city || ''),
+        state: String(r.state || ''),
+        pinCode: String(r.pin_code || ''),
+        transportMode: String(r.transport_mode || ''),
         admissionType: String(r.admission_type || 'Regular'),
         satsNumber: String(r.sats_number || ''),
         penNumber: String(r.pen_number || ''),
+        udiseNumber: String(r.udise_number || ''),
+        apaarId: String(r.apaar_id || ''),
+        status: String(r.status || 'active'),
         photoUrl: String(r.photo_url || '')
       });
     });
@@ -3063,8 +3076,9 @@ async function writeClassStudentsToSupabase(className, students, updatedBy) {
     if (Array.isArray(students) && students.length > 0) {
       const nowIso = new Date().toISOString();
       const rows = students.map((s, idx) => ({
-        id: String(s.id || s.studentId || `${className.toLowerCase().replace(/[^a-z0-9]/g, '')}_${String(s.rollNo || idx + 1)}_${Date.now()}_${idx}`),
-        student_id: String(s.studentId || ''),
+        id: String(s.id || s.admissionNumber || s.studentId || `${className.toLowerCase().replace(/[^a-z0-9]/g, '')}_${String(s.rollNo || idx + 1)}_${Date.now()}_${idx}`),
+        student_id: String(s.studentId || s.admissionNumber || ''),
+        admission_number: String(s.admissionNumber || s.studentId || ''),
         class_name: className,
         section: String(s.section || 'A').trim(),
         roll_no: String(s.rollNo != null ? s.rollNo : (idx + 1)).trim(),
@@ -3073,15 +3087,27 @@ async function writeClassStudentsToSupabase(className, students, updatedBy) {
         father_name: String(s.fatherName || ''),
         last_name: String(s.lastName || ''),
         mother_name: String(s.motherName || ''),
+        academic_year: String(s.academicYear || ''),
+        admission_date: String(s.admissionDate || ''),
         gender: String(s.gender || ''),
         blood_group: String(s.bloodGroup || ''),
         dob: String(s.dob || ''),
-        phone: String(s.phone || ''),
+        phone: String(s.phone || s.fatherPhone || ''),
+        father_phone: String(s.fatherPhone || s.phone || ''),
+        mother_phone: String(s.motherPhone || ''),
+        emergency_contact: String(s.emergencyContact || ''),
         email: String(s.email || ''),
         address: String(s.address || ''),
+        city: String(s.city || ''),
+        state: String(s.state || ''),
+        pin_code: String(s.pinCode || ''),
+        transport_mode: String(s.transportMode || ''),
         admission_type: String(s.admissionType || 'Regular'),
         sats_number: String(s.satsNumber || ''),
         pen_number: String(s.penNumber || ''),
+        udise_number: String(s.udiseNumber || ''),
+        apaar_id: String(s.apaarId || ''),
+        status: String(s.status || 'active'),
         photo_url: String(s.photoUrl || ''),
         updated_by: updatedBy || '',
         updated_at: nowIso
@@ -3233,10 +3259,11 @@ async function saveClassStudents(sessionUser, payload = {}) {
   const className = normalizeExamClass(payload.className || '');
   const students = Array.isArray(payload.students)
     ? payload.students.map((st, idx) => ({
+        ...st,
         rollNo: String(st.rollNo != null ? st.rollNo : (idx + 1)).trim(),
         name: String(st.name || '').trim(),
         section: String(st.section || 'A').trim(),
-        studentId: String(st.studentId || '')
+        studentId: String(st.studentId || st.admissionNumber || '')
       })).filter(st => st.name)
     : [];
   if (!className) return { status: 'error', message: 'Class name is required.' };
