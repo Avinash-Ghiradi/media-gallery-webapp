@@ -93,21 +93,21 @@ function renderCompetitionsDashboard() {
   const kpiEl = document.getElementById('compKpiGrid');
   if (kpiEl) {
     const tiles = [
-      { v: total, l: 'Total Achievements' },
-      { v: gold, l: 'Gold Medals' },
-      { v: silver, l: 'Silver Medals' },
-      { v: bronze, l: 'Bronze Medals' },
-      { v: points, l: 'Total Points' }
+      { v: total, l: 'Total Achievements', bg: '#eff6ff', col: '#1d4ed8', bd: '#bfdbfe' },
+      { v: gold, l: 'Gold Medals', bg: '#fefce8', col: '#a16207', bd: '#fde047' },
+      { v: silver, l: 'Silver Medals', bg: '#f8fafc', col: '#334155', bd: '#cbd5e1' },
+      { v: bronze, l: 'Bronze Medals', bg: '#fff7ed', col: '#c2410c', bd: '#fdba74' },
+      { v: points, l: 'Total Points', bg: '#f0fdf4', col: '#15803d', bd: '#bbf7d0' }
     ];
     kpiEl.innerHTML = tiles.map(t => `
-      <div style="background:rgba(0,0,0,0.18);border-radius:10px;padding:12px 10px;text-align:center;">
-        <div style="font-size:1.35rem;font-weight:900;">${t.v}</div>
-        <div style="font-size:0.74rem;opacity:0.92;margin-top:2px;">${t.l}</div>
+      <div style="background:${t.bg};border:1px solid ${t.bd};border-radius:10px;padding:12px 10px;text-align:center;">
+        <div style="font-size:1.35rem;font-weight:900;color:${t.col};">${t.v}</div>
+        <div style="font-size:0.74rem;color:#475569;font-weight:600;margin-top:2px;">${t.l}</div>
       </div>
     `).join('');
   }
 
-  const renderCatCard = (elId, catName, title, sub, hdrBg, tintBg, borderCol, iconClass) => {
+  const renderCatCard = (elId, catName, title, sub, accentCol, tintBg, borderCol, iconClass) => {
     const box = document.getElementById(elId);
     if (!box) return;
     const subList = list.filter(a => a.category === catName);
@@ -117,46 +117,42 @@ function renderCompetitionsDashboard() {
     const cPts = subList.reduce((s, a) => s + (Number(a.points) || 0), 0);
     const events = [...new Set(subList.map(a => a.competitionName || a.subCategory).filter(Boolean))];
     box.innerHTML = `
-      <div style="background:${hdrBg};color:#ffffff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
-        <div>
-          <div style="font-weight:800;font-size:0.98rem;"><i class="${iconClass}"></i> ${title}</div>
-          <div style="font-size:0.74rem;opacity:0.9;">${sub}</div>
-        </div>
-        <span style="background:rgba(255,255,255,0.22);padding:4px 10px;border-radius:8px;font-weight:800;font-size:0.84rem;">${cPts} pts</span>
+      <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;">
+        <span><i class="${iconClass}" style="color:${accentCol};"></i> ${title}</span>
+        <span style="background:${tintBg};border:1px solid ${borderCol};color:${accentCol};padding:3px 10px;border-radius:999px;font-weight:800;font-size:0.78rem;">${cPts} pts</span>
       </div>
-      <div style="padding:14px 16px;background:${tintBg};">
-        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;margin-bottom:14px;">
-          <div>
-            <div style="width:42px;height:42px;border-radius:50%;background:#eab308;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:4px;"><i class="fas fa-medal"></i></div>
-            <div style="font-weight:900;font-size:1.15rem;color:#0f172a;">${cGold}</div>
-            <div style="font-size:0.72rem;color:#475569;">Gold Medals</div>
-          </div>
-          <div>
-            <div style="width:42px;height:42px;border-radius:50%;background:#94a3b8;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:4px;"><i class="fas fa-medal"></i></div>
-            <div style="font-weight:900;font-size:1.15rem;color:#0f172a;">${cSilver}</div>
-            <div style="font-size:0.72rem;color:#475569;">Silver Medals</div>
-          </div>
-          <div>
-            <div style="width:42px;height:42px;border-radius:50%;background:#ea580c;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:4px;"><i class="fas fa-medal"></i></div>
-            <div style="font-weight:900;font-size:1.15rem;color:#0f172a;">${cBronze}</div>
-            <div style="font-size:0.72rem;color:#475569;">Bronze Medals</div>
-          </div>
+      <div style="font-size:0.76rem;color:#64748b;margin:-6px 0 12px;">${sub}</div>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;margin-bottom:14px;padding:10px;background:${tintBg};border:1px solid ${borderCol};border-radius:10px;">
+        <div>
+          <div style="font-size:1.15rem;color:#ca8a04;"><i class="fas fa-medal"></i></div>
+          <div style="font-weight:900;font-size:1.15rem;color:#0f172a;">${cGold}</div>
+          <div style="font-size:0.72rem;color:#475569;">Gold</div>
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:6px;">
-          <span><i class="fas fa-star"></i> Unique ${catName} Events</span>
-          <span>${events.length}</span>
+        <div>
+          <div style="font-size:1.15rem;color:#64748b;"><i class="fas fa-medal"></i></div>
+          <div style="font-weight:900;font-size:1.15rem;color:#0f172a;">${cSilver}</div>
+          <div style="font-size:0.72rem;color:#475569;">Silver</div>
         </div>
-        <div style="display:flex;flex-wrap:wrap;gap:5px;">
-          ${events.length > 0
-            ? events.map(ev => `<span style="background:#ffffff;border:1px solid ${borderCol};padding:2px 9px;border-radius:999px;font-size:0.74rem;font-weight:700;color:#1e293b;">${escapeCompHtml(ev)}</span>`).join('')
-            : '<span style="font-size:0.75rem;color:#64748b;">No events recorded yet</span>'}
+        <div>
+          <div style="font-size:1.15rem;color:#ea580c;"><i class="fas fa-medal"></i></div>
+          <div style="font-weight:900;font-size:1.15rem;color:#0f172a;">${cBronze}</div>
+          <div style="font-size:0.72rem;color:#475569;">Bronze</div>
         </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:6px;">
+        <span><i class="fas fa-star" style="color:${accentCol};"></i> Unique ${catName} Events</span>
+        <span>${events.length}</span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:5px;">
+        ${events.length > 0
+          ? events.map(ev => `<span style="background:${tintBg};border:1px solid ${borderCol};padding:2px 9px;border-radius:999px;font-size:0.74rem;font-weight:700;color:#1e293b;">${escapeCompHtml(ev)}</span>`).join('')
+          : '<span style="font-size:0.75rem;color:#64748b;">No events recorded yet</span>'}
       </div>
     `;
   };
 
-  renderCatCard('compCulturalCard', 'Cultural', 'Cultural Achievements', 'Arts, Literature & Creative Events', 'linear-gradient(135deg,#9333ea,#db2777)', '#fdf4ff', '#f0abfc', 'fas fa-palette');
-  renderCatCard('compSportsCard', 'Sports', 'Sports Achievements', 'Athletics, Games & Sports Events', 'linear-gradient(135deg,#15803d,#10b981)', '#f0fdf4', '#86efac', 'fas fa-futbol');
+  renderCatCard('compCulturalCard', 'Cultural', 'Cultural Achievements', 'Arts, Literature & Creative Events', '#9333ea', '#fdf4ff', '#f0abfc', 'fas fa-palette');
+  renderCatCard('compSportsCard', 'Sports', 'Sports Achievements', 'Athletics, Games & Sports Events', '#15803d', '#f0fdf4', '#bbf7d0', 'fas fa-futbol');
 
   const tallyEl = document.getElementById('compClassTallyList');
   if (tallyEl) {
