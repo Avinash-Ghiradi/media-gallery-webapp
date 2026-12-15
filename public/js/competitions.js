@@ -176,6 +176,10 @@ function syncCompMaxSlotsUi() {
   if (adminWrap) adminWrap.style.display = isAdmin ? 'flex' : 'none';
   const cultInput = document.getElementById('compCulturalSlotsInput');
   const sportInput = document.getElementById('compSportsSlotsInput');
+  const cultGroup = document.getElementById('compCulturalSlotsGroup');
+  const sportGroup = document.getElementById('compSportsSlotsGroup');
+  if (cultGroup) cultGroup.style.display = activeCat === 'Sports' ? 'none' : 'inline-flex';
+  if (sportGroup) sportGroup.style.display = activeCat === 'Sports' ? 'inline-flex' : 'none';
   if (cultInput && document.activeElement !== cultInput) cultInput.value = getCompMaxSlots('Cultural');
   if (sportInput && document.activeElement !== sportInput) sportInput.value = getCompMaxSlots('Sports');
 }
