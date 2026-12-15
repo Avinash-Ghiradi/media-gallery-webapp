@@ -266,16 +266,17 @@ function renderCompetitionsDashboard() {
   const kpiEl = document.getElementById('compKpiGrid');
   if (kpiEl) {
     const tiles = [
-      { v: total, l: 'Total Achievements', bg: '#eff6ff', col: '#1d4ed8', bd: '#bfdbfe' },
-      { v: gold, l: 'Gold Medals', bg: '#fefce8', col: '#a16207', bd: '#fde047' },
-      { v: silver, l: 'Silver Medals', bg: '#f8fafc', col: '#334155', bd: '#cbd5e1' },
-      { v: bronze, l: 'Bronze Medals', bg: '#fff7ed', col: '#c2410c', bd: '#fdba74' },
-      { v: points, l: 'Total Points', bg: '#f0fdf4', col: '#15803d', bd: '#bbf7d0' }
+      { cls: 'comp-kpi-hero', icon: '🏆', v: total, l: 'Total Achievements', bg: 'linear-gradient(135deg,#eff6ff,#dbeafe)', col: '#1d4ed8', bd: '#93c5fd' },
+      { cls: 'comp-kpi-hero', icon: '⭐', v: points, l: 'Total Points', bg: 'linear-gradient(135deg,#f0fdf4,#dcfce7)', col: '#15803d', bd: '#86efac' },
+      { cls: 'comp-kpi-medal', icon: '🥇', v: gold, l: 'Gold', bg: 'linear-gradient(135deg,#fefce8,#fef08a)', col: '#a16207', bd: '#fde047' },
+      { cls: 'comp-kpi-medal', icon: '🥈', v: silver, l: 'Silver', bg: 'linear-gradient(135deg,#f8fafc,#e2e8f0)', col: '#334155', bd: '#cbd5e1' },
+      { cls: 'comp-kpi-medal', icon: '🥉', v: bronze, l: 'Bronze', bg: 'linear-gradient(135deg,#fff7ed,#ffedd5)', col: '#c2410c', bd: '#fdba74' }
     ];
     kpiEl.innerHTML = tiles.map(t => `
-      <div style="background:${t.bg};border:1px solid ${t.bd};border-radius:10px;padding:12px 10px;text-align:center;">
-        <div style="font-size:1.35rem;font-weight:900;color:${t.col};">${t.v}</div>
-        <div style="font-size:0.74rem;color:#475569;font-weight:600;margin-top:2px;">${t.l}</div>
+      <div class="${t.cls}" style="background:${t.bg};border:1px solid ${t.bd};border-radius:12px;padding:12px 8px;text-align:center;box-shadow:0 2px 6px rgba(15,23,42,0.04);">
+        <div style="font-size:1.1rem;line-height:1;margin-bottom:4px;">${t.icon}</div>
+        <div style="font-size:1.4rem;font-weight:900;color:${t.col};line-height:1.1;">${t.v}</div>
+        <div style="font-size:0.72rem;color:#334155;font-weight:700;margin-top:4px;">${t.l}</div>
       </div>
     `).join('');
   }
