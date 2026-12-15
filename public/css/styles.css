@@ -5980,11 +5980,13 @@ select.lc-day-select:focus {
   }
 
   .ex-tab-button span {
-    display: none !important;
+    display: block !important;
+    font-size: 0.65rem !important;
+    line-height: 1.15 !important;
   }
 
   .ex-tab-button i {
-    font-size: 1.15rem;
+    font-size: 1.05rem !important;
     margin: 0 !important;
   }
 }
