@@ -3598,9 +3598,28 @@ async function getCompetitionsData(sessionUser) {
       }
     }
   } catch (_) {}
+  const normalizedCtClasses = uniqueList((profile.classTeacherOf || []).map(normalizeExamClass));
+  const normalizedAssignedClasses = uniqueList((profile.assignedClasses || []).map(normalizeExamClass));
+  const teacherAllowedClasses = profile.isAdmin
+    ? null
+    : (normalizedCtClasses.length > 0 ? normalizedCtClasses : normalizedAssignedClasses);
+  const allowedLower = teacherAllowedClasses
+    ? new Set(teacherAllowedClasses.map(c => c.toLowerCase()))
+    : null;
+
+  if (allowedLower) {
+    classes = teacherAllowedClasses.length > 0 ? teacherAllowedClasses : [];
+    mergedAch = mergedAch.filter(a => allowedLower.has(normalizeExamClass(a.className || '').toLowerCase()));
+    const filteredStudents = {};
+    Object.entries(classStudents).forEach(([k, v]) => {
+      if (allowedLower.has(normalizeExamClass(k).toLowerCase())) filteredStudents[k] = v;
+    });
+    classStudents = filteredStudents;
+  }
+
   return {
     status: 'success',
-    achievements: store.achievements || [],
+    achievements: mergedAch || [],
     maxSlotsByCategory,
     classes,
     classStudents,
@@ -3608,7 +3627,8 @@ async function getCompetitionsData(sessionUser) {
     profile: {
       username: profile.username,
       teacherName: profile.teacherName,
-      isAdmin: !!profile.isAdmin
+      isAdmin: !!profile.isAdmin,
+      classTeacherOf: normalizedCtClasses
     }
   };
 }
@@ -3624,6 +3644,14 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
   const entries = Array.isArray(payload.entries) ? payload.entries : [];
 
   if (!className) return { status: 'error', message: 'Please select a Class.' };
+  if (!profile.isAdmin) {
+    const normalizedCt = uniqueList((profile.classTeacherOf || []).map(normalizeExamClass));
+    const normalizedAssigned = uniqueList((profile.assignedClasses || []).map(normalizeExamClass));
+    const allowed = normalizedCt.length > 0 ? normalizedCt : normalizedAssigned;
+    if (!allowed.some(c => c.toLowerCase() === className.toLowerCase())) {
+      return { status: 'error', message: `You can only enter achievements for your assigned class (${allowed.join(', ') || 'none'}).` };
+    }
+  }
   if (!competitionName) return { status: 'error', message: 'Please enter a Competition Name.' };
   if (entries.length === 0) return { status: 'error', message: 'Please select at least one prize.' };
 
