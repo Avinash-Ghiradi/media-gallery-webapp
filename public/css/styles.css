@@ -7147,6 +7147,33 @@ select.lc-day-select:focus {
   text-align: center;
 }
 
+.comp-floating-save-btn {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 940;
+  padding: 12px 22px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #16a34a, #15803d);
+  color: #ffffff;
+  font-weight: 800;
+  font-size: 0.9rem;
+  border: none;
+  box-shadow: 0 8px 24px rgba(21, 128, 61, 0.38);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: auto !important;
+  white-space: nowrap;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.comp-floating-save-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(21, 128, 61, 0.45);
+}
+
 .comp-form-grid-1 {
   display: grid;
   grid-template-columns: 1fr 0.7fr 2fr;
@@ -7162,6 +7189,14 @@ select.lc-day-select:focus {
 }
 
 @media (max-width: 768px) {
+  .comp-floating-save-btn {
+    right: 14px;
+    bottom: calc(68px + env(safe-area-inset-bottom));
+    padding: 10px 18px;
+    font-size: 0.82rem;
+    width: auto !important;
+  }
+
   .comp-form-grid-1 {
     grid-template-columns: 1fr 1fr;
     gap: 10px;
