@@ -5317,19 +5317,19 @@ function renderQpgStudentsList() {
   if (qpgBulkEditMode) {
     container.innerHTML = `
       <div style="overflow-x:auto;border:1px solid #cbd5e1;border-radius:8px;">
-        <table style="width:100%;border-collapse:collapse;font-size:0.78rem;min-width:930px;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.8rem;min-width:1060px;">
           <thead>
             <tr style="background:#f1f5f9;text-align:left;border-bottom:1px solid #cbd5e1;">
-              <th style="padding:6px;width:54px;">Roll</th>
-              <th style="padding:6px;width:62px;text-align:center;">Photo</th>
-              <th style="padding:6px;min-width:160px;">Full Name</th>
-              <th style="padding:6px;width:55px;">Sec</th>
-              <th style="padding:6px;width:85px;">Gender</th>
-              <th style="padding:6px;width:100px;">DOB</th>
-              <th style="padding:6px;min-width:120px;">Father Name</th>
-              <th style="padding:6px;width:105px;">Phone</th>
-              <th style="padding:6px;width:105px;">SATS</th>
-              <th style="padding:6px;width:105px;">PEN</th>
+              <th style="padding:7px;width:58px;">Roll</th>
+              <th style="padding:7px;width:58px;text-align:center;">Photo</th>
+              <th style="padding:7px;min-width:180px;">Full Name</th>
+              <th style="padding:7px;width:56px;">Sec</th>
+              <th style="padding:7px;width:90px;">Gender</th>
+              <th style="padding:7px;width:115px;">DOB</th>
+              <th style="padding:7px;min-width:130px;">Father Name</th>
+              <th style="padding:7px;width:125px;">Phone</th>
+              <th style="padding:7px;width:120px;">SATS</th>
+              <th style="padding:7px;width:120px;">PEN</th>
             </tr>
           </thead>
           <tbody>
