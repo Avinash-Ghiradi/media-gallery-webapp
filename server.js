@@ -1016,6 +1016,15 @@ app.post('/api/competitions/bulk', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.post('/api/competitions/settings', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.saveCompetitionSettings(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.delete('/api/competitions/:id', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.deleteCompetitionEntry(req.session.user, req.params.id);
