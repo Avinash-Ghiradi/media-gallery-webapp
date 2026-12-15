@@ -3109,6 +3109,75 @@ function writeCompetitionsStore(store) {
   }
 }
 
+async function readCompetitionsFromSupabase() {
+  if (!isSupabaseSecretChatConfigured()) return null;
+  try {
+    const rows = await supabaseSecretChatRequest('GET', 'competition_achievements?select=*&order=created_at.desc');
+    if (!Array.isArray(rows)) return null;
+    return rows.map(r => ({
+      id: String(r.id || ''),
+      className: String(r.class_name || ''),
+      section: String(r.section || 'A'),
+      studentName: String(r.student_name || ''),
+      rollNo: String(r.roll_no || ''),
+      category: String(r.category || 'Cultural'),
+      subCategory: String(r.sub_category || ''),
+      competitionName: String(r.competition_name || ''),
+      prize: String(r.prize || ''),
+      points: Number(r.points) || 0,
+      date: String(r.event_date || ''),
+      venue: String(r.venue || ''),
+      createdBy: String(r.created_by || ''),
+      createdAt: String(r.created_at || '')
+    }));
+  } catch (e) {
+    console.warn('[Supabase] readCompetitionsFromSupabase failed:', e.message);
+    return null;
+  }
+}
+
+async function insertCompetitionsToSupabase(items) {
+  if (!isSupabaseSecretChatConfigured() || !Array.isArray(items) || items.length === 0) {
+    return { ok: false, error: 'Supabase not configured' };
+  }
+  try {
+    const payload = items.map(a => ({
+      id: a.id,
+      class_name: a.className || '',
+      section: a.section || 'A',
+      student_name: a.studentName || '',
+      roll_no: a.rollNo || '',
+      category: a.category || 'Cultural',
+      sub_category: a.subCategory || '',
+      competition_name: a.competitionName || '',
+      prize: a.prize || '',
+      points: Number(a.points) || 0,
+      event_date: a.date || '',
+      venue: a.venue || '',
+      created_by: a.createdBy || '',
+      created_at: a.createdAt || new Date().toISOString()
+    }));
+    await supabaseSecretChatRequest('POST', 'competition_achievements', payload, {
+      Prefer: 'resolution=merge-duplicates,return=minimal'
+    });
+    return { ok: true };
+  } catch (e) {
+    console.warn('[Supabase] insertCompetitionsToSupabase failed:', e.message);
+    return { ok: false, error: e.message || 'Supabase insert failed' };
+  }
+}
+
+async function deleteCompetitionFromSupabase(id) {
+  if (!isSupabaseSecretChatConfigured()) return { ok: false };
+  try {
+    await supabaseSecretChatRequest('DELETE', `competition_achievements?id=eq.${encodeURIComponent(id)}`);
+    return { ok: true };
+  } catch (e) {
+    console.warn('[Supabase] deleteCompetitionFromSupabase failed:', e.message);
+    return { ok: false, error: e.message };
+  }
+}
+
 async function readCompetitionsFromSheet() {
   const ok = await ensureExtraSheetTabs();
   const sheets = getSheetsClient();
@@ -3192,10 +3261,14 @@ function normalizePrizeLabel(prize) {
 
 async function getCompetitionsData(sessionUser) {
   const profile = await resolveTeacherProfile(sessionUser);
+  const supaAch = await readCompetitionsFromSupabase();
   const sheetAch = await readCompetitionsFromSheet();
   const localAch = readCompetitionsStore().achievements || [];
   let mergedAch = [];
-  if (Array.isArray(sheetAch) && sheetAch.length > 0) {
+  if (Array.isArray(supaAch) && supaAch.length > 0) {
+    mergedAch = supaAch;
+    writeCompetitionsStore({ achievements: mergedAch });
+  } else if (Array.isArray(sheetAch) && sheetAch.length > 0) {
     mergedAch = sheetAch;
     writeCompetitionsStore({ achievements: mergedAch });
   } else {
@@ -3258,9 +3331,12 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
   if (!competitionName) return { status: 'error', message: 'Please enter a Competition Name.' };
   if (entries.length === 0) return { status: 'error', message: 'Please select at least one prize.' };
 
+  const supaAch = await readCompetitionsFromSupabase();
   const sheetAch = await readCompetitionsFromSheet();
   const localAch = readCompetitionsStore().achievements || [];
-  const existing = (Array.isArray(sheetAch) && sheetAch.length > 0) ? sheetAch : localAch;
+  const existing = (Array.isArray(supaAch) && supaAch.length > 0)
+    ? supaAch
+    : ((Array.isArray(sheetAch) && sheetAch.length > 0) ? sheetAch : localAch);
   const added = [];
   const skipped = [];
 
@@ -3304,29 +3380,40 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
   });
 
   const updatedList = [...added, ...existing];
+  const supaWrite = await insertCompetitionsToSupabase(added);
   const sheetWrite = await writeCompetitionsToSheet(updatedList);
+  const savedToSupabase = !!(supaWrite && supaWrite.ok);
+  const savedToSheet = !!(sheetWrite && sheetWrite.ok);
+  const savedToCloud = savedToSupabase || savedToSheet;
+  const storageLabel = savedToSupabase ? 'Supabase' : (savedToSheet ? 'Google Sheet' : '');
 
   return {
     status: 'success',
     addedCount: added.length,
     skipped,
-    savedToSheet: !!(sheetWrite && sheetWrite.ok),
-    sheetError: (sheetWrite && sheetWrite.error) || '',
+    savedToSupabase,
+    savedToSheet,
+    savedToCloud,
+    sheetError: (!savedToCloud && ((supaWrite && supaWrite.error) || (sheetWrite && sheetWrite.error))) || '',
     achievements: updatedList,
     message: skipped.length > 0
-      ? `Saved ${added.length} achievement(s)${sheetWrite && sheetWrite.ok ? ' to Google Sheet' : ''}. Skipped ${skipped.length} student(s) (max 5 per category).`
-      : `Saved ${added.length} achievement(s)${sheetWrite && sheetWrite.ok ? ' to Google Sheet' : ''}!`
+      ? `Saved ${added.length} achievement(s)${storageLabel ? ' to ' + storageLabel : ''}. Skipped ${skipped.length} student(s) (max 5 per category).`
+      : `Saved ${added.length} achievement(s)${storageLabel ? ' to ' + storageLabel : ''}!`
   };
 }
 
 async function deleteCompetitionEntry(sessionUser, id) {
   await resolveTeacherProfile(sessionUser);
+  const supaAch = await readCompetitionsFromSupabase();
   const sheetAch = await readCompetitionsFromSheet();
-  const list = sheetAch !== null ? sheetAch : (readCompetitionsStore().achievements || []);
+  const list = (Array.isArray(supaAch) && supaAch.length > 0)
+    ? supaAch
+    : (sheetAch !== null ? sheetAch : (readCompetitionsStore().achievements || []));
   const filtered = list.filter(a => String(a.id) !== String(id));
   if (filtered.length === list.length) {
     return { status: 'error', message: 'Achievement record not found.' };
   }
+  await deleteCompetitionFromSupabase(id);
   await writeCompetitionsToSheet(filtered);
   return { status: 'success', achievements: filtered };
 }
