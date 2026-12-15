@@ -3069,6 +3069,26 @@ async function readClassStudentsFromSupabase() {
   }
 }
 
+function formatStudentDateDdMmYyyy(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\d{4,5}(\.\d+)?$/.test(s)) {
+    const num = Math.floor(Number(s));
+    if (num >= 1000 && num <= 90000) {
+      const dt = new Date(Date.UTC(1899, 11, 30) + num * 86400000);
+      return `${String(dt.getUTCDate()).padStart(2, '0')}/${String(dt.getUTCMonth() + 1).padStart(2, '0')}/${dt.getUTCFullYear()}`;
+    }
+  }
+  const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (iso) return `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}/${iso[1]}`;
+  const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+  if (dmy) {
+    const yr = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+    return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${yr}`;
+  }
+  return s;
+}
+
 async function writeClassStudentsToSupabase(className, students, updatedBy) {
   if (!isSupabaseSecretChatConfigured()) return false;
   try {
@@ -3088,10 +3108,10 @@ async function writeClassStudentsToSupabase(className, students, updatedBy) {
         last_name: String(s.lastName || ''),
         mother_name: String(s.motherName || ''),
         academic_year: String(s.academicYear || ''),
-        admission_date: String(s.admissionDate || ''),
+        admission_date: formatStudentDateDdMmYyyy(s.admissionDate || ''),
         gender: String(s.gender || ''),
         blood_group: String(s.bloodGroup || ''),
-        dob: String(s.dob || ''),
+        dob: formatStudentDateDdMmYyyy(s.dob || ''),
         phone: String(s.phone || s.fatherPhone || ''),
         father_phone: String(s.fatherPhone || s.phone || ''),
         mother_phone: String(s.motherPhone || ''),
