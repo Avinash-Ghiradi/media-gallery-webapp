@@ -141,11 +141,54 @@ function switchCompetitionsView(viewName) {
   }
 }
 
+function getCompMaxSlots() {
+  const n = parseInt(compData && compData.maxSlotsPerCategory, 10);
+  return Number.isFinite(n) && n >= 1 ? Math.min(50, n) : 5;
+}
+
+function syncCompMaxSlotsUi() {
+  const maxSlots = getCompMaxSlots();
+  const hint = document.getElementById('compMaxSlotsHint');
+  if (hint) hint.textContent = `(max ${maxSlots} per category per student)`;
+  const adminWrap = document.getElementById('compAdminSlotsControl');
+  const isAdmin = !!(compData && compData.profile && compData.profile.isAdmin);
+  if (adminWrap) adminWrap.style.display = isAdmin ? 'flex' : 'none';
+  const input = document.getElementById('compMaxSlotsInput');
+  if (input && document.activeElement !== input) input.value = maxSlots;
+}
+
+async function saveCompMaxSlots() {
+  const input = document.getElementById('compMaxSlotsInput');
+  const btn = document.getElementById('compSaveSlotsBtn');
+  const val = parseInt(input?.value || '5', 10);
+  if (!Number.isFinite(val) || val < 1 || val > 50) {
+    if (typeof showStatus === 'function') showStatus('Please enter a slot limit between 1 and 50.', 'error');
+    return;
+  }
+  if (btn) { btn.disabled = true; btn.textContent = '...'; }
+  try {
+    const res = await apiCall('/api/competitions/settings', 'POST', { maxSlotsPerCategory: val });
+    if (res && res.status === 'success') {
+      compData.maxSlotsPerCategory = res.maxSlotsPerCategory || val;
+      syncCompMaxSlotsUi();
+      renderCompEntryStudentsTable();
+      if (typeof showStatus === 'function') showStatus(res.message || 'Max slots updated!', 'success');
+    } else {
+      if (typeof showStatus === 'function') showStatus((res && res.message) || 'Failed to update slot limit.', 'error');
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Error updating slot limit.', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = 'Save'; }
+  }
+}
+
 async function loadCompetitionsData(force = false) {
   try {
     const res = await apiCall('/api/competitions');
     if (res && res.status === 'success') {
       compData = res;
+      syncCompMaxSlotsUi();
       populateCompClassSelects();
       renderCompetitionsDashboard();
       if (compActiveView === 'entry') renderCompEntryStudentsTable();
@@ -408,6 +451,9 @@ function renderCompEntryStudentsTable() {
   const students = getCompStudentsForClass(cls);
   const allAch = Array.isArray(compData.achievements) ? compData.achievements : [];
 
+  const maxSlots = getCompMaxSlots();
+  syncCompMaxSlotsUi();
+
   const rows = students.map((st, idx) => {
     const key = `${cls}__${st.name}__${st.rollNo || idx + 1}`;
     const existingCount = allAch.filter(a =>
@@ -415,7 +461,7 @@ function renderCompEntryStudentsTable() {
       String(a.studentName || '').toLowerCase() === String(st.name || '').toLowerCase() &&
       String(a.category || '') === cat
     ).length;
-    const slotsLeft = Math.max(0, 5 - existingCount);
+    const slotsLeft = Math.max(0, maxSlots - existingCount);
     const prize = compPendingPrizes[key] || '';
     const pts = prize === 'Gold' ? 5 : (prize === 'Silver' ? 3 : (prize === 'Bronze' ? 1 : 0));
     return { st, idx, key, existingCount, slotsLeft, prize, pts };
@@ -471,7 +517,7 @@ function renderCompEntryStudentsTable() {
             <td style="padding:8px;">${escapeCompHtml(r.st.rollNo || String(r.idx + 1))}</td>
             <td style="padding:8px;">${escapeCompHtml(sec === 'All' ? 'A' : sec)}</td>
             <td style="padding:8px;font-size:0.75rem;">
-              <strong>${r.existingCount}/5</strong><br>
+              <strong>${r.existingCount}/${maxSlots}</strong><br>
               <span style="color:#64748b;">${r.slotsLeft} slot(s) left</span>
             </td>
             <td style="padding:8px;background:#fefce8;">
