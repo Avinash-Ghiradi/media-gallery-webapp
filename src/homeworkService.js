@@ -3175,10 +3175,22 @@ async function addSingleStudentToSupabase(sessionUser, payload = {}) {
   const seq = String(existingList.length + 1).padStart(4, '0');
   const studentId = String(payload.studentId || '').trim() || `${yy}${getStudentClassCode(className)}${section.charAt(0).toUpperCase()}${seq}`;
 
+  const editId = String(payload.editId || '').trim();
+  const matchIdx = editId
+    ? existingList.findIndex(s =>
+        String(s.id || '') === editId ||
+        String(s.studentId || '') === editId ||
+        String(s.admissionNumber || '') === editId
+      )
+    : -1;
+  const prev = matchIdx >= 0 ? existingList[matchIdx] : {};
+
   const newStudent = {
-    id: studentId,
-    studentId,
-    rollNo: rollNo || String(existingList.length + 1),
+    ...prev,
+    id: prev.id || studentId,
+    studentId: prev.studentId || studentId,
+    admissionNumber: prev.admissionNumber || prev.studentId || studentId,
+    rollNo: rollNo || prev.rollNo || String(existingList.length + 1),
     name: fullName,
     section,
     firstName,
@@ -3187,8 +3199,9 @@ async function addSingleStudentToSupabase(sessionUser, payload = {}) {
     motherName: String(payload.motherName || '').trim(),
     gender: String(payload.gender || '').trim(),
     bloodGroup: String(payload.bloodGroup || '').trim(),
-    dob: String(payload.dob || '').trim(),
+    dob: formatStudentDateDdMmYyyy(payload.dob || ''),
     phone: String(payload.phone || '').trim(),
+    fatherPhone: String(payload.phone || prev.fatherPhone || '').trim(),
     email: String(payload.email || '').trim(),
     address: String(payload.address || '').trim(),
     admissionType: String(payload.admissionType || 'Regular').trim(),
@@ -3197,7 +3210,11 @@ async function addSingleStudentToSupabase(sessionUser, payload = {}) {
     photoUrl: String(payload.photoUrl || '').trim()
   };
 
-  existingList.push(newStudent);
+  if (matchIdx >= 0) {
+    existingList[matchIdx] = newStudent;
+  } else {
+    existingList.push(newStudent);
+  }
   const supaSaved = await writeClassStudentsToSupabase(className, existingList, updatedBy);
   examinationCacheData = null;
 
@@ -3209,7 +3226,9 @@ async function addSingleStudentToSupabase(sessionUser, payload = {}) {
     student: newStudent,
     className,
     students: existingList,
-    message: `Student "${fullName}" (${studentId}) saved to Supabase!`
+    message: matchIdx >= 0
+      ? `Student "${fullName}" updated in Supabase!`
+      : `Student "${fullName}" (${studentId}) saved to Supabase!`
   };
 }
 
