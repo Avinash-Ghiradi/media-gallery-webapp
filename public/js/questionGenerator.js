@@ -4904,27 +4904,17 @@ let qpgModalStudents = [];
 function getQpgStudentsForClass(className) {
   const clsKey = String(className || '').trim().toLowerCase();
   if (!clsKey) return [];
-  const serverList = exData && exData.classStudentsMap && exData.classStudentsMap[clsKey];
-  if (Array.isArray(serverList) && serverList.length > 0) {
-    return serverList.map((s, i) => ({
-      rollNo: String(s.rollNo != null ? s.rollNo : (i + 1)),
-      name: String(s.name || '').trim(),
-      selected: s.selected !== false
-    })).filter(s => s.name);
-  }
-  try {
-    const localRaw = localStorage.getItem(`qpg_students_${clsKey}`);
-    if (localRaw) {
-      const parsed = JSON.parse(localRaw);
-      if (Array.isArray(parsed)) {
-        return parsed.map((s, i) => ({
-          rollNo: String(s.rollNo != null ? s.rollNo : (i + 1)),
-          name: String(s.name || '').trim(),
-          selected: s.selected !== false
-        })).filter(s => s.name);
-      }
+  if (exData && exData.classStudentsMap && typeof exData.classStudentsMap === 'object') {
+    const serverList = exData.classStudentsMap[clsKey];
+    if (Array.isArray(serverList)) {
+      return serverList.map((s, i) => ({
+        rollNo: String(s.rollNo != null ? s.rollNo : (i + 1)),
+        name: String(s.name || '').trim(),
+        selected: s.selected !== false
+      })).filter(s => s.name);
     }
-  } catch (e) {}
+    return [];
+  }
   return [];
 }
 
@@ -4960,7 +4950,166 @@ function openQpgStudentsModal(presetExam = '', presetClass = '', presetSubject =
   }
 
   onQpgStudentsClassChange(presetSubject);
+  switchQpgModalTab('list');
+  populateStuRegClassSelect();
+  updateStuRegPreview();
   if (modal) modal.style.display = 'flex';
+}
+
+function switchQpgModalTab(tab) {
+  const isForm = tab === 'form';
+  const listPanel = document.getElementById('qpgModalListPanel');
+  const formPanel = document.getElementById('qpgModalRegPanel');
+  const listFooter = document.getElementById('qpgModalListFooter');
+  const tabListBtn = document.getElementById('qpgModalTabListBtn');
+  const tabFormBtn = document.getElementById('qpgModalTabFormBtn');
+  if (listPanel) listPanel.style.display = isForm ? 'none' : 'block';
+  if (formPanel) formPanel.style.display = isForm ? 'block' : 'none';
+  if (listFooter) listFooter.style.display = isForm ? 'none' : 'flex';
+  if (tabListBtn) {
+    tabListBtn.style.background = isForm ? '#f1f5f9' : '#1d4ed8';
+    tabListBtn.style.color = isForm ? '#334155' : '#ffffff';
+  }
+  if (tabFormBtn) {
+    tabFormBtn.style.background = isForm ? '#15803d' : '#f1f5f9';
+    tabFormBtn.style.color = isForm ? '#ffffff' : '#334155';
+  }
+  if (isForm) {
+    populateStuRegClassSelect();
+    updateStuRegPreview();
+  }
+}
+
+function populateStuRegClassSelect() {
+  const sel = document.getElementById('stuRegClass');
+  if (!sel) return;
+  const classes = (typeof exData !== 'undefined' && exData && Array.isArray(exData.classes) && exData.classes.length > 0)
+    ? exData.classes
+    : ((typeof compData !== 'undefined' && compData && Array.isArray(compData.classes)) ? compData.classes : ['Nursery', 'LKG', 'UKG', '1st Standard', '2nd Standard', '3rd Standard', '4th Standard', '5th Standard', '6th Standard', '7th Standard', '8th Standard', '9th Standard', '10th Standard']);
+  const cur = sel.value || (document.getElementById('qpgStudentsClassSel')?.value) || classes[0] || '';
+  sel.innerHTML = classes.map(c => `<option value="${qpgEscape(c)}">${qpgEscape(c)}</option>`).join('');
+  if (cur && classes.includes(cur)) sel.value = cur;
+}
+
+function getStuRegClassCode(cls) {
+  const s = String(cls || '').trim().toLowerCase();
+  if (s.includes('nursery')) return 'NR';
+  if (s.includes('lkg')) return 'LK';
+  if (s.includes('ukg')) return 'UK';
+  const m = s.match(/(\d+)/);
+  if (m) return `${m[1]}ND`.slice(0, 3);
+  return 'ST';
+}
+
+function updateStuRegPreview() {
+  const first = (document.getElementById('stuRegFirstName')?.value || '').trim();
+  const father = (document.getElementById('stuRegFatherName')?.value || '').trim();
+  const last = (document.getElementById('stuRegLastName')?.value || '').trim();
+  const formatted = [first, father ? father.charAt(0).toUpperCase() : '', last].filter(Boolean).join(' ') || '—';
+  const namePrev = document.getElementById('stuRegNamePreview');
+  if (namePrev) namePrev.textContent = formatted;
+
+  const cls = document.getElementById('stuRegClass')?.value || 'Nursery';
+  const sec = (document.getElementById('stuRegSection')?.value || 'A').charAt(0).toUpperCase();
+  const clsKey = cls.trim().toLowerCase();
+  const existing = (typeof exData !== 'undefined' && exData && exData.classStudentsMap && Array.isArray(exData.classStudentsMap[clsKey]))
+    ? exData.classStudentsMap[clsKey].length : 0;
+  const yy = String(new Date().getFullYear()).slice(-2);
+  const seq = String(existing + 1).padStart(4, '0');
+  const idPrev = document.getElementById('stuRegIdPreview');
+  if (idPrev) idPrev.textContent = `${yy}${getStuRegClassCode(cls)}${sec}${seq}`;
+}
+
+function onStuRegPhotoSelected(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) {
+    showStatus('Photo must be under 5MB.', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result || '');
+    const img = document.getElementById('stuRegPhotoImg');
+    const urlInput = document.getElementById('stuRegPhotoUrl');
+    if (img) img.src = dataUrl;
+    if (urlInput) urlInput.value = dataUrl;
+  };
+  reader.readAsDataURL(file);
+}
+
+function clearStuRegForm() {
+  ['stuRegFirstName', 'stuRegFatherName', 'stuRegLastName', 'stuRegRollNo', 'stuRegDob',
+   'stuRegMotherName', 'stuRegPhone', 'stuRegEmail', 'stuRegAddress', 'stuRegSats', 'stuRegPen', 'stuRegPhotoUrl'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const img = document.getElementById('stuRegPhotoImg');
+  if (img) img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="90" height="105" viewBox="0 0 90 105"><rect width="90" height="105" rx="8" fill="#f1f5f9"/><circle cx="45" cy="38" r="18" fill="#cbd5e1"/><path d="M18 92c0-15 12-25 27-25s27 10 27 25" fill="#cbd5e1"/></svg>');
+  updateStuRegPreview();
+}
+
+async function saveStuRegForm() {
+  const firstName = (document.getElementById('stuRegFirstName')?.value || '').trim();
+  const fatherName = (document.getElementById('stuRegFatherName')?.value || '').trim();
+  const lastName = (document.getElementById('stuRegLastName')?.value || '').trim();
+  const className = document.getElementById('stuRegClass')?.value || '';
+  const section = document.getElementById('stuRegSection')?.value || 'A';
+  const rollNo = (document.getElementById('stuRegRollNo')?.value || '').trim();
+  const dob = document.getElementById('stuRegDob')?.value || '';
+  const gender = document.getElementById('stuRegGender')?.value || 'Boy';
+  const bloodGroup = document.getElementById('stuRegBloodGroup')?.value || '';
+  const motherName = (document.getElementById('stuRegMotherName')?.value || '').trim();
+  const phone = (document.getElementById('stuRegPhone')?.value || '').trim();
+  const email = (document.getElementById('stuRegEmail')?.value || '').trim();
+  const address = (document.getElementById('stuRegAddress')?.value || '').trim();
+  const admissionType = document.getElementById('stuRegAdmissionType')?.value || 'Regular';
+  const satsNumber = (document.getElementById('stuRegSats')?.value || '').trim();
+  const penNumber = (document.getElementById('stuRegPen')?.value || '').trim();
+  const photoUrl = (document.getElementById('stuRegPhotoUrl')?.value || '').trim();
+  const studentId = document.getElementById('stuRegIdPreview')?.textContent || '';
+
+  if (!firstName || !lastName) {
+    showStatus('First Name and Last Name are required.', 'error');
+    return;
+  }
+  if (!className || !rollNo) {
+    showStatus('Class and Roll Number are required.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('stuRegSaveBtn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...'; }
+  try {
+    const res = await apiCall('/api/students/register', 'POST', {
+      studentId, className, section, rollNo, firstName, fatherName, lastName,
+      motherName, gender, bloodGroup, dob, phone, email, address, admissionType, satsNumber, penNumber, photoUrl
+    });
+    if (res && res.status === 'success') {
+      const clsKey = className.trim().toLowerCase();
+      if (typeof exData !== 'undefined' && exData) {
+        if (!exData.classStudentsMap) exData.classStudentsMap = {};
+        exData.classStudentsMap[clsKey] = res.students || [];
+      }
+      if (typeof compData !== 'undefined' && compData) {
+        if (!compData.classStudents) compData.classStudents = {};
+        compData.classStudents[className] = res.students || [];
+        if (typeof renderCompEntryStudentsTable === 'function') renderCompEntryStudentsTable();
+      }
+      const listClsSel = document.getElementById('qpgStudentsClassSel');
+      if (listClsSel && listClsSel.value === className) {
+        onQpgStudentsClassChange();
+      }
+      clearStuRegForm();
+      showStatus(res.message || 'Student registered in Supabase!', 'success');
+    } else {
+      showStatus((res && res.message) || 'Failed to save student.', 'error');
+    }
+  } catch (err) {
+    showStatus('Error saving student.', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save Student'; }
+  }
 }
 
 async function printSubmittedGeneratedPaper(examName, className, subject, fileId = '', paperId = '', btnEl = null) {
