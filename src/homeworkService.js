@@ -3100,30 +3100,40 @@ function normalizeMaxCompSlots(val) {
   return Math.min(50, n);
 }
 
+function normalizeMaxCompSlotsByCat(val, fallback = null) {
+  const fb = fallback && typeof fallback === 'object' ? fallback : {};
+  const obj = val && typeof val === 'object' ? val : {};
+  return {
+    Cultural: normalizeMaxCompSlots(obj.Cultural != null ? obj.Cultural : (fb.Cultural != null ? fb.Cultural : DEFAULT_MAX_COMP_SLOTS)),
+    Sports: normalizeMaxCompSlots(obj.Sports != null ? obj.Sports : (fb.Sports != null ? fb.Sports : DEFAULT_MAX_COMP_SLOTS))
+  };
+}
+
 function readCompetitionsStore() {
   try {
     if (fs.existsSync(COMPETITIONS_FILE)) {
       const parsed = JSON.parse(fs.readFileSync(COMPETITIONS_FILE, 'utf8'));
       if (parsed && Array.isArray(parsed.achievements)) {
+        const legacyMax = parsed.maxSlotsPerCategory != null ? normalizeMaxCompSlots(parsed.maxSlotsPerCategory) : DEFAULT_MAX_COMP_SLOTS;
         return {
           achievements: parsed.achievements.filter(a => a && a.id !== COMP_SETTINGS_ID),
-          maxSlotsPerCategory: normalizeMaxCompSlots(parsed.maxSlotsPerCategory)
+          maxSlotsByCategory: normalizeMaxCompSlotsByCat(parsed.maxSlotsByCategory, { Cultural: legacyMax, Sports: legacyMax })
         };
       }
     }
   } catch (_) {}
-  return { achievements: [], maxSlotsPerCategory: DEFAULT_MAX_COMP_SLOTS };
+  return { achievements: [], maxSlotsByCategory: { Cultural: DEFAULT_MAX_COMP_SLOTS, Sports: DEFAULT_MAX_COMP_SLOTS } };
 }
 
 function writeCompetitionsStore(store) {
   try {
     const prev = readCompetitionsStore();
-    const maxSlots = store.maxSlotsPerCategory != null
-      ? normalizeMaxCompSlots(store.maxSlotsPerCategory)
-      : prev.maxSlotsPerCategory;
+    const maxSlotsByCategory = store.maxSlotsByCategory
+      ? normalizeMaxCompSlotsByCat(store.maxSlotsByCategory, prev.maxSlotsByCategory)
+      : prev.maxSlotsByCategory;
     fs.writeFileSync(COMPETITIONS_FILE, JSON.stringify({
       achievements: (store.achievements || []).filter(a => a && a.id !== COMP_SETTINGS_ID),
-      maxSlotsPerCategory: maxSlots
+      maxSlotsByCategory
     }, null, 2));
   } catch (e) {
     console.warn('[Competitions] Write failed:', e.message);
@@ -3135,11 +3145,18 @@ async function readCompetitionsFromSupabase() {
   try {
     const rows = await supabaseSecretChatRequest('GET', 'competition_achievements?select=*&order=created_at.desc');
     if (!Array.isArray(rows)) return null;
-    let maxSlotsPerCategory = null;
+    let maxSlotsByCategory = null;
     const achievements = [];
     rows.forEach(r => {
       if (String(r.id || '') === COMP_SETTINGS_ID) {
-        maxSlotsPerCategory = normalizeMaxCompSlots(r.points);
+        let parsedPrize = null;
+        try {
+          if (r.prize && String(r.prize).trim().startsWith('{')) {
+            parsedPrize = JSON.parse(r.prize);
+          }
+        } catch (_) {}
+        const single = normalizeMaxCompSlots(r.points);
+        maxSlotsByCategory = normalizeMaxCompSlotsByCat(parsedPrize, { Cultural: single, Sports: single });
         return;
       }
       achievements.push({
@@ -3159,7 +3176,7 @@ async function readCompetitionsFromSupabase() {
         createdAt: String(r.created_at || '')
       });
     });
-    return { achievements, maxSlotsPerCategory };
+    return { achievements, maxSlotsByCategory };
   } catch (e) {
     console.warn('[Supabase] readCompetitionsFromSupabase failed:', e.message);
     return null;
@@ -3296,16 +3313,16 @@ async function getCompetitionsData(sessionUser) {
   const sheetAch = await readCompetitionsFromSheet();
   const localStore = readCompetitionsStore();
   const localAch = localStore.achievements || [];
-  const maxSlotsPerCategory = (supaRes && supaRes.maxSlotsPerCategory != null)
-    ? supaRes.maxSlotsPerCategory
-    : localStore.maxSlotsPerCategory;
+  const maxSlotsByCategory = (supaRes && supaRes.maxSlotsByCategory)
+    ? supaRes.maxSlotsByCategory
+    : localStore.maxSlotsByCategory;
   let mergedAch = [];
   if (Array.isArray(supaAch) && supaAch.length > 0) {
     mergedAch = supaAch;
-    writeCompetitionsStore({ achievements: mergedAch, maxSlotsPerCategory });
+    writeCompetitionsStore({ achievements: mergedAch, maxSlotsByCategory });
   } else if (Array.isArray(sheetAch) && sheetAch.length > 0) {
     mergedAch = sheetAch;
-    writeCompetitionsStore({ achievements: mergedAch, maxSlotsPerCategory });
+    writeCompetitionsStore({ achievements: mergedAch, maxSlotsByCategory });
   } else {
     mergedAch = localAch;
   }
@@ -3341,7 +3358,7 @@ async function getCompetitionsData(sessionUser) {
   return {
     status: 'success',
     achievements: store.achievements || [],
-    maxSlotsPerCategory,
+    maxSlotsByCategory,
     classes,
     classStudents,
     classStrengths,
@@ -3372,9 +3389,10 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
   const sheetAch = await readCompetitionsFromSheet();
   const localStore = readCompetitionsStore();
   const localAch = localStore.achievements || [];
-  const maxSlots = (supaRes && supaRes.maxSlotsPerCategory != null)
-    ? supaRes.maxSlotsPerCategory
-    : localStore.maxSlotsPerCategory;
+  const maxSlotsByCategory = (supaRes && supaRes.maxSlotsByCategory)
+    ? supaRes.maxSlotsByCategory
+    : localStore.maxSlotsByCategory;
+  const maxSlots = (maxSlotsByCategory && maxSlotsByCategory[category]) || DEFAULT_MAX_COMP_SLOTS;
   const existing = (Array.isArray(supaAch) && supaAch.length > 0)
     ? supaAch
     : ((Array.isArray(sheetAch) && sheetAch.length > 0) ? sheetAch : localAch);
@@ -3446,11 +3464,17 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
 async function saveCompetitionSettings(sessionUser, payload = {}) {
   const profile = await resolveTeacherProfile(sessionUser);
   if (!profile.isAdmin) {
-    return { status: 'error', message: 'Only Admin can change the maximum slot limit.' };
+    return { status: 'error', message: 'Only Admin can change the maximum slot limits.' };
   }
-  const maxSlotsPerCategory = normalizeMaxCompSlots(payload.maxSlotsPerCategory);
   const store = readCompetitionsStore();
-  writeCompetitionsStore({ achievements: store.achievements || [], maxSlotsPerCategory });
+  const incoming = payload.maxSlotsByCategory && typeof payload.maxSlotsByCategory === 'object'
+    ? payload.maxSlotsByCategory
+    : {
+        Cultural: payload.culturalMaxSlots != null ? payload.culturalMaxSlots : payload.maxSlotsPerCategory,
+        Sports: payload.sportsMaxSlots != null ? payload.sportsMaxSlots : payload.maxSlotsPerCategory
+      };
+  const maxSlotsByCategory = normalizeMaxCompSlotsByCat(incoming, store.maxSlotsByCategory);
+  writeCompetitionsStore({ achievements: store.achievements || [], maxSlotsByCategory });
 
   let savedToSupabase = false;
   if (isSupabaseSecretChatConfigured()) {
@@ -3463,9 +3487,9 @@ async function saveCompetitionSettings(sessionUser, payload = {}) {
         roll_no: '',
         category: 'Settings',
         sub_category: 'max_slots',
-        competition_name: 'Max Slots Per Category',
-        prize: String(maxSlotsPerCategory),
-        points: maxSlotsPerCategory,
+        competition_name: 'Max Slots By Category',
+        prize: JSON.stringify(maxSlotsByCategory),
+        points: maxSlotsByCategory.Cultural,
         event_date: '',
         venue: '',
         created_by: profile.teacherName || profile.username || '',
@@ -3481,9 +3505,9 @@ async function saveCompetitionSettings(sessionUser, payload = {}) {
 
   return {
     status: 'success',
-    maxSlotsPerCategory,
+    maxSlotsByCategory,
     savedToSupabase,
-    message: `Max slots per category updated to ${maxSlotsPerCategory}${savedToSupabase ? ' (saved to Supabase)' : ''}.`
+    message: `Slot limits updated (Cultural: ${maxSlotsByCategory.Cultural}, Sports: ${maxSlotsByCategory.Sports})${savedToSupabase ? ' & saved to Supabase' : ''}.`
   };
 }
 
