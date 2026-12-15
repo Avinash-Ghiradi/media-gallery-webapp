@@ -141,43 +141,52 @@ function switchCompetitionsView(viewName) {
   }
 }
 
-function getCompMaxSlots() {
-  const n = parseInt(compData && compData.maxSlotsPerCategory, 10);
+function getCompMaxSlots(category) {
+  const cat = category === 'Sports' ? 'Sports' : 'Cultural';
+  const map = compData && compData.maxSlotsByCategory;
+  const raw = map && map[cat] != null ? map[cat] : (compData && compData.maxSlotsPerCategory);
+  const n = parseInt(raw, 10);
   return Number.isFinite(n) && n >= 1 ? Math.min(50, n) : 5;
 }
 
 function syncCompMaxSlotsUi() {
-  const maxSlots = getCompMaxSlots();
+  const activeCat = document.getElementById('compEntryCategory')?.value === 'Sports' ? 'Sports' : 'Cultural';
+  const activeMax = getCompMaxSlots(activeCat);
   const hint = document.getElementById('compMaxSlotsHint');
-  if (hint) hint.textContent = `(max ${maxSlots} per category per student)`;
+  if (hint) hint.textContent = `(max ${activeMax} ${activeCat} slot(s) per student)`;
   const adminWrap = document.getElementById('compAdminSlotsControl');
   const isAdmin = !!(compData && compData.profile && compData.profile.isAdmin);
   if (adminWrap) adminWrap.style.display = isAdmin ? 'flex' : 'none';
-  const input = document.getElementById('compMaxSlotsInput');
-  if (input && document.activeElement !== input) input.value = maxSlots;
+  const cultInput = document.getElementById('compCulturalSlotsInput');
+  const sportInput = document.getElementById('compSportsSlotsInput');
+  if (cultInput && document.activeElement !== cultInput) cultInput.value = getCompMaxSlots('Cultural');
+  if (sportInput && document.activeElement !== sportInput) sportInput.value = getCompMaxSlots('Sports');
 }
 
 async function saveCompMaxSlots() {
-  const input = document.getElementById('compMaxSlotsInput');
+  const cultInput = document.getElementById('compCulturalSlotsInput');
+  const sportInput = document.getElementById('compSportsSlotsInput');
   const btn = document.getElementById('compSaveSlotsBtn');
-  const val = parseInt(input?.value || '5', 10);
-  if (!Number.isFinite(val) || val < 1 || val > 50) {
-    if (typeof showStatus === 'function') showStatus('Please enter a slot limit between 1 and 50.', 'error');
+  const culturalMaxSlots = parseInt(cultInput?.value || '5', 10);
+  const sportsMaxSlots = parseInt(sportInput?.value || '5', 10);
+  if (!Number.isFinite(culturalMaxSlots) || culturalMaxSlots < 1 || culturalMaxSlots > 50 ||
+      !Number.isFinite(sportsMaxSlots) || sportsMaxSlots < 1 || sportsMaxSlots > 50) {
+    if (typeof showStatus === 'function') showStatus('Please enter slot limits between 1 and 50 for both Cultural and Sports.', 'error');
     return;
   }
   if (btn) { btn.disabled = true; btn.textContent = '...'; }
   try {
-    const res = await apiCall('/api/competitions/settings', 'POST', { maxSlotsPerCategory: val });
+    const res = await apiCall('/api/competitions/settings', 'POST', { culturalMaxSlots, sportsMaxSlots });
     if (res && res.status === 'success') {
-      compData.maxSlotsPerCategory = res.maxSlotsPerCategory || val;
+      compData.maxSlotsByCategory = res.maxSlotsByCategory || { Cultural: culturalMaxSlots, Sports: sportsMaxSlots };
       syncCompMaxSlotsUi();
       renderCompEntryStudentsTable();
-      if (typeof showStatus === 'function') showStatus(res.message || 'Max slots updated!', 'success');
+      if (typeof showStatus === 'function') showStatus(res.message || 'Slot limits updated!', 'success');
     } else {
-      if (typeof showStatus === 'function') showStatus((res && res.message) || 'Failed to update slot limit.', 'error');
+      if (typeof showStatus === 'function') showStatus((res && res.message) || 'Failed to update slot limits.', 'error');
     }
   } catch (err) {
-    if (typeof showStatus === 'function') showStatus('Error updating slot limit.', 'error');
+    if (typeof showStatus === 'function') showStatus('Error updating slot limits.', 'error');
   } finally {
     if (btn) { btn.disabled = false; btn.textContent = 'Save'; }
   }
@@ -451,7 +460,7 @@ function renderCompEntryStudentsTable() {
   const students = getCompStudentsForClass(cls);
   const allAch = Array.isArray(compData.achievements) ? compData.achievements : [];
 
-  const maxSlots = getCompMaxSlots();
+  const maxSlots = getCompMaxSlots(cat);
   syncCompMaxSlotsUi();
 
   const rows = students.map((st, idx) => {
