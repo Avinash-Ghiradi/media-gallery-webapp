@@ -1118,6 +1118,44 @@ function buildCompEntrySheetPageHtml(cls, sec, cat, compName, dateVal, venue, ma
   `;
 }
 
+function toggleCompPrintClassesPicker() {
+  const box = document.getElementById('compPrintClassesPicker');
+  const wrap = document.getElementById('compPrintClassesCheckboxes');
+  if (!box || !wrap) return;
+  const isOpen = box.style.display !== 'none';
+  if (isOpen) {
+    box.style.display = 'none';
+    return;
+  }
+  const classes = Array.isArray(compData.classes) ? compData.classes : [];
+  const activeCls = document.getElementById('compEntryClass')?.value || '';
+  wrap.innerHTML = classes.map(c => {
+    const count = getCompStudentsForClass(c).length;
+    const checked = c === activeCls ? 'checked' : '';
+    return `
+      <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;font-size:0.76rem;font-weight:700;cursor:pointer;">
+        <input type="checkbox" class="comp-print-cls-cb" value="${escapeCompHtml(c)}" ${checked} style="width:auto!important;height:auto!important;margin:0!important;accent-color:#0f766e;">
+        <span>${escapeCompHtml(c)}</span>
+        <span style="font-size:0.68rem;color:#64748b;">(${count})</span>
+      </label>
+    `;
+  }).join('');
+  box.style.display = 'block';
+}
+
+function toggleAllCompPrintClasses(checked) {
+  document.querySelectorAll('.comp-print-cls-cb').forEach(cb => { cb.checked = !!checked; });
+}
+
+function printSelectedCompClassesPdf() {
+  const selected = Array.from(document.querySelectorAll('.comp-print-cls-cb:checked')).map(cb => cb.value).filter(Boolean);
+  if (selected.length === 0) {
+    if (typeof showStatus === 'function') showStatus('Please select at least one class to print.', 'warning');
+    return;
+  }
+  printCompEntrySheetPdf(selected);
+}
+
 function printCompEntrySheetPdf(allClasses = false) {
   const cls = document.getElementById('compEntryClass')?.value || '';
   const sec = document.getElementById('compEntrySection')?.value || 'A';
@@ -1134,9 +1172,10 @@ function printCompEntrySheetPdf(allClasses = false) {
     timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
   });
 
-  const targetClasses = allClasses
-    ? (Array.isArray(compData.classes) ? compData.classes : [])
-    : [cls];
+  const isMulti = Array.isArray(allClasses) || allClasses === true;
+  const targetClasses = Array.isArray(allClasses)
+    ? allClasses
+    : (allClasses ? (Array.isArray(compData.classes) ? compData.classes : []) : [cls]);
 
   const pages = targetClasses
     .map(c => buildCompEntrySheetPageHtml(c, sec, cat, compName, dateVal, venue, maxSlots, logoSrc, generatedIst))
@@ -1144,7 +1183,7 @@ function printCompEntrySheetPdf(allClasses = false) {
 
   if (pages.length === 0) {
     if (typeof showStatus === 'function') {
-      showStatus(allClasses ? `No eligible students found across any class for ${cat}.` : `No eligible students found in ${cls} for ${cat}.`, 'warning');
+      showStatus(isMulti ? `No eligible students found in the selected classes for ${cat}.` : `No eligible students found in ${cls} for ${cat}.`, 'warning');
     }
     return;
   }
@@ -1153,7 +1192,7 @@ function printCompEntrySheetPdf(allClasses = false) {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Competition Entry Sheet - ${allClasses ? 'All Classes' : escapeCompHtml(cls)} (${escapeCompHtml(cat)})</title>
+<title>Competition Entry Sheet - ${isMulti ? 'Selected Classes' : escapeCompHtml(cls)} (${escapeCompHtml(cat)})</title>
 <style>
   @page { size: A4 portrait; margin: 11mm; }
   body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
