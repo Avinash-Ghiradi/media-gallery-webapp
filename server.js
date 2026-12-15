@@ -1034,6 +1034,15 @@ app.delete('/api/competitions/:id', auth.requireAuth, async (req, res) => {
   }
 });
 
+app.post('/api/students/register', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.addSingleStudentToSupabase(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.get('/api/examination', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.getExaminationData(req.session.user);
