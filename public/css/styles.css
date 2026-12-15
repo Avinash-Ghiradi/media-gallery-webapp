@@ -7148,6 +7148,58 @@ select.lc-day-select:focus {
 }
 
 @media (max-width: 768px) {
+  .section-switcher {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 0.35rem !important;
+    padding: 0.5rem 0.65rem 0 !important;
+    justify-content: flex-start !important;
+    scroll-snap-type: x proximity;
+  }
+
+  .section-switcher::-webkit-scrollbar {
+    display: none;
+  }
+
+  .section-switch-btn {
+    flex: 0 0 auto !important;
+    padding: 0.62rem 0.95rem 0.72rem !important;
+    font-size: 0.82rem !important;
+    gap: 0.42rem !important;
+    white-space: nowrap !important;
+    min-height: 44px !important;
+    scroll-snap-align: start;
+  }
+
+  .comp-tabs,
+  .ex-tabs,
+  .hw-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px !important;
+  }
+
+  .comp-tabs::-webkit-scrollbar,
+  .ex-tabs::-webkit-scrollbar,
+  .hw-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .comp-tab-button,
+  .ex-tab-button,
+  .hw-tab-button {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    padding: 8px 14px !important;
+  }
+
   .sug-toast-alert {
     bottom: calc(74px + env(safe-area-inset-bottom));
     left: 0.75rem;
