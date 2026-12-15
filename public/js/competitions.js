@@ -507,45 +507,47 @@ function renderCompEntryStudentsTable() {
   }
 
   wrap.innerHTML = `
-    <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+    <table style="width:100%;border-collapse:separate;border-spacing:0;font-size:0.82rem;">
       <thead>
-        <tr style="background:#f8fafc;border-bottom:2px solid #cbd5e1;text-align:left;">
-          <th style="padding:8px;">S.No</th>
-          <th style="padding:8px;">Student Name</th>
-          <th style="padding:8px;">Roll No</th>
-          <th style="padding:8px;">Section</th>
-          <th style="padding:8px;">Current Achievements</th>
-          <th style="padding:8px;background:#fefce8;">Prize / Position</th>
-          <th style="padding:8px;">Points</th>
-          <th style="padding:8px;">Status</th>
+        <tr style="background:#f8fafc;text-align:left;">
+          <th style="padding:9px 10px;position:sticky;left:0;z-index:3;background:#f8fafc;border-bottom:2px solid #cbd5e1;box-shadow:2px 0 6px rgba(15,23,42,0.06);min-width:155px;">Student Name</th>
+          <th style="padding:9px 8px;background:#fefce8;border-bottom:2px solid #cbd5e1;min-width:150px;">Prize / Position</th>
+          <th style="padding:9px 8px;border-bottom:2px solid #cbd5e1;white-space:nowrap;">Achievements</th>
+          <th style="padding:9px 8px;border-bottom:2px solid #cbd5e1;white-space:nowrap;">Roll / Sec</th>
+          <th style="padding:9px 8px;border-bottom:2px solid #cbd5e1;text-align:center;">Pts</th>
+          <th style="padding:9px 8px;border-bottom:2px solid #cbd5e1;white-space:nowrap;">Status</th>
         </tr>
       </thead>
       <tbody>
-        ${displayRows.map((r, i) => `
-          <tr style="border-bottom:1px solid #f1f5f9;${r.slotsLeft === 0 ? 'background:#f8fafc;opacity:0.65;' : ''}">
-            <td style="padding:8px;font-weight:700;">${i + 1}</td>
-            <td style="padding:8px;font-weight:700;color:#0f172a;">${escapeCompHtml(r.st.name)}</td>
-            <td style="padding:8px;">${escapeCompHtml(r.st.rollNo || String(r.idx + 1))}</td>
-            <td style="padding:8px;">${escapeCompHtml(sec === 'All' ? 'A' : sec)}</td>
-            <td style="padding:8px;font-size:0.75rem;">
-              <strong>${r.existingCount}/${maxSlots}</strong><br>
-              <span style="color:#64748b;">${r.slotsLeft} slot(s) left</span>
+        ${displayRows.map((r, i) => {
+          const rowBg = r.slotsLeft === 0 ? '#f8fafc' : (r.prize ? '#f0fdf4' : '#ffffff');
+          const rollStr = escapeCompHtml(r.st.rollNo || String(r.idx + 1));
+          const secStr = escapeCompHtml(sec === 'All' ? 'A' : sec);
+          return `
+          <tr style="${r.slotsLeft === 0 ? 'opacity:0.68;' : ''}">
+            <td style="padding:8px 10px;position:sticky;left:0;z-index:2;background:${rowBg};border-bottom:1px solid #f1f5f9;box-shadow:2px 0 6px rgba(15,23,42,0.06);">
+              <div style="font-weight:700;color:#0f172a;line-height:1.25;">${i + 1}. ${escapeCompHtml(r.st.name)}</div>
+              <div style="font-size:0.7rem;color:#64748b;margin-top:2px;">Roll ${rollStr} &bull; ${r.slotsLeft > 0 ? `<span style="color:#15803d;font-weight:700;">${r.slotsLeft} left</span>` : '<span style="color:#dc2626;font-weight:700;">Locked</span>'}</div>
             </td>
-            <td style="padding:8px;background:#fefce8;">
+            <td style="padding:8px;background:${r.prize ? '#dcfce7' : '#fefce8'};border-bottom:1px solid #f1f5f9;">
               <select ${r.slotsLeft === 0 ? 'disabled title="Quota over - locked"' : ''} onchange="onCompPrizeSelect('${escapeCompHtml(r.key)}', this.value)"
-                style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.8rem;font-weight:700;background:${r.slotsLeft === 0 ? '#e2e8f0' : '#ffffff'};${r.slotsLeft === 0 ? 'cursor:not-allowed;' : ''}">
+                style="width:100%;min-width:138px;padding:6px 8px;border:1px solid ${r.prize ? '#16a34a' : '#cbd5e1'};border-radius:8px;font-size:0.8rem;font-weight:700;background:${r.slotsLeft === 0 ? '#e2e8f0' : '#ffffff'};${r.slotsLeft === 0 ? 'cursor:not-allowed;' : ''}">
                 <option value="">-- Select Prize --</option>
-                <option value="Gold" ${r.prize === 'Gold' ? 'selected' : ''}>🥇 Gold Medal (5 pts)</option>
-                <option value="Silver" ${r.prize === 'Silver' ? 'selected' : ''}>🥈 Silver Medal (3 pts)</option>
-                <option value="Bronze" ${r.prize === 'Bronze' ? 'selected' : ''}>🥉 Bronze Medal (1 pt)</option>
+                <option value="Gold" ${r.prize === 'Gold' ? 'selected' : ''}>🥇 Gold (5 pts)</option>
+                <option value="Silver" ${r.prize === 'Silver' ? 'selected' : ''}>🥈 Silver (3 pts)</option>
+                <option value="Bronze" ${r.prize === 'Bronze' ? 'selected' : ''}>🥉 Bronze (1 pt)</option>
               </select>
             </td>
-            <td style="padding:8px;font-weight:800;color:#0f172a;">${r.pts > 0 ? r.pts : '–'}</td>
-            <td style="padding:8px;font-size:0.76rem;font-weight:700;color:${r.slotsLeft > 0 ? '#15803d' : '#dc2626'};">
-              ${r.slotsLeft > 0 ? `✅ ${r.slotsLeft} slot(s) left` : '🔒 Quota Over (Locked)'}
+            <td style="padding:8px;background:${rowBg};border-bottom:1px solid #f1f5f9;font-size:0.75rem;white-space:nowrap;">
+              <strong>${r.existingCount}/${maxSlots}</strong> (${r.slotsLeft} left)
+            </td>
+            <td style="padding:8px;background:${rowBg};border-bottom:1px solid #f1f5f9;white-space:nowrap;">${rollStr} / ${secStr}</td>
+            <td style="padding:8px;background:${rowBg};border-bottom:1px solid #f1f5f9;font-weight:800;text-align:center;color:#0f172a;">${r.pts > 0 ? r.pts : '–'}</td>
+            <td style="padding:8px;background:${rowBg};border-bottom:1px solid #f1f5f9;font-size:0.76rem;font-weight:700;white-space:nowrap;color:${r.slotsLeft > 0 ? '#15803d' : '#dc2626'};">
+              ${r.slotsLeft > 0 ? `✅ ${r.slotsLeft} slot(s) left` : '🔒 Quota Over'}
             </td>
           </tr>
-        `).join('')}
+        `; }).join('')}
       </tbody>
     </table>
   `;
