@@ -4908,6 +4908,7 @@ function getQpgStudentsForClass(className) {
     const serverList = exData.classStudentsMap[clsKey];
     if (Array.isArray(serverList)) {
       return serverList.map((s, i) => ({
+        ...s,
         rollNo: String(s.rollNo != null ? s.rollNo : (i + 1)),
         name: String(s.name || '').trim(),
         selected: s.selected !== false
@@ -5038,7 +5039,72 @@ function onStuRegPhotoSelected(input) {
   reader.readAsDataURL(file);
 }
 
+let stuRegEditId = '';
+let qpgBulkEditMode = false;
+
+function toggleQpgBulkEditMode() {
+  qpgBulkEditMode = !qpgBulkEditMode;
+  const btn = document.getElementById('qpgBulkEditBtn');
+  if (btn) {
+    btn.style.background = qpgBulkEditMode ? '#1d4ed8' : '#eff6ff';
+    btn.style.color = qpgBulkEditMode ? '#ffffff' : '#1d4ed8';
+    btn.innerHTML = qpgBulkEditMode
+      ? '<i class="fas fa-list"></i> Simple List'
+      : '<i class="fas fa-table"></i> Bulk Edit Details';
+  }
+  renderQpgStudentsList();
+}
+
+function toInputDateIso(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const m = s.match(/^(\d{1,2})[/\-](\d{1,2})[/\-](\d{4})$/);
+  if (m) return `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return '';
+}
+
+function editQpgStudent(idx) {
+  const st = qpgModalStudents[idx];
+  if (!st) return;
+  stuRegEditId = String(st.id || st.studentId || st.admissionNumber || '').trim();
+  switchQpgModalTab('form');
+
+  const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || '';
+  const nameParts = String(st.name || '').trim().split(/\s+/);
+  const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v || ''; };
+
+  setVal('stuRegFirstName', st.firstName || nameParts[0] || '');
+  setVal('stuRegFatherName', st.fatherName || (nameParts.length >= 3 ? nameParts[1] : ''));
+  setVal('stuRegLastName', st.lastName || (nameParts.length >= 2 ? nameParts[nameParts.length - 1] : ''));
+  setVal('stuRegClass', cls);
+  setVal('stuRegSection', (st.section || 'A').replace(/^Section\s+/i, '').trim() || 'A');
+  setVal('stuRegRollNo', st.rollNo || '');
+  setVal('stuRegDob', toInputDateIso(st.dob));
+  setVal('stuRegGender', st.gender || 'Boy');
+  setVal('stuRegBloodGroup', st.bloodGroup || '');
+  setVal('stuRegMotherName', st.motherName || '');
+  setVal('stuRegPhone', st.phone || st.fatherPhone || '');
+  setVal('stuRegEmail', st.email || '');
+  setVal('stuRegAddress', st.address || '');
+  setVal('stuRegAdmissionType', st.admissionType || 'Regular');
+  setVal('stuRegSats', st.satsNumber || '');
+  setVal('stuRegPen', st.penNumber || '');
+  setVal('stuRegPhotoUrl', st.photoUrl || '');
+
+  const img = document.getElementById('stuRegPhotoImg');
+  if (img && st.photoUrl) img.src = st.photoUrl;
+  updateStuRegPreview();
+  const idPrev = document.getElementById('stuRegIdPreview');
+  if (idPrev && (st.studentId || st.admissionNumber || st.id)) {
+    idPrev.textContent = st.studentId || st.admissionNumber || st.id;
+  }
+  const btn = document.getElementById('stuRegSaveBtn');
+  if (btn) btn.innerHTML = '<i class="fas fa-save"></i> Update Student';
+}
+
 function clearStuRegForm() {
+  stuRegEditId = '';
   ['stuRegFirstName', 'stuRegFatherName', 'stuRegLastName', 'stuRegRollNo', 'stuRegDob',
    'stuRegMotherName', 'stuRegPhone', 'stuRegEmail', 'stuRegAddress', 'stuRegSats', 'stuRegPen', 'stuRegPhotoUrl'].forEach(id => {
     const el = document.getElementById(id);
@@ -5046,6 +5112,8 @@ function clearStuRegForm() {
   });
   const img = document.getElementById('stuRegPhotoImg');
   if (img) img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="90" height="105" viewBox="0 0 90 105"><rect width="90" height="105" rx="8" fill="#f1f5f9"/><circle cx="45" cy="38" r="18" fill="#cbd5e1"/><path d="M18 92c0-15 12-25 27-25s27 10 27 25" fill="#cbd5e1"/></svg>');
+  const btn = document.getElementById('stuRegSaveBtn');
+  if (btn) btn.innerHTML = '<i class="fas fa-save"></i> Save Student';
   updateStuRegPreview();
 }
 
@@ -5078,10 +5146,12 @@ async function saveStuRegForm() {
     return;
   }
 
+  const wasEdit = !!stuRegEditId;
   const btn = document.getElementById('stuRegSaveBtn');
   if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...'; }
   try {
     const res = await apiCall('/api/students/register', 'POST', {
+      editId: stuRegEditId,
       studentId, className, section, rollNo, firstName, fatherName, lastName,
       motherName, gender, bloodGroup, dob, phone, email, address, admissionType, satsNumber, penNumber, photoUrl
     });
@@ -5101,14 +5171,15 @@ async function saveStuRegForm() {
         onQpgStudentsClassChange();
       }
       clearStuRegForm();
-      showStatus(res.message || 'Student registered in Supabase!', 'success');
+      if (wasEdit) switchQpgModalTab('list');
+      showStatus(res.message || 'Student saved in Supabase!', 'success');
     } else {
       showStatus((res && res.message) || 'Failed to save student.', 'error');
     }
   } catch (err) {
     showStatus('Error saving student.', 'error');
   } finally {
-    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save Student'; }
+    if (btn) { btn.disabled = false; btn.innerHTML = stuRegEditId ? '<i class="fas fa-save"></i> Update Student' : '<i class="fas fa-save"></i> Save Student'; }
   }
 }
 
@@ -5243,6 +5314,43 @@ function renderQpgStudentsList() {
     container.innerHTML = '<div style="text-align:center;padding:16px;color:#64748b;font-size:0.82rem;border:1px dashed #cbd5e1;border-radius:8px;">No students added for this class yet. Paste names above or click Add 1 Student.</div>';
     return;
   }
+  if (qpgBulkEditMode) {
+    container.innerHTML = `
+      <div style="overflow-x:auto;border:1px solid #cbd5e1;border-radius:8px;">
+        <table style="width:100%;border-collapse:collapse;font-size:0.78rem;min-width:860px;">
+          <thead>
+            <tr style="background:#f1f5f9;text-align:left;border-bottom:1px solid #cbd5e1;">
+              <th style="padding:6px;width:54px;">Roll</th>
+              <th style="padding:6px;min-width:160px;">Full Name</th>
+              <th style="padding:6px;width:55px;">Sec</th>
+              <th style="padding:6px;width:85px;">Gender</th>
+              <th style="padding:6px;width:100px;">DOB</th>
+              <th style="padding:6px;min-width:120px;">Father Name</th>
+              <th style="padding:6px;width:105px;">Phone</th>
+              <th style="padding:6px;width:105px;">SATS</th>
+              <th style="padding:6px;width:105px;">PEN</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${qpgModalStudents.map((st, idx) => `
+              <tr style="border-bottom:1px solid #f1f5f9;">
+                <td style="padding:4px;"><input type="text" value="${qpgEscape(st.rollNo || '')}" oninput="qpgModalStudents[${idx}].rollNo=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;text-align:center;"></td>
+                <td style="padding:4px;"><input type="text" value="${qpgEscape(st.name || '')}" oninput="qpgModalStudents[${idx}].name=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;font-weight:600;"></td>
+                <td style="padding:4px;"><input type="text" value="${qpgEscape(st.section || 'A')}" oninput="qpgModalStudents[${idx}].section=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;text-align:center;"></td>
+                <td style="padding:4px;"><input type="text" value="${qpgEscape(st.gender || '')}" oninput="qpgModalStudents[${idx}].gender=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;"></td>
+                <td style="padding:4px;"><input type="text" value="${qpgEscape(st.dob || '')}" placeholder="dd/mm/yyyy" oninput="qpgModalStudents[${idx}].dob=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;"></td>
+                <td style="padding:4px;"><input type="text" value="${qpgEscape(st.fatherName || '')}" oninput="qpgModalStudents[${idx}].fatherName=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;"></td>
+                <td style="padding:4px;"><input type="text" value="${qpgEscape(st.phone || st.fatherPhone || '')}" oninput="qpgModalStudents[${idx}].phone=this.value;qpgModalStudents[${idx}].fatherPhone=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;"></td>
+                <td style="padding:4px;"><input type="text" value="${qpgEscape(st.satsNumber || '')}" oninput="qpgModalStudents[${idx}].satsNumber=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;"></td>
+                <td style="padding:4px;"><input type="text" value="${qpgEscape(st.penNumber || '')}" oninput="qpgModalStudents[${idx}].penNumber=this.value;" style="width:100%;padding:4px;border:1px solid #cbd5e1;border-radius:5px;"></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+    return;
+  }
   container.innerHTML = qpgModalStudents.map((st, idx) => `
     <div style="display:flex;gap:6px;align-items:center;padding:5px 8px;border:1px solid #e2e8f0;border-radius:8px;background:#f8fafc;">
       <input type="checkbox" ${st.selected !== false ? 'checked' : ''} onchange="qpgModalStudents[${idx}].selected=this.checked;"
@@ -5253,6 +5361,10 @@ function renderQpgStudentsList() {
       <input type="text" value="${qpgEscape(st.name)}" placeholder="Student Name"
         oninput="qpgModalStudents[${idx}].name=this.value;"
         style="flex:1;padding:4px 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.82rem;background:#fff;">
+      <button type="button" onclick="editQpgStudent(${idx})" title="Edit full student details"
+        style="width:auto!important;flex-shrink:0;padding:4px 8px;border:1px solid #bfdbfe;background:#eff6ff;color:#1d4ed8;border-radius:6px;cursor:pointer;">
+        <i class="fas fa-pen"></i>
+      </button>
       <button type="button" onclick="qpgModalStudents.splice(${idx},1);renderQpgStudentsList();" title="Remove"
         style="width:auto!important;flex-shrink:0;padding:4px 7px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;">
         <i class="fas fa-times"></i>
@@ -5318,7 +5430,7 @@ async function saveQpgClassStudents() {
   const cls = (document.getElementById('qpgStudentsClassSel') || {}).value || '';
   if (!cls) return;
   const clean = qpgModalStudents
-    .map((s, i) => ({ rollNo: String(s.rollNo || (i + 1)).trim(), name: String(s.name || '').trim() }))
+    .map((s, i) => ({ ...s, rollNo: String(s.rollNo || (i + 1)).trim(), name: String(s.name || '').trim() }))
     .filter(s => s.name);
   const clsKey = cls.trim().toLowerCase();
   try { localStorage.setItem(`qpg_students_${clsKey}`, JSON.stringify(clean)); } catch (e) {}
@@ -5741,9 +5853,18 @@ function importQpgStudentsExcel(input) {
       for (const [clsName, list] of classEntries) {
         const clsKey = clsName.trim().toLowerCase();
         const existingList = (!replaceOld && exData && exData.classStudentsMap && Array.isArray(exData.classStudentsMap[clsKey]))
-          ? exData.classStudentsMap[clsKey]
+          ? [...exData.classStudentsMap[clsKey]]
           : [];
-        const merged = [...existingList, ...list].map((s, idx) => ({
+        const mergedMap = [...existingList];
+        list.forEach(item => {
+          const matchIdx = mergedMap.findIndex(ex =>
+            (item.admissionNumber && (ex.admissionNumber === item.admissionNumber || ex.studentId === item.admissionNumber)) ||
+            (item.rollNo && ex.rollNo === item.rollNo)
+          );
+          if (matchIdx >= 0) mergedMap[matchIdx] = { ...mergedMap[matchIdx], ...item };
+          else mergedMap.push(item);
+        });
+        const merged = mergedMap.map((s, idx) => ({
           ...s,
           rollNo: String(s.rollNo || (idx + 1)).trim(),
           name: String(s.name || '').trim()
