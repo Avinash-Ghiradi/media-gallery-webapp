@@ -998,6 +998,33 @@ app.delete('/api/live-classes/substitutions/:id', auth.requireAuth, async (req, 
   }
 });
 
+app.get('/api/competitions', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.getCompetitionsData(req.session.user);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.post('/api/competitions/bulk', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.saveBulkCompetitions(req.session.user, req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
+app.delete('/api/competitions/:id', auth.requireAuth, async (req, res) => {
+  try {
+    const result = await homeworkService.deleteCompetitionEntry(req.session.user, req.params.id);
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.get('/api/examination', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.getExaminationData(req.session.user);
