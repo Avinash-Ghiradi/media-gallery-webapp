@@ -5373,6 +5373,42 @@ function exportQpgStudentsExcel() {
   }
 }
 
+function addQpgQuickStudent() {
+  const rollInp = document.getElementById('qpgNewStudentRoll');
+  const nameInp = document.getElementById('qpgNewStudentName');
+  const name = String(nameInp?.value || '').trim();
+  if (!name) {
+    showStatus('Please enter the student name.', 'warning');
+    if (nameInp) nameInp.focus();
+    return;
+  }
+  const roll = String(rollInp?.value || '').trim() || String(qpgModalStudents.length + 1);
+  qpgModalStudents.push({ rollNo: roll, name, selected: true });
+  if (rollInp) rollInp.value = '';
+  if (nameInp) { nameInp.value = ''; nameInp.focus(); }
+  renderQpgStudentsList();
+  saveQpgClassStudents();
+}
+
+function resolveQpgExcelClassName(rawClass, rawSection, availableClasses) {
+  const cls = String(rawClass || '').trim();
+  const sec = String(rawSection || '').trim();
+  const list = Array.isArray(availableClasses) ? availableClasses : [];
+  if (!cls) return '';
+  if (sec) {
+    const combo = `${cls} ${sec}`.toLowerCase();
+    const mCombo = list.find(c => c.toLowerCase() === combo);
+    if (mCombo) return mCombo;
+  }
+  const mExact = list.find(c => c.toLowerCase() === cls.toLowerCase());
+  if (mExact) return mExact;
+  if (sec && /^[a-z]$/i.test(sec)) {
+    const partial = list.find(c => c.toLowerCase().includes(cls.toLowerCase()) && c.toLowerCase().endsWith(` ${sec.toLowerCase()}`));
+    if (partial) return partial;
+  }
+  return sec && list.some(c => c.toLowerCase().startsWith(cls.toLowerCase() + ' ')) ? `${cls} ${sec}` : cls;
+}
+
 function importQpgStudentsExcel(input) {
   const file = input && input.files && input.files[0];
   if (!file) return;
@@ -5380,6 +5416,7 @@ function importQpgStudentsExcel(input) {
     showStatus('Excel library is still loading. Please try again.', 'error');
     return;
   }
+  const replaceOld = document.getElementById('qpgStudentsReplaceOld')?.checked !== false;
   const reader = new FileReader();
   reader.onload = async (ev) => {
     try {
@@ -5390,41 +5427,90 @@ function importQpgStudentsExcel(input) {
         showStatus('Excel file is empty.', 'warning');
         return;
       }
-      let startIdx = 0;
-      let rollCol = -1;
-      let nameCol = 0;
-      const hdr = rows[0].map(c => String(c || '').trim().toLowerCase());
-      const foundNameIdx = hdr.findIndex(h => h.includes('name') || h.includes('student'));
-      const foundRollIdx = hdr.findIndex(h => h.includes('roll') || h === 'no' || h.includes('sl') || h.includes('sr'));
-      if (foundNameIdx >= 0 || foundRollIdx >= 0) {
-        startIdx = 1;
-        nameCol = foundNameIdx >= 0 ? foundNameIdx : (foundRollIdx === 0 ? 1 : 0);
-        rollCol = foundRollIdx;
-      } else if (rows[0].length >= 2 && /^\d+$/.test(String(rows[0][0] || '').trim())) {
-        rollCol = 0;
-        nameCol = 1;
-      }
 
-      let added = 0;
+      const hdr = rows[0].map(c => String(c || '').trim().toLowerCase().replace(/\s+/g, '_'));
+      const fullNameIdx = hdr.findIndex(h => h === 'full_name' || h === 'student_name' || h === 'name');
+      const firstNameIdx = hdr.findIndex(h => h === 'first_name');
+      const lastNameIdx = hdr.findIndex(h => h === 'last_name');
+      const classIdx = hdr.findIndex(h => h === 'class_name' || h === 'class' || h === 'grade' || h === 'standard');
+      const sectionIdx = hdr.findIndex(h => h === 'section_name' || h === 'section' || h === 'sec');
+      const rollIdx = hdr.findIndex(h => h === 'roll_number' || h === 'roll_no' || h === 'rollno' || h.includes('roll') || h === 'no' || h === 'sl' || h === 'sr');
+      const statusIdx = hdr.findIndex(h => h === 'status');
+
+      const hasHeader = fullNameIdx >= 0 || firstNameIdx >= 0 || classIdx >= 0 || rollIdx >= 0;
+      const startIdx = hasHeader ? 1 : 0;
+      const fallbackNameCol = fullNameIdx >= 0 ? fullNameIdx : (rollIdx === 0 ? 1 : 0);
+
+      const availableClasses = (exData && Array.isArray(exData.classes)) ? exData.classes : [];
+      const activeCls = (document.getElementById('qpgStudentsClassSel') || {}).value || availableClasses[0] || 'Nursery';
+      const byClass = {};
+      let totalAdded = 0;
+
       for (let i = startIdx; i < rows.length; i++) {
         const r = rows[i] || [];
-        const name = String(r[nameCol] || '').trim();
+        if (statusIdx >= 0) {
+          const stVal = String(r[statusIdx] || '').trim().toLowerCase();
+          if (stVal && !['active', '1', 'true', 'yes'].includes(stVal)) continue;
+        }
+        let name = '';
+        if (fullNameIdx >= 0) name = String(r[fullNameIdx] || '').trim();
+        else if (firstNameIdx >= 0) name = [r[firstNameIdx], lastNameIdx >= 0 ? r[lastNameIdx] : ''].map(x => String(x || '').trim()).filter(Boolean).join(' ');
+        else name = String(r[fallbackNameCol] || '').trim();
         if (!name) continue;
-        const roll = rollCol >= 0 ? String(r[rollCol] || '').trim() : '';
-        qpgModalStudents.push({
-          rollNo: roll || String(qpgModalStudents.length + 1),
+
+        const rawCls = classIdx >= 0 ? String(r[classIdx] || '').trim() : '';
+        const rawSec = sectionIdx >= 0 ? String(r[sectionIdx] || '').trim() : '';
+        const targetCls = rawCls ? resolveQpgExcelClassName(rawCls, rawSec, availableClasses) : activeCls;
+        if (!byClass[targetCls]) byClass[targetCls] = [];
+        const rawRoll = rollIdx >= 0 ? String(r[rollIdx] || '').trim() : '';
+        byClass[targetCls].push({
+          rollNo: rawRoll || String(byClass[targetCls].length + 1),
           name,
           selected: true
         });
-        added++;
+        totalAdded++;
       }
-      if (added === 0) {
-        showStatus('No student names found in the Excel file.', 'warning');
+
+      if (totalAdded === 0) {
+        showStatus('No active student names found in the Excel file.', 'warning');
         return;
       }
-      renderQpgStudentsList();
-      showStatus(`Imported ${added} student(s) from Excel!`, 'success');
-      await saveQpgClassStudents();
+
+      if (replaceOld) {
+        // Remove all old stored students across classes
+        Object.keys(localStorage).forEach(k => {
+          if (k.startsWith('qpg_students_')) localStorage.removeItem(k);
+        });
+        if (exData) exData.classStudentsMap = {};
+        if (typeof compData !== 'undefined' && compData) compData.classStudents = {};
+      }
+
+      const classEntries = Object.entries(byClass);
+      for (const [clsName, list] of classEntries) {
+        const clsKey = clsName.trim().toLowerCase();
+        const existingList = (!replaceOld && exData && exData.classStudentsMap && Array.isArray(exData.classStudentsMap[clsKey]))
+          ? exData.classStudentsMap[clsKey]
+          : [];
+        const merged = [...existingList, ...list].map((s, idx) => ({
+          rollNo: String(s.rollNo || (idx + 1)).trim(),
+          name: String(s.name || '').trim()
+        })).filter(s => s.name);
+
+        try { localStorage.setItem(`qpg_students_${clsKey}`, JSON.stringify(merged)); } catch (e) {}
+        if (exData) {
+          if (!exData.classStudentsMap) exData.classStudentsMap = {};
+          exData.classStudentsMap[clsKey] = merged;
+        }
+        if (typeof compData !== 'undefined' && compData) {
+          if (!compData.classStudents) compData.classStudents = {};
+          compData.classStudents[clsName] = merged;
+        }
+        await apiCall('/api/examination/generator/students', 'POST', { className: clsName, students: merged }).catch(() => {});
+      }
+
+      onQpgStudentsClassChange();
+      if (typeof renderCompEntryStudentsTable === 'function') renderCompEntryStudentsTable();
+      showStatus(`Imported ${totalAdded} student(s) across ${classEntries.length} class(es)!`, 'success');
     } catch (err) {
       showStatus('Failed to read Excel file: ' + (err.message || 'Invalid file'), 'error');
     } finally {
