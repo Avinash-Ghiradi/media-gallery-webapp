@@ -7147,6 +7147,12 @@ select.lc-day-select:focus {
   text-align: center;
 }
 
+.comp-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+}
+
 .comp-floating-save-btn {
   position: fixed;
   right: 24px;
@@ -7189,6 +7195,19 @@ select.lc-day-select:focus {
 }
 
 @media (max-width: 768px) {
+  .comp-kpi-grid {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+
+  .comp-kpi-hero {
+    grid-column: span 3;
+  }
+
+  .comp-kpi-medal {
+    grid-column: span 2;
+  }
+
   .comp-floating-save-btn {
     right: 14px;
     bottom: calc(68px + env(safe-area-inset-bottom));
