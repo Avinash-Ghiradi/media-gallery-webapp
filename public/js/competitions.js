@@ -125,14 +125,31 @@ function initializeCompetitionsTab() {
   loadCompetitionsData(false);
 }
 
-function switchCompetitionsView(viewName) {
+function switchCompetitionsView(viewName, presetCategory = '') {
   compActiveView = viewName === 'entry' ? 'entry' : 'dashboard';
+  const catSel = document.getElementById('compEntryCategory');
+  if (compActiveView === 'entry' && presetCategory && catSel) {
+    const nextCat = presetCategory === 'Sports' ? 'Sports' : 'Cultural';
+    if (catSel.value !== nextCat) {
+      catSel.value = nextCat;
+      onCompEntryCategoryChange();
+    }
+  }
+  const activeCat = (catSel && catSel.value === 'Sports') ? 'Sports' : 'Cultural';
+  const titleEl = document.getElementById('compEntryModeTitle');
+  if (titleEl) {
+    titleEl.textContent = activeCat === 'Sports' ? '⚽ Sports Competition Entry' : '🎭 Cultural Competition Entry';
+  }
   const dEl = document.getElementById('compViewDashboard');
   const eEl = document.getElementById('compViewEntry');
   if (dEl) dEl.style.display = compActiveView === 'dashboard' ? 'block' : 'none';
   if (eEl) eEl.style.display = compActiveView === 'entry' ? 'block' : 'none';
   document.querySelectorAll('.comp-tab-button').forEach(b => b.classList.remove('active'));
-  const activeBtn = document.getElementById(compActiveView === 'entry' ? 'compBtnEntry' : 'compBtnDashboard');
+  let activeBtnId = 'compBtnDashboard';
+  if (compActiveView === 'entry') {
+    activeBtnId = activeCat === 'Sports' ? 'compBtnSports' : 'compBtnCultural';
+  }
+  const activeBtn = document.getElementById(activeBtnId);
   if (activeBtn) activeBtn.classList.add('active');
   if (compActiveView === 'entry') {
     renderCompEntryStudentsTable();
