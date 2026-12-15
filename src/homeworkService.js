@@ -3147,7 +3147,9 @@ async function writeCompetitionsToSheet(achievements) {
   writeCompetitionsStore({ achievements });
   const ok = await ensureExtraSheetTabs();
   const sheets = getSheetsClient();
-  if (!ok || !sheets || !config.homeworkSheetId) return false;
+  if (!ok || !sheets || !config.homeworkSheetId) {
+    return { ok: false, error: 'Google Sheets client or Sheet ID not configured.' };
+  }
   try {
     const headers = ['ID', 'Class', 'Section', 'StudentName', 'RollNo', 'Category', 'SubCategory', 'CompetitionName', 'Prize', 'Points', 'Date', 'Venue', 'CreatedBy', 'CreatedAt'];
     const rows = (achievements || []).map(a => [
@@ -3165,10 +3167,10 @@ async function writeCompetitionsToSheet(achievements) {
       valueInputOption: 'USER_ENTERED',
       requestBody: { values: [headers, ...rows] }
     });
-    return true;
+    return { ok: true };
   } catch (e) {
     console.warn('[Sheets] writeCompetitionsToSheet failed:', e.message);
-    return false;
+    return { ok: false, error: e.message || 'Sheets write failed' };
   }
 }
 
@@ -3191,7 +3193,15 @@ function normalizePrizeLabel(prize) {
 async function getCompetitionsData(sessionUser) {
   const profile = await resolveTeacherProfile(sessionUser);
   const sheetAch = await readCompetitionsFromSheet();
-  const store = sheetAch !== null ? { achievements: sheetAch } : readCompetitionsStore();
+  const localAch = readCompetitionsStore().achievements || [];
+  let mergedAch = [];
+  if (Array.isArray(sheetAch) && sheetAch.length > 0) {
+    mergedAch = sheetAch;
+    writeCompetitionsStore({ achievements: mergedAch });
+  } else {
+    mergedAch = localAch;
+  }
+  const store = { achievements: mergedAch };
   let classes = [...DEFAULT_CLASSES];
   let classStudents = {};
   let classStrengths = {};
@@ -3249,7 +3259,8 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
   if (entries.length === 0) return { status: 'error', message: 'Please select at least one prize.' };
 
   const sheetAch = await readCompetitionsFromSheet();
-  const existing = sheetAch !== null ? sheetAch : (Array.isArray(readCompetitionsStore().achievements) ? readCompetitionsStore().achievements : []);
+  const localAch = readCompetitionsStore().achievements || [];
+  const existing = (Array.isArray(sheetAch) && sheetAch.length > 0) ? sheetAch : localAch;
   const added = [];
   const skipped = [];
 
@@ -3293,16 +3304,18 @@ async function saveBulkCompetitions(sessionUser, payload = {}) {
   });
 
   const updatedList = [...added, ...existing];
-  await writeCompetitionsToSheet(updatedList);
+  const sheetWrite = await writeCompetitionsToSheet(updatedList);
 
   return {
     status: 'success',
     addedCount: added.length,
     skipped,
+    savedToSheet: !!(sheetWrite && sheetWrite.ok),
+    sheetError: (sheetWrite && sheetWrite.error) || '',
     achievements: updatedList,
     message: skipped.length > 0
-      ? `Saved ${added.length} achievement(s) to Google Sheet. Skipped ${skipped.length} student(s) who already reached the 5-per-category limit.`
-      : `Saved ${added.length} achievement(s) to Google Sheet!`
+      ? `Saved ${added.length} achievement(s)${sheetWrite && sheetWrite.ok ? ' to Google Sheet' : ''}. Skipped ${skipped.length} student(s) (max 5 per category).`
+      : `Saved ${added.length} achievement(s)${sheetWrite && sheetWrite.ok ? ' to Google Sheet' : ''}!`
   };
 }
 
