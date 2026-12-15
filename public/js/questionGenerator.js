@@ -4919,7 +4919,13 @@ function getQpgStudentsForClass(className) {
   return [];
 }
 
+let qpgStudentsPrevTabId = 'examinationTab';
+
 function openQpgStudentsModal(presetExam = '', presetClass = '', presetSubject = '') {
+  const activeTab = document.querySelector('.tab-content.active');
+  if (activeTab && activeTab.id && activeTab.id !== 'qpgStudentsModal') {
+    qpgStudentsPrevTabId = activeTab.id;
+  }
   const modal = document.getElementById('qpgStudentsModal');
   const examSel = document.getElementById('qpgStudentsExamSel');
   const clsSel = document.getElementById('qpgStudentsClassSel');
@@ -4954,7 +4960,12 @@ function openQpgStudentsModal(presetExam = '', presetClass = '', presetSubject =
   switchQpgModalTab('list');
   populateStuRegClassSelect();
   updateStuRegPreview();
-  if (modal) modal.style.display = 'flex';
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  if (modal) {
+    modal.style.display = 'block';
+    modal.classList.add('active');
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function switchQpgModalTab(tab) {
@@ -5210,7 +5221,12 @@ async function printSubmittedGeneratedPaper(examName, className, subject, fileId
 
 function closeQpgStudentsModal() {
   const modal = document.getElementById('qpgStudentsModal');
-  if (modal) modal.style.display = 'none';
+  if (modal) {
+    modal.style.display = 'none';
+    modal.classList.remove('active');
+  }
+  const prev = document.getElementById(qpgStudentsPrevTabId || 'examinationTab');
+  if (prev) prev.classList.add('active');
 }
 
 function populateQpgStudentsSubjects(presetSubject = '') {
