@@ -197,6 +197,13 @@ async function loadCompetitionsData(force = false) {
     const res = await apiCall('/api/competitions');
     if (res && res.status === 'success') {
       compData = res;
+      if (res.classStudents && typeof res.classStudents === 'object') {
+        try {
+          Object.keys(localStorage).forEach(k => {
+            if (k.startsWith('qpg_students_')) localStorage.removeItem(k);
+          });
+        } catch (_) {}
+      }
       syncCompMaxSlotsUi();
       populateCompClassSelects();
       renderCompetitionsDashboard();
@@ -433,19 +440,14 @@ function onCompPrizeSelect(key, prizeVal) {
 
 function getCompStudentsForClass(cls) {
   const clsKey = String(cls || '').trim().toLowerCase();
-  if (compData.classStudents && Array.isArray(compData.classStudents[cls]) && compData.classStudents[cls].length > 0) {
-    return compData.classStudents[cls];
+  if (!clsKey) return [];
+  if (compData && compData.classStudents && typeof compData.classStudents === 'object') {
+    const exactKey = Object.keys(compData.classStudents).find(k => String(k).trim().toLowerCase() === clsKey);
+    return exactKey && Array.isArray(compData.classStudents[exactKey]) ? compData.classStudents[exactKey] : [];
   }
-  if (typeof exData !== 'undefined' && exData && exData.classStudentsMap && Array.isArray(exData.classStudentsMap[clsKey]) && exData.classStudentsMap[clsKey].length > 0) {
-    return exData.classStudentsMap[clsKey];
+  if (typeof exData !== 'undefined' && exData && exData.classStudentsMap && typeof exData.classStudentsMap === 'object') {
+    return Array.isArray(exData.classStudentsMap[clsKey]) ? exData.classStudentsMap[clsKey] : [];
   }
-  try {
-    const raw = localStorage.getItem(`qpg_students_${clsKey}`);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch (_) {}
   return [];
 }
 
