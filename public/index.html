@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=449">
+  <link rel="stylesheet" href="/css/styles.css?v=450">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2305,17 +2305,12 @@
 
               <div id="compEntryStatsRow" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:12px;"></div>
 
-              <div style="display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;align-items:center;justify-content:space-between;margin-bottom:10px;padding:7px 9px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
-                <div style="display:flex;gap:5px;flex-wrap:nowrap;align-items:center;flex-shrink:0;">
-                  <button type="button" id="compEligibleOnlyBtn" onclick="toggleCompEligibleOnly()" class="btn-secondary lc-inline-btn" style="padding:5px 9px;font-size:0.73rem;white-space:nowrap;">Show Only Eligible</button>
-                  <button type="button" onclick="clearCompEntrySelections()" class="btn-secondary lc-inline-btn" style="padding:5px 9px;font-size:0.73rem;color:#dc2626;border-color:#fecaca;white-space:nowrap;">Clear Selections</button>
-                  <button type="button" onclick="loadCompetitionsData(true)" class="btn-secondary lc-inline-btn" style="padding:5px 9px;font-size:0.73rem;white-space:nowrap;">Refresh Students</button>
-                  <button type="button" onclick="printCompEntrySheetPdf(false)" class="btn-secondary lc-inline-btn" style="padding:5px 9px;font-size:0.73rem;color:#1d4ed8;border-color:#bfdbfe;white-space:nowrap;"><i class="fas fa-print"></i> Print Entry Sheet (PDF)</button>
-                  <button type="button" onclick="toggleCompPrintClassesPicker()" class="btn-secondary lc-inline-btn" style="padding:5px 9px;font-size:0.73rem;color:#0f766e;border-color:#99f6e4;background:#f0fdfa;font-weight:700;white-space:nowrap;"><i class="fas fa-check-square"></i> Select Classes (PDF)</button>
-                </div>
-                <button type="button" id="compSaveBulkBtn" onclick="saveBulkCompetitions()" class="btn-primary lc-inline-btn" style="padding:7px 14px;font-size:0.79rem;background:#15803d;white-space:nowrap;flex-shrink:0;">
-                  <i class="fas fa-save"></i> Save Achievements
-                </button>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-start;margin-bottom:10px;padding:7px 9px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+                <button type="button" id="compEligibleOnlyBtn" onclick="toggleCompEligibleOnly()" class="btn-secondary lc-inline-btn" style="padding:6px 11px;font-size:0.75rem;white-space:nowrap;">Show Only Eligible</button>
+                <button type="button" onclick="clearCompEntrySelections()" class="btn-secondary lc-inline-btn" style="padding:6px 11px;font-size:0.75rem;color:#dc2626;border-color:#fecaca;white-space:nowrap;">Clear Selections</button>
+                <button type="button" onclick="loadCompetitionsData(true)" class="btn-secondary lc-inline-btn" style="padding:6px 11px;font-size:0.75rem;white-space:nowrap;">Refresh Students</button>
+                <button type="button" onclick="printCompEntrySheetPdf(false)" class="btn-secondary lc-inline-btn" style="padding:6px 11px;font-size:0.75rem;color:#1d4ed8;border-color:#bfdbfe;white-space:nowrap;"><i class="fas fa-print"></i> Print Entry Sheet (PDF)</button>
+                <button type="button" onclick="toggleCompPrintClassesPicker()" class="btn-secondary lc-inline-btn" style="padding:6px 11px;font-size:0.75rem;color:#0f766e;border-color:#99f6e4;background:#f0fdfa;font-weight:700;white-space:nowrap;"><i class="fas fa-check-square"></i> Select Classes (PDF)</button>
               </div>
 
               <div id="compPrintClassesPicker" style="display:none;margin-bottom:10px;padding:10px 12px;background:#f0fdfa;border:1px solid #99f6e4;border-radius:10px;">
@@ -2330,9 +2325,12 @@
                 <div id="compPrintClassesCheckboxes" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
               </div>
 
-              <div id="compEntryTableWrap" style="overflow-x:auto;"></div>
+              <div id="compEntryTableWrap" style="overflow-x:auto;padding-bottom:64px;"></div>
             </div>
           </div>
+          <button type="button" id="compSaveBulkBtn" onclick="saveBulkCompetitions()" class="comp-floating-save-btn" style="display:none;">
+            <i class="fas fa-save"></i> Save Achievements
+          </button>
         </div>
       </div>
 
@@ -3641,11 +3639,11 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=449"></script>
-  <script src="/js/homework.js?v=449"></script>
-  <script src="/js/liveClasses.js?v=449"></script>
-  <script src="/js/examination.js?v=449"></script>
-  <script src="/js/questionGenerator.js?v=449"></script>
-  <script src="/js/competitions.js?v=449"></script>
+  <script src="/js/app.js?v=450"></script>
+  <script src="/js/homework.js?v=450"></script>
+  <script src="/js/liveClasses.js?v=450"></script>
+  <script src="/js/examination.js?v=450"></script>
+  <script src="/js/questionGenerator.js?v=450"></script>
+  <script src="/js/competitions.js?v=450"></script>
 </body>
 </html>
