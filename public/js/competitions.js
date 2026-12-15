@@ -457,7 +457,7 @@ async function saveBulkCompetitions() {
       renderCompEntryStudentsTable();
       renderCompetitionsDashboard();
       if (typeof showStatus === 'function') {
-        showStatus(res.message || 'Achievements saved to Google Sheet!', res.savedToSheet === false ? 'warning' : 'success');
+        showStatus(res.message || 'Achievements saved!', res.savedToCloud === false ? 'warning' : 'success');
       }
       if (res.sheetError && typeof showStatus === 'function') {
         console.warn('Competitions sheet save warning:', res.sheetError);
