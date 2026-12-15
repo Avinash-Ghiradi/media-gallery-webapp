@@ -7228,12 +7228,35 @@ select.lc-day-select:focus {
     display: none;
   }
 
+  #examinationSubNav,
+  #homeworkSubNav,
+  #liveClassesSubNav {
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    justify-content: flex-start !important;
+    gap: 4px !important;
+    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom)) !important;
+  }
+
+  #examinationSubNav::-webkit-scrollbar,
+  #homeworkSubNav::-webkit-scrollbar,
+  #liveClassesSubNav::-webkit-scrollbar {
+    display: none;
+  }
+
   .ex-tab-button,
-  .hw-tab-button {
+  .hw-tab-button,
+  #liveClassesSubNav .tab-button {
     flex: 0 0 auto !important;
+    width: auto !important;
+    min-width: max-content !important;
+    flex-direction: column !important;
     white-space: nowrap !important;
-    padding: 6px 11px !important;
-    font-size: 0.76rem !important;
+    padding: 6px 10px !important;
+    font-size: 0.69rem !important;
+    min-height: 46px !important;
   }
 
   .sug-toast-alert {
