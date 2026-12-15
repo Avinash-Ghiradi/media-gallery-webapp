@@ -7155,8 +7155,8 @@ select.lc-day-select:focus {
     overflow-y: hidden !important;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    gap: 0.35rem !important;
-    padding: 0.5rem 0.65rem 0 !important;
+    gap: 0.25rem !important;
+    padding: 0.38rem 0.5rem 0 !important;
     justify-content: flex-start !important;
     scroll-snap-type: x proximity;
   }
@@ -7167,12 +7167,16 @@ select.lc-day-select:focus {
 
   .section-switch-btn {
     flex: 0 0 auto !important;
-    padding: 0.62rem 0.95rem 0.72rem !important;
-    font-size: 0.82rem !important;
-    gap: 0.42rem !important;
+    padding: 0.44rem 0.72rem 0.52rem !important;
+    font-size: 0.75rem !important;
+    gap: 0.3rem !important;
     white-space: nowrap !important;
-    min-height: 44px !important;
+    min-height: 36px !important;
     scroll-snap-align: start;
+  }
+
+  .section-switch-btn i {
+    font-size: 0.78rem !important;
   }
 
   .comp-tabs,
@@ -7183,7 +7187,7 @@ select.lc-day-select:focus {
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
-    gap: 6px !important;
+    gap: 4px !important;
   }
 
   .comp-tabs::-webkit-scrollbar,
@@ -7197,7 +7201,8 @@ select.lc-day-select:focus {
   .hw-tab-button {
     flex: 0 0 auto !important;
     white-space: nowrap !important;
-    padding: 8px 14px !important;
+    padding: 6px 11px !important;
+    font-size: 0.76rem !important;
   }
 
   .sug-toast-alert {
