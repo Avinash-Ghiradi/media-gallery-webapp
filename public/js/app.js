@@ -328,6 +328,8 @@ function switchTab(tabName) {
   document.querySelectorAll('.tab-content').forEach(content => {
     content.classList.remove('active');
   });
+  const stuView = document.getElementById('qpgStudentsModal');
+  if (stuView) stuView.style.display = 'none';
 
   const activeTab = document.getElementById(tabName + 'Tab');
   if (activeTab) {
