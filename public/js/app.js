@@ -330,6 +330,10 @@ function switchTab(tabName) {
   });
   const stuView = document.getElementById('qpgStudentsModal');
   if (stuView) stuView.style.display = 'none';
+  const compSaveBtn = document.getElementById('compSaveBulkBtn');
+  if (compSaveBtn) {
+    compSaveBtn.style.display = (tabName === 'competitions' && typeof compActiveView !== 'undefined' && compActiveView === 'entry') ? 'inline-flex' : 'none';
+  }
 
   const activeTab = document.getElementById(tabName + 'Tab');
   if (activeTab) {
