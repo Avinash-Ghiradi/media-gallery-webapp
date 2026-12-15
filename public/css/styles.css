@@ -7208,6 +7208,38 @@ select.lc-day-select:focus {
     font-size: 0.76rem !important;
   }
 
+  #competitionsSubNav {
+    position: static !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 6px !important;
+    padding: 6px 10px !important;
+    border-top: none !important;
+    border-bottom: 1px solid var(--border) !important;
+    box-shadow: none !important;
+    justify-content: flex-start !important;
+  }
+
+  #competitionsSubNav::-webkit-scrollbar {
+    display: none;
+  }
+
+  #competitionsSubNav .tab-button {
+    flex: 0 0 auto !important;
+    flex-direction: row !important;
+    min-height: 34px !important;
+    padding: 6px 12px !important;
+    font-size: 0.78rem !important;
+    gap: 6px !important;
+    white-space: nowrap !important;
+  }
+
+  #competitionsSubNav .tab-button i {
+    font-size: 0.85rem !important;
+  }
+
   .sug-toast-alert {
     bottom: calc(74px + env(safe-area-inset-bottom));
     left: 0.75rem;
