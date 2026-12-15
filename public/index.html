@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=421">
+  <link rel="stylesheet" href="/css/styles.css?v=422">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2231,31 +2231,31 @@
           <!-- View 2: Bulk Competition Entry -->
           <div id="compViewEntry" style="display:none;">
             <div class="card">
-              <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-                <span><i class="fas fa-plus-circle" style="color:#16a34a;"></i> Bulk Competition Entry <span id="compMaxSlotsHint" style="font-size:0.76rem;font-weight:600;color:#64748b;">(max 5 per category per student)</span></span>
+              <div class="card-title" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding-bottom:10px;border-bottom:1px solid #f1f5f9;margin-bottom:14px;">
+                <span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;"><i class="fas fa-plus-circle" style="color:#16a34a;"></i> Bulk Competition Entry <span id="compMaxSlotsHint" style="font-size:0.76rem;font-weight:600;color:#64748b;">(max 5 per category per student)</span></span>
                 <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
-                  <div id="compAdminSlotsControl" style="display:none;align-items:center;gap:6px;flex-wrap:wrap;background:#fefce8;border:1px solid #fde047;border-radius:8px;padding:4px 8px;">
-                    <span style="font-size:0.74rem;font-weight:700;color:#854d0e;white-space:nowrap;">Max Slots:</span>
-                    <label for="compCulturalSlotsInput" style="font-size:0.72rem;font-weight:700;color:#7e22ce;">Cultural</label>
-                    <input type="number" id="compCulturalSlotsInput" min="1" max="50" value="5" style="width:46px;padding:3px 5px;border:1px solid #eab308;border-radius:6px;font-size:0.78rem;font-weight:700;text-align:center;">
-                    <label for="compSportsSlotsInput" style="font-size:0.72rem;font-weight:700;color:#15803d;">Sports</label>
-                    <input type="number" id="compSportsSlotsInput" min="1" max="50" value="5" style="width:46px;padding:3px 5px;border:1px solid #eab308;border-radius:6px;font-size:0.78rem;font-weight:700;text-align:center;">
-                    <button type="button" id="compSaveSlotsBtn" onclick="saveCompMaxSlots()" style="padding:4px 9px;background:#ca8a04;color:#fff;border:none;border-radius:6px;font-size:0.75rem;font-weight:700;cursor:pointer;">Save</button>
+                  <div id="compAdminSlotsControl" style="display:none;align-items:center;gap:6px;background:#fefce8;border:1px solid #fde047;border-radius:8px;padding:4px 8px;">
+                    <span style="font-size:0.73rem;font-weight:800;color:#854d0e;white-space:nowrap;">Max Slots:</span>
+                    <label for="compCulturalSlotsInput" style="font-size:0.72rem;font-weight:700;color:#7e22ce;margin:0;">Cultural</label>
+                    <input type="number" id="compCulturalSlotsInput" min="1" max="50" value="5" style="width:44px;height:28px;min-height:0;padding:2px 4px;border:1px solid #eab308;border-radius:6px;font-size:0.78rem;font-weight:700;text-align:center;">
+                    <label for="compSportsSlotsInput" style="font-size:0.72rem;font-weight:700;color:#15803d;margin:0;">Sports</label>
+                    <input type="number" id="compSportsSlotsInput" min="1" max="50" value="5" style="width:44px;height:28px;min-height:0;padding:2px 4px;border:1px solid #eab308;border-radius:6px;font-size:0.78rem;font-weight:700;text-align:center;">
+                    <button type="button" id="compSaveSlotsBtn" onclick="saveCompMaxSlots()" style="height:28px;padding:0 10px;background:#ca8a04;color:#fff;border:none;border-radius:6px;font-size:0.74rem;font-weight:700;cursor:pointer;">Save</button>
                   </div>
-                  <button type="button" class="btn-secondary lc-inline-btn" style="padding:6px 12px;font-size:0.78rem;" onclick="openQpgStudentsModal()">
+                  <button type="button" class="btn-secondary lc-inline-btn" style="height:36px;padding:0 12px;font-size:0.78rem;white-space:nowrap;" onclick="openQpgStudentsModal()">
                     <i class="fas fa-user-graduate"></i> Manage Students List
                   </button>
                 </div>
               </div>
 
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px;">
+              <div style="display:grid;grid-template-columns:1fr 0.7fr 1.1fr 1.8fr;gap:10px;margin-bottom:10px;">
                 <div>
                   <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Class *</label>
-                  <select id="compEntryClass" onchange="onCompEntryClassChange()" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;"></select>
+                  <select id="compEntryClass" onchange="onCompEntryClassChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;box-sizing:border-box;"></select>
                 </div>
                 <div>
                   <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Section</label>
-                  <select id="compEntrySection" onchange="renderCompEntryStudentsTable()" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;">
+                  <select id="compEntrySection" onchange="renderCompEntryStudentsTable()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;box-sizing:border-box;">
                     <option value="A">A</option>
                     <option value="B">B</option>
                     <option value="C">C</option>
@@ -2264,7 +2264,7 @@
                 </div>
                 <div>
                   <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Category *</label>
-                  <select id="compEntryCategory" onchange="onCompEntryCategoryChange()" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;">
+                  <select id="compEntryCategory" onchange="onCompEntryCategoryChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;box-sizing:border-box;">
                     <option value="Cultural">🎭 Cultural</option>
                     <option value="Sports">⚽ Sports</option>
                   </select>
@@ -2272,31 +2272,31 @@
                 <div>
                   <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Sub Category</label>
                   <div style="display:flex;gap:6px;align-items:center;">
-                    <select id="compEntrySubCategory" onchange="onCompSubCategoryChange()" style="flex:1;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;"></select>
-                    <button type="button" onclick="addCustomCompSubCategory()" title="Add new competition name" style="padding:8px 10px;border:1px solid #16a34a;background:#f0fdf4;color:#15803d;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;white-space:nowrap;">+ Add</button>
+                    <select id="compEntrySubCategory" onchange="onCompSubCategoryChange()" style="flex:1;min-width:0;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;box-sizing:border-box;"></select>
+                    <button type="button" onclick="addCustomCompSubCategory()" title="Add new competition name" style="height:38px;padding:0 12px;border:1px solid #16a34a;background:#f0fdf4;color:#15803d;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;white-space:nowrap;">+ Add</button>
                   </div>
-                </div>
-                <div>
-                  <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Competition Name *</label>
-                  <input type="text" id="compEntryName" placeholder="e.g., Annual Sports Day" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;">
                 </div>
               </div>
 
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px;">
+              <div style="display:grid;grid-template-columns:1.3fr 0.9fr 1.2fr 1.4fr;gap:10px;margin-bottom:12px;">
+                <div>
+                  <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Competition Name *</label>
+                  <input type="text" id="compEntryName" placeholder="e.g., Annual Sports Day" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;box-sizing:border-box;">
+                </div>
                 <div>
                   <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Date</label>
-                  <input type="date" id="compEntryDate" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;">
+                  <input type="date" id="compEntryDate" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;box-sizing:border-box;">
                 </div>
                 <div>
                   <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Venue / Level</label>
-                  <input type="text" id="compEntryVenue" placeholder="e.g., School Auditorium / District" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;">
+                  <input type="text" id="compEntryVenue" placeholder="e.g., School Auditorium / District" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;box-sizing:border-box;">
                 </div>
                 <div>
                   <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Points per Prize</label>
-                  <div style="display:flex;gap:6px;">
-                    <span style="flex:1;background:#fef9c3;border:1px solid #fde047;border-radius:7px;padding:6px;font-size:0.75rem;font-weight:700;text-align:center;">🥇 Gold: 5 pts</span>
-                    <span style="flex:1;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:7px;padding:6px;font-size:0.75rem;font-weight:700;text-align:center;">🥈 Silver: 3 pts</span>
-                    <span style="flex:1;background:#ffedd5;border:1px solid #fdba74;border-radius:7px;padding:6px;font-size:0.75rem;font-weight:700;text-align:center;">🥉 Bronze: 1 pt</span>
+                  <div style="display:flex;gap:5px;height:38px;align-items:center;">
+                    <span style="flex:1;background:#fef9c3;border:1px solid #fde047;border-radius:7px;padding:7px 4px;font-size:0.73rem;font-weight:700;text-align:center;white-space:nowrap;">🥇 Gold: 5</span>
+                    <span style="flex:1;background:#f1f5f9;border:1px solid #cbd5e1;border-radius:7px;padding:7px 4px;font-size:0.73rem;font-weight:700;text-align:center;white-space:nowrap;">🥈 Silver: 3</span>
+                    <span style="flex:1;background:#ffedd5;border:1px solid #fdba74;border-radius:7px;padding:7px 4px;font-size:0.73rem;font-weight:700;text-align:center;white-space:nowrap;">🥉 Bronze: 1</span>
                   </div>
                 </div>
               </div>
@@ -3460,11 +3460,11 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=421"></script>
-  <script src="/js/homework.js?v=421"></script>
-  <script src="/js/liveClasses.js?v=421"></script>
-  <script src="/js/examination.js?v=421"></script>
-  <script src="/js/questionGenerator.js?v=421"></script>
-  <script src="/js/competitions.js?v=421"></script>
+  <script src="/js/app.js?v=422"></script>
+  <script src="/js/homework.js?v=422"></script>
+  <script src="/js/liveClasses.js?v=422"></script>
+  <script src="/js/examination.js?v=422"></script>
+  <script src="/js/questionGenerator.js?v=422"></script>
+  <script src="/js/competitions.js?v=422"></script>
 </body>
 </html>
