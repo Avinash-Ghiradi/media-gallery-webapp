@@ -520,7 +520,7 @@ function renderCompEntryStudentsTable() {
       </thead>
       <tbody>
         ${displayRows.map((r, i) => `
-          <tr style="border-bottom:1px solid #f1f5f9;">
+          <tr style="border-bottom:1px solid #f1f5f9;${r.slotsLeft === 0 ? 'background:#f8fafc;opacity:0.65;' : ''}">
             <td style="padding:8px;font-weight:700;">${i + 1}</td>
             <td style="padding:8px;font-weight:700;color:#0f172a;">${escapeCompHtml(r.st.name)}</td>
             <td style="padding:8px;">${escapeCompHtml(r.st.rollNo || String(r.idx + 1))}</td>
@@ -530,8 +530,8 @@ function renderCompEntryStudentsTable() {
               <span style="color:#64748b;">${r.slotsLeft} slot(s) left</span>
             </td>
             <td style="padding:8px;background:#fefce8;">
-              <select ${r.slotsLeft === 0 ? 'disabled' : ''} onchange="onCompPrizeSelect('${escapeCompHtml(r.key)}', this.value)"
-                style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.8rem;font-weight:700;background:#ffffff;">
+              <select ${r.slotsLeft === 0 ? 'disabled title="Quota over - locked"' : ''} onchange="onCompPrizeSelect('${escapeCompHtml(r.key)}', this.value)"
+                style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.8rem;font-weight:700;background:${r.slotsLeft === 0 ? '#e2e8f0' : '#ffffff'};${r.slotsLeft === 0 ? 'cursor:not-allowed;' : ''}">
                 <option value="">-- Select Prize --</option>
                 <option value="Gold" ${r.prize === 'Gold' ? 'selected' : ''}>🥇 Gold Medal (5 pts)</option>
                 <option value="Silver" ${r.prize === 'Silver' ? 'selected' : ''}>🥈 Silver Medal (3 pts)</option>
@@ -540,7 +540,7 @@ function renderCompEntryStudentsTable() {
             </td>
             <td style="padding:8px;font-weight:800;color:#0f172a;">${r.pts > 0 ? r.pts : '–'}</td>
             <td style="padding:8px;font-size:0.76rem;font-weight:700;color:${r.slotsLeft > 0 ? '#15803d' : '#dc2626'};">
-              ${r.slotsLeft > 0 ? `✅ ${r.slotsLeft} slot(s) left` : '❌ Limit Reached'}
+              ${r.slotsLeft > 0 ? `✅ ${r.slotsLeft} slot(s) left` : '🔒 Quota Over (Locked)'}
             </td>
           </tr>
         `).join('')}
@@ -997,6 +997,136 @@ function printCompetitionsRecords() {
   if (oldFrame) oldFrame.remove();
   const iframe = document.createElement('iframe');
   iframe.id = 'compRecordsPrintFrame';
+  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  document.body.appendChild(iframe);
+  const doc = iframe.contentWindow ? iframe.contentWindow.document : iframe.contentDocument;
+  doc.open();
+  doc.write(html);
+  doc.close();
+  setTimeout(() => {
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (_) {}
+  }, 250);
+}
+
+function printCompEntrySheetPdf() {
+  const cls = document.getElementById('compEntryClass')?.value || '';
+  const sec = document.getElementById('compEntrySection')?.value || 'A';
+  const cat = document.getElementById('compEntryCategory')?.value === 'Sports' ? 'Sports' : 'Cultural';
+  const subCat = document.getElementById('compEntrySubCategory')?.value || '';
+  const compName = (document.getElementById('compEntryName')?.value || '').trim() || subCat || 'Competition';
+  const dateVal = document.getElementById('compEntryDate')?.value || '';
+  const venue = (document.getElementById('compEntryVenue')?.value || '').trim() || 'School Campus';
+  const maxSlots = getCompMaxSlots(cat);
+
+  const students = getCompStudentsForClass(cls);
+  if (!students || students.length === 0) {
+    if (typeof showStatus === 'function') showStatus('No students found for this class.', 'warning');
+    return;
+  }
+
+  const allAch = Array.isArray(compData.achievements) ? compData.achievements : [];
+  const eligible = students
+    .map((st, idx) => {
+      const existingCount = allAch.filter(a =>
+        String(a.className || '').toLowerCase() === cls.toLowerCase() &&
+        String(a.studentName || '').toLowerCase() === String(st.name || '').toLowerCase() &&
+        String(a.category || '') === cat
+      ).length;
+      const slotsLeft = Math.max(0, maxSlots - existingCount);
+      return { st, idx, existingCount, slotsLeft };
+    })
+    .filter(r => r.slotsLeft > 0);
+
+  if (eligible.length === 0) {
+    if (typeof showStatus === 'function') showStatus(`No eligible students left in ${cls} for ${cat} (all quotas are full).`, 'warning');
+    return;
+  }
+
+  const logoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
+  const logoSrc = (logoEl && logoEl.src) || '';
+  const generatedIst = new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
+  });
+
+  const rowsHtml = eligible.map((r, i) => `
+    <tr>
+      <td style="text-align:center;font-weight:700;">${i + 1}</td>
+      <td style="text-align:center;">${escapeCompHtml(r.st.rollNo || String(r.idx + 1))}</td>
+      <td style="font-weight:700;">${escapeCompHtml(r.st.name || '')}</td>
+      <td style="text-align:center;">${escapeCompHtml(sec === 'All' ? 'A' : sec)}</td>
+      <td style="text-align:center;font-weight:700;color:#15803d;">${r.slotsLeft}/${maxSlots}</td>
+      <td>&nbsp;</td>
+      <td style="white-space:nowrap;font-size:10px;">&#9744; 1st (Gold) &nbsp; &#9744; 2nd (Silver) &nbsp; &#9744; 3rd (Bronze)</td>
+    </tr>
+  `).join('');
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Competition Entry Sheet - ${escapeCompHtml(cls)} (${escapeCompHtml(cat)})</title>
+<style>
+  @page { size: A4 portrait; margin: 11mm; }
+  body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .hdr { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #15803d; padding-bottom: 8px; margin-bottom: 10px; }
+  .hdr img { width: 50px; height: 50px; object-fit: contain; }
+  .hdr h1 { margin: 0; font-size: 17px; color: #15803d; }
+  .hdr p { margin: 2px 0 0; font-size: 11px; color: #475569; font-weight: 600; }
+  .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; font-size: 11px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; }
+  th { background: #15803d; color: #fff; text-align: left; padding: 7px 6px; border: 1px solid #15803d; }
+  td { padding: 8px 6px; border: 1px solid #94a3b8; height: 22px; }
+  tr:nth-child(even) { background: #f8fafc; }
+  .sigs { display: flex; justify-content: space-between; margin-top: 28px; font-size: 11px; font-weight: 700; color: #334155; }
+  .sig-line { border-top: 1px solid #64748b; width: 180px; text-align: center; padding-top: 4px; }
+  .stamp { margin-top: 10px; font-size: 10px; color: #64748b; text-align: right; }
+</style>
+</head>
+<body>
+  <div class="hdr">
+    ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
+    <div>
+      <h1>SUCCESS SCHOOL INDI — COMPETITION ENTRY SHEET</h1>
+      <p>Eligible Students List for Performance &amp; Position Recording (Quota-Full Students Excluded)</p>
+    </div>
+  </div>
+  <div class="meta">
+    <div><strong>Class / Sec:</strong> ${escapeCompHtml(cls)} (${escapeCompHtml(sec)})</div>
+    <div><strong>Category:</strong> ${escapeCompHtml(cat)}</div>
+    <div><strong>Competition:</strong> ${escapeCompHtml(compName)}</div>
+    <div><strong>Date:</strong> ${escapeCompHtml(dateVal || '—')}</div>
+    <div><strong>Venue:</strong> ${escapeCompHtml(venue)}</div>
+    <div><strong>Eligible:</strong> ${eligible.length} / ${students.length} (Max ${maxSlots} slots)</div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:32px;text-align:center;">S.No</th>
+        <th style="width:45px;text-align:center;">Roll</th>
+        <th>Student Name</th>
+        <th style="width:38px;text-align:center;">Sec</th>
+        <th style="width:55px;text-align:center;">Slots Left</th>
+        <th style="width:155px;">Performance / Remarks</th>
+        <th style="width:195px;">Position / Prize</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="sigs">
+    <div class="sig-line">Judge / Teacher Signature</div>
+    <div class="sig-line">Principal Signature</div>
+  </div>
+  <div class="stamp">Generated on ${escapeCompHtml(generatedIst)} IST</div>
+</body>
+</html>`;
+
+  const oldFrame = document.getElementById('compEntrySheetPrintFrame');
+  if (oldFrame) oldFrame.remove();
+  const iframe = document.createElement('iframe');
+  iframe.id = 'compEntrySheetPrintFrame';
   iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
   document.body.appendChild(iframe);
   const doc = iframe.contentWindow ? iframe.contentWindow.document : iframe.contentDocument;
