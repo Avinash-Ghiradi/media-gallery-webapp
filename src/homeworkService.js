@@ -6,6 +6,7 @@ const config = require('./config');
 
 const SCHOOL_NAME = 'Success School Indi';
 const FALLBACK_FILE = path.join(__dirname, '..', 'homework_data.json');
+const COMPETITIONS_FILE = path.join(__dirname, '..', 'competitions_data.json');
 
 const DEFAULT_CLASSES = [
   'Nursery', 'LKG A', 'LKG B', 'UKG',
@@ -2971,6 +2972,161 @@ async function saveClassStudents(sessionUser, payload = {}) {
   return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save class students.' };
 }
 
+function readCompetitionsStore() {
+  try {
+    if (fs.existsSync(COMPETITIONS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(COMPETITIONS_FILE, 'utf8'));
+      if (parsed && Array.isArray(parsed.achievements)) return parsed;
+    }
+  } catch (_) {}
+  return { achievements: [] };
+}
+
+function writeCompetitionsStore(store) {
+  try {
+    fs.writeFileSync(COMPETITIONS_FILE, JSON.stringify({ achievements: store.achievements || [] }, null, 2));
+  } catch (e) {
+    console.warn('[Competitions] Write failed:', e.message);
+  }
+}
+
+function getPrizePoints(prize) {
+  const p = String(prize || '').toLowerCase();
+  if (p.includes('gold') || p === '1' || p === '1st') return 5;
+  if (p.includes('silver') || p === '2' || p === '2nd') return 3;
+  if (p.includes('bronze') || p === '3' || p === '3rd') return 1;
+  return 0;
+}
+
+function normalizePrizeLabel(prize) {
+  const p = String(prize || '').toLowerCase();
+  if (p.includes('gold') || p === '1' || p === '1st') return 'Gold';
+  if (p.includes('silver') || p === '2' || p === '2nd') return 'Silver';
+  if (p.includes('bronze') || p === '3' || p === '3rd') return 'Bronze';
+  return '';
+}
+
+async function getCompetitionsData(sessionUser) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const store = readCompetitionsStore();
+  let classes = [...DEFAULT_CLASSES];
+  let classStudents = {};
+  let classStrengths = {};
+  try {
+    const ex = await getExaminationData(sessionUser);
+    if (ex && ex.status === 'success') {
+      if (Array.isArray(ex.classes) && ex.classes.length > 0) classes = ex.classes;
+      if (ex.classStudents && typeof ex.classStudents === 'object') classStudents = ex.classStudents;
+    }
+  } catch (_) {}
+  try {
+    if (config.gasWebAppUrl) {
+      const bundle = await callGasBridge('getHomeworkBundle');
+      if (bundle && bundle.status === 'success' && Array.isArray(bundle.classStrengths)) {
+        bundle.classStrengths.forEach(r => {
+          if (r && r.className) classStrengths[r.className] = Number(r.totalStrength) || 0;
+        });
+      }
+    }
+  } catch (_) {}
+  return {
+    status: 'success',
+    achievements: store.achievements || [],
+    classes,
+    classStudents,
+    classStrengths,
+    profile: {
+      username: profile.username,
+      teacherName: profile.teacherName,
+      isAdmin: !!profile.isAdmin
+    }
+  };
+}
+
+async function saveBulkCompetitions(sessionUser, payload = {}) {
+  const profile = await resolveTeacherProfile(sessionUser);
+  const className = normalizeExamClass(payload.className || '');
+  const category = String(payload.category || '').trim() === 'Sports' ? 'Sports' : 'Cultural';
+  const subCategory = String(payload.subCategory || '').trim();
+  const competitionName = String(payload.competitionName || subCategory || '').trim();
+  const date = normalizeDateStr(payload.date || todayIso());
+  const venue = String(payload.venue || '').trim();
+  const entries = Array.isArray(payload.entries) ? payload.entries : [];
+
+  if (!className) return { status: 'error', message: 'Please select a Class.' };
+  if (!competitionName) return { status: 'error', message: 'Please enter a Competition Name.' };
+  if (entries.length === 0) return { status: 'error', message: 'Please select at least one prize.' };
+
+  const store = readCompetitionsStore();
+  const existing = Array.isArray(store.achievements) ? store.achievements : [];
+  const added = [];
+  const skipped = [];
+
+  entries.forEach(item => {
+    const studentName = String(item.studentName || '').trim();
+    const rollNo = String(item.rollNo || '').trim();
+    const section = String(item.section || payload.section || 'A').trim();
+    const prize = normalizePrizeLabel(item.prize);
+    if (!studentName || !prize) return;
+
+    const currentCatCount = existing.filter(a =>
+      String(a.className || '').toLowerCase() === className.toLowerCase() &&
+      String(a.studentName || '').toLowerCase() === studentName.toLowerCase() &&
+      String(a.category || '') === category
+    ).length + added.filter(a =>
+      String(a.studentName || '').toLowerCase() === studentName.toLowerCase() &&
+      String(a.category || '') === category
+    ).length;
+
+    if (currentCatCount >= 5) {
+      skipped.push(studentName);
+      return;
+    }
+
+    added.push({
+      id: `comp_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      className,
+      section,
+      studentName,
+      rollNo,
+      category,
+      subCategory: subCategory || competitionName,
+      competitionName,
+      prize,
+      points: getPrizePoints(prize),
+      date,
+      venue,
+      createdBy: profile.teacherName || profile.username || '',
+      createdAt: new Date().toISOString()
+    });
+  });
+
+  store.achievements = [...added, ...existing];
+  writeCompetitionsStore(store);
+
+  return {
+    status: 'success',
+    addedCount: added.length,
+    skipped,
+    achievements: store.achievements,
+    message: skipped.length > 0
+      ? `Saved ${added.length} achievement(s). Skipped ${skipped.length} student(s) who already reached the 5-per-category limit.`
+      : `Saved ${added.length} achievement(s) successfully!`
+  };
+}
+
+async function deleteCompetitionEntry(sessionUser, id) {
+  await resolveTeacherProfile(sessionUser);
+  const store = readCompetitionsStore();
+  const before = store.achievements.length;
+  store.achievements = (store.achievements || []).filter(a => String(a.id) !== String(id));
+  if (store.achievements.length === before) {
+    return { status: 'error', message: 'Achievement record not found.' };
+  }
+  writeCompetitionsStore(store);
+  return { status: 'success', achievements: store.achievements };
+}
+
 let secretChatAllowedCache = null;
 let secretChatAllowedCacheAt = 0;
 // In-memory unread & seen trackers
@@ -4292,6 +4448,9 @@ module.exports = {
   signSubstitutionPdfDate,
   getSubstitutionPdfData,
   getExaminationData,
+  getCompetitionsData,
+  saveBulkCompetitions,
+  deleteCompetitionEntry,
   saveExamPattern,
   deleteExamPattern,
   generateExamPatternPdf,
