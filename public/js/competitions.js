@@ -1,0 +1,708 @@
+/* ==========================================================================
+   COMPETITION ACHIEVEMENTS MANAGEMENT
+   ========================================================================== */
+let compData = { achievements: [], classes: [], classStudents: {}, classStrengths: {}, profile: {} };
+let compActiveView = 'dashboard';
+let compPendingPrizes = {}; // key -> 'Gold' | 'Silver' | 'Bronze' | ''
+let compEligibleOnly = false;
+let compCertSelectedKeys = new Set();
+let compCertActiveClass = 'ALL';
+
+const COMP_SUB_CATEGORIES = {
+  Cultural: ['Poetry', 'Drawing & Painting', 'Dancing', 'Singing', 'Speech / Elocution', 'Fancy Dress', 'Quiz', 'Storytelling', 'Drama', 'Rangoli', 'Handwriting', 'Other'],
+  Sports: ['Cricket', 'Running / Athletics', 'Kabaddi', 'Kho-Kho', 'Football', 'Volleyball', 'Badminton', 'Chess', 'Carrom', 'Long Jump', 'Relay', 'Other']
+};
+
+function escapeCompHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function initializeCompetitionsTab() {
+  const dateEl = document.getElementById('compEntryDate');
+  if (dateEl && !dateEl.value) {
+    const istNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+    const y = istNow.getFullYear();
+    const m = String(istNow.getMonth() + 1).padStart(2, '0');
+    const d = String(istNow.getDate()).padStart(2, '0');
+    dateEl.value = `${y}-${m}-${d}`;
+  }
+  onCompEntryCategoryChange();
+  loadCompetitionsData(false);
+}
+
+function switchCompetitionsView(viewName) {
+  compActiveView = viewName === 'entry' ? 'entry' : 'dashboard';
+  const dEl = document.getElementById('compViewDashboard');
+  const eEl = document.getElementById('compViewEntry');
+  if (dEl) dEl.style.display = compActiveView === 'dashboard' ? 'block' : 'none';
+  if (eEl) eEl.style.display = compActiveView === 'entry' ? 'block' : 'none';
+  document.querySelectorAll('.comp-tab-button').forEach(b => b.classList.remove('active'));
+  const activeBtn = document.getElementById(compActiveView === 'entry' ? 'compBtnEntry' : 'compBtnDashboard');
+  if (activeBtn) activeBtn.classList.add('active');
+  if (compActiveView === 'entry') {
+    renderCompEntryStudentsTable();
+  } else {
+    renderCompetitionsDashboard();
+  }
+}
+
+async function loadCompetitionsData(force = false) {
+  try {
+    const res = await apiCall('/api/competitions');
+    if (res && res.status === 'success') {
+      compData = res;
+      populateCompClassSelects();
+      renderCompetitionsDashboard();
+      if (compActiveView === 'entry') renderCompEntryStudentsTable();
+      if (force && typeof showStatus === 'function') showStatus('Competition data refreshed!', 'success');
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Failed to load competition data.', 'error');
+  }
+}
+
+function populateCompClassSelects() {
+  const classes = Array.isArray(compData.classes) ? compData.classes : [];
+  const entryCls = document.getElementById('compEntryClass');
+  const filterCls = document.getElementById('compFilterClass');
+  if (entryCls) {
+    const prev = entryCls.value;
+    entryCls.innerHTML = classes.map(c => `<option value="${escapeCompHtml(c)}">${escapeCompHtml(c)}</option>`).join('');
+    if (prev && classes.includes(prev)) entryCls.value = prev;
+  }
+  if (filterCls) {
+    const prevF = filterCls.value;
+    filterCls.innerHTML = '<option value="">All Classes</option>' +
+      classes.map(c => `<option value="${escapeCompHtml(c)}">${escapeCompHtml(c)}</option>`).join('');
+    if (prevF) filterCls.value = prevF;
+  }
+}
+
+function renderCompetitionsDashboard() {
+  const list = Array.isArray(compData.achievements) ? compData.achievements : [];
+  const total = list.length;
+  const gold = list.filter(a => a.prize === 'Gold').length;
+  const silver = list.filter(a => a.prize === 'Silver').length;
+  const bronze = list.filter(a => a.prize === 'Bronze').length;
+  const points = list.reduce((s, a) => s + (Number(a.points) || 0), 0);
+
+  const kpiEl = document.getElementById('compKpiGrid');
+  if (kpiEl) {
+    const tiles = [
+      { v: total, l: 'Total Achievements' },
+      { v: gold, l: 'Gold Medals' },
+      { v: silver, l: 'Silver Medals' },
+      { v: bronze, l: 'Bronze Medals' },
+      { v: points, l: 'Total Points' }
+    ];
+    kpiEl.innerHTML = tiles.map(t => `
+      <div style="background:rgba(0,0,0,0.18);border-radius:10px;padding:12px 10px;text-align:center;">
+        <div style="font-size:1.35rem;font-weight:900;">${t.v}</div>
+        <div style="font-size:0.74rem;opacity:0.92;margin-top:2px;">${t.l}</div>
+      </div>
+    `).join('');
+  }
+
+  const renderCatCard = (elId, catName, title, sub, hdrBg, tintBg, borderCol, iconClass) => {
+    const box = document.getElementById(elId);
+    if (!box) return;
+    const subList = list.filter(a => a.category === catName);
+    const cGold = subList.filter(a => a.prize === 'Gold').length;
+    const cSilver = subList.filter(a => a.prize === 'Silver').length;
+    const cBronze = subList.filter(a => a.prize === 'Bronze').length;
+    const cPts = subList.reduce((s, a) => s + (Number(a.points) || 0), 0);
+    const events = [...new Set(subList.map(a => a.competitionName || a.subCategory).filter(Boolean))];
+    box.innerHTML = `
+      <div style="background:${hdrBg};color:#ffffff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <div style="font-weight:800;font-size:0.98rem;"><i class="${iconClass}"></i> ${title}</div>
+          <div style="font-size:0.74rem;opacity:0.9;">${sub}</div>
+        </div>
+        <span style="background:rgba(255,255,255,0.22);padding:4px 10px;border-radius:8px;font-weight:800;font-size:0.84rem;">${cPts} pts</span>
+      </div>
+      <div style="padding:14px 16px;background:${tintBg};">
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;text-align:center;margin-bottom:14px;">
+          <div>
+            <div style="width:42px;height:42px;border-radius:50%;background:#eab308;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:4px;"><i class="fas fa-medal"></i></div>
+            <div style="font-weight:900;font-size:1.15rem;color:#0f172a;">${cGold}</div>
+            <div style="font-size:0.72rem;color:#475569;">Gold Medals</div>
+          </div>
+          <div>
+            <div style="width:42px;height:42px;border-radius:50%;background:#94a3b8;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:4px;"><i class="fas fa-medal"></i></div>
+            <div style="font-weight:900;font-size:1.15rem;color:#0f172a;">${cSilver}</div>
+            <div style="font-size:0.72rem;color:#475569;">Silver Medals</div>
+          </div>
+          <div>
+            <div style="width:42px;height:42px;border-radius:50%;background:#ea580c;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:1.1rem;margin-bottom:4px;"><i class="fas fa-medal"></i></div>
+            <div style="font-weight:900;font-size:1.15rem;color:#0f172a;">${cBronze}</div>
+            <div style="font-size:0.72rem;color:#475569;">Bronze Medals</div>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:0.78rem;font-weight:700;color:#334155;margin-bottom:6px;">
+          <span><i class="fas fa-star"></i> Unique ${catName} Events</span>
+          <span>${events.length}</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;">
+          ${events.length > 0
+            ? events.map(ev => `<span style="background:#ffffff;border:1px solid ${borderCol};padding:2px 9px;border-radius:999px;font-size:0.74rem;font-weight:700;color:#1e293b;">${escapeCompHtml(ev)}</span>`).join('')
+            : '<span style="font-size:0.75rem;color:#64748b;">No events recorded yet</span>'}
+        </div>
+      </div>
+    `;
+  };
+
+  renderCatCard('compCulturalCard', 'Cultural', 'Cultural Achievements', 'Arts, Literature & Creative Events', 'linear-gradient(135deg,#9333ea,#db2777)', '#fdf4ff', '#f0abfc', 'fas fa-palette');
+  renderCatCard('compSportsCard', 'Sports', 'Sports Achievements', 'Athletics, Games & Sports Events', 'linear-gradient(135deg,#15803d,#10b981)', '#f0fdf4', '#86efac', 'fas fa-futbol');
+
+  const tallyEl = document.getElementById('compClassTallyList');
+  if (tallyEl) {
+    const byClass = {};
+    list.forEach(a => {
+      const cls = a.className || 'Unknown';
+      if (!byClass[cls]) byClass[cls] = { students: new Set(), gold: 0, silver: 0, bronze: 0, pts: 0 };
+      byClass[cls].students.add(String(a.studentName || '').toLowerCase());
+      if (a.prize === 'Gold') byClass[cls].gold++;
+      else if (a.prize === 'Silver') byClass[cls].silver++;
+      else if (a.prize === 'Bronze') byClass[cls].bronze++;
+      byClass[cls].pts += Number(a.points) || 0;
+    });
+    const entries = Object.entries(byClass).sort((a, b) => b[1].pts - a[1].pts);
+    if (entries.length === 0) {
+      tallyEl.innerHTML = '<p style="color:#64748b;font-size:0.84rem;margin:4px 0;">No achievements recorded yet. Go to <strong>Entry</strong> tab to add competition winners.</p>';
+    } else {
+      tallyEl.innerHTML = entries.map(([cls, info]) => {
+        const totalClsSt = (compData.classStudents && Array.isArray(compData.classStudents[cls]) && compData.classStudents[cls].length)
+          || Number((compData.classStrengths && compData.classStrengths[cls]) || 0)
+          || info.students.size;
+        const pct = totalClsSt > 0 ? Math.min(100, Math.round((info.students.size / totalClsSt) * 100)) : 100;
+        return `
+          <div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;margin-bottom:8px;background:#ffffff;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div style="font-weight:800;font-size:0.95rem;color:#0f172a;">🏆 ${escapeCompHtml(cls)}</div>
+              <div style="font-size:0.76rem;color:#475569;margin-top:2px;">
+                👥 ${info.students.size} participating student(s) &nbsp;|&nbsp; ${pct}% participation &nbsp;|&nbsp;
+                🥇 ${info.gold} &nbsp; 🥈 ${info.silver} &nbsp; 🥉 ${info.bronze}
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:1.15rem;font-weight:900;color:#b45309;">${info.pts}</div>
+              <div style="font-size:0.7rem;color:#64748b;">total points</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  renderCompetitionsRecordsTable();
+}
+
+function renderCompetitionsRecordsTable() {
+  const wrap = document.getElementById('compRecordsTableWrap');
+  if (!wrap) return;
+  const catF = document.getElementById('compFilterCategory')?.value || '';
+  const clsF = document.getElementById('compFilterClass')?.value || '';
+  const list = (compData.achievements || []).filter(a =>
+    (!catF || a.category === catF) && (!clsF || a.className === clsF)
+  );
+  if (list.length === 0) {
+    wrap.innerHTML = '<p style="color:#64748b;font-size:0.84rem;">No achievement records match the filter.</p>';
+    return;
+  }
+  wrap.innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+      <thead>
+        <tr style="background:#f8fafc;border-bottom:2px solid #e2e8f0;text-align:left;">
+          <th style="padding:8px;">Student</th>
+          <th style="padding:8px;">Class</th>
+          <th style="padding:8px;">Category</th>
+          <th style="padding:8px;">Competition</th>
+          <th style="padding:8px;">Prize</th>
+          <th style="padding:8px;">Pts</th>
+          <th style="padding:8px;">Date</th>
+          <th style="padding:8px;">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${list.map(a => `
+          <tr style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:8px;font-weight:700;">${escapeCompHtml(a.studentName)}${a.rollNo ? ` <span style="color:#64748b;font-weight:500;">(#${escapeCompHtml(a.rollNo)})</span>` : ''}</td>
+            <td style="padding:8px;">${escapeCompHtml(a.className)}</td>
+            <td style="padding:8px;">${escapeCompHtml(a.category)}</td>
+            <td style="padding:8px;">${escapeCompHtml(a.competitionName || a.subCategory)}</td>
+            <td style="padding:8px;font-weight:700;">${a.prize === 'Gold' ? '🥇 Gold' : (a.prize === 'Silver' ? '🥈 Silver' : '🥉 Bronze')}</td>
+            <td style="padding:8px;font-weight:800;">${a.points || 0}</td>
+            <td style="padding:8px;">${escapeCompHtml(a.date || '')}</td>
+            <td style="padding:8px;">
+              <button type="button" onclick="deleteCompetitionAchievement('${escapeCompHtml(a.id)}')" style="padding:3px 8px;border:1px solid #fecaca;background:#fef2f2;color:#dc2626;border-radius:6px;cursor:pointer;font-size:0.75rem;">
+                <i class="fas fa-trash"></i>
+              </button>
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function deleteCompetitionAchievement(id) {
+  if (!id || !confirm('Remove this achievement record?')) return;
+  try {
+    const res = await apiCall(`/api/competitions/${encodeURIComponent(id)}`, 'DELETE');
+    if (res && res.status === 'success') {
+      compData.achievements = res.achievements || [];
+      renderCompetitionsDashboard();
+      if (typeof showStatus === 'function') showStatus('Achievement removed.', 'success');
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Failed to remove achievement.', 'error');
+  }
+}
+
+function onCompEntryClassChange() {
+  compPendingPrizes = {};
+  renderCompEntryStudentsTable();
+}
+
+function onCompEntryCategoryChange() {
+  const cat = document.getElementById('compEntryCategory')?.value || 'Cultural';
+  const subSel = document.getElementById('compEntrySubCategory');
+  if (subSel) {
+    const opts = COMP_SUB_CATEGORIES[cat] || COMP_SUB_CATEGORIES.Cultural;
+    subSel.innerHTML = opts.map(o => `<option value="${escapeCompHtml(o)}">${escapeCompHtml(o)}</option>`).join('');
+  }
+  compPendingPrizes = {};
+  renderCompEntryStudentsTable();
+}
+
+function toggleCompEligibleOnly() {
+  compEligibleOnly = !compEligibleOnly;
+  const btn = document.getElementById('compEligibleOnlyBtn');
+  if (btn) btn.textContent = compEligibleOnly ? 'Show All Students' : 'Show Only Eligible';
+  renderCompEntryStudentsTable();
+}
+
+function clearCompEntrySelections() {
+  compPendingPrizes = {};
+  renderCompEntryStudentsTable();
+}
+
+function onCompPrizeSelect(key, prizeVal) {
+  if (prizeVal) compPendingPrizes[key] = prizeVal;
+  else delete compPendingPrizes[key];
+  renderCompEntryStudentsTable();
+}
+
+function renderCompEntryStudentsTable() {
+  const wrap = document.getElementById('compEntryTableWrap');
+  const statsEl = document.getElementById('compEntryStatsRow');
+  if (!wrap) return;
+
+  const cls = document.getElementById('compEntryClass')?.value || '';
+  const sec = document.getElementById('compEntrySection')?.value || 'A';
+  const cat = document.getElementById('compEntryCategory')?.value || 'Cultural';
+  const students = (compData.classStudents && Array.isArray(compData.classStudents[cls])) ? compData.classStudents[cls] : [];
+  const allAch = Array.isArray(compData.achievements) ? compData.achievements : [];
+
+  const rows = students.map((st, idx) => {
+    const key = `${cls}__${st.name}__${st.rollNo || idx + 1}`;
+    const existingCount = allAch.filter(a =>
+      String(a.className || '').toLowerCase() === cls.toLowerCase() &&
+      String(a.studentName || '').toLowerCase() === String(st.name || '').toLowerCase() &&
+      String(a.category || '') === cat
+    ).length;
+    const slotsLeft = Math.max(0, 5 - existingCount);
+    const prize = compPendingPrizes[key] || '';
+    const pts = prize === 'Gold' ? 5 : (prize === 'Silver' ? 3 : (prize === 'Bronze' ? 1 : 0));
+    return { st, idx, key, existingCount, slotsLeft, prize, pts };
+  });
+
+  const eligibleCount = rows.filter(r => r.slotsLeft > 0).length;
+  const readyRows = rows.filter(r => r.prize);
+  const previewPts = readyRows.reduce((s, r) => s + r.pts, 0);
+
+  if (statsEl) {
+    statsEl.innerHTML = [
+      { v: rows.length, l: 'Total Students', bg: '#eff6ff', col: '#1d4ed8' },
+      { v: readyRows.length, l: 'Entries Ready', bg: '#f0fdf4', col: '#15803d' },
+      { v: eligibleCount, l: 'Eligible Students', bg: '#fefce8', col: '#a16207' },
+      { v: previewPts, l: 'Total Points (Preview)', bg: '#faf5ff', col: '#7e22ce' }
+    ].map(c => `
+      <div style="background:${c.bg};border:1px solid #e2e8f0;border-radius:10px;padding:10px;text-align:center;">
+        <div style="font-size:1.25rem;font-weight:900;color:${c.col};">${c.v}</div>
+        <div style="font-size:0.72rem;color:#475569;font-weight:600;">${c.l}</div>
+      </div>
+    `).join('');
+  }
+
+  const displayRows = compEligibleOnly ? rows.filter(r => r.slotsLeft > 0) : rows;
+  if (displayRows.length === 0) {
+    wrap.innerHTML = `
+      <div style="padding:18px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;">
+        No students found for <strong>${escapeCompHtml(cls || 'this class')}</strong>. Add students via <strong>Examination → Students List</strong> first.
+      </div>
+    `;
+    return;
+  }
+
+  wrap.innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
+      <thead>
+        <tr style="background:#f8fafc;border-bottom:2px solid #cbd5e1;text-align:left;">
+          <th style="padding:8px;">S.No</th>
+          <th style="padding:8px;">Student Name</th>
+          <th style="padding:8px;">Roll No</th>
+          <th style="padding:8px;">Section</th>
+          <th style="padding:8px;">Current Achievements</th>
+          <th style="padding:8px;background:#fefce8;">Prize / Position</th>
+          <th style="padding:8px;">Points</th>
+          <th style="padding:8px;">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${displayRows.map((r, i) => `
+          <tr style="border-bottom:1px solid #f1f5f9;">
+            <td style="padding:8px;font-weight:700;">${i + 1}</td>
+            <td style="padding:8px;font-weight:700;color:#0f172a;">${escapeCompHtml(r.st.name)}</td>
+            <td style="padding:8px;">${escapeCompHtml(r.st.rollNo || String(r.idx + 1))}</td>
+            <td style="padding:8px;">${escapeCompHtml(sec === 'All' ? 'A' : sec)}</td>
+            <td style="padding:8px;font-size:0.75rem;">
+              <strong>${r.existingCount}/5</strong><br>
+              <span style="color:#64748b;">${r.slotsLeft} slot(s) left</span>
+            </td>
+            <td style="padding:8px;background:#fefce8;">
+              <select ${r.slotsLeft === 0 ? 'disabled' : ''} onchange="onCompPrizeSelect('${escapeCompHtml(r.key)}', this.value)"
+                style="padding:5px 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.8rem;font-weight:700;background:#ffffff;">
+                <option value="">-- Select Prize --</option>
+                <option value="Gold" ${r.prize === 'Gold' ? 'selected' : ''}>🥇 Gold Medal (5 pts)</option>
+                <option value="Silver" ${r.prize === 'Silver' ? 'selected' : ''}>🥈 Silver Medal (3 pts)</option>
+                <option value="Bronze" ${r.prize === 'Bronze' ? 'selected' : ''}>🥉 Bronze Medal (1 pt)</option>
+              </select>
+            </td>
+            <td style="padding:8px;font-weight:800;color:#0f172a;">${r.pts > 0 ? r.pts : '–'}</td>
+            <td style="padding:8px;font-size:0.76rem;font-weight:700;color:${r.slotsLeft > 0 ? '#15803d' : '#dc2626'};">
+              ${r.slotsLeft > 0 ? `✅ ${r.slotsLeft} slot(s) left` : '❌ Limit Reached'}
+            </td>
+          </tr>
+        `).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function saveBulkCompetitions() {
+  const cls = document.getElementById('compEntryClass')?.value || '';
+  const sec = document.getElementById('compEntrySection')?.value || 'A';
+  const cat = document.getElementById('compEntryCategory')?.value || 'Cultural';
+  const subCat = document.getElementById('compEntrySubCategory')?.value || '';
+  const compName = (document.getElementById('compEntryName')?.value || '').trim() || subCat;
+  const date = document.getElementById('compEntryDate')?.value || '';
+  const venue = (document.getElementById('compEntryVenue')?.value || '').trim();
+
+  const students = (compData.classStudents && Array.isArray(compData.classStudents[cls])) ? compData.classStudents[cls] : [];
+  const entries = [];
+  students.forEach((st, idx) => {
+    const key = `${cls}__${st.name}__${st.rollNo || idx + 1}`;
+    const prize = compPendingPrizes[key];
+    if (prize) {
+      entries.push({
+        studentName: st.name,
+        rollNo: st.rollNo || String(idx + 1),
+        section: sec === 'All' ? 'A' : sec,
+        prize
+      });
+    }
+  });
+
+  if (entries.length === 0) {
+    if (typeof showStatus === 'function') showStatus('Please select at least one student prize first.', 'error');
+    return;
+  }
+
+  const btn = document.getElementById('compSaveBulkBtn');
+  if (btn) { btn.disabled = true; btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...'; }
+  try {
+    const res = await apiCall('/api/competitions/bulk', 'POST', {
+      className: cls,
+      section: sec,
+      category: cat,
+      subCategory: subCat,
+      competitionName: compName,
+      date,
+      venue,
+      entries
+    });
+    if (res && res.status === 'success') {
+      compData.achievements = res.achievements || [];
+      compPendingPrizes = {};
+      renderCompEntryStudentsTable();
+      renderCompetitionsDashboard();
+      if (typeof showStatus === 'function') showStatus(res.message || 'Achievements saved!', 'success');
+    } else {
+      if (typeof showStatus === 'function') showStatus((res && res.message) || 'Failed to save.', 'error');
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Error saving achievements.', 'error');
+  } finally {
+    if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Save Achievements'; }
+  }
+}
+
+/* ==========================================================================
+   CERTIFICATE PRINTING (4 PER A4 PAGE)
+   ========================================================================== */
+function getCompStudentRecordsGrouped() {
+  const list = Array.isArray(compData.achievements) ? compData.achievements : [];
+  const map = {};
+  list.forEach(a => {
+    const key = `${a.className}__${String(a.studentName || '').trim().toLowerCase()}`;
+    if (!map[key]) {
+      map[key] = { key, className: a.className, studentName: a.studentName, rollNo: a.rollNo || '', items: [] };
+    }
+    map[key].items.push(a);
+  });
+  return Object.values(map);
+}
+
+function openCompCertificatesModal() {
+  const modal = document.getElementById('compCertModal');
+  if (!modal) return;
+  compCertActiveClass = 'ALL';
+  const grouped = getCompStudentRecordsGrouped();
+  compCertSelectedKeys = new Set(grouped.map(g => g.key));
+  renderCompCertStudentsList();
+  renderCompCertPreview();
+  modal.style.display = 'flex';
+}
+
+function closeCompCertificatesModal() {
+  const modal = document.getElementById('compCertModal');
+  if (modal) modal.style.display = 'none';
+}
+
+function setCompCertClassFilter(cls) {
+  compCertActiveClass = cls;
+  renderCompCertStudentsList();
+}
+
+function selectAllCompCertStudents(selectAll) {
+  const grouped = getCompStudentRecordsGrouped();
+  if (selectAll) grouped.forEach(g => compCertSelectedKeys.add(g.key));
+  else compCertSelectedKeys.clear();
+  renderCompCertStudentsList();
+  renderCompCertPreview();
+}
+
+function toggleCompCertStudent(key) {
+  if (compCertSelectedKeys.has(key)) compCertSelectedKeys.delete(key);
+  else compCertSelectedKeys.add(key);
+  updateCompCertCountBadge();
+}
+
+function updateCompCertCountBadge() {
+  const b = document.getElementById('compCertSelCountBadge');
+  if (!b) return;
+  const cnt = compCertSelectedKeys.size;
+  const pages = Math.max(1, Math.ceil(cnt / 4));
+  b.textContent = `${cnt} student(s) selected (${pages} page${pages === 1 ? '' : 's'})`;
+}
+
+function renderCompCertStudentsList() {
+  const pillsEl = document.getElementById('compCertClassPills');
+  const boxEl = document.getElementById('compCertStudentsBox');
+  if (!boxEl) return;
+
+  const grouped = getCompStudentRecordsGrouped();
+  const q = String(document.getElementById('compCertSearch')?.value || '').trim().toLowerCase();
+  const classCounts = {};
+  grouped.forEach(g => { classCounts[g.className] = (classCounts[g.className] || 0) + 1; });
+
+  if (pillsEl) {
+    const clsPills = [`<button type="button" onclick="setCompCertClassFilter('ALL')" style="padding:4px 12px;border-radius:999px;border:1px solid #2563eb;background:${compCertActiveClass === 'ALL' ? '#2563eb' : '#ffffff'};color:${compCertActiveClass === 'ALL' ? '#ffffff' : '#2563eb'};font-size:0.75rem;font-weight:700;cursor:pointer;">All Classes (${grouped.length})</button>`];
+    Object.entries(classCounts).forEach(([c, n]) => {
+      const act = compCertActiveClass === c;
+      clsPills.push(`<button type="button" onclick="setCompCertClassFilter('${escapeCompHtml(c)}')" style="padding:4px 12px;border-radius:999px;border:1px solid #cbd5e1;background:${act ? '#2563eb' : '#ffffff'};color:${act ? '#ffffff' : '#334155'};font-size:0.75rem;font-weight:700;cursor:pointer;">${escapeCompHtml(c)} (${n})</button>`);
+    });
+    pillsEl.innerHTML = clsPills.join('');
+  }
+
+  const filtered = grouped.filter(g => {
+    if (compCertActiveClass !== 'ALL' && g.className !== compCertActiveClass) return false;
+    if (!q) return true;
+    return g.studentName.toLowerCase().includes(q) || g.className.toLowerCase().includes(q) || g.items.some(i => String(i.competitionName || '').toLowerCase().includes(q));
+  });
+
+  if (filtered.length === 0) {
+    boxEl.innerHTML = '<p style="color:#64748b;font-size:0.84rem;margin:0;">No student achievements recorded yet.</p>';
+    updateCompCertCountBadge();
+    return;
+  }
+
+  boxEl.innerHTML = `
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:8px;">
+      ${filtered.map(g => {
+        const chk = compCertSelectedKeys.has(g.key);
+        const summary = g.items.map(i => `${i.prize} Medal in ${i.competitionName || i.subCategory}`).join(', ');
+        return `
+          <label style="display:flex;gap:8px;align-items:flex-start;padding:9px;border:1px solid ${chk ? '#93c5fd' : '#e2e8f0'};background:${chk ? '#eff6ff' : '#ffffff'};border-radius:9px;cursor:pointer;margin:0;">
+            <input type="checkbox" ${chk ? 'checked' : ''} onchange="toggleCompCertStudent('${escapeCompHtml(g.key)}')" style="width:auto!important;height:auto!important;margin-top:3px;">
+            <div style="min-width:0;">
+              <div style="font-weight:800;font-size:0.83rem;color:#0f172a;">${escapeCompHtml(g.studentName)}</div>
+              <div style="font-size:0.74rem;color:#475569;">🎓 ${escapeCompHtml(g.className)}</div>
+              <div style="font-size:0.72rem;color:#64748b;margin-top:2px;">🏅 ${escapeCompHtml(summary)}</div>
+            </div>
+          </label>
+        `;
+      }).join('')}
+    </div>
+  `;
+  updateCompCertCountBadge();
+}
+
+function buildCompCertPagesHtml() {
+  const grouped = getCompStudentRecordsGrouped().filter(g => compCertSelectedKeys.has(g.key));
+  const showLogo = document.getElementById('compCertShowLogo')?.checked !== false;
+  const showBorders = document.getElementById('compCertShowBorders')?.checked !== false;
+  const logoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
+  const logoSrc = (logoEl && logoEl.src) || 'https://lh3.googleusercontent.com/d/1stbNALlpjg5CCGlXXX84l29UoolnvrbN';
+
+  const pages = [];
+  for (let i = 0; i < grouped.length; i += 4) {
+    pages.push(grouped.slice(i, i + 4));
+  }
+  if (pages.length === 0) return '';
+
+  return pages.map(chunk => `
+    <div class="cc-a4-page">
+      ${chunk.map(st => `
+        <div class="cc-card" style="${showBorders ? 'border:1.8px solid #b45309;' : 'border:1px dashed #cbd5e1;'}">
+          <div class="cc-hdr">
+            ${showLogo && logoSrc ? `<img class="cc-logo" src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
+            <div>
+              <div class="cc-school">SUCCESS SCHOOL INDI</div>
+              <div class="cc-title">ACHIEVEMENT CERTIFICATE</div>
+            </div>
+          </div>
+          <div class="cc-name">${escapeCompHtml(st.studentName)}</div>
+          <div class="cc-meta">
+            <span>🎓 ${escapeCompHtml(st.className)}</span>
+            <span>📅 2026-2027</span>
+          </div>
+          <div class="cc-sec-lbl">COMPETITION ACHIEVEMENTS</div>
+          <div class="cc-list">
+            ${st.items.slice(0, 5).map(it => {
+              const pCls = it.prize === 'Gold' ? 'cc-gold' : (it.prize === 'Silver' ? 'cc-silver' : 'cc-bronze');
+              return `
+                <div class="cc-item">
+                  <span>${escapeCompHtml(it.competitionName || it.subCategory)}</span>
+                  <span class="cc-pill ${pCls}">${escapeCompHtml(it.prize)} Medal</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+          <div class="cc-footer">
+            <div class="cc-total-bar">🏆 TOTAL ACHIEVEMENTS: ${st.items.length}</div>
+            <div class="cc-note">Recognized for outstanding performance in academic and co-curricular activities</div>
+          </div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+}
+
+function getCompCertStyles() {
+  return `
+    .cc-a4-page {
+      width: 190mm;
+      background: #ffffff;
+      padding: 4mm;
+      margin: 0 auto 12px;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6mm;
+      page-break-after: always;
+      box-sizing: border-box;
+    }
+    .cc-a4-page:last-child { page-break-after: auto; }
+    .cc-card {
+      border-radius: 10px;
+      padding: 10px 12px;
+      min-height: 128mm;
+      display: flex;
+      flex-direction: column;
+      background: #ffffff;
+      box-sizing: border-box;
+      font-family: 'Segoe UI', Arial, sans-serif;
+    }
+    .cc-hdr { display: flex; align-items: center; gap: 10px; border-bottom: 1.5px solid #e2e8f0; padding-bottom: 7px; }
+    .cc-logo { width: 42px; height: 42px; object-fit: contain; flex-shrink: 0; }
+    .cc-school { font-size: 13px; font-weight: 900; color: #1e3a8a; }
+    .cc-title { font-size: 11px; font-weight: 800; color: #b45309; letter-spacing: 0.4px; }
+    .cc-name { text-align: center; font-size: 15px; font-weight: 900; color: #0f172a; margin-top: 10px; }
+    .cc-meta { display: flex; justify-content: space-between; font-size: 10.5px; font-weight: 700; color: #334155; margin: 6px 0 8px; padding-bottom: 6px; border-bottom: 1px dashed #cbd5e1; }
+    .cc-sec-lbl { text-align: center; font-size: 10px; font-weight: 800; color: #b91c1c; letter-spacing: 0.4px; margin-bottom: 6px; }
+    .cc-list { flex: 1; display: flex; flex-direction: column; gap: 5px; }
+    .cc-item { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 700; color: #0f172a; padding: 4px 6px; border-bottom: 1px solid #f1f5f9; }
+    .cc-pill { padding: 2px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 800; }
+    .cc-gold { background: #fef08a; color: #854d0e; }
+    .cc-silver { background: #e2e8f0; color: #334155; }
+    .cc-bronze { background: #fed7aa; color: #9a3412; }
+    .cc-footer { margin-top: 8px; }
+    .cc-total-bar { background: #1d4ed8; color: #ffffff; text-align: center; font-weight: 800; font-size: 10.5px; padding: 5px 8px; border-radius: 6px; }
+    .cc-note { text-align: center; font-size: 8.5px; color: #64748b; font-style: italic; margin-top: 4px; }
+  `;
+}
+
+function renderCompCertPreview() {
+  const wrap = document.getElementById('compCertPreviewWrap');
+  if (!wrap) return;
+  const pagesHtml = buildCompCertPagesHtml();
+  if (!pagesHtml) {
+    wrap.style.display = 'none';
+    return;
+  }
+  wrap.style.display = 'block';
+  wrap.innerHTML = `<style>${getCompCertStyles()}</style>${pagesHtml}`;
+}
+
+function printCompCertificatesA4() {
+  const pagesHtml = buildCompCertPagesHtml();
+  if (!pagesHtml) {
+    if (typeof showStatus === 'function') showStatus('Select at least one student to print certificates.', 'error');
+    return;
+  }
+  const fullHtml = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Competition Certificates</title>
+<style>
+  @page { size: A4 portrait; margin: 8mm; }
+  body { margin: 0; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  ${getCompCertStyles()}
+</style>
+</head>
+<body>${pagesHtml}</body>
+</html>`;
+
+  const oldFrame = document.getElementById('compCertPrintFrame');
+  if (oldFrame) oldFrame.remove();
+  const iframe = document.createElement('iframe');
+  iframe.id = 'compCertPrintFrame';
+  iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;';
+  document.body.appendChild(iframe);
+  const doc = iframe.contentWindow ? iframe.contentWindow.document : iframe.contentDocument;
+  doc.open();
+  doc.write(fullHtml);
+  doc.close();
+  setTimeout(() => {
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (_) {}
+  }, 300);
+}
