@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=415">
+  <link rel="stylesheet" href="/css/styles.css?v=416">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2261,7 +2261,10 @@
                 </div>
                 <div>
                   <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Sub Category</label>
-                  <select id="compEntrySubCategory" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;"></select>
+                  <div style="display:flex;gap:6px;align-items:center;">
+                    <select id="compEntrySubCategory" onchange="onCompSubCategoryChange()" style="flex:1;min-width:0;padding:8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:600;"></select>
+                    <button type="button" onclick="addCustomCompSubCategory()" title="Add new competition name" style="padding:8px 10px;border:1px solid #16a34a;background:#f0fdf4;color:#15803d;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;white-space:nowrap;">+ Add</button>
+                  </div>
                 </div>
                 <div>
                   <label style="display:block;font-size:0.75rem;font-weight:700;color:#334155;margin-bottom:4px;">Competition Name *</label>
@@ -3446,11 +3449,11 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=415"></script>
-  <script src="/js/homework.js?v=415"></script>
-  <script src="/js/liveClasses.js?v=415"></script>
-  <script src="/js/examination.js?v=415"></script>
-  <script src="/js/questionGenerator.js?v=415"></script>
-  <script src="/js/competitions.js?v=415"></script>
+  <script src="/js/app.js?v=416"></script>
+  <script src="/js/homework.js?v=416"></script>
+  <script src="/js/liveClasses.js?v=416"></script>
+  <script src="/js/examination.js?v=416"></script>
+  <script src="/js/questionGenerator.js?v=416"></script>
+  <script src="/js/competitions.js?v=416"></script>
 </body>
 </html>
