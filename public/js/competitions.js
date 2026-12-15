@@ -1032,21 +1032,9 @@ function printCompetitionsRecords() {
   }, 250);
 }
 
-function printCompEntrySheetPdf() {
-  const cls = document.getElementById('compEntryClass')?.value || '';
-  const sec = document.getElementById('compEntrySection')?.value || 'A';
-  const cat = document.getElementById('compEntryCategory')?.value === 'Sports' ? 'Sports' : 'Cultural';
-  const subCat = document.getElementById('compEntrySubCategory')?.value || '';
-  const compName = (document.getElementById('compEntryName')?.value || '').trim() || subCat || 'Competition';
-  const dateVal = document.getElementById('compEntryDate')?.value || '';
-  const venue = (document.getElementById('compEntryVenue')?.value || '').trim() || 'School Campus';
-  const maxSlots = getCompMaxSlots(cat);
-
+function buildCompEntrySheetPageHtml(cls, sec, cat, compName, dateVal, venue, maxSlots, logoSrc, generatedIst) {
   const students = getCompStudentsForClass(cls);
-  if (!students || students.length === 0) {
-    if (typeof showStatus === 'function') showStatus('No students found for this class.', 'warning');
-    return;
-  }
+  if (!students || students.length === 0) return '';
 
   const allAch = Array.isArray(compData.achievements) ? compData.achievements : [];
   const eligible = students
@@ -1061,10 +1049,84 @@ function printCompEntrySheetPdf() {
     })
     .filter(r => r.slotsLeft > 0);
 
-  if (eligible.length === 0) {
-    if (typeof showStatus === 'function') showStatus(`No eligible students left in ${cls} for ${cat} (all quotas are full).`, 'warning');
-    return;
-  }
+  if (eligible.length === 0) return '';
+
+  const catBg = cat === 'Sports' ? '#dcfce7' : '#f3e8ff';
+  const catBorder = cat === 'Sports' ? '#16a34a' : '#9333ea';
+  const catColor = cat === 'Sports' ? '#166534' : '#6b21a8';
+
+  const rowsHtml = eligible.map((r, i) => `
+    <tr>
+      <td style="text-align:center;font-weight:700;">${i + 1}</td>
+      <td style="text-align:center;">${escapeCompHtml(r.st.rollNo || String(r.idx + 1))}</td>
+      <td style="font-weight:700;">${escapeCompHtml(r.st.name || '')}</td>
+      <td style="text-align:center;">${escapeCompHtml(sec === 'All' ? (r.st.section || 'A') : sec)}</td>
+      <td style="text-align:center;font-weight:700;color:#15803d;">${r.slotsLeft}/${maxSlots}</td>
+      <td>&nbsp;</td>
+      <td style="white-space:nowrap;font-size:10px;">&#9744; 1st (Gold) &nbsp; &#9744; 2nd (Silver) &nbsp; &#9744; 3rd (Bronze)</td>
+    </tr>
+  `).join('');
+
+  return `
+    <div class="entry-sheet-page">
+      <div class="hdr">
+        ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
+        <div>
+          <h1>SUCCESS SCHOOL INDI — COMPETITION ENTRY SHEET</h1>
+          <p>Eligible Students List for Performance &amp; Position Recording (Quota-Full Students Excluded)</p>
+        </div>
+      </div>
+      <div class="hero-meta">
+        <div class="hero-box" style="background:#eff6ff;border-color:#2563eb;">
+          <div class="hero-lbl" style="color:#1d4ed8;">Class / Section</div>
+          <div class="hero-val" style="color:#1e3a8a;">${escapeCompHtml(cls)} (${escapeCompHtml(sec)})</div>
+        </div>
+        <div class="hero-box" style="background:${catBg};border-color:${catBorder};">
+          <div class="hero-lbl" style="color:${catColor};">Category</div>
+          <div class="hero-val" style="color:${catColor};">${escapeCompHtml(cat)}</div>
+        </div>
+        <div class="hero-box" style="background:#fef9c3;border-color:#ca8a04;">
+          <div class="hero-lbl" style="color:#854d0e;">Competition</div>
+          <div class="hero-val" style="color:#713f12;">${escapeCompHtml(compName)}</div>
+        </div>
+      </div>
+      <div class="meta">
+        <div><strong>Date:</strong> ${escapeCompHtml(dateVal || '—')}</div>
+        <div><strong>Venue:</strong> ${escapeCompHtml(venue)}</div>
+        <div><strong>Eligible:</strong> ${eligible.length} / ${students.length} (Max ${maxSlots} slots)</div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th style="width:32px;text-align:center;">S.No</th>
+            <th style="width:45px;text-align:center;">Roll</th>
+            <th>Student Name</th>
+            <th style="width:38px;text-align:center;">Sec</th>
+            <th style="width:55px;text-align:center;">Slots Left</th>
+            <th style="width:155px;">Performance / Remarks</th>
+            <th style="width:195px;">Position / Prize</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="sigs">
+        <div class="sig-line">Judge / Teacher Signature</div>
+        <div class="sig-line">Principal Signature</div>
+      </div>
+      <div class="stamp">Generated on ${escapeCompHtml(generatedIst)} IST</div>
+    </div>
+  `;
+}
+
+function printCompEntrySheetPdf(allClasses = false) {
+  const cls = document.getElementById('compEntryClass')?.value || '';
+  const sec = document.getElementById('compEntrySection')?.value || 'A';
+  const cat = document.getElementById('compEntryCategory')?.value === 'Sports' ? 'Sports' : 'Cultural';
+  const subCat = document.getElementById('compEntrySubCategory')?.value || '';
+  const compName = (document.getElementById('compEntryName')?.value || '').trim() || subCat || 'Competition';
+  const dateVal = document.getElementById('compEntryDate')?.value || '';
+  const venue = (document.getElementById('compEntryVenue')?.value || '').trim() || 'School Campus';
+  const maxSlots = getCompMaxSlots(cat);
 
   const logoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
   const logoSrc = (logoEl && logoEl.src) || '';
@@ -1072,30 +1134,31 @@ function printCompEntrySheetPdf() {
     timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
   });
 
-  const rowsHtml = eligible.map((r, i) => `
-    <tr>
-      <td style="text-align:center;font-weight:700;">${i + 1}</td>
-      <td style="text-align:center;">${escapeCompHtml(r.st.rollNo || String(r.idx + 1))}</td>
-      <td style="font-weight:700;">${escapeCompHtml(r.st.name || '')}</td>
-      <td style="text-align:center;">${escapeCompHtml(sec === 'All' ? 'A' : sec)}</td>
-      <td style="text-align:center;font-weight:700;color:#15803d;">${r.slotsLeft}/${maxSlots}</td>
-      <td>&nbsp;</td>
-      <td style="white-space:nowrap;font-size:10px;">&#9744; 1st (Gold) &nbsp; &#9744; 2nd (Silver) &nbsp; &#9744; 3rd (Bronze)</td>
-    </tr>
-  `).join('');
+  const targetClasses = allClasses
+    ? (Array.isArray(compData.classes) ? compData.classes : [])
+    : [cls];
 
-  const catBg = cat === 'Sports' ? '#dcfce7' : '#f3e8ff';
-  const catBorder = cat === 'Sports' ? '#16a34a' : '#9333ea';
-  const catColor = cat === 'Sports' ? '#166534' : '#6b21a8';
+  const pages = targetClasses
+    .map(c => buildCompEntrySheetPageHtml(c, sec, cat, compName, dateVal, venue, maxSlots, logoSrc, generatedIst))
+    .filter(Boolean);
+
+  if (pages.length === 0) {
+    if (typeof showStatus === 'function') {
+      showStatus(allClasses ? `No eligible students found across any class for ${cat}.` : `No eligible students found in ${cls} for ${cat}.`, 'warning');
+    }
+    return;
+  }
 
   const html = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Competition Entry Sheet - ${escapeCompHtml(cls)} (${escapeCompHtml(cat)})</title>
+<title>Competition Entry Sheet - ${allClasses ? 'All Classes' : escapeCompHtml(cls)} (${escapeCompHtml(cat)})</title>
 <style>
   @page { size: A4 portrait; margin: 11mm; }
   body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .entry-sheet-page { page-break-after: always; }
+  .entry-sheet-page:last-child { page-break-after: auto; }
   .hdr { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #15803d; padding-bottom: 8px; margin-bottom: 10px; }
   .hdr img { width: 50px; height: 50px; object-fit: contain; }
   .hdr h1 { margin: 0; font-size: 17px; color: #15803d; }
@@ -1114,53 +1177,7 @@ function printCompEntrySheetPdf() {
   .stamp { margin-top: 10px; font-size: 10px; color: #64748b; text-align: right; }
 </style>
 </head>
-<body>
-  <div class="hdr">
-    ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
-    <div>
-      <h1>SUCCESS SCHOOL INDI — COMPETITION ENTRY SHEET</h1>
-      <p>Eligible Students List for Performance &amp; Position Recording (Quota-Full Students Excluded)</p>
-    </div>
-  </div>
-  <div class="hero-meta">
-    <div class="hero-box" style="background:#eff6ff;border-color:#2563eb;">
-      <div class="hero-lbl" style="color:#1d4ed8;">Class / Section</div>
-      <div class="hero-val" style="color:#1e3a8a;">${escapeCompHtml(cls)} (${escapeCompHtml(sec)})</div>
-    </div>
-    <div class="hero-box" style="background:${catBg};border-color:${catBorder};">
-      <div class="hero-lbl" style="color:${catColor};">Category</div>
-      <div class="hero-val" style="color:${catColor};">${escapeCompHtml(cat)}</div>
-    </div>
-    <div class="hero-box" style="background:#fef9c3;border-color:#ca8a04;">
-      <div class="hero-lbl" style="color:#854d0e;">Competition</div>
-      <div class="hero-val" style="color:#713f12;">${escapeCompHtml(compName)}</div>
-    </div>
-  </div>
-  <div class="meta">
-    <div><strong>Date:</strong> ${escapeCompHtml(dateVal || '—')}</div>
-    <div><strong>Venue:</strong> ${escapeCompHtml(venue)}</div>
-    <div><strong>Eligible:</strong> ${eligible.length} / ${students.length} (Max ${maxSlots} slots)</div>
-  </div>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:32px;text-align:center;">S.No</th>
-        <th style="width:45px;text-align:center;">Roll</th>
-        <th>Student Name</th>
-        <th style="width:38px;text-align:center;">Sec</th>
-        <th style="width:55px;text-align:center;">Slots Left</th>
-        <th style="width:155px;">Performance / Remarks</th>
-        <th style="width:195px;">Position / Prize</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-  <div class="sigs">
-    <div class="sig-line">Judge / Teacher Signature</div>
-    <div class="sig-line">Principal Signature</div>
-  </div>
-  <div class="stamp">Generated on ${escapeCompHtml(generatedIst)} IST</div>
-</body>
+<body>${pages.join('')}</body>
 </html>`;
 
   const oldFrame = document.getElementById('compEntrySheetPrintFrame');
