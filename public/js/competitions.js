@@ -9,9 +9,99 @@ let compCertSelectedKeys = new Set();
 let compCertActiveClass = 'ALL';
 
 const COMP_SUB_CATEGORIES = {
-  Cultural: ['Poetry', 'Drawing & Painting', 'Dancing', 'Singing', 'Speech / Elocution', 'Fancy Dress', 'Quiz', 'Storytelling', 'Drama', 'Rangoli', 'Handwriting', 'Other'],
-  Sports: ['Cricket', 'Running / Athletics', 'Kabaddi', 'Kho-Kho', 'Football', 'Volleyball', 'Badminton', 'Chess', 'Carrom', 'Long Jump', 'Relay', 'Other']
+  Cultural: [
+    'Best Out of Waste', 'Calligraphy', 'Classical Dance', 'Clay Modeling', 'Collage',
+    'Craft', 'Dance', 'Debate', 'Drama', 'Drawing', 'Elocution', 'Essay Writing',
+    'Fashion Show', 'Folk Dance', 'Group Song', 'Instrumental', 'Math Olympiad',
+    'Mehendi', 'Music', 'Painting', 'Patriotic Song', 'Poetry', 'Poster Making',
+    'Quiz', 'Rangoli', 'Recitation', 'Science Model', 'Singing', 'Skits',
+    'Social Science Exhibition', 'Spell Bee', 'Story Telling'
+  ],
+  Sports: [
+    'Athletics', 'Badminton', 'Basketball', 'Carrom', 'Chess', 'Cricket',
+    'Discus Throw', 'Football', 'Gymnastics', 'Handball', 'High Jump', 'Hockey',
+    'Javelin Throw', 'Kabaddi', 'Karate', 'Kho-Kho', 'Long Jump', 'Marathon',
+    'Relay Race', 'Running', 'Shot Put', 'Skating', 'Swimming', 'Table Tennis',
+    'Taekwondo', 'Tennis', 'Throwball', 'Volleyball', 'Yoga'
+  ]
 };
+
+const COMP_CUSTOM_SUBCATS_KEY = 'comp_custom_subcats_v1';
+
+function getStoredCustomCompSubCats() {
+  try {
+    const raw = localStorage.getItem(COMP_CUSTOM_SUBCATS_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    return {
+      Cultural: Array.isArray(parsed.Cultural) ? parsed.Cultural : [],
+      Sports: Array.isArray(parsed.Sports) ? parsed.Sports : []
+    };
+  } catch (_) {
+    return { Cultural: [], Sports: [] };
+  }
+}
+
+function getCompSubCategories(cat) {
+  const category = cat === 'Sports' ? 'Sports' : 'Cultural';
+  const base = COMP_SUB_CATEGORIES[category] || [];
+  const custom = getStoredCustomCompSubCats()[category] || [];
+  const fromAch = (Array.isArray(compData.achievements) ? compData.achievements : [])
+    .filter(a => (a.category || 'Cultural') === category)
+    .map(a => String(a.subCategory || '').trim())
+    .filter(Boolean);
+  const seen = new Map();
+  [...base, ...custom, ...fromAch].forEach(item => {
+    const clean = String(item || '').trim();
+    if (!clean || clean === 'Other') return;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) seen.set(key, clean);
+  });
+  return Array.from(seen.values()).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+}
+
+function renderCompSubCategorySelect(selectedValue = '') {
+  const cat = document.getElementById('compEntryCategory')?.value || 'Cultural';
+  const subSel = document.getElementById('compEntrySubCategory');
+  if (!subSel) return;
+  const opts = getCompSubCategories(cat);
+  const prev = selectedValue || subSel.value;
+  subSel.innerHTML = opts.map(o => `<option value="${escapeCompHtml(o)}">${escapeCompHtml(o)}</option>`).join('') +
+    '<option value="__ADD_CUSTOM__">+ Add New Competition...</option>';
+  if (prev && opts.includes(prev)) {
+    subSel.value = prev;
+  } else if (opts.length > 0) {
+    subSel.value = opts[0];
+  }
+}
+
+function addCustomCompSubCategory() {
+  const cat = document.getElementById('compEntryCategory')?.value || 'Cultural';
+  const category = cat === 'Sports' ? 'Sports' : 'Cultural';
+  const input = prompt(`Enter new ${category} competition name:`);
+  const clean = String(input || '').trim();
+  if (!clean) {
+    renderCompSubCategorySelect();
+    return;
+  }
+  const stored = getStoredCustomCompSubCats();
+  const list = stored[category] || [];
+  if (!list.some(x => x.toLowerCase() === clean.toLowerCase())) {
+    list.push(clean);
+    stored[category] = list;
+    try { localStorage.setItem(COMP_CUSTOM_SUBCATS_KEY, JSON.stringify(stored)); } catch (_) {}
+  }
+  renderCompSubCategorySelect(clean);
+  const nameEl = document.getElementById('compEntryName');
+  if (nameEl && !nameEl.value.trim()) nameEl.value = clean;
+  if (typeof showStatus === 'function') showStatus(`Added "${clean}" to ${category} competitions.`, 'success');
+}
+
+function onCompSubCategoryChange() {
+  const subSel = document.getElementById('compEntrySubCategory');
+  if (subSel && subSel.value === '__ADD_CUSTOM__') {
+    addCustomCompSubCategory();
+  }
+}
 
 function escapeCompHtml(str) {
   return String(str || '')
@@ -266,12 +356,7 @@ function onCompEntryClassChange() {
 }
 
 function onCompEntryCategoryChange() {
-  const cat = document.getElementById('compEntryCategory')?.value || 'Cultural';
-  const subSel = document.getElementById('compEntrySubCategory');
-  if (subSel) {
-    const opts = COMP_SUB_CATEGORIES[cat] || COMP_SUB_CATEGORIES.Cultural;
-    subSel.innerHTML = opts.map(o => `<option value="${escapeCompHtml(o)}">${escapeCompHtml(o)}</option>`).join('');
-  }
+  renderCompSubCategorySelect();
   compPendingPrizes = {};
   renderCompEntryStudentsTable();
 }
