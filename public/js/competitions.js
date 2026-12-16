@@ -103,6 +103,19 @@ function onCompSubCategoryChange() {
   }
 }
 
+function formatCompDateDdMmYyyy(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '—';
+  const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (iso) return `${iso[3].padStart(2, '0')}/${iso[2].padStart(2, '0')}/${iso[1]}`;
+  const dmy = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{2,4})/);
+  if (dmy) {
+    const yr = dmy[3].length === 2 ? `20${dmy[3]}` : dmy[3];
+    return `${dmy[1].padStart(2, '0')}/${dmy[2].padStart(2, '0')}/${yr}`;
+  }
+  return s;
+}
+
 function escapeCompHtml(str) {
   return String(str || '')
     .replace(/&/g, '&amp;')
@@ -1096,7 +1109,7 @@ function buildCompEntrySheetPageHtml(cls, sec, cat, eventType, compName, dateVal
       <td style="text-align:center;">${escapeCompHtml(sec === 'All' ? (r.st.section || 'A') : sec)}</td>
       <td style="text-align:center;font-weight:700;color:#15803d;">${r.slotsLeft}/${maxSlots}</td>
       <td>&nbsp;</td>
-      <td style="white-space:nowrap;font-size:10px;">&#9744; 1st (Gold) &nbsp; &#9744; 2nd (Silver) &nbsp; &#9744; 3rd (Bronze)</td>
+      <td style="white-space:nowrap;font-size:10.5px;letter-spacing:0.2px;">&#9744; 1st (Gold) &nbsp;&nbsp; &#9744; 2nd (Silver) &nbsp;&nbsp; &#9744; 3rd (Bronze)</td>
     </tr>
   `).join('');
 
@@ -1124,20 +1137,20 @@ function buildCompEntrySheetPageHtml(cls, sec, cat, eventType, compName, dateVal
         </div>
       </div>
       <div class="meta">
-        <div><strong>Date:</strong> ${escapeCompHtml(dateVal || '—')}</div>
+        <div><strong>Date:</strong> ${escapeCompHtml(formatCompDateDdMmYyyy(dateVal))}</div>
         <div><strong>Venue:</strong> ${escapeCompHtml(venue)}</div>
         <div><strong>Eligible:</strong> ${eligible.length} / ${students.length} (Max ${maxSlots} slots)</div>
       </div>
       <table>
         <thead>
           <tr>
-            <th style="width:32px;text-align:center;">S.No</th>
-            <th style="width:45px;text-align:center;">Roll</th>
-            <th>Student Name</th>
-            <th style="width:38px;text-align:center;">Sec</th>
-            <th style="width:55px;text-align:center;">Slots Left</th>
-            <th style="width:155px;">Performance / Remarks</th>
-            <th style="width:195px;">Position / Prize</th>
+            <th style="width:30px;text-align:center;">S.No</th>
+            <th style="width:38px;text-align:center;">Roll</th>
+            <th style="min-width:145px;">Student Name</th>
+            <th style="width:32px;text-align:center;">Sec</th>
+            <th style="width:48px;text-align:center;">Slots</th>
+            <th style="width:175px;">Performance / Remarks</th>
+            <th style="width:205px;">Position / Prize</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
@@ -1241,9 +1254,9 @@ function printCompEntrySheetPdf(allClasses = false) {
   .hero-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.5px; font-weight: 800; color: #475569; margin-bottom: 2px; }
   .hero-val { font-size: 14px; font-weight: 900; color: #0f172a; }
   .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px 12px; font-size: 11px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
-  table { width: 100%; border-collapse: collapse; font-size: 11px; }
-  th { background: #15803d; color: #fff; text-align: left; padding: 7px 6px; border: 1px solid #15803d; }
-  td { padding: 8px 6px; border: 1px solid #94a3b8; height: 22px; }
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th { background: #15803d; color: #fff; text-align: left; padding: 8px 7px; border: 1px solid #15803d; }
+  td { padding: 10px 7px; border: 1px solid #94a3b8; height: 28px; vertical-align: middle; }
   tr:nth-child(even) { background: #f8fafc; }
   .sigs { display: flex; justify-content: space-between; margin-top: 28px; font-size: 11px; font-weight: 700; color: #334155; }
   .sig-line { border-top: 1px solid #64748b; width: 180px; text-align: center; padding-top: 4px; }
