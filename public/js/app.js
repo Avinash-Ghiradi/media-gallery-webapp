@@ -538,13 +538,14 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
 
   const now = new Date();
   const { greeting, emoji, icon, theme, bodyLine1, bodyLine2, signature } = getTimeBasedGreetingInfo(now);
+  const dateText = now.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' });
   const timeText = now.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit', hour12: true, timeZone: 'Asia/Kolkata' });
 
   const overlay = document.createElement('div');
   overlay.className = `welcome-splash-overlay greeting-theme-${theme}`;
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-label', `${greeting}, ${displayName}! Welcome back!`);
+  overlay.setAttribute('aria-label', `${greeting}, Welcome back ${displayName}!`);
 
   const orb1 = document.createElement('div');
   orb1.className = 'welcome-splash-orb welcome-splash-orb-1';
@@ -558,13 +559,17 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
 
   const mediaWrap = document.createElement('div');
   mediaWrap.className = 'welcome-splash-media';
-  if (photoUrl) {
+  const schoolLogoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
+  const fallbackLogo = (schoolLogoEl && schoolLogoEl.src) || '';
+  const avatarSrc = photoUrl || fallbackLogo;
+  if (avatarSrc) {
     const avatarWrap = document.createElement('div');
     avatarWrap.className = 'welcome-splash-avatar-ring';
     const img = document.createElement('img');
-    img.src = photoUrl;
+    img.src = avatarSrc;
     img.alt = displayName;
     img.className = 'welcome-splash-avatar-img';
+    if (!photoUrl) img.style.objectFit = 'contain';
     avatarWrap.appendChild(img);
 
     const badge = document.createElement('div');
@@ -590,13 +595,13 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
   kickerEl.textContent = `${emoji} ${greeting}`;
   const timeEl = document.createElement('span');
   timeEl.className = 'welcome-splash-time';
-  timeEl.textContent = timeText;
+  timeEl.textContent = `${dateText} • ${timeText}`;
   metaRow.appendChild(kickerEl);
   metaRow.appendChild(timeEl);
 
   const nameEl = document.createElement('h2');
   nameEl.className = 'welcome-splash-name';
-  nameEl.textContent = `${greeting}, ${displayName}! Welcome back!`;
+  nameEl.textContent = `Welcome back, ${displayName}!`;
 
   const messageBox = document.createElement('div');
   messageBox.className = 'welcome-splash-message-box';
