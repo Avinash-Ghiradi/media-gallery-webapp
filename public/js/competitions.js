@@ -250,9 +250,16 @@ function setCompetitionsLoadingState(isLoading) {
     if (icon) icon.classList.toggle('fa-spin', isLoading);
   }
   if (!isLoading) return;
+  const logoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
+  const logoSrc = (logoEl && logoEl.src) || '';
   const spinnerHtml = (label) => `
-    <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:22px 12px;color:#475569;font-size:0.86rem;font-weight:700;">
-      <i class="fas fa-spinner fa-spin" style="font-size:1.15rem;color:#2563eb;"></i>
+    <div class="comp-logo-loader">
+      <div class="comp-logo-ring-wrap">
+        <div class="comp-logo-ring"></div>
+        ${logoSrc
+          ? `<img src="${escapeCompHtml(logoSrc)}" alt="Loading" class="comp-logo-img">`
+          : `<i class="fas fa-trophy comp-logo-img" style="display:flex;align-items:center;justify-content:center;color:#2563eb;font-size:1.25rem;"></i>`}
+      </div>
       <span>${label}</span>
     </div>
   `;
