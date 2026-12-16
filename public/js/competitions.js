@@ -416,7 +416,7 @@ function renderCompetitionsRecordsTable() {
           <tr style="border-bottom:1px solid #f1f5f9;">
             <td style="padding:8px;font-weight:700;">${escapeCompHtml(a.studentName)}${a.rollNo ? ` <span style="color:#64748b;font-weight:500;">(#${escapeCompHtml(a.rollNo)})</span>` : ''}</td>
             <td style="padding:8px;">${escapeCompHtml(a.className)}</td>
-            <td style="padding:8px;">${escapeCompHtml(a.category)}</td>
+            <td style="padding:8px;">${escapeCompHtml(a.category)} <span style="font-size:0.7rem;color:#64748b;">(${escapeCompHtml(a.eventType || 'Individual')})</span></td>
             <td style="padding:8px;">${escapeCompHtml(a.competitionName || a.subCategory)}</td>
             <td style="padding:8px;font-weight:700;">${a.prize === 'Gold' ? '🥇 Gold' : (a.prize === 'Silver' ? '🥈 Silver' : '🥉 Bronze')}</td>
             <td style="padding:8px;font-weight:800;">${a.points || 0}</td>
@@ -946,6 +946,7 @@ function exportCompetitionsExcel() {
     'Class': a.className || '',
     'Section': a.section || '',
     'Category': a.category || '',
+    'Event Type': a.eventType || 'Individual',
     'Sub Category': a.subCategory || '',
     'Competition Name': a.competitionName || '',
     'Prize': a.prize || '',
@@ -985,7 +986,7 @@ function printCompetitionsRecords() {
       <td style="text-align:center;">${idx + 1}</td>
       <td style="font-weight:700;">${escapeCompHtml(a.studentName || '')}${a.rollNo ? ` (#${escapeCompHtml(a.rollNo)})` : ''}</td>
       <td>${escapeCompHtml(a.className || '')}</td>
-      <td>${escapeCompHtml(a.category || '')}</td>
+      <td>${escapeCompHtml(a.category || '')} (${escapeCompHtml(a.eventType || 'Individual')})</td>
       <td>${escapeCompHtml(a.competitionName || a.subCategory || '')}</td>
       <td style="font-weight:700;">${escapeCompHtml(a.prize || '')}</td>
       <td style="text-align:center;font-weight:800;">${Number(a.points) || 0}</td>
