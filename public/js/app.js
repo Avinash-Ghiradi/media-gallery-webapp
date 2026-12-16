@@ -601,7 +601,14 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
 
   const nameEl = document.createElement('h2');
   nameEl.className = 'welcome-splash-name';
-  nameEl.innerHTML = `<span style="display:block;font-size:0.88rem;font-weight:600;color:#64748b;margin-bottom:4px;">Welcome back,</span><span style="display:block;">${escapeHtml(displayName)}</span>`;
+  const nameLabelSpan = document.createElement('span');
+  nameLabelSpan.style.cssText = 'display:block;font-size:0.88rem;font-weight:600;color:#64748b;margin-bottom:4px;';
+  nameLabelSpan.textContent = 'Welcome back,';
+  const nameValueSpan = document.createElement('span');
+  nameValueSpan.style.display = 'block';
+  nameValueSpan.textContent = displayName;
+  nameEl.appendChild(nameLabelSpan);
+  nameEl.appendChild(nameValueSpan);
 
   const messageBox = document.createElement('div');
   messageBox.className = 'welcome-splash-message-box';
