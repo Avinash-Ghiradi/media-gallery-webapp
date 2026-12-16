@@ -160,48 +160,62 @@ function switchCompetitionsView(viewName, presetCategory = '') {
   }
 }
 
-function getCompMaxSlots(category) {
+function getCompMaxSlots(category, eventType = 'Individual') {
   const cat = category === 'Sports' ? 'Sports' : 'Cultural';
+  const ev = eventType === 'Group' ? 'Group' : 'Individual';
   const map = compData && compData.maxSlotsByCategory;
-  const raw = map && map[cat] != null ? map[cat] : (compData && compData.maxSlotsPerCategory);
+  const catVal = map && map[cat];
+  const raw = (catVal && typeof catVal === 'object') ? catVal[ev] : (catVal != null ? catVal : (compData && compData.maxSlotsPerCategory));
   const n = parseInt(raw, 10);
   return Number.isFinite(n) && n >= 1 ? Math.min(50, n) : 5;
 }
 
 function syncCompMaxSlotsUi() {
   const activeCat = document.getElementById('compEntryCategory')?.value === 'Sports' ? 'Sports' : 'Cultural';
-  const activeMax = getCompMaxSlots(activeCat);
+  const activeEv = document.getElementById('compEntryEventType')?.value === 'Group' ? 'Group' : 'Individual';
+  const activeMax = getCompMaxSlots(activeCat, activeEv);
   const hint = document.getElementById('compMaxSlotsHint');
-  if (hint) hint.textContent = `(max ${activeMax} ${activeCat} slot(s) per student)`;
+  if (hint) hint.textContent = `(max ${activeMax} ${activeCat} ${activeEv} slot(s) per student)`;
   const adminWrap = document.getElementById('compAdminSlotsControl');
   const isAdmin = !!(compData && compData.profile && compData.profile.isAdmin);
   if (adminWrap) adminWrap.style.display = isAdmin ? 'flex' : 'none';
-  const cultInput = document.getElementById('compCulturalSlotsInput');
-  const sportInput = document.getElementById('compSportsSlotsInput');
+  const cultInd = document.getElementById('compCulturalIndSlotsInput');
+  const cultGrp = document.getElementById('compCulturalGrpSlotsInput');
+  const sportInd = document.getElementById('compSportsIndSlotsInput');
+  const sportGrp = document.getElementById('compSportsGrpSlotsInput');
   const cultGroup = document.getElementById('compCulturalSlotsGroup');
   const sportGroup = document.getElementById('compSportsSlotsGroup');
   if (cultGroup) cultGroup.style.display = activeCat === 'Sports' ? 'none' : 'inline-flex';
   if (sportGroup) sportGroup.style.display = activeCat === 'Sports' ? 'inline-flex' : 'none';
-  if (cultInput && document.activeElement !== cultInput) cultInput.value = getCompMaxSlots('Cultural');
-  if (sportInput && document.activeElement !== sportInput) sportInput.value = getCompMaxSlots('Sports');
+  if (cultInd && document.activeElement !== cultInd) cultInd.value = getCompMaxSlots('Cultural', 'Individual');
+  if (cultGrp && document.activeElement !== cultGrp) cultGrp.value = getCompMaxSlots('Cultural', 'Group');
+  if (sportInd && document.activeElement !== sportInd) sportInd.value = getCompMaxSlots('Sports', 'Individual');
+  if (sportGrp && document.activeElement !== sportGrp) sportGrp.value = getCompMaxSlots('Sports', 'Group');
 }
 
 async function saveCompMaxSlots() {
-  const cultInput = document.getElementById('compCulturalSlotsInput');
-  const sportInput = document.getElementById('compSportsSlotsInput');
+  const cultInd = parseInt(document.getElementById('compCulturalIndSlotsInput')?.value || '5', 10);
+  const cultGrp = parseInt(document.getElementById('compCulturalGrpSlotsInput')?.value || '5', 10);
+  const sportInd = parseInt(document.getElementById('compSportsIndSlotsInput')?.value || '5', 10);
+  const sportGrp = parseInt(document.getElementById('compSportsGrpSlotsInput')?.value || '5', 10);
   const btn = document.getElementById('compSaveSlotsBtn');
-  const culturalMaxSlots = parseInt(cultInput?.value || '5', 10);
-  const sportsMaxSlots = parseInt(sportInput?.value || '5', 10);
-  if (!Number.isFinite(culturalMaxSlots) || culturalMaxSlots < 1 || culturalMaxSlots > 50 ||
-      !Number.isFinite(sportsMaxSlots) || sportsMaxSlots < 1 || sportsMaxSlots > 50) {
-    if (typeof showStatus === 'function') showStatus('Please enter slot limits between 1 and 50 for both Cultural and Sports.', 'error');
+  if ([cultInd, cultGrp, sportInd, sportGrp].some(v => !Number.isFinite(v) || v < 1 || v > 50)) {
+    if (typeof showStatus === 'function') showStatus('Please enter slot limits between 1 and 50.', 'error');
     return;
   }
   if (btn) { btn.disabled = true; btn.textContent = '...'; }
   try {
-    const res = await apiCall('/api/competitions/settings', 'POST', { culturalMaxSlots, sportsMaxSlots });
+    const res = await apiCall('/api/competitions/settings', 'POST', {
+      culturalIndividualSlots: cultInd,
+      culturalGroupSlots: cultGrp,
+      sportsIndividualSlots: sportInd,
+      sportsGroupSlots: sportGrp
+    });
     if (res && res.status === 'success') {
-      compData.maxSlotsByCategory = res.maxSlotsByCategory || { Cultural: culturalMaxSlots, Sports: sportsMaxSlots };
+      compData.maxSlotsByCategory = res.maxSlotsByCategory || {
+        Cultural: { Individual: cultInd, Group: cultGrp },
+        Sports: { Individual: sportInd, Group: sportGrp }
+      };
       syncCompMaxSlotsUi();
       renderCompEntryStudentsTable();
       if (typeof showStatus === 'function') showStatus(res.message || 'Slot limits updated!', 'success');
@@ -483,10 +497,11 @@ function renderCompEntryStudentsTable() {
   const cls = document.getElementById('compEntryClass')?.value || '';
   const sec = document.getElementById('compEntrySection')?.value || 'A';
   const cat = document.getElementById('compEntryCategory')?.value || 'Cultural';
+  const eventType = document.getElementById('compEntryEventType')?.value === 'Group' ? 'Group' : 'Individual';
   const students = getCompStudentsForClass(cls);
   const allAch = Array.isArray(compData.achievements) ? compData.achievements : [];
 
-  const maxSlots = getCompMaxSlots(cat);
+  const maxSlots = getCompMaxSlots(cat, eventType);
   syncCompMaxSlotsUi();
 
   const rows = students.map((st, idx) => {
@@ -494,7 +509,8 @@ function renderCompEntryStudentsTable() {
     const existingCount = allAch.filter(a =>
       String(a.className || '').toLowerCase() === cls.toLowerCase() &&
       String(a.studentName || '').toLowerCase() === String(st.name || '').toLowerCase() &&
-      String(a.category || '') === cat
+      String(a.category || '') === cat &&
+      (String(a.eventType || 'Individual') === eventType)
     ).length;
     const slotsLeft = Math.max(0, maxSlots - existingCount);
     const prize = compPendingPrizes[key] || '';
@@ -587,6 +603,7 @@ async function saveBulkCompetitions() {
   const cls = document.getElementById('compEntryClass')?.value || '';
   const sec = document.getElementById('compEntrySection')?.value || 'A';
   const cat = document.getElementById('compEntryCategory')?.value || 'Cultural';
+  const eventType = document.getElementById('compEntryEventType')?.value === 'Group' ? 'Group' : 'Individual';
   const subCat = document.getElementById('compEntrySubCategory')?.value || '';
   const compName = (document.getElementById('compEntryName')?.value || '').trim() || subCat;
   const date = document.getElementById('compEntryDate')?.value || '';
@@ -619,6 +636,7 @@ async function saveBulkCompetitions() {
       className: cls,
       section: sec,
       category: cat,
+      eventType,
       subCategory: subCat,
       competitionName: compName,
       date,
@@ -1045,7 +1063,7 @@ function printCompetitionsRecords() {
   }, 250);
 }
 
-function buildCompEntrySheetPageHtml(cls, sec, cat, compName, dateVal, venue, maxSlots, logoSrc, generatedIst) {
+function buildCompEntrySheetPageHtml(cls, sec, cat, eventType, compName, dateVal, venue, maxSlots, logoSrc, generatedIst) {
   const students = getCompStudentsForClass(cls);
   if (!students || students.length === 0) return '';
 
@@ -1055,7 +1073,8 @@ function buildCompEntrySheetPageHtml(cls, sec, cat, compName, dateVal, venue, ma
       const existingCount = allAch.filter(a =>
         String(a.className || '').toLowerCase() === cls.toLowerCase() &&
         String(a.studentName || '').toLowerCase() === String(st.name || '').toLowerCase() &&
-        String(a.category || '') === cat
+        String(a.category || '') === cat &&
+        (String(a.eventType || 'Individual') === eventType)
       ).length;
       const slotsLeft = Math.max(0, maxSlots - existingCount);
       return { st, idx, existingCount, slotsLeft };
@@ -1096,7 +1115,7 @@ function buildCompEntrySheetPageHtml(cls, sec, cat, compName, dateVal, venue, ma
         </div>
         <div class="hero-box" style="background:${catBg};border-color:${catBorder};">
           <div class="hero-lbl" style="color:${catColor};">Category</div>
-          <div class="hero-val" style="color:${catColor};">${escapeCompHtml(cat)}</div>
+          <div class="hero-val" style="color:${catColor};">${escapeCompHtml(cat)} (${escapeCompHtml(eventType)})</div>
         </div>
         <div class="hero-box" style="background:#fef9c3;border-color:#ca8a04;">
           <div class="hero-lbl" style="color:#854d0e;">Competition</div>
@@ -1173,11 +1192,12 @@ function printCompEntrySheetPdf(allClasses = false) {
   const cls = document.getElementById('compEntryClass')?.value || '';
   const sec = document.getElementById('compEntrySection')?.value || 'A';
   const cat = document.getElementById('compEntryCategory')?.value === 'Sports' ? 'Sports' : 'Cultural';
+  const eventType = document.getElementById('compEntryEventType')?.value === 'Group' ? 'Group' : 'Individual';
   const subCat = document.getElementById('compEntrySubCategory')?.value || '';
   const compName = (document.getElementById('compEntryName')?.value || '').trim() || subCat || 'Competition';
   const dateVal = document.getElementById('compEntryDate')?.value || '';
   const venue = (document.getElementById('compEntryVenue')?.value || '').trim() || 'School Campus';
-  const maxSlots = getCompMaxSlots(cat);
+  const maxSlots = getCompMaxSlots(cat, eventType);
 
   const logoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
   const logoSrc = (logoEl && logoEl.src) || '';
@@ -1191,7 +1211,7 @@ function printCompEntrySheetPdf(allClasses = false) {
     : (allClasses ? (Array.isArray(compData.classes) ? compData.classes : []) : [cls]);
 
   const pages = targetClasses
-    .map(c => buildCompEntrySheetPageHtml(c, sec, cat, compName, dateVal, venue, maxSlots, logoSrc, generatedIst))
+    .map(c => buildCompEntrySheetPageHtml(c, sec, cat, eventType, compName, dateVal, venue, maxSlots, logoSrc, generatedIst))
     .filter(Boolean);
 
   if (pages.length === 0) {
