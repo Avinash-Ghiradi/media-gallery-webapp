@@ -7182,7 +7182,7 @@ select.lc-day-select:focus {
 
 .comp-form-grid-1 {
   display: grid;
-  grid-template-columns: 1fr 0.7fr 2fr;
+  grid-template-columns: 1fr 0.65fr 1fr 1.8fr;
   gap: 10px;
   margin-bottom: 10px;
 }
