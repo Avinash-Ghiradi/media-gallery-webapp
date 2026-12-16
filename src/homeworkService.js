@@ -3417,7 +3417,8 @@ async function readCompetitionsFromSupabase() {
         return;
       }
       const rawSub = String(r.sub_category || '');
-      const isGroup = rawSub.startsWith('[Group] ');
+      const hasGrpPrefix = rawSub.startsWith('[Group] ');
+      const evType = r.event_type ? (String(r.event_type) === 'Group' ? 'Group' : 'Individual') : (hasGrpPrefix ? 'Group' : 'Individual');
       achievements.push({
         id: String(r.id || ''),
         className: String(r.class_name || ''),
@@ -3425,8 +3426,8 @@ async function readCompetitionsFromSupabase() {
         studentName: String(r.student_name || ''),
         rollNo: String(r.roll_no || ''),
         category: String(r.category || 'Cultural'),
-        eventType: isGroup ? 'Group' : 'Individual',
-        subCategory: isGroup ? rawSub.slice(8) : rawSub,
+        eventType: evType,
+        subCategory: hasGrpPrefix ? rawSub.slice(8) : rawSub,
         competitionName: String(r.competition_name || ''),
         prize: String(r.prize || ''),
         points: Number(r.points) || 0,
@@ -3455,7 +3456,8 @@ async function insertCompetitionsToSupabase(items) {
       student_name: a.studentName || '',
       roll_no: a.rollNo || '',
       category: a.category || 'Cultural',
-      sub_category: (a.eventType === 'Group' ? '[Group] ' : '') + (a.subCategory || ''),
+      event_type: a.eventType || 'Individual',
+      sub_category: a.subCategory || '',
       competition_name: a.competitionName || '',
       prize: a.prize || '',
       points: Number(a.points) || 0,
@@ -3464,9 +3466,35 @@ async function insertCompetitionsToSupabase(items) {
       created_by: a.createdBy || '',
       created_at: a.createdAt || new Date().toISOString()
     }));
-    await supabaseSecretChatRequest('POST', 'competition_achievements', payload, {
-      Prefer: 'resolution=merge-duplicates,return=minimal'
-    });
+    try {
+      await supabaseSecretChatRequest('POST', 'competition_achievements', payload, {
+        Prefer: 'resolution=merge-duplicates,return=minimal'
+      });
+    } catch (colErr) {
+      if (String(colErr.message || '').includes('event_type')) {
+        const fallbackPayload = items.map(a => ({
+          id: a.id,
+          class_name: a.className || '',
+          section: a.section || 'A',
+          student_name: a.studentName || '',
+          roll_no: a.rollNo || '',
+          category: a.category || 'Cultural',
+          sub_category: (a.eventType === 'Group' ? '[Group] ' : '') + (a.subCategory || ''),
+          competition_name: a.competitionName || '',
+          prize: a.prize || '',
+          points: Number(a.points) || 0,
+          event_date: a.date || '',
+          venue: a.venue || '',
+          created_by: a.createdBy || '',
+          created_at: a.createdAt || new Date().toISOString()
+        }));
+        await supabaseSecretChatRequest('POST', 'competition_achievements', fallbackPayload, {
+          Prefer: 'resolution=merge-duplicates,return=minimal'
+        });
+      } else {
+        throw colErr;
+      }
+    }
     return { ok: true };
   } catch (e) {
     console.warn('[Supabase] insertCompetitionsToSupabase failed:', e.message);
