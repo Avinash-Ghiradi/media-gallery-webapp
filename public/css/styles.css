@@ -6106,10 +6106,27 @@ select.lc-day-select:focus {
   }
 }
 
+@keyframes welcomeFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes welcomeFadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
 .welcome-splash-media {
   display: flex;
   justify-content: center;
-  margin-bottom: 1.25rem;
+  margin-bottom: 1.15rem;
+  animation: welcomeFloat 3.4s ease-in-out infinite;
 }
 
 .welcome-splash-avatar-ring {
@@ -6167,7 +6184,24 @@ select.lc-day-select:focus {
   justify-content: center;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-bottom: 0.75rem;
+  margin-bottom: 0.7rem;
+  animation: welcomeFadeUp 0.45s 0.08s both;
+}
+
+.welcome-splash-name {
+  animation: welcomeFadeUp 0.45s 0.16s both;
+}
+
+.welcome-splash-class-pill {
+  animation: welcomeFadeUp 0.45s 0.22s both;
+}
+
+.welcome-splash-message-box {
+  animation: welcomeFadeUp 0.45s 0.28s both;
+}
+
+.welcome-splash-btn {
+  animation: welcomeFadeUp 0.45s 0.34s both;
 }
 
 .welcome-splash-kicker {
