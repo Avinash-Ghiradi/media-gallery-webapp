@@ -1109,7 +1109,7 @@ function buildCompEntrySheetPageHtml(cls, sec, cat, eventType, compName, dateVal
       <td style="text-align:center;">${escapeCompHtml(sec === 'All' ? (r.st.section || 'A') : sec)}</td>
       <td style="text-align:center;font-weight:700;color:#15803d;">${r.slotsLeft}/${maxSlots}</td>
       <td>&nbsp;</td>
-      <td style="white-space:nowrap;font-size:10.5px;letter-spacing:0.2px;">&#9744; 1st (Gold) &nbsp;&nbsp; &#9744; 2nd (Silver) &nbsp;&nbsp; &#9744; 3rd (Bronze)</td>
+      <td style="white-space:nowrap;font-size:11px;text-align:center;">&#9744; 1st &nbsp;&nbsp; &#9744; 2nd &nbsp;&nbsp; &#9744; 3rd</td>
     </tr>
   `).join('');
 
@@ -1141,16 +1141,19 @@ function buildCompEntrySheetPageHtml(cls, sec, cat, eventType, compName, dateVal
         <div><strong>Venue:</strong> ${escapeCompHtml(venue)}</div>
         <div><strong>Eligible:</strong> ${eligible.length} / ${students.length} (Max ${maxSlots} slots)</div>
       </div>
+      <div style="font-size:10.5px;font-weight:700;color:#334155;background:#fefce8;border:1px solid #fde047;border-radius:5px;padding:5px 10px;margin-bottom:8px;">
+        Position Key: &nbsp; 🥇 1st = Gold (5 pts) &nbsp;|&nbsp; 🥈 2nd = Silver (3 pts) &nbsp;|&nbsp; 🥉 3rd = Bronze (1 pt)
+      </div>
       <table>
         <thead>
           <tr>
-            <th style="width:30px;text-align:center;">S.No</th>
-            <th style="width:38px;text-align:center;">Roll</th>
-            <th style="min-width:145px;">Student Name</th>
-            <th style="width:32px;text-align:center;">Sec</th>
-            <th style="width:48px;text-align:center;">Slots</th>
-            <th style="width:175px;">Performance / Remarks</th>
-            <th style="width:205px;">Position / Prize</th>
+            <th style="width:28px;text-align:center;">S.No</th>
+            <th style="width:36px;text-align:center;">Roll</th>
+            <th style="min-width:135px;">Student Name</th>
+            <th style="width:30px;text-align:center;">Sec</th>
+            <th style="width:42px;text-align:center;">Slots</th>
+            <th style="width:245px;">Performance / Remarks</th>
+            <th style="width:135px;text-align:center;">Position / Prize</th>
           </tr>
         </thead>
         <tbody>${rowsHtml}</tbody>
