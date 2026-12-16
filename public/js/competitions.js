@@ -242,7 +242,38 @@ async function saveCompMaxSlots() {
   }
 }
 
+function setCompetitionsLoadingState(isLoading) {
+  const refreshBtn = document.querySelector('#competitionsTab .page-heading button[onclick*="loadCompetitionsData"]');
+  if (refreshBtn) {
+    refreshBtn.disabled = isLoading;
+    const icon = refreshBtn.querySelector('i');
+    if (icon) icon.classList.toggle('fa-spin', isLoading);
+  }
+  if (!isLoading) return;
+  const spinnerHtml = (label) => `
+    <div style="display:flex;align-items:center;justify-content:center;gap:10px;padding:22px 12px;color:#475569;font-size:0.86rem;font-weight:700;">
+      <i class="fas fa-spinner fa-spin" style="font-size:1.15rem;color:#2563eb;"></i>
+      <span>${label}</span>
+    </div>
+  `;
+  const kpiEl = document.getElementById('compKpiGrid');
+  if (kpiEl && (!kpiEl.children.length || kpiEl.textContent.includes('Loading'))) {
+    kpiEl.innerHTML = `<div style="grid-column:1 / -1;">${spinnerHtml('Loading competition overview...')}</div>`;
+  }
+  const cultCard = document.getElementById('compCulturalCard');
+  if (cultCard && !cultCard.children.length) cultCard.innerHTML = spinnerHtml('Loading Cultural stats...');
+  const sportCard = document.getElementById('compSportsCard');
+  if (sportCard && !sportCard.children.length) sportCard.innerHTML = spinnerHtml('Loading Sports stats...');
+  const tallyEl = document.getElementById('compClassTallyList');
+  if (tallyEl && !tallyEl.children.length) tallyEl.innerHTML = spinnerHtml('Loading class medal tally...');
+  const recWrap = document.getElementById('compRecordsTableWrap');
+  if (recWrap && !recWrap.children.length) recWrap.innerHTML = spinnerHtml('Loading competition records...');
+  const entryWrap = document.getElementById('compEntryTableWrap');
+  if (entryWrap && !entryWrap.children.length) entryWrap.innerHTML = spinnerHtml('Loading students list...');
+}
+
 async function loadCompetitionsData(force = false) {
+  setCompetitionsLoadingState(true);
   try {
     const res = await apiCall('/api/competitions');
     if (res && res.status === 'success') {
@@ -262,6 +293,8 @@ async function loadCompetitionsData(force = false) {
     }
   } catch (err) {
     if (typeof showStatus === 'function') showStatus('Failed to load competition data.', 'error');
+  } finally {
+    setCompetitionsLoadingState(false);
   }
 }
 
