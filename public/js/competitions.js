@@ -529,6 +529,61 @@ function onCompPrizeSelect(key, prizeVal) {
   renderCompEntryStudentsTable();
 }
 
+function onCompGroupPrizeChange() {
+  const prize = document.getElementById('compGroupBulkPrize')?.value || '';
+  Object.keys(compPendingPrizes).forEach(k => {
+    if (prize) compPendingPrizes[k] = prize;
+    else delete compPendingPrizes[k];
+  });
+  renderCompEntryStudentsTable();
+}
+
+function toggleCompGroupParticipant(key, checked) {
+  if (!checked) {
+    delete compPendingPrizes[key];
+    renderCompEntryStudentsTable();
+    return;
+  }
+  const prize = document.getElementById('compGroupBulkPrize')?.value || '';
+  if (!prize) {
+    if (typeof showStatus === 'function') showStatus('Please select the Group Prize / Position first.', 'warning');
+    const sel = document.getElementById('compGroupBulkPrize');
+    if (sel) sel.focus();
+    renderCompEntryStudentsTable();
+    return;
+  }
+  compPendingPrizes[key] = prize;
+  renderCompEntryStudentsTable();
+}
+
+function applyCompGroupPrizeToAll() {
+  const prize = document.getElementById('compGroupBulkPrize')?.value || '';
+  if (!prize) {
+    if (typeof showStatus === 'function') showStatus('Please select the Group Prize / Position first.', 'warning');
+    const sel = document.getElementById('compGroupBulkPrize');
+    if (sel) sel.focus();
+    return;
+  }
+  const cls = document.getElementById('compEntryClass')?.value || '';
+  const cat = document.getElementById('compEntryCategory')?.value || 'Cultural';
+  const eventType = document.getElementById('compEntryEventType')?.value === 'Group' ? 'Group' : 'Individual';
+  const maxSlots = getCompMaxSlots(cat, eventType);
+  const allAch = Array.isArray(compData.achievements) ? compData.achievements : [];
+  getCompStudentsForClass(cls).forEach((st, idx) => {
+    const existingCount = allAch.filter(a =>
+      String(a.className || '').toLowerCase() === cls.toLowerCase() &&
+      String(a.studentName || '').toLowerCase() === String(st.name || '').toLowerCase() &&
+      String(a.category || '') === cat &&
+      (String(a.eventType || 'Individual') === eventType)
+    ).length;
+    if (existingCount < maxSlots) {
+      const key = `${cls}__${st.name}__${st.rollNo || idx + 1}`;
+      compPendingPrizes[key] = prize;
+    }
+  });
+  renderCompEntryStudentsTable();
+}
+
 function getCompStudentsForClass(cls) {
   const clsKey = String(cls || '').trim().toLowerCase();
   if (!clsKey) return [];
@@ -556,6 +611,8 @@ function renderCompEntryStudentsTable() {
 
   const maxSlots = getCompMaxSlots(cat, eventType);
   syncCompMaxSlotsUi();
+  const groupBar = document.getElementById('compGroupPrizeBar');
+  if (groupBar) groupBar.style.display = eventType === 'Group' ? 'block' : 'none';
 
   const rows = students.map((st, idx) => {
     const key = `${cls}__${st.name}__${st.rollNo || idx + 1}`;
@@ -610,7 +667,7 @@ function renderCompEntryStudentsTable() {
       <thead>
         <tr style="background:#f8fafc;text-align:left;">
           <th style="padding:9px 10px;position:sticky;left:0;z-index:3;background:#f8fafc;border-bottom:2px solid #cbd5e1;box-shadow:2px 0 6px rgba(15,23,42,0.06);min-width:155px;">Student Name</th>
-          <th style="padding:9px 8px;background:#fefce8;border-bottom:2px solid #cbd5e1;min-width:150px;">Prize / Position</th>
+          <th style="padding:9px 8px;background:#fefce8;border-bottom:2px solid #cbd5e1;min-width:150px;">${eventType === 'Group' ? 'Team Participant' : 'Prize / Position'}</th>
           <th style="padding:9px 8px;border-bottom:2px solid #cbd5e1;white-space:nowrap;">Achievements</th>
           <th style="padding:9px 8px;border-bottom:2px solid #cbd5e1;white-space:nowrap;">Roll / Sec</th>
           <th style="padding:9px 8px;border-bottom:2px solid #cbd5e1;text-align:center;">Pts</th>
@@ -629,13 +686,22 @@ function renderCompEntryStudentsTable() {
               <div style="font-size:0.7rem;color:#64748b;margin-top:2px;">Roll ${rollStr} &bull; ${r.slotsLeft > 0 ? `<span style="color:#15803d;font-weight:700;">${r.slotsLeft} left</span>` : '<span style="color:#dc2626;font-weight:700;">Locked</span>'}</div>
             </td>
             <td style="padding:8px;background:${r.prize ? '#dcfce7' : '#fefce8'};border-bottom:1px solid #f1f5f9;">
-              <select ${r.slotsLeft === 0 ? 'disabled title="Quota over - locked"' : ''} onchange="onCompPrizeSelect('${escapeCompHtml(r.key)}', this.value)"
-                style="width:100%;min-width:138px;padding:6px 8px;border:1px solid ${r.prize ? '#16a34a' : '#cbd5e1'};border-radius:8px;font-size:0.8rem;font-weight:700;background:${r.slotsLeft === 0 ? '#e2e8f0' : '#ffffff'};${r.slotsLeft === 0 ? 'cursor:not-allowed;' : ''}">
-                <option value="">-- Select Prize --</option>
-                <option value="Gold" ${r.prize === 'Gold' ? 'selected' : ''}>🥇 Gold (5 pts)</option>
-                <option value="Silver" ${r.prize === 'Silver' ? 'selected' : ''}>🥈 Silver (3 pts)</option>
-                <option value="Bronze" ${r.prize === 'Bronze' ? 'selected' : ''}>🥉 Bronze (1 pt)</option>
-              </select>
+              ${eventType === 'Group' ? `
+                <label style="display:flex;align-items:center;gap:8px;cursor:${r.slotsLeft === 0 ? 'not-allowed' : 'pointer'};font-weight:700;font-size:0.8rem;color:${r.prize ? '#15803d' : '#334155'};margin:0;">
+                  <input type="checkbox" ${r.prize ? 'checked' : ''} ${r.slotsLeft === 0 ? 'disabled' : ''}
+                    onchange="toggleCompGroupParticipant('${escapeCompHtml(r.key)}', this.checked)"
+                    style="width:18px!important;height:18px!important;margin:0!important;accent-color:#15803d;cursor:${r.slotsLeft === 0 ? 'not-allowed' : 'pointer'};">
+                  <span>${r.slotsLeft === 0 ? 'Locked' : (r.prize ? (r.prize === 'Gold' ? '🥇 Gold (5 pts)' : (r.prize === 'Silver' ? '🥈 Silver (3 pts)' : '🥉 Bronze (1 pt)')) : 'Select Participant')}</span>
+                </label>
+              ` : `
+                <select ${r.slotsLeft === 0 ? 'disabled title="Quota over - locked"' : ''} onchange="onCompPrizeSelect('${escapeCompHtml(r.key)}', this.value)"
+                  style="width:100%;min-width:138px;padding:6px 8px;border:1px solid ${r.prize ? '#16a34a' : '#cbd5e1'};border-radius:8px;font-size:0.8rem;font-weight:700;background:${r.slotsLeft === 0 ? '#e2e8f0' : '#ffffff'};${r.slotsLeft === 0 ? 'cursor:not-allowed;' : ''}">
+                  <option value="">-- Select Prize --</option>
+                  <option value="Gold" ${r.prize === 'Gold' ? 'selected' : ''}>🥇 Gold (5 pts)</option>
+                  <option value="Silver" ${r.prize === 'Silver' ? 'selected' : ''}>🥈 Silver (3 pts)</option>
+                  <option value="Bronze" ${r.prize === 'Bronze' ? 'selected' : ''}>🥉 Bronze (1 pt)</option>
+                </select>
+              `}
             </td>
             <td style="padding:8px;background:${rowBg};border-bottom:1px solid #f1f5f9;font-size:0.75rem;white-space:nowrap;">
               <strong>${r.existingCount}/${maxSlots}</strong> (${r.slotsLeft} left)
