@@ -14,7 +14,7 @@
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <link rel="stylesheet" href="/css/styles.css?v=462">
+  <link rel="stylesheet" href="/css/styles.css?v=463">
 </head>
 <body>
   <!-- Animated Splash Logo Overlay -->
@@ -2337,6 +2337,25 @@
                 <div id="compPrintClassesCheckboxes" style="display:flex;flex-wrap:wrap;gap:8px;"></div>
               </div>
 
+              <div id="compGroupPrizeBar" style="display:none;margin-bottom:10px;padding:10px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <span style="font-size:0.8rem;font-weight:800;color:#1e3a8a;"><i class="fas fa-users"></i> Group Prize / Position:</span>
+                    <select id="compGroupBulkPrize" onchange="onCompGroupPrizeChange()" style="width:auto;min-width:175px;height:36px;padding:0 10px;border:1px solid #3b82f6;border-radius:8px;font-size:0.82rem;font-weight:700;background:#ffffff;">
+                      <option value="">-- Select Team Prize --</option>
+                      <option value="Gold">🥇 1st / Gold (5 pts)</option>
+                      <option value="Silver">🥈 2nd / Silver (3 pts)</option>
+                      <option value="Bronze">🥉 3rd / Bronze (1 pt)</option>
+                    </select>
+                    <span style="font-size:0.74rem;color:#475569;font-weight:600;">Select prize once, then tick participants below</span>
+                  </div>
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" onclick="applyCompGroupPrizeToAll()" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.74rem;color:#1d4ed8;border-color:#93c5fd;background:#ffffff;font-weight:700;">Select All Eligible</button>
+                    <button type="button" onclick="clearCompEntrySelections()" class="btn-secondary lc-inline-btn" style="padding:5px 10px;font-size:0.74rem;color:#dc2626;border-color:#fecaca;background:#ffffff;">Clear</button>
+                  </div>
+                </div>
+              </div>
+
               <div id="compEntryTableWrap" style="overflow-x:auto;padding-bottom:64px;"></div>
             </div>
           </div>
@@ -3651,11 +3670,11 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=462"></script>
-  <script src="/js/homework.js?v=462"></script>
-  <script src="/js/liveClasses.js?v=462"></script>
-  <script src="/js/examination.js?v=462"></script>
-  <script src="/js/questionGenerator.js?v=462"></script>
-  <script src="/js/competitions.js?v=462"></script>
+  <script src="/js/app.js?v=463"></script>
+  <script src="/js/homework.js?v=463"></script>
+  <script src="/js/liveClasses.js?v=463"></script>
+  <script src="/js/examination.js?v=463"></script>
+  <script src="/js/questionGenerator.js?v=463"></script>
+  <script src="/js/competitions.js?v=463"></script>
 </body>
 </html>
