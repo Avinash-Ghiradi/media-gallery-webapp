@@ -1091,7 +1091,7 @@ app.post('/api/p2p-sync/register', auth.requireAuth, (req, res) => {
     syncMode: String(syncMode || 'Instant'),
     userLogin: userMeta.login,
     userName: userMeta.fullName,
-    userRole: userMeta.roleDetails || (userMeta.isSuperAdmin ? 'Super Admin' : 'Staff'),
+    userRole: userMeta.isSuperAdmin ? '' : (userMeta.roleDetails || 'Staff'),
     isSuperAdmin: userMeta.isSuperAdmin,
     isMainComputer: mainHub,
     lastSeen: Date.now()
