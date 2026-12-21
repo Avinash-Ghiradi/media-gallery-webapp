@@ -504,29 +504,29 @@ function openCompColumnFilterPopover(field, ev) {
 
   pop.innerHTML = `
     <div style="display:flex;gap:5px;margin-bottom:8px;">
-      <button type="button" onclick="applyCompColQuickSort('${field}','asc')" style="flex:1;padding:5px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;">▲ Sort A-Z</button>
-      <button type="button" onclick="applyCompColQuickSort('${field}','desc')" style="flex:1;padding:5px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;">▼ Sort Z-A</button>
+      <button type="button" onclick="applyCompColQuickSort('${field}','asc')" style="flex:1;min-height:0;height:28px;padding:0 6px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;">▲ Sort A-Z</button>
+      <button type="button" onclick="applyCompColQuickSort('${field}','desc')" style="flex:1;min-height:0;height:28px;padding:0 6px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;">▼ Sort Z-A</button>
     </div>
     <input type="text" id="compColFilterSearchInput" placeholder="Search values..." oninput="filterCompColCheckboxList()" style="width:100%;height:30px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;box-sizing:border-box;margin-bottom:6px;">
     <div style="display:flex;justify-content:space-between;margin-bottom:5px;font-size:0.72rem;">
-      <button type="button" onclick="toggleCompColAllChecks(true)" style="background:none;border:none;color:#2563eb;font-weight:700;cursor:pointer;padding:0;">Select All</button>
-      <button type="button" onclick="toggleCompColAllChecks(false)" style="background:none;border:none;color:#dc2626;font-weight:700;cursor:pointer;padding:0;">Clear All</button>
+      <button type="button" onclick="toggleCompColAllChecks(true)" style="background:none;border:none;min-height:0;height:auto;color:#2563eb;font-weight:700;cursor:pointer;padding:2px 0;">Select All</button>
+      <button type="button" onclick="toggleCompColAllChecks(false)" style="background:none;border:none;min-height:0;height:auto;color:#dc2626;font-weight:700;cursor:pointer;padding:2px 0;">Clear All</button>
     </div>
-    <div id="compColFilterValuesList" style="max-height:165px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:6px;padding:4px 6px;margin-bottom:8px;">
+    <div id="compColFilterValuesList" style="max-height:175px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:6px;padding:4px 6px;margin-bottom:8px;">
       ${uniqueVals.map(v => {
         const checked = !activeSet || activeSet.has(v);
         const label = v || '(Blank)';
         return `
           <label class="comp-col-chk-row" data-val="${escapeCompHtml(v.toLowerCase())}" style="display:flex;align-items:center;gap:6px;padding:3px 2px;cursor:pointer;font-size:0.76rem;color:#0f172a;">
-            <input type="checkbox" class="comp-col-chk" value="${escapeCompHtml(v)}" ${checked ? 'checked' : ''}>
+            <input type="checkbox" class="comp-col-chk" value="${escapeCompHtml(v)}" ${checked ? 'checked' : ''} style="width:14px;height:14px;margin:0;">
             <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeCompHtml(label)}</span>
           </label>
         `;
       }).join('')}
     </div>
     <div style="display:flex;gap:6px;">
-      <button type="button" onclick="resetCompColFilter('${field}')" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:7px;background:#f8fafc;color:#475569;font-size:0.74rem;font-weight:700;cursor:pointer;">Reset</button>
-      <button type="button" onclick="applyCompColFilter('${field}')" style="flex:1;padding:6px;border:none;border-radius:7px;background:#2563eb;color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer;">Apply</button>
+      <button type="button" onclick="resetCompColFilter('${field}')" style="flex:1;min-height:0;height:30px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;background:#f8fafc;color:#475569;font-size:0.74rem;font-weight:700;cursor:pointer;">Reset</button>
+      <button type="button" onclick="applyCompColFilter('${field}')" style="flex:1;min-height:0;height:30px;padding:0 8px;border:none;border-radius:7px;background:#2563eb;color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer;">Apply</button>
     </div>
   `;
   document.body.appendChild(pop);
@@ -654,12 +654,12 @@ function renderCompetitionsRecordsTable() {
     const hasFilter = Boolean(compColumnFilters[field]);
     const filterBtnStyle = hasFilter
       ? 'border:1px solid #2563eb;background:#dbeafe;color:#1d4ed8;'
-      : 'border:1px solid #e2e8f0;background:#ffffff;color:#64748b;';
+      : 'border:1px solid #cbd5e1;background:#ffffff;color:#475569;';
     return `
       <th style="padding:8px;user-select:none;white-space:nowrap;">
         <div style="display:inline-flex;align-items:center;gap:5px;">
           <span onclick="toggleCompRecordSort('${field}')" style="cursor:pointer;">${label}${sortIcon(field)}</span>
-          <button type="button" onclick="openCompColumnFilterPopover('${field}', event)" title="Filter ${label}" style="${filterBtnStyle}border-radius:4px;padding:1px 5px;font-size:0.68rem;line-height:1.2;cursor:pointer;">&#9662;</button>
+          <button type="button" onclick="openCompColumnFilterPopover('${field}', event)" title="Filter ${label}" style="${filterBtnStyle}width:20px;height:20px;min-width:0;min-height:0;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;font-size:0.66rem;line-height:1;cursor:pointer;">&#9662;</button>
         </div>
       </th>
     `;
@@ -1367,8 +1367,8 @@ function printCompetitionsRecords() {
     const silver = sectionList.filter(a => a.prize === 'Silver').length;
     const bronze = sectionList.filter(a => a.prize === 'Bronze').length;
 
-    const FIRST_PAGE_ROWS = 22;
-    const NEXT_PAGE_ROWS = 26;
+    const FIRST_PAGE_ROWS = 30;
+    const NEXT_PAGE_ROWS = 33;
     const pageChunks = [];
     if (sectionList.length <= FIRST_PAGE_ROWS) {
       pageChunks.push(sectionList);
@@ -1401,27 +1401,22 @@ function printCompetitionsRecords() {
         `;
       }).join('');
 
-      const headerBlock = pIdx === 0 ? `
+      const headerBlock = `
         <div class="hdr">
           ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
           <div style="flex:1;">
             <h1>SUCCESS SCHOOL INDI — COMPETITION ACHIEVEMENTS REPORT</h1>
-            <p>Category: ${escapeCompHtml(catF)} | Class: <strong style="color:#1e3a8a;font-size:12px;">${escapeCompHtml(sectionClassLabel)}</strong></p>
+            <p>Filter: ${escapeCompHtml(catF)} | Class: <strong style="color:#1e3a8a;font-size:12px;">${escapeCompHtml(sectionClassLabel)}</strong>${contentPages > 1 ? ` &bull; Page ${pIdx + 1} of ${contentPages}` : ''}</p>
           </div>
           <div class="cls-pill">${escapeCompHtml(sectionClassLabel)}</div>
         </div>
-        <div class="meta">
-          <span>Total Records: ${sectionList.length}</span>
-          <span>Gold: ${gold} | Silver: ${silver} | Bronze: ${bronze}</span>
-          <span>Total Points: ${totalPts}</span>
-        </div>
-      ` : `
-        <div class="hdr" style="padding-bottom:6px;margin-bottom:8px;">
-          <div style="flex:1;">
-            <h1 style="font-size:14px;">SUCCESS SCHOOL INDI — ${escapeCompHtml(sectionClassLabel)} (Continued)</h1>
+        ${pIdx === 0 ? `
+          <div class="meta">
+            <span>Total Records: ${sectionList.length}</span>
+            <span>Gold: ${gold} | Silver: ${silver} | Bronze: ${bronze}</span>
+            <span>Total Points: ${totalPts}</span>
           </div>
-          <div class="cls-pill" style="font-size:11px;padding:4px 10px;">Page ${pIdx + 1} of ${contentPages}</div>
-        </div>
+        ` : ''}
       `;
 
       return `
@@ -1462,7 +1457,8 @@ function printCompetitionsRecords() {
   };
 
   let sectionsHtml = '';
-  if (!rawClsFilter) {
+  const distinctClasses = new Set(list.map(a => a.className || 'Unassigned'));
+  if (distinctClasses.size > 1) {
     // All Classes selected: separate each class with its own header and duplex-friendly page count
     const byClass = new Map();
     list.forEach(a => {
@@ -1494,8 +1490,8 @@ function printCompetitionsRecords() {
   .cls-pill { background: #eff6ff; border: 1.5px solid #1e3a8a; color: #1e3a8a; padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; white-space: nowrap; }
   .meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
   table { width: 100%; border-collapse: collapse; font-size: 11px; }
-  th { background: #1e3a8a; color: #fff; text-align: left; padding: 7px 6px; border: 1px solid #1e3a8a; }
-  td { padding: 6px; border: 1px solid #cbd5e1; }
+  th { background: #1e3a8a; color: #fff; text-align: left; padding: 6px; border: 1px solid #1e3a8a; }
+  td { padding: 4px 6px; border: 1px solid #cbd5e1; }
   tr:nth-child(even) { background: #f8fafc; }
   .stamp { margin-top: 12px; text-align: right; font-size: 10px; color: #64748b; }
 </style>
