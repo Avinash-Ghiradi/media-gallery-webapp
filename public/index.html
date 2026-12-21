@@ -2748,10 +2748,25 @@
 
             <!-- Local Files Preview Card -->
             <div class="card" style="margin-bottom:0;">
-              <h2 style="font-size:1rem;font-weight:800;color:#0f172a;margin:0 0 10px 0;display:flex;align-items:center;gap:8px;">
-                <i class="fas fa-copy" style="color:#ea580c;"></i> Local Folder Files
-              </h2>
-              <div id="p2pLocalFilesWrap" style="max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+                <h2 style="font-size:1rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;">
+                  <i class="fas fa-copy" style="color:#ea580c;"></i> Local Folder Files
+                </h2>
+                <button type="button" onclick="organizeExistingP2pFilesByFormat()" style="padding:4px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;" title="Sort root files into Images, PDFs, Documents, etc.">
+                  <i class="fas fa-folder-tree"></i> Sort by Format
+                </button>
+              </div>
+              <label style="display:flex;align-items:center;gap:7px;font-size:0.76rem;font-weight:700;color:#334155;margin-bottom:8px;cursor:pointer;">
+                <input type="checkbox" id="p2pOrganizeByFormatChk" checked onchange="toggleP2pOrganizeByFormat()">
+                <span>Auto-save incoming files into format folders (Images, PDFs, Documents...)</span>
+              </label>
+              <div style="display:flex;gap:6px;margin-bottom:8px;">
+                <input type="text" id="p2pNewFolderNameInput" placeholder="New folder name..." style="flex:1;height:32px;padding:0 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;">
+                <button type="button" onclick="createP2pSubfolder()" style="padding:0 12px;height:32px;border:none;border-radius:7px;background:#4f46e5;color:#fff;font-size:0.75rem;font-weight:700;cursor:pointer;">+ Folder</button>
+              </div>
+              <div id="p2pTransferStatusBanner" style="display:none;padding:9px 11px;margin-bottom:8px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;"></div>
+              <div id="p2pFolderFilterWrap" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;"></div>
+              <div id="p2pLocalFilesWrap" style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;">
                 <div style="padding:14px;text-align:center;color:#64748b;font-size:0.82rem;background:#f8fafc;border-radius:8px;">
                   Choose a local folder to view and sync files.
                 </div>
@@ -3832,12 +3847,12 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=472"></script>
-  <script src="/js/homework.js?v=472"></script>
-  <script src="/js/liveClasses.js?v=472"></script>
-  <script src="/js/examination.js?v=472"></script>
-  <script src="/js/questionGenerator.js?v=472"></script>
-  <script src="/js/competitions.js?v=472"></script>
-  <script src="/js/deviceSync.js?v=472"></script>
+  <script src="/js/app.js?v=473"></script>
+  <script src="/js/homework.js?v=473"></script>
+  <script src="/js/liveClasses.js?v=473"></script>
+  <script src="/js/examination.js?v=473"></script>
+  <script src="/js/questionGenerator.js?v=473"></script>
+  <script src="/js/competitions.js?v=473"></script>
+  <script src="/js/deviceSync.js?v=473"></script>
 </body>
 </html>
