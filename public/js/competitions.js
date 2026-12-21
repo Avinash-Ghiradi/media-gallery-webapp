@@ -440,6 +440,18 @@ function renderCompetitionsDashboard() {
 
 let compRecordSort = { field: '', dir: 'asc' };
 let compRecordSort2 = { field: '', dir: 'asc' };
+let compColumnFilters = {}; // field -> Set of allowed string values
+
+function getCompColValue(a, field) {
+  if (field === 'student') return String(a.studentName || '').trim();
+  if (field === 'class') return String(a.className || '').trim();
+  if (field === 'category') return String(a.category || '').trim();
+  if (field === 'competition') return String(a.competitionName || a.subCategory || '').trim();
+  if (field === 'prize') return String(a.prize || '').trim();
+  if (field === 'points') return String(Number(a.points) || 0);
+  if (field === 'date') return String(a.date || '').trim();
+  return '';
+}
 
 function getCompClassRank(cls) {
   const order = ['nursery', 'lkg', 'ukg', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
@@ -460,6 +472,113 @@ function populateCompCompetitionFilter() {
   if (current && names.includes(current)) sel.value = current;
 }
 
+function closeCompColumnFilterPopover() {
+  const pop = document.getElementById('compColFilterPopover');
+  if (pop) pop.remove();
+}
+
+function openCompColumnFilterPopover(field, ev) {
+  if (ev) ev.stopPropagation();
+  const existing = document.getElementById('compColFilterPopover');
+  const alreadySame = existing && existing.dataset.field === field;
+  closeCompColumnFilterPopover();
+  if (alreadySame) return;
+
+  const anchor = ev && ev.currentTarget ? ev.currentTarget : null;
+  const rect = anchor ? anchor.getBoundingClientRect() : { left: 100, bottom: 200 };
+
+  // Collect unique values from records matching OTHER column/top filters
+  const baseRows = getFilteredCompetitionRecords(field);
+  const uniqueVals = Array.from(new Set(baseRows.map(a => getCompColValue(a, field)))).sort((a, b) => {
+    if (field === 'class') return getCompClassRank(a) - getCompClassRank(b) || a.localeCompare(b);
+    if (field === 'points') return Number(b) - Number(a);
+    return a.localeCompare(b);
+  });
+
+  const activeSet = compColumnFilters[field];
+  const pop = document.createElement('div');
+  pop.id = 'compColFilterPopover';
+  pop.dataset.field = field;
+  pop.style.cssText = `position:fixed;top:${Math.min(window.innerHeight - 330, rect.bottom + 4)}px;left:${Math.min(window.innerWidth - 260, Math.max(8, rect.left - 180))}px;width:245px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 12px 30px rgba(15,23,42,0.18);z-index:9999;padding:10px;font-size:0.78rem;`;
+  pop.onclick = (e) => e.stopPropagation();
+
+  pop.innerHTML = `
+    <div style="display:flex;gap:5px;margin-bottom:8px;">
+      <button type="button" onclick="applyCompColQuickSort('${field}','asc')" style="flex:1;padding:5px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;">▲ Sort A-Z</button>
+      <button type="button" onclick="applyCompColQuickSort('${field}','desc')" style="flex:1;padding:5px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;">▼ Sort Z-A</button>
+    </div>
+    <input type="text" id="compColFilterSearchInput" placeholder="Search values..." oninput="filterCompColCheckboxList()" style="width:100%;height:30px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;box-sizing:border-box;margin-bottom:6px;">
+    <div style="display:flex;justify-content:space-between;margin-bottom:5px;font-size:0.72rem;">
+      <button type="button" onclick="toggleCompColAllChecks(true)" style="background:none;border:none;color:#2563eb;font-weight:700;cursor:pointer;padding:0;">Select All</button>
+      <button type="button" onclick="toggleCompColAllChecks(false)" style="background:none;border:none;color:#dc2626;font-weight:700;cursor:pointer;padding:0;">Clear All</button>
+    </div>
+    <div id="compColFilterValuesList" style="max-height:165px;overflow-y:auto;border:1px solid #e2e8f0;border-radius:6px;padding:4px 6px;margin-bottom:8px;">
+      ${uniqueVals.map(v => {
+        const checked = !activeSet || activeSet.has(v);
+        const label = v || '(Blank)';
+        return `
+          <label class="comp-col-chk-row" data-val="${escapeCompHtml(v.toLowerCase())}" style="display:flex;align-items:center;gap:6px;padding:3px 2px;cursor:pointer;font-size:0.76rem;color:#0f172a;">
+            <input type="checkbox" class="comp-col-chk" value="${escapeCompHtml(v)}" ${checked ? 'checked' : ''}>
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeCompHtml(label)}</span>
+          </label>
+        `;
+      }).join('')}
+    </div>
+    <div style="display:flex;gap:6px;">
+      <button type="button" onclick="resetCompColFilter('${field}')" style="flex:1;padding:6px;border:1px solid #cbd5e1;border-radius:7px;background:#f8fafc;color:#475569;font-size:0.74rem;font-weight:700;cursor:pointer;">Reset</button>
+      <button type="button" onclick="applyCompColFilter('${field}')" style="flex:1;padding:6px;border:none;border-radius:7px;background:#2563eb;color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer;">Apply</button>
+    </div>
+  `;
+  document.body.appendChild(pop);
+  setTimeout(() => {
+    document.addEventListener('click', closeCompColumnFilterPopover, { once: true });
+  }, 10);
+}
+
+function filterCompColCheckboxList() {
+  const q = String(document.getElementById('compColFilterSearchInput')?.value || '').trim().toLowerCase();
+  document.querySelectorAll('#compColFilterValuesList .comp-col-chk-row').forEach(row => {
+    const val = row.dataset.val || '';
+    row.style.display = (!q || val.includes(q)) ? 'flex' : 'none';
+  });
+}
+
+function toggleCompColAllChecks(checked) {
+  document.querySelectorAll('#compColFilterValuesList .comp-col-chk-row').forEach(row => {
+    if (row.style.display !== 'none') {
+      const cb = row.querySelector('.comp-col-chk');
+      if (cb) cb.checked = checked;
+    }
+  });
+}
+
+function applyCompColQuickSort(field, dir) {
+  if (compRecordSort.field && compRecordSort.field !== field) {
+    compRecordSort2 = { ...compRecordSort };
+  }
+  compRecordSort = { field, dir };
+  closeCompColumnFilterPopover();
+  renderCompetitionsRecordsTable();
+}
+
+function applyCompColFilter(field) {
+  const boxes = Array.from(document.querySelectorAll('#compColFilterValuesList .comp-col-chk'));
+  const checkedVals = boxes.filter(b => b.checked).map(b => b.value);
+  if (checkedVals.length === boxes.length) {
+    delete compColumnFilters[field];
+  } else {
+    compColumnFilters[field] = new Set(checkedVals);
+  }
+  closeCompColumnFilterPopover();
+  renderCompetitionsRecordsTable();
+}
+
+function resetCompColFilter(field) {
+  delete compColumnFilters[field];
+  closeCompColumnFilterPopover();
+  renderCompetitionsRecordsTable();
+}
+
 function clearCompRecordFilters() {
   ['compFilterSearch', 'compFilterCategory', 'compFilterEventType', 'compFilterClass', 'compFilterCompetition', 'compFilterPrize', 'compSortBy', 'compSortBy2'].forEach(id => {
     const el = document.getElementById(id);
@@ -467,6 +586,8 @@ function clearCompRecordFilters() {
   });
   compRecordSort = { field: '', dir: 'asc' };
   compRecordSort2 = { field: '', dir: 'asc' };
+  compColumnFilters = {};
+  closeCompColumnFilterPopover();
   renderCompetitionsRecordsTable();
 }
 
@@ -520,7 +641,7 @@ function renderCompetitionsRecordsTable() {
   const countBadge = document.getElementById('compRecordsCountBadge');
   if (countBadge) countBadge.textContent = `${list.length}`;
   if (list.length === 0) {
-    wrap.innerHTML = '<p style="color:#64748b;font-size:0.84rem;">No achievement records match the filter.</p>';
+    wrap.innerHTML = '<div style="padding:14px;color:#64748b;font-size:0.84rem;display:flex;align-items:center;gap:10px;flex-wrap:wrap;"><span>No achievement records match the active filters.</span><button type="button" onclick="clearCompRecordFilters()" style="padding:4px 10px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;color:#2563eb;font-weight:700;font-size:0.76rem;cursor:pointer;">Clear All Filters</button></div>';
     return;
   }
   const sortIcon = (field) => {
@@ -529,18 +650,31 @@ function renderCompetitionsRecordsTable() {
       ? '<span style="color:#2563eb;font-size:0.72rem;margin-left:3px;">▲</span>'
       : '<span style="color:#2563eb;font-size:0.72rem;margin-left:3px;">▼</span>';
   };
-  const thStyle = 'padding:8px;cursor:pointer;user-select:none;white-space:nowrap;';
+  const colHdr = (label, field) => {
+    const hasFilter = Boolean(compColumnFilters[field]);
+    const filterBtnStyle = hasFilter
+      ? 'border:1px solid #2563eb;background:#dbeafe;color:#1d4ed8;'
+      : 'border:1px solid #e2e8f0;background:#ffffff;color:#64748b;';
+    return `
+      <th style="padding:8px;user-select:none;white-space:nowrap;">
+        <div style="display:inline-flex;align-items:center;gap:5px;">
+          <span onclick="toggleCompRecordSort('${field}')" style="cursor:pointer;">${label}${sortIcon(field)}</span>
+          <button type="button" onclick="openCompColumnFilterPopover('${field}', event)" title="Filter ${label}" style="${filterBtnStyle}border-radius:4px;padding:1px 5px;font-size:0.68rem;line-height:1.2;cursor:pointer;">&#9662;</button>
+        </div>
+      </th>
+    `;
+  };
   wrap.innerHTML = `
     <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
       <thead>
         <tr style="background:#f8fafc;border-bottom:2px solid #e2e8f0;text-align:left;">
-          <th style="${thStyle}" onclick="toggleCompRecordSort('student')">Student${sortIcon('student')}</th>
-          <th style="${thStyle}" onclick="toggleCompRecordSort('class')">Class${sortIcon('class')}</th>
-          <th style="${thStyle}" onclick="toggleCompRecordSort('category')">Category${sortIcon('category')}</th>
-          <th style="${thStyle}" onclick="toggleCompRecordSort('competition')">Competition${sortIcon('competition')}</th>
-          <th style="${thStyle}" onclick="toggleCompRecordSort('prize')">Prize${sortIcon('prize')}</th>
-          <th style="${thStyle}" onclick="toggleCompRecordSort('points')">Pts${sortIcon('points')}</th>
-          <th style="${thStyle}" onclick="toggleCompRecordSort('date')">Date${sortIcon('date')}</th>
+          ${colHdr('Student', 'student')}
+          ${colHdr('Class', 'class')}
+          ${colHdr('Category', 'category')}
+          ${colHdr('Competition', 'competition')}
+          ${colHdr('Prize', 'prize')}
+          ${colHdr('Pts', 'points')}
+          ${colHdr('Date', 'date')}
           <th style="padding:8px;">Action</th>
         </tr>
       </thead>
@@ -1144,7 +1278,7 @@ function compareCompRecordsBySpec(a, b, spec) {
   return cmp * mult;
 }
 
-function getFilteredCompetitionRecords() {
+function getFilteredCompetitionRecords(excludeColField = '') {
   const searchQ = String(document.getElementById('compFilterSearch')?.value || '').trim().toLowerCase();
   const catF = document.getElementById('compFilterCategory')?.value || '';
   const typeF = document.getElementById('compFilterEventType')?.value || '';
@@ -1161,6 +1295,12 @@ function getFilteredCompetitionRecords() {
     if (searchQ) {
       const hay = `${a.studentName || ''} ${a.rollNo || ''} ${a.className || ''} ${a.competitionName || ''} ${a.subCategory || ''} ${a.date || ''}`.toLowerCase();
       if (!hay.includes(searchQ)) return false;
+    }
+    for (const [colField, allowedSet] of Object.entries(compColumnFilters)) {
+      if (colField === excludeColField) continue;
+      if (allowedSet && !allowedSet.has(getCompColValue(a, colField))) {
+        return false;
+      }
     }
     return true;
   });
