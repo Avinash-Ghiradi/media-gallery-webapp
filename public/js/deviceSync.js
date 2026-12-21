@@ -722,6 +722,139 @@ function toggleP2pOrganizeByFormat() {
   );
 }
 
+let p2pViewMode = 'list'; // 'list' | 'grid'
+let p2pSelectedFilesSet = new Set();
+
+function toggleP2pViewMode() {
+  p2pViewMode = p2pViewMode === 'list' ? 'grid' : 'list';
+  const btn = document.getElementById('p2pViewModeBtn');
+  if (btn) {
+    btn.innerHTML = p2pViewMode === 'grid'
+      ? '<i class="fas fa-list"></i> List'
+      : '<i class="fas fa-th-large"></i> Grid';
+  }
+  renderP2pLocalFilesTable();
+}
+
+async function promptCreateP2pSubfolder() {
+  if (!p2pDirHandle) {
+    if (typeof showStatus === 'function') showStatus('Please choose a local folder first.', 'warning');
+    return;
+  }
+  const raw = window.prompt('Enter new folder name:');
+  const clean = String(raw || '').trim().replace(/[\\/:*?"<>|]/g, '');
+  if (!clean) return;
+  try {
+    await p2pDirHandle.getDirectoryHandle(clean, { create: true });
+    p2pSelectedFolderFilter = clean;
+    await scanLocalP2pFolder(false);
+    appendP2pSyncLog(`Created folder "${clean}".`, 'success');
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Could not create folder: ' + err.message, 'error');
+  }
+}
+
+async function handleP2pDropFiles(ev) {
+  ev.preventDefault();
+  if (ev.currentTarget) ev.currentTarget.style.outline = 'none';
+  if (ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files.length > 0) {
+    await handleP2pAddFilesInput(ev.dataTransfer.files);
+  }
+}
+
+async function handleP2pAddFilesInput(fileList) {
+  if (!p2pDirHandle) {
+    if (typeof showStatus === 'function') showStatus('Please choose a local sync folder first.', 'warning');
+    return;
+  }
+  const files = Array.from(fileList || []);
+  if (files.length === 0) return;
+  let added = 0;
+  for (const f of files) {
+    try {
+      let targetFolder = '';
+      if (p2pSelectedFolderFilter !== 'ALL' && p2pSelectedFolderFilter !== 'ROOT') {
+        targetFolder = p2pSelectedFolderFilter;
+      } else if (p2pOrganizeByFormat) {
+        targetFolder = getP2pFormatFolder(f.name);
+      }
+      let dir = p2pDirHandle;
+      if (targetFolder) {
+        dir = await dir.getDirectoryHandle(targetFolder, { create: true });
+      }
+      const fh = await dir.getFileHandle(f.name, { create: true });
+      const w = await fh.createWritable();
+      await w.write(await f.arrayBuffer());
+      await w.close();
+      const rel = targetFolder ? `${targetFolder}/${f.name}` : f.name;
+      p2pFileBadges.set(rel, { label: 'Uploaded', at: Date.now() });
+      added++;
+    } catch (_) {}
+  }
+  await scanLocalP2pFolder(false);
+  await registerP2pDevice(false);
+  if (added > 0) {
+    appendP2pSyncLog(`Added ${added} file(s) to sync folder.`, 'success');
+    runP2pSyncCycle(false);
+  }
+}
+
+async function renameP2pLocalFile(relPath) {
+  const f = p2pLocalFiles.get(relPath);
+  if (!f || !f.fileHandle || !p2pDirHandle) return;
+  const oldName = getP2pBaseName(relPath);
+  const newNameRaw = window.prompt('Rename file to:', oldName);
+  const newName = String(newNameRaw || '').trim().replace(/[\\/:*?"<>|]/g, '');
+  if (!newName || newName === oldName) return;
+  try {
+    const parts = relPath.split('/').filter(Boolean);
+    let dir = p2pDirHandle;
+    for (let i = 0; i < parts.length - 1; i++) {
+      dir = await dir.getDirectoryHandle(parts[i], { create: false });
+    }
+    const file = await f.fileHandle.getFile();
+    const destHandle = await dir.getFileHandle(newName, { create: true });
+    const w = await destHandle.createWritable();
+    await w.write(await file.arrayBuffer());
+    await w.close();
+    await dir.removeEntry(oldName);
+    const newRel = parts.length > 1 ? `${parts.slice(0, -1).join('/')}/${newName}` : newName;
+    p2pFileBadges.set(newRel, { label: 'Updated', at: Date.now() });
+    await scanLocalP2pFolder(false);
+    await registerP2pDevice(false);
+    appendP2pSyncLog(`Renamed "${oldName}" to "${newName}".`, 'success');
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Rename failed: ' + err.message, 'error');
+  }
+}
+
+function toggleP2pSelectFile(relPath, checked) {
+  if (checked) p2pSelectedFilesSet.add(relPath);
+  else p2pSelectedFilesSet.delete(relPath);
+  updateP2pBulkDeleteBtn();
+}
+
+function updateP2pBulkDeleteBtn() {
+  const btn = document.getElementById('p2pBulkDeleteBtn');
+  if (!btn) return;
+  if (p2pSelectedFilesSet.size > 0) {
+    btn.style.display = 'inline-flex';
+    btn.innerHTML = `<i class="fas fa-trash-alt"></i> Delete Selected (${p2pSelectedFilesSet.size})`;
+  } else {
+    btn.style.display = 'none';
+  }
+}
+
+async function deleteSelectedP2pFiles() {
+  const paths = Array.from(p2pSelectedFilesSet);
+  if (paths.length === 0) return;
+  p2pSelectedFilesSet.clear();
+  updateP2pBulkDeleteBtn();
+  for (const p of paths) {
+    await requestP2pFileDelete(p, true);
+  }
+}
+
 async function createP2pSubfolder() {
   if (!p2pDirHandle) {
     if (typeof showStatus === 'function') showStatus('Please choose a local folder first.', 'warning');
@@ -1087,7 +1220,12 @@ function renderP2pLocalFilesTable() {
   }
 
   const searchQ = String(document.getElementById('p2pFileSearchInput')?.value || '').trim().toLowerCase();
-  const files = allFiles.filter(f => {
+  const sortMode = document.getElementById('p2pFilesSortSelect')?.value || 'name';
+  const totalBytesAll = allFiles.reduce((s, f) => s + (Number(f.size) || 0), 0);
+  const storageEl = document.getElementById('p2pStorageBadge');
+  if (storageEl) storageEl.textContent = `${allFiles.length} files • ${formatP2pBytes(totalBytesAll)}`;
+
+  let files = allFiles.filter(f => {
     const matchFolder = p2pSelectedFolderFilter === 'ALL'
       ? true
       : (p2pSelectedFolderFilter === 'ROOT'
@@ -1098,23 +1236,87 @@ function renderP2pLocalFilesTable() {
     return true;
   });
 
+  if (sortMode === 'newest') {
+    files.sort((a, b) => (b.lastModified || 0) - (a.lastModified || 0));
+  } else if (sortMode === 'largest') {
+    files.sort((a, b) => (b.size || 0) - (a.size || 0));
+  } else {
+    files.sort((a, b) => a.relPath.localeCompare(b.relPath));
+  }
+
   if (files.length === 0) {
-    wrap.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;">No files in this folder yet.</div>';
+    wrap.innerHTML = '<div style="padding:20px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;">No files here yet. Click <strong>+ Add Files</strong> or drag &amp; drop files here.</div>';
     return;
   }
 
   const now = Date.now();
   const ledger = loadP2pSyncLedger();
   const ledgerKeys = Object.keys(ledger);
+
+  const buildStatusHtml = (f) => {
+    const activeTx = p2pActiveTransfers.get(f.relPath);
+    const badge = p2pFileBadges.get(f.relPath);
+    const baseName = getP2pBaseName(f.relPath);
+    const hasSyncedBefore = ledgerKeys.some(k => k.endsWith(`::${f.relPath}`) || k.endsWith(`::name::${baseName}`));
+    if (p2pPendingDeletePaths.has(f.relPath)) {
+      return '<span title="Waiting for Admin delete approval" style="display:inline-flex;align-items:center;gap:4px;color:#d97706;font-size:0.75rem;font-weight:700;"><i class="fas fa-clock"></i> Pending</span>';
+    }
+    if (activeTx) {
+      return `<span title="Syncing..." style="display:inline-flex;align-items:center;gap:4px;color:#2563eb;font-size:0.74rem;font-weight:800;"><i class="fas fa-sync-alt fa-spin"></i> ${Math.round(activeTx.percent || 0)}%</span>`;
+    }
+    if (badge && (now - badge.at) < 300000) {
+      const isRest = badge.label === 'Restored';
+      return `<span title="${escapeP2pHtml(badge.label)}" style="display:inline-flex;align-items:center;gap:4px;color:${isRest ? '#7e22ce' : '#16a34a'};font-size:0.74rem;font-weight:800;"><i class="fas fa-check-circle"></i> ${escapeP2pHtml(badge.label)}</span>`;
+    }
+    return hasSyncedBefore
+      ? '<span title="Synced across devices" style="display:inline-flex;align-items:center;gap:5px;color:#16a34a;font-size:0.86rem;"><i class="fas fa-check-circle"></i><i class="fas fa-user" style="color:#64748b;font-size:0.7rem;"></i></span>'
+      : '<span title="Sync pending with peer" style="display:inline-flex;align-items:center;gap:5px;color:#0284c7;font-size:0.8rem;"><i class="fas fa-sync-alt"></i><i class="fas fa-user" style="color:#94a3b8;font-size:0.7rem;"></i></span>';
+  };
+
+  if (p2pViewMode === 'grid') {
+    wrap.innerHTML = `
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(175px,1fr));gap:10px;">
+        ${files.map(f => {
+          const safePath = escapeP2pHtml(f.relPath).replace(/'/g, "\\'");
+          const baseName = getP2pBaseName(f.relPath);
+          const ext = baseName.split('.').pop().toLowerCase();
+          const isImg = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'].includes(ext);
+          const icon = ext === 'pdf' ? 'fa-file-pdf' : (['doc', 'docx'].includes(ext) ? 'fa-file-word' : (['xls', 'xlsx', 'csv'].includes(ext) ? 'fa-file-excel' : (isImg ? 'fa-image' : 'fa-file-alt')));
+          const iconCol = ext === 'pdf' ? '#dc2626' : (['doc', 'docx'].includes(ext) ? '#2563eb' : (['xls', 'xlsx', 'csv'].includes(ext) ? '#16a34a' : (isImg ? '#7c3aed' : '#475569')));
+          return `
+            <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px;background:#fff;display:flex;flex-direction:column;gap:6px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;">
+                <input type="checkbox" ${p2pSelectedFilesSet.has(f.relPath) ? 'checked' : ''} onchange="toggleP2pSelectFile('${safePath}', this.checked)" style="width:14px;height:14px;cursor:pointer;">
+                ${buildStatusHtml(f)}
+              </div>
+              <div onclick="openP2pLocalFile('${safePath}')" style="height:68px;background:#f8fafc;border-radius:8px;display:flex;align-items:center;justify-content:center;cursor:pointer;">
+                <i class="fas ${icon}" style="font-size:1.8rem;color:${iconCol};"></i>
+              </div>
+              <div title="${escapeP2pHtml(f.relPath)}" style="font-weight:700;font-size:0.78rem;color:#0f172a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeP2pHtml(baseName)}</div>
+              <div style="font-size:0.7rem;color:#64748b;">${formatP2pBytes(f.size)}</div>
+              <div style="display:flex;gap:4px;">
+                <button type="button" onclick="openP2pLocalFile('${safePath}')" style="flex:1;padding:3px 5px;border:1px solid #bfdbfe;border-radius:5px;background:#eff6ff;color:#1d4ed8;font-size:0.68rem;font-weight:700;cursor:pointer;">Open</button>
+                <button type="button" onclick="renameP2pLocalFile('${safePath}')" style="padding:3px 6px;border:1px solid #cbd5e1;border-radius:5px;background:#f8fafc;color:#334155;font-size:0.68rem;font-weight:700;cursor:pointer;" title="Rename"><i class="fas fa-pen"></i></button>
+                <button type="button" onclick="requestP2pFileDelete('${safePath}', true)" style="padding:3px 6px;border:1px solid #fecaca;border-radius:5px;background:#fef2f2;color:#dc2626;font-size:0.68rem;font-weight:700;cursor:pointer;" title="Delete"><i class="fas fa-trash"></i></button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+    `;
+    return;
+  }
+
   wrap.innerHTML = `
     <table style="width:100%;border-collapse:collapse;font-size:0.81rem;">
       <thead>
         <tr style="background:#f8fafc;border-bottom:2px solid #cbd5e1;text-align:left;">
+          <th style="padding:7px 6px;width:26px;"></th>
           <th style="padding:7px 8px;">Name</th>
-          <th style="padding:7px 8px;width:95px;">Status</th>
+          <th style="padding:7px 8px;width:90px;">Status</th>
           <th style="padding:7px 8px;width:75px;">Size</th>
           <th style="padding:7px 8px;width:130px;">Date modified</th>
-          <th style="padding:7px 8px;width:120px;text-align:right;">Actions</th>
+          <th style="padding:7px 8px;width:165px;text-align:right;">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -1123,31 +1325,17 @@ function renderP2pLocalFilesTable() {
             timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
           });
           const safePath = escapeP2pHtml(f.relPath).replace(/'/g, "\\'");
-          const activeTx = p2pActiveTransfers.get(f.relPath);
-          const badge = p2pFileBadges.get(f.relPath);
-          const baseName = getP2pBaseName(f.relPath);
-          const hasSyncedBefore = ledgerKeys.some(k => k.endsWith(`::${f.relPath}`) || k.endsWith(`::name::${baseName}`));
-
-          let statusHtml = hasSyncedBefore
-            ? '<span title="Always available on this device &amp; synced" style="display:inline-flex;align-items:center;gap:5px;color:#16a34a;font-size:0.88rem;"><i class="fas fa-check-circle"></i><i class="fas fa-user" style="color:#64748b;font-size:0.72rem;"></i></span>'
-            : '<span title="Sync pending with peer" style="display:inline-flex;align-items:center;gap:5px;color:#0284c7;font-size:0.82rem;"><i class="fas fa-sync-alt"></i><i class="fas fa-user" style="color:#94a3b8;font-size:0.72rem;"></i></span>';
-
-          if (p2pPendingDeletePaths.has(f.relPath)) {
-            statusHtml = '<span title="Waiting for Admin delete approval" style="display:inline-flex;align-items:center;gap:4px;color:#d97706;font-size:0.78rem;font-weight:700;"><i class="fas fa-clock"></i> Pending</span>';
-          } else if (activeTx) {
-            statusHtml = `<span title="Syncing..." style="display:inline-flex;align-items:center;gap:4px;color:#2563eb;font-size:0.74rem;font-weight:800;"><i class="fas fa-sync-alt fa-spin"></i> ${Math.round(activeTx.percent || 0)}%</span>`;
-          } else if (badge && (now - badge.at) < 300000) {
-            const isRest = badge.label === 'Restored';
-            statusHtml = `<span title="${escapeP2pHtml(badge.label)}" style="display:inline-flex;align-items:center;gap:4px;color:${isRest ? '#7e22ce' : '#16a34a'};font-size:0.75rem;font-weight:800;"><i class="fas fa-check-circle"></i> ${escapeP2pHtml(badge.label)}</span>`;
-          }
+          const statusHtml = buildStatusHtml(f);
           return `
             <tr style="border-bottom:1px solid #f1f5f9;">
+              <td style="padding:6px 6px;"><input type="checkbox" ${p2pSelectedFilesSet.has(f.relPath) ? 'checked' : ''} onchange="toggleP2pSelectFile('${safePath}', this.checked)" style="width:14px;height:14px;cursor:pointer;"></td>
               <td style="padding:6px 8px;font-weight:600;color:#0f172a;"><i class="fas fa-file-alt" style="color:#2563eb;margin-right:6px;"></i>${escapeP2pHtml(f.relPath)}</td>
               <td style="padding:6px 8px;">${statusHtml}</td>
               <td style="padding:6px 8px;color:#475569;">${formatP2pBytes(f.size)}</td>
               <td style="padding:6px 8px;color:#64748b;font-size:0.74rem;">${escapeP2pHtml(dtStr)}</td>
               <td style="padding:6px 8px;text-align:right;white-space:nowrap;">
-                <button type="button" onclick="openP2pLocalFile('${safePath}')" style="padding:3px 7px;border:1px solid #bfdbfe;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;cursor:pointer;margin-right:4px;">Open</button>
+                <button type="button" onclick="openP2pLocalFile('${safePath}')" style="padding:3px 7px;border:1px solid #bfdbfe;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;cursor:pointer;margin-right:3px;">Open</button>
+                <button type="button" onclick="renameP2pLocalFile('${safePath}')" style="padding:3px 7px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#334155;font-size:0.7rem;font-weight:700;cursor:pointer;margin-right:3px;" title="Rename">Rename</button>
                 <button type="button" onclick="requestP2pFileDelete('${safePath}', true)" style="padding:3px 7px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:0.7rem;font-weight:700;cursor:pointer;" title="Requires Admin approval">Delete</button>
               </td>
             </tr>
