@@ -28,6 +28,108 @@ let p2pAutoSyncEnabled = true;
 let p2pSyncInitialized = false;
 let p2pCurrentUser = { login: '', fullName: '', roleDetails: '', isSuperAdmin: false };
 let p2pIsMainComputer = false;
+let p2pSavedHandlePendingGrant = null;
+
+function openP2pHandleDb() {
+  return new Promise((resolve, reject) => {
+    if (typeof indexedDB === 'undefined') return reject(new Error('IndexedDB unavailable'));
+    const req = indexedDB.open('mysuccess_p2p_db', 1);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains('handles')) db.createObjectStore('handles');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function saveP2pDirHandleToDb(handle) {
+  try {
+    const db = await openP2pHandleDb();
+    const tx = db.transaction('handles', 'readwrite');
+    tx.objectStore('handles').put(handle, 'sync_folder');
+  } catch (_) {}
+}
+
+async function loadP2pDirHandleFromDb() {
+  try {
+    const db = await openP2pHandleDb();
+    return await new Promise((resolve) => {
+      const tx = db.transaction('handles', 'readonly');
+      const req = tx.objectStore('handles').get('sync_folder');
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    });
+  } catch (_) {
+    return null;
+  }
+}
+
+async function autoStartP2pBackgroundSync() {
+  if (typeof window.showDirectoryPicker === 'function' && !p2pDirHandle) {
+    const saved = await loadP2pDirHandleFromDb();
+    if (saved) {
+      try {
+        const perm = await saved.queryPermission({ mode: 'readwrite' });
+        if (perm === 'granted') {
+          p2pDirHandle = saved;
+          p2pSavedHandlePendingGrant = null;
+          await scanLocalP2pFolder(false);
+          p2pKnownFiles = new Set(p2pLocalFiles.keys());
+          const badge = document.getElementById('p2pFolderBadge');
+          if (badge) {
+            badge.textContent = `📁 ${p2pDirHandle.name}`;
+            badge.style.background = '#dcfce7';
+            badge.style.color = '#166534';
+            badge.style.borderColor = '#86efac';
+          }
+        } else {
+          p2pSavedHandlePendingGrant = saved;
+          updateP2pReconnectBanner();
+        }
+      } catch (_) {}
+    }
+  }
+  initializeDeviceSyncTab();
+}
+
+function updateP2pReconnectBanner() {
+  const wrap = document.getElementById('p2pReconnectSavedWrap');
+  const nameEl = document.getElementById('p2pReconnectFolderName');
+  if (!wrap) return;
+  if (p2pSavedHandlePendingGrant && !p2pDirHandle) {
+    wrap.style.display = 'flex';
+    if (nameEl) nameEl.textContent = p2pSavedHandlePendingGrant.name || 'Saved Folder';
+  } else {
+    wrap.style.display = 'none';
+  }
+}
+
+async function reconnectSavedP2pFolder() {
+  if (!p2pSavedHandlePendingGrant) return selectP2pLocalFolder();
+  try {
+    const perm = await p2pSavedHandlePendingGrant.requestPermission({ mode: 'readwrite' });
+    if (perm === 'granted') {
+      p2pDirHandle = p2pSavedHandlePendingGrant;
+      p2pSavedHandlePendingGrant = null;
+      updateP2pReconnectBanner();
+      const badge = document.getElementById('p2pFolderBadge');
+      if (badge) {
+        badge.textContent = `📁 ${p2pDirHandle.name}`;
+        badge.style.background = '#dcfce7';
+        badge.style.color = '#166534';
+        badge.style.borderColor = '#86efac';
+      }
+      await scanLocalP2pFolder(false);
+      p2pKnownFiles = new Set(p2pLocalFiles.keys());
+      await registerP2pDevice(false);
+      appendP2pSyncLog(`Reconnected saved folder "${p2pDirHandle.name}" (${p2pLocalFiles.size} file(s)).`, 'success');
+      await runP2pSyncCycle(true);
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Could not reconnect folder: ' + err.message, 'error');
+  }
+}
 
 function getOrCreateP2pDeviceId() {
   if (p2pDeviceId) return p2pDeviceId;
@@ -257,6 +359,9 @@ async function selectP2pLocalFolder() {
   }
   try {
     p2pDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    p2pSavedHandlePendingGrant = null;
+    updateP2pReconnectBanner();
+    await saveP2pDirHandleToDb(p2pDirHandle);
     const badge = document.getElementById('p2pFolderBadge');
     if (badge) {
       badge.textContent = `📁 ${p2pDirHandle.name}`;
@@ -534,8 +639,9 @@ function renderP2pPeersList() {
   }
   wrap.innerHTML = p2pPeersOnline.map(p => {
     const conn = p2pConnections.get(p.deviceId);
-    const isConnected = conn && conn.dc && conn.dc.readyState === 'open';
-    const statusLabel = isConnected ? '🟢 Connected P2P' : (conn ? '🟡 Connecting...' : '⚪ Standby');
+    const isConnected = isPeerConnected(conn);
+    const modeTag = conn && conn.transport === 'relay' ? ' (Direct Relay)' : ' P2P';
+    const statusLabel = isConnected ? `🟢 Connected${modeTag}` : (conn ? '🟡 Connecting...' : '⚪ Standby');
     const hubBadge = p.isMainComputer
       ? '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;margin-left:6px;">⭐ MAIN COMPUTER</span>'
       : '';
@@ -553,13 +659,62 @@ function renderP2pPeersList() {
             📁 ${escapeP2pHtml(p.folderName)} &bull; ${p.fileCount || 0} file(s) &bull; <strong>${statusLabel}</strong>
           </div>
         </div>
-        <button type="button" onclick="${isConnected ? `sendManifestToPeer('${escapeP2pHtml(p.deviceId)}')` : `connectToP2pPeer('${escapeP2pHtml(p.deviceId)}')`}"
+        <button type="button" onclick="${isConnected ? `sendManifestToPeer('${escapeP2pHtml(p.deviceId)}')` : `connectToP2pPeer('${escapeP2pHtml(p.deviceId)}', true)`}"
           class="btn-primary lc-inline-btn" style="padding:6px 12px;font-size:0.76rem;background:${isConnected ? '#15803d' : '#1d4ed8'};">
           <i class="fas ${isConnected ? 'fa-sync-alt' : 'fa-plug'}"></i> ${isConnected ? 'Sync Now' : 'Connect P2P'}
         </button>
       </div>
     `;
   }).join('');
+}
+
+function isPeerConnected(entry) {
+  return Boolean(entry && ((entry.dc && entry.dc.readyState === 'open') || entry.relayOpen));
+}
+
+async function sendP2pPacket(peerId, obj) {
+  const entry = p2pConnections.get(peerId);
+  if (!entry) return false;
+  if (entry.dc && entry.dc.readyState === 'open') {
+    while (entry.dc.bufferedAmount > 512 * 1024) {
+      await new Promise(r => setTimeout(r, 25));
+    }
+    entry.dc.send(JSON.stringify(obj));
+    return true;
+  }
+  if (entry.relayOpen) {
+    await apiCall('/api/p2p-sync/signal', 'POST', {
+      fromDeviceId: getOrCreateP2pDeviceId(),
+      toDeviceId: peerId,
+      type: 'relay-msg',
+      payload: obj
+    });
+    return true;
+  }
+  return false;
+}
+
+function activateRelayFallback(peerId, silent = false) {
+  const entry = p2pConnections.get(peerId);
+  if (!entry || (entry.dc && entry.dc.readyState === 'open') || entry.relayOpen) return;
+  entry.relayOpen = true;
+  entry.transport = 'relay';
+  entry.status = 'open';
+  if (entry.relayTimer) {
+    clearTimeout(entry.relayTimer);
+    entry.relayTimer = null;
+  }
+  renderP2pPeersList();
+  if (!silent) {
+    appendP2pSyncLog(`Connected to "${getPeerName(peerId)}" via Direct Relay (5G/NAT bypass, zero cloud storage).`, 'success');
+  }
+  apiCall('/api/p2p-sync/signal', 'POST', {
+    fromDeviceId: getOrCreateP2pDeviceId(),
+    toDeviceId: peerId,
+    type: 'relay-ready',
+    payload: { ok: true }
+  }).catch(() => {});
+  sendManifestToPeer(peerId);
 }
 
 function createPeerConnection(peerId) {
@@ -573,8 +728,23 @@ function createPeerConnection(peerId) {
       { urls: 'stun:stun1.l.google.com:19302' }
     ]
   });
-  const entry = { pc, dc: null, status: 'connecting', remoteManifest: null, incoming: null };
+  const entry = {
+    pc,
+    dc: null,
+    status: 'connecting',
+    transport: 'connecting',
+    relayOpen: false,
+    relayTimer: null,
+    pendingIce: [],
+    remoteManifest: null,
+    incoming: null
+  };
   p2pConnections.set(peerId, entry);
+
+  // Automatic Direct Relay fallback if WebRTC STUN cannot punch through 5G/firewall within 5.5s
+  entry.relayTimer = setTimeout(() => {
+    activateRelayFallback(peerId, false);
+  }, 5500);
 
   pc.onicecandidate = (ev) => {
     if (ev.candidate) {
@@ -589,9 +759,9 @@ function createPeerConnection(peerId) {
 
   pc.onconnectionstatechange = () => {
     if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') {
-      entry.status = 'disconnected';
-      p2pConnections.delete(peerId);
-      renderP2pPeersList();
+      if (!entry.relayOpen) {
+        activateRelayFallback(peerId, false);
+      }
     }
   };
 
@@ -609,14 +779,21 @@ function attachP2pDataChannel(peerId, dc) {
 
   dc.onopen = () => {
     entry.status = 'open';
+    entry.transport = 'webrtc';
+    if (entry.relayTimer) {
+      clearTimeout(entry.relayTimer);
+      entry.relayTimer = null;
+    }
     renderP2pPeersList();
     appendP2pSyncLog(`Connected directly P2P to device "${getPeerName(peerId)}".`, 'success');
     sendManifestToPeer(peerId);
   };
 
   dc.onclose = () => {
-    entry.status = 'closed';
-    renderP2pPeersList();
+    if (!entry.relayOpen) {
+      entry.status = 'closed';
+      renderP2pPeersList();
+    }
   };
 
   dc.onmessage = async (ev) => {
@@ -632,7 +809,12 @@ function getPeerName(peerId) {
   return (p && p.deviceName) || peerId;
 }
 
-async function connectToP2pPeer(peerId) {
+async function connectToP2pPeer(peerId, userClicked = false) {
+  const existing = p2pConnections.get(peerId);
+  if (userClicked && existing && !isPeerConnected(existing)) {
+    activateRelayFallback(peerId, false);
+    return;
+  }
   const entry = createPeerConnection(peerId);
   if (!entry.dc) {
     const dc = entry.pc.createDataChannel('p2p-file-sync');
@@ -675,16 +857,50 @@ async function pollP2pSignals() {
           const localFile = p2pLocalFiles.get(relPath);
           if (localFile && targetDeviceId) {
             const targetConn = p2pConnections.get(targetDeviceId);
-            if (targetConn && targetConn.dc && targetConn.dc.readyState === 'open') {
-              await sendFileOverDataChannel(targetConn.dc, localFile, true);
+            if (isPeerConnected(targetConn)) {
+              await sendFileOverDataChannel(targetDeviceId, localFile, true);
             }
           }
         }
         continue;
       }
+      if (sig.type === 'relay-ready') {
+        const entry = createPeerConnection(fromId);
+        if (!entry.relayOpen) {
+          entry.relayOpen = true;
+          entry.transport = 'relay';
+          entry.status = 'open';
+          if (entry.relayTimer) {
+            clearTimeout(entry.relayTimer);
+            entry.relayTimer = null;
+          }
+          renderP2pPeersList();
+          appendP2pSyncLog(`Connected to "${getPeerName(fromId)}" via Direct Relay.`, 'success');
+          sendManifestToPeer(fromId);
+        }
+        continue;
+      }
+      if (sig.type === 'relay-msg' && sig.payload) {
+        const entry = createPeerConnection(fromId);
+        if (!entry.relayOpen) {
+          entry.relayOpen = true;
+          entry.transport = 'relay';
+          entry.status = 'open';
+          if (entry.relayTimer) {
+            clearTimeout(entry.relayTimer);
+            entry.relayTimer = null;
+          }
+        }
+        await handleP2pDataMessage(fromId, sig.payload);
+        continue;
+      }
       if (sig.type === 'offer') {
         const entry = createPeerConnection(fromId);
         await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.payload));
+        while (entry.pendingIce.length > 0) {
+          const cand = entry.pendingIce.shift();
+          await entry.pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+        }
         const answer = await entry.pc.createAnswer();
         await entry.pc.setLocalDescription(answer);
         await apiCall('/api/p2p-sync/signal', 'POST', {
@@ -697,11 +913,19 @@ async function pollP2pSignals() {
         const entry = p2pConnections.get(fromId);
         if (entry && entry.pc.signalingState !== 'stable') {
           await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.payload));
+          while (entry.pendingIce.length > 0) {
+            const cand = entry.pendingIce.shift();
+            await entry.pc.addIceCandidate(new RTCIceCandidate(cand)).catch(() => {});
+          }
         }
       } else if (sig.type === 'ice') {
         const entry = p2pConnections.get(fromId);
         if (entry && sig.payload) {
-          await entry.pc.addIceCandidate(new RTCIceCandidate(sig.payload)).catch(() => {});
+          if (entry.pc.remoteDescription) {
+            await entry.pc.addIceCandidate(new RTCIceCandidate(sig.payload)).catch(() => {});
+          } else {
+            entry.pendingIce.push(sig.payload);
+          }
         }
       }
     }
@@ -718,14 +942,14 @@ async function pollP2pSignals() {
 
 async function sendManifestToPeer(peerId) {
   const entry = p2pConnections.get(peerId);
-  if (!entry || !entry.dc || entry.dc.readyState !== 'open') return;
+  if (!isPeerConnected(entry)) return;
   await scanLocalP2pFolder();
   const files = Array.from(p2pLocalFiles.values()).map(f => ({
     relPath: f.relPath,
     size: f.size,
     lastModified: f.lastModified
   }));
-  entry.dc.send(JSON.stringify({ type: 'manifest', files }));
+  await sendP2pPacket(peerId, { type: 'manifest', files });
 }
 
 async function runP2pSyncCycle(manual = false) {
@@ -736,7 +960,7 @@ async function runP2pSyncCycle(manual = false) {
   await scanLocalP2pFolder();
   let syncedPeers = 0;
   for (const [peerId, entry] of p2pConnections.entries()) {
-    if (entry.dc && entry.dc.readyState === 'open') {
+    if (isPeerConnected(entry)) {
       await sendManifestToPeer(peerId);
       syncedPeers++;
     }
@@ -769,7 +993,7 @@ async function handleP2pDataMessage(peerId, msg) {
       }
       const needsSend = !remoteFile || (localFile.lastModified > (remoteFile.lastModified || 0) + 2000);
       if (needsSend) {
-        await sendFileOverDataChannel(entry.dc, localFile, !remoteFile);
+        await sendFileOverDataChannel(peerId, localFile, !remoteFile);
       }
     }
   } else if (msg.type === 'file-start') {
@@ -808,30 +1032,28 @@ function base64ChunksToBlob(chunks) {
   return new Blob(byteArrays);
 }
 
-async function sendFileOverDataChannel(dc, localFile, isRestore) {
-  if (!dc || dc.readyState !== 'open' || !localFile.fileHandle) return;
+async function sendFileOverDataChannel(peerId, localFile, isRestore) {
+  const entry = p2pConnections.get(peerId);
+  if (!isPeerConnected(entry) || !localFile.fileHandle) return;
   try {
     const file = await localFile.fileHandle.getFile();
     const buf = await file.arrayBuffer();
     const b64 = arrayBufferToBase64(buf);
-    dc.send(JSON.stringify({
+    await sendP2pPacket(peerId, {
       type: 'file-start',
       relPath: localFile.relPath,
       size: file.size,
       lastModified: file.lastModified || Date.now(),
       isRestore: !!isRestore
-    }));
+    });
     for (let offset = 0; offset < b64.length; offset += P2P_CHUNK_SIZE) {
-      while (dc.bufferedAmount > 512 * 1024) {
-        await new Promise(r => setTimeout(r, 25));
-      }
-      dc.send(JSON.stringify({
+      await sendP2pPacket(peerId, {
         type: 'file-chunk',
         relPath: localFile.relPath,
         data: b64.slice(offset, offset + P2P_CHUNK_SIZE)
-      }));
+      });
     }
-    dc.send(JSON.stringify({ type: 'file-end', relPath: localFile.relPath }));
+    await sendP2pPacket(peerId, { type: 'file-end', relPath: localFile.relPath });
     appendP2pSyncLog(`${isRestore ? 'Auto-restored missing file to peer' : 'Sent updated file'}: ${localFile.relPath}`, isRestore ? 'restore' : 'success');
   } catch (err) {
     appendP2pSyncLog(`Failed sending ${localFile.relPath}: ${err.message}`, 'error');
