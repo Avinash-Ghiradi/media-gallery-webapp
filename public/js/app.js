@@ -177,6 +177,8 @@ function switchAppSection(section) {
   const lcBtn = document.getElementById('sectionBtnLiveClasses');
   const exBtn = document.getElementById('sectionBtnExamination');
   const compBtn = document.getElementById('sectionBtnCompetitions');
+  const dsBtn = document.getElementById('sectionBtnDeviceSync');
+  if (dsBtn) dsBtn.classList.remove('active');
   const subNav = document.getElementById('gallerySubNav');
   const hwSubNav = document.getElementById('homeworkSubNav');
   const lcSubNav = document.getElementById('liveClassesSubNav');
@@ -231,6 +233,19 @@ function switchAppSection(section) {
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = '';
     switchTab('competitions');
+  } else if (section === 'deviceSync') {
+    if (galBtn) galBtn.classList.remove('active');
+    if (hwBtn) hwBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.remove('active');
+    if (compBtn) compBtn.classList.remove('active');
+    if (dsBtn) dsBtn.classList.add('active');
+    if (subNav) subNav.style.display = 'none';
+    if (hwSubNav) hwSubNav.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = 'none';
+    if (exSubNav) exSubNav.style.display = 'none';
+    if (compSubNav) compSubNav.style.display = 'none';
+    switchTab('deviceSync');
   } else {
     if (hwBtn) hwBtn.classList.remove('active');
     if (lcBtn) lcBtn.classList.remove('active');
@@ -252,6 +267,8 @@ function switchTab(tabName) {
   const lcBtn = document.getElementById('sectionBtnLiveClasses');
   const exBtn = document.getElementById('sectionBtnExamination');
   const compBtn = document.getElementById('sectionBtnCompetitions');
+  const dsBtn = document.getElementById('sectionBtnDeviceSync');
+  if (dsBtn) dsBtn.classList.remove('active');
   const subNav = document.getElementById('gallerySubNav');
   const hwSubNav = document.getElementById('homeworkSubNav');
   const lcSubNav = document.getElementById('liveClassesSubNav');
@@ -302,6 +319,18 @@ function switchTab(tabName) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = '';
+  } else if (tabName === 'deviceSync') {
+    if (galBtn) galBtn.classList.remove('active');
+    if (hwBtn) hwBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.remove('active');
+    if (compBtn) compBtn.classList.remove('active');
+    if (dsBtn) dsBtn.classList.add('active');
+    if (subNav) subNav.style.display = 'none';
+    if (hwSubNav) hwSubNav.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = 'none';
+    if (exSubNav) exSubNav.style.display = 'none';
+    if (compSubNav) compSubNav.style.display = 'none';
   } else {
     lastGalleryTab = tabName;
     if (hwBtn) hwBtn.classList.remove('active');
@@ -369,6 +398,10 @@ function switchTab(tabName) {
   } else if (tabName === 'competitions') {
     if (typeof initializeCompetitionsTab === 'function') {
       initializeCompetitionsTab();
+    }
+  } else if (tabName === 'deviceSync') {
+    if (typeof initializeDeviceSyncTab === 'function') {
+      initializeDeviceSyncTab();
     }
   } else if (tabName === 'delete') {
     loadEventsForDeletion();
