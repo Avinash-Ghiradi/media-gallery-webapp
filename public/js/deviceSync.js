@@ -1,0 +1,632 @@
+/* ==========================================================================
+   CLOUD-FREE P2P DEVICE SYNC (WebRTC DataChannel + File System Access API)
+   - Zero cloud file storage: files transfer directly between devices
+   - Connected automatically by the same email/account login
+   - Supports instant/timed sync schedules & active IST hours
+   - Accidental delete protection: missing files auto-restore from peer devices
+   ========================================================================== */
+
+const P2P_DEVICE_ID_KEY = 'mysuccess_p2p_device_id';
+const P2P_DEVICE_NAME_KEY = 'mysuccess_p2p_device_name';
+const P2P_SYNC_INTERVAL_KEY = 'mysuccess_p2p_sync_interval';
+const P2P_CHUNK_SIZE = 32768; // 32KB base64 chunks over DataChannel
+
+let p2pDeviceId = '';
+let p2pDirHandle = null;
+let p2pLocalFiles = new Map(); // relPath -> { relPath, size, lastModified, fileHandle }
+let p2pPeersOnline = [];
+let p2pConnections = new Map(); // peerId -> { pc, dc, status, remoteManifest, incoming }
+let p2pPollTimer = null;
+let p2pSyncTimer = null;
+let p2pHeartbeatTimer = null;
+let p2pAutoSyncEnabled = true;
+let p2pSyncInitialized = false;
+let p2pUserEmail = '';
+
+function getOrCreateP2pDeviceId() {
+  if (p2pDeviceId) return p2pDeviceId;
+  try {
+    let saved = sessionStorage.getItem(P2P_DEVICE_ID_KEY);
+    if (!saved) {
+      saved = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
+      sessionStorage.setItem(P2P_DEVICE_ID_KEY, saved);
+    }
+    p2pDeviceId = saved;
+  } catch (_) {
+    p2pDeviceId = 'dev_' + Math.random().toString(36).slice(2, 10);
+  }
+  return p2pDeviceId;
+}
+
+function getDefaultDeviceName() {
+  try {
+    const saved = localStorage.getItem(P2P_DEVICE_NAME_KEY);
+    if (saved) return saved;
+  } catch (_) {}
+  const ua = navigator.userAgent || '';
+  if (/Windows/i.test(ua)) return 'Windows PC';
+  if (/Mac/i.test(ua)) return 'Mac Device';
+  if (/Android/i.test(ua)) return 'Android Device';
+  if (/iPhone|iPad/i.test(ua)) return 'iOS Device';
+  return 'My Device';
+}
+
+function escapeP2pHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatP2pBytes(bytes) {
+  const b = Number(bytes) || 0;
+  if (b < 1024) return `${b} B`;
+  if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+  if (b < 1024 * 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+}
+
+function appendP2pSyncLog(msg, tone = 'info') {
+  const logEl = document.getElementById('p2pSyncLogList');
+  if (!logEl) return;
+  const placeholder = logEl.querySelector('.p2p-log-empty');
+  if (placeholder) placeholder.remove();
+  const timeIst = new Date().toLocaleTimeString('en-IN', {
+    timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+  });
+  const colors = {
+    success: '#15803d',
+    restore: '#7c3aed',
+    warning: '#b45309',
+    error: '#dc2626',
+    info: '#334155'
+  };
+  const item = document.createElement('div');
+  item.style.cssText = `padding:6px 10px;border-bottom:1px solid #f1f5f9;font-size:0.78rem;color:${colors[tone] || '#334155'};display:flex;justify-content:space-between;gap:8px;`;
+  item.innerHTML = `<span style="font-weight:600;">${escapeP2pHtml(msg)}</span><span style="font-size:0.7rem;color:#94a3b8;white-space:nowrap;">${escapeP2pHtml(timeIst)}</span>`;
+  logEl.prepend(item);
+  while (logEl.children.length > 60) {
+    logEl.removeChild(logEl.lastChild);
+  }
+}
+
+function initializeDeviceSyncTab() {
+  getOrCreateP2pDeviceId();
+  const nameInp = document.getElementById('p2pDeviceNameInput');
+  if (nameInp && !nameInp.value) {
+    nameInp.value = getDefaultDeviceName();
+  }
+  const intervalSel = document.getElementById('p2pSyncIntervalSelect');
+  if (intervalSel) {
+    try {
+      const savedInt = localStorage.getItem(P2P_SYNC_INTERVAL_KEY);
+      if (savedInt !== null) intervalSel.value = savedInt;
+    } catch (_) {}
+  }
+
+  const supportBanner = document.getElementById('p2pBrowserSupportNote');
+  if (supportBanner) {
+    supportBanner.style.display = typeof window.showDirectoryPicker === 'function' ? 'none' : 'block';
+  }
+
+  if (!p2pSyncInitialized) {
+    p2pSyncInitialized = true;
+    registerP2pDevice(true);
+    startP2pPollingAndTimers();
+  } else {
+    registerP2pDevice(false);
+  }
+  renderP2pLocalFilesTable();
+  renderP2pPeersList();
+}
+
+function onP2pDeviceNameChange() {
+  const nameInp = document.getElementById('p2pDeviceNameInput');
+  const val = String(nameInp?.value || '').trim();
+  if (val) {
+    try { localStorage.setItem(P2P_DEVICE_NAME_KEY, val); } catch (_) {}
+    registerP2pDevice(false);
+  }
+}
+
+function onP2pSyncTimingChange() {
+  const intervalSel = document.getElementById('p2pSyncIntervalSelect');
+  if (intervalSel) {
+    try { localStorage.setItem(P2P_SYNC_INTERVAL_KEY, intervalSel.value); } catch (_) {}
+  }
+  restartP2pSyncScheduleTimer();
+  registerP2pDevice(false);
+}
+
+function toggleP2pAutoSync() {
+  p2pAutoSyncEnabled = !p2pAutoSyncEnabled;
+  const btn = document.getElementById('p2pToggleAutoBtn');
+  if (btn) {
+    btn.innerHTML = p2pAutoSyncEnabled
+      ? '<i class="fas fa-pause"></i> Pause Auto-Sync'
+      : '<i class="fas fa-play"></i> Resume Auto-Sync';
+    btn.style.background = p2pAutoSyncEnabled ? '#fff7ed' : '#f0fdf4';
+    btn.style.color = p2pAutoSyncEnabled ? '#c2410c' : '#15803d';
+    btn.style.borderColor = p2pAutoSyncEnabled ? '#fdba74' : '#86efac';
+  }
+  appendP2pSyncLog(p2pAutoSyncEnabled ? 'Auto-sync resumed.' : 'Auto-sync paused.', 'info');
+  restartP2pSyncScheduleTimer();
+}
+
+function isWithinP2pActiveWindow() {
+  const useWindow = document.getElementById('p2pUseTimeWindow')?.checked;
+  if (!useWindow) return true;
+  const startVal = document.getElementById('p2pWindowStart')?.value || '08:00';
+  const endVal = document.getElementById('p2pWindowEnd')?.value || '20:00';
+  const istNow = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  const curMin = istNow.getHours() * 60 + istNow.getMinutes();
+  const [sh, sm] = startVal.split(':').map(Number);
+  const [eh, em] = endVal.split(':').map(Number);
+  const startMin = (sh || 0) * 60 + (sm || 0);
+  const endMin = (eh || 0) * 60 + (em || 0);
+  if (startMin <= endMin) return curMin >= startMin && curMin <= endMin;
+  return curMin >= startMin || curMin <= endMin;
+}
+
+function startP2pPollingAndTimers() {
+  if (p2pPollTimer) clearInterval(p2pPollTimer);
+  p2pPollTimer = setInterval(pollP2pSignals, 2500);
+
+  if (p2pHeartbeatTimer) clearInterval(p2pHeartbeatTimer);
+  p2pHeartbeatTimer = setInterval(() => registerP2pDevice(false), 12000);
+
+  restartP2pSyncScheduleTimer();
+}
+
+function restartP2pSyncScheduleTimer() {
+  if (p2pSyncTimer) {
+    clearInterval(p2pSyncTimer);
+    p2pSyncTimer = null;
+  }
+  if (!p2pAutoSyncEnabled) return;
+  const ms = parseInt(document.getElementById('p2pSyncIntervalSelect')?.value || '5000', 10);
+  if (!ms || ms <= 0) return;
+  p2pSyncTimer = setInterval(() => {
+    if (!p2pAutoSyncEnabled || !isWithinP2pActiveWindow()) return;
+    runP2pSyncCycle(false);
+  }, ms);
+}
+
+async function selectP2pLocalFolder() {
+  if (typeof window.showDirectoryPicker !== 'function') {
+    if (typeof showStatus === 'function') {
+      showStatus('Folder access requires Chrome or Edge on Desktop.', 'warning');
+    }
+    return;
+  }
+  try {
+    p2pDirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+    const badge = document.getElementById('p2pFolderBadge');
+    if (badge) {
+      badge.textContent = `📁 ${p2pDirHandle.name}`;
+      badge.style.background = '#dcfce7';
+      badge.style.color = '#166534';
+      badge.style.borderColor = '#86efac';
+    }
+    await scanLocalP2pFolder();
+    await registerP2pDevice(false);
+    appendP2pSyncLog(`Selected local folder "${p2pDirHandle.name}" (${p2pLocalFiles.size} file(s)).`, 'success');
+    await runP2pSyncCycle(true);
+  } catch (err) {
+    if (err && err.name !== 'AbortError') {
+      if (typeof showStatus === 'function') showStatus('Could not open folder: ' + err.message, 'error');
+    }
+  }
+}
+
+async function walkDirectoryHandle(dirHandle, prefix = '', outMap = new Map()) {
+  for await (const [name, handle] of dirHandle.entries()) {
+    if (!name || name.startsWith('.')) continue;
+    const relPath = prefix ? `${prefix}/${name}` : name;
+    if (handle.kind === 'file') {
+      try {
+        const file = await handle.getFile();
+        outMap.set(relPath, {
+          relPath,
+          size: file.size,
+          lastModified: file.lastModified || Date.now(),
+          fileHandle: handle
+        });
+      } catch (_) {}
+    } else if (handle.kind === 'directory') {
+      await walkDirectoryHandle(handle, relPath, outMap);
+    }
+  }
+  return outMap;
+}
+
+async function scanLocalP2pFolder() {
+  if (!p2pDirHandle) return p2pLocalFiles;
+  const fresh = await walkDirectoryHandle(p2pDirHandle, '', new Map());
+  p2pLocalFiles = fresh;
+  renderP2pLocalFilesTable();
+  const countEl = document.getElementById('p2pLocalFileCount');
+  if (countEl) countEl.textContent = `${p2pLocalFiles.size} file(s)`;
+  return p2pLocalFiles;
+}
+
+function renderP2pLocalFilesTable() {
+  const wrap = document.getElementById('p2pLocalFilesWrap');
+  if (!wrap) return;
+  if (!p2pDirHandle) {
+    wrap.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;">Click <strong>Choose Local Folder</strong> above to start syncing files directly between your devices (zero cloud storage).</div>';
+    return;
+  }
+  const files = Array.from(p2pLocalFiles.values()).sort((a, b) => a.relPath.localeCompare(b.relPath));
+  if (files.length === 0) {
+    wrap.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;">Selected folder is empty. Any files on your other connected device(s) will auto-sync here.</div>';
+    return;
+  }
+  wrap.innerHTML = `
+    <table style="width:100%;border-collapse:collapse;font-size:0.81rem;">
+      <thead>
+        <tr style="background:#f8fafc;border-bottom:2px solid #cbd5e1;text-align:left;">
+          <th style="padding:7px 8px;">File Path</th>
+          <th style="padding:7px 8px;width:90px;">Size</th>
+          <th style="padding:7px 8px;width:165px;">Last Modified</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${files.map(f => {
+          const dtStr = new Date(f.lastModified).toLocaleString('en-IN', {
+            timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
+          });
+          return `
+            <tr style="border-bottom:1px solid #f1f5f9;">
+              <td style="padding:6px 8px;font-weight:600;color:#0f172a;"><i class="fas fa-file-alt" style="color:#2563eb;margin-right:6px;"></i>${escapeP2pHtml(f.relPath)}</td>
+              <td style="padding:6px 8px;color:#475569;">${formatP2pBytes(f.size)}</td>
+              <td style="padding:6px 8px;color:#64748b;font-size:0.75rem;">${escapeP2pHtml(dtStr)}</td>
+            </tr>
+          `;
+        }).join('')}
+      </tbody>
+    </table>
+  `;
+}
+
+async function registerP2pDevice(isInitial = false) {
+  const deviceId = getOrCreateP2pDeviceId();
+  const deviceName = String(document.getElementById('p2pDeviceNameInput')?.value || getDefaultDeviceName()).trim();
+  const folderName = p2pDirHandle ? p2pDirHandle.name : 'Not selected';
+  const intervalSel = document.getElementById('p2pSyncIntervalSelect');
+  const syncMode = intervalSel ? intervalSel.options[intervalSel.selectedIndex]?.text || 'Instant' : 'Instant';
+
+  try {
+    const res = await apiCall('/api/p2p-sync/register', 'POST', {
+      deviceId,
+      deviceName,
+      folderName,
+      fileCount: p2pLocalFiles.size,
+      syncMode
+    });
+    if (res && res.status === 'success') {
+      p2pUserEmail = res.email || '';
+      const emailEl = document.getElementById('p2pConnectedEmailBadge');
+      if (emailEl) emailEl.textContent = p2pUserEmail || 'Signed-in Account';
+      p2pPeersOnline = Array.isArray(res.peers) ? res.peers : [];
+      renderP2pPeersList();
+      if (isInitial) {
+        appendP2pSyncLog(`Device registered under account "${p2pUserEmail}".`, 'info');
+      }
+      // Auto-connect to online peers if our ID is lexicographically smaller (polite initiator rule)
+      p2pPeersOnline.forEach(p => {
+        if (!p2pConnections.has(p.deviceId) && deviceId < p.deviceId) {
+          connectToP2pPeer(p.deviceId);
+        }
+      });
+    }
+  } catch (_) {}
+}
+
+function renderP2pPeersList() {
+  const wrap = document.getElementById('p2pPeersListWrap');
+  if (!wrap) return;
+  if (!p2pPeersOnline || p2pPeersOnline.length === 0) {
+    wrap.innerHTML = `
+      <div style="padding:14px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:0.82rem;">
+        No other devices online with <strong>${escapeP2pHtml(p2pUserEmail || 'your email')}</strong> right now.<br>
+        Open MySuccess with the same login on your second PC/device and open <strong>Device Sync</strong>.
+      </div>
+    `;
+    return;
+  }
+  wrap.innerHTML = p2pPeersOnline.map(p => {
+    const conn = p2pConnections.get(p.deviceId);
+    const isConnected = conn && conn.dc && conn.dc.readyState === 'open';
+    const statusLabel = isConnected ? '🟢 Connected P2P' : (conn ? '🟡 Connecting...' : '⚪ Standby');
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid ${isConnected ? '#86efac' : '#e2e8f0'};background:${isConnected ? '#f0fdf4' : '#ffffff'};border-radius:10px;margin-bottom:8px;">
+        <div>
+          <div style="font-weight:800;color:#0f172a;font-size:0.88rem;"><i class="fas fa-laptop" style="color:#2563eb;"></i> ${escapeP2pHtml(p.deviceName)}</div>
+          <div style="font-size:0.74rem;color:#475569;margin-top:2px;">
+            📁 ${escapeP2pHtml(p.folderName)} &bull; ${p.fileCount || 0} file(s) &bull; <strong>${statusLabel}</strong>
+          </div>
+        </div>
+        <button type="button" onclick="${isConnected ? `sendManifestToPeer('${escapeP2pHtml(p.deviceId)}')` : `connectToP2pPeer('${escapeP2pHtml(p.deviceId)}')`}"
+          class="btn-primary lc-inline-btn" style="padding:6px 12px;font-size:0.76rem;background:${isConnected ? '#15803d' : '#1d4ed8'};">
+          <i class="fas ${isConnected ? 'fa-sync-alt' : 'fa-plug'}"></i> ${isConnected ? 'Sync Now' : 'Connect P2P'}
+        </button>
+      </div>
+    `;
+  }).join('');
+}
+
+function createPeerConnection(peerId) {
+  const existing = p2pConnections.get(peerId);
+  if (existing && existing.pc && existing.pc.connectionState !== 'closed' && existing.pc.connectionState !== 'failed') {
+    return existing;
+  }
+  const pc = new RTCPeerConnection({
+    iceServers: [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' }
+    ]
+  });
+  const entry = { pc, dc: null, status: 'connecting', remoteManifest: null, incoming: null };
+  p2pConnections.set(peerId, entry);
+
+  pc.onicecandidate = (ev) => {
+    if (ev.candidate) {
+      apiCall('/api/p2p-sync/signal', 'POST', {
+        fromDeviceId: getOrCreateP2pDeviceId(),
+        toDeviceId: peerId,
+        type: 'ice',
+        payload: ev.candidate
+      }).catch(() => {});
+    }
+  };
+
+  pc.onconnectionstatechange = () => {
+    if (pc.connectionState === 'failed' || pc.connectionState === 'closed' || pc.connectionState === 'disconnected') {
+      entry.status = 'disconnected';
+      p2pConnections.delete(peerId);
+      renderP2pPeersList();
+    }
+  };
+
+  pc.ondatachannel = (ev) => {
+    attachP2pDataChannel(peerId, ev.channel);
+  };
+
+  return entry;
+}
+
+function attachP2pDataChannel(peerId, dc) {
+  const entry = p2pConnections.get(peerId);
+  if (!entry) return;
+  entry.dc = dc;
+
+  dc.onopen = () => {
+    entry.status = 'open';
+    renderP2pPeersList();
+    appendP2pSyncLog(`Connected directly P2P to device "${getPeerName(peerId)}".`, 'success');
+    sendManifestToPeer(peerId);
+  };
+
+  dc.onclose = () => {
+    entry.status = 'closed';
+    renderP2pPeersList();
+  };
+
+  dc.onmessage = async (ev) => {
+    try {
+      const msg = JSON.parse(ev.data);
+      await handleP2pDataMessage(peerId, msg);
+    } catch (_) {}
+  };
+}
+
+function getPeerName(peerId) {
+  const p = p2pPeersOnline.find(x => x.deviceId === peerId);
+  return (p && p.deviceName) || peerId;
+}
+
+async function connectToP2pPeer(peerId) {
+  const entry = createPeerConnection(peerId);
+  if (!entry.dc) {
+    const dc = entry.pc.createDataChannel('p2p-file-sync');
+    attachP2pDataChannel(peerId, dc);
+  }
+  const offer = await entry.pc.createOffer();
+  await entry.pc.setLocalDescription(offer);
+  await apiCall('/api/p2p-sync/signal', 'POST', {
+    fromDeviceId: getOrCreateP2pDeviceId(),
+    toDeviceId: peerId,
+    type: 'offer',
+    payload: offer
+  });
+  renderP2pPeersList();
+}
+
+async function pollP2pSignals() {
+  if (!p2pSyncInitialized) return;
+  try {
+    const res = await apiCall(`/api/p2p-sync/poll?deviceId=${encodeURIComponent(getOrCreateP2pDeviceId())}`);
+    if (!res || res.status !== 'success') return;
+    p2pPeersOnline = Array.isArray(res.peers) ? res.peers : [];
+    const signals = Array.isArray(res.signals) ? res.signals : [];
+
+    for (const sig of signals) {
+      const fromId = sig.fromDeviceId;
+      if (sig.type === 'offer') {
+        const entry = createPeerConnection(fromId);
+        await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.payload));
+        const answer = await entry.pc.createAnswer();
+        await entry.pc.setLocalDescription(answer);
+        await apiCall('/api/p2p-sync/signal', 'POST', {
+          fromDeviceId: getOrCreateP2pDeviceId(),
+          toDeviceId: fromId,
+          type: 'answer',
+          payload: answer
+        });
+      } else if (sig.type === 'answer') {
+        const entry = p2pConnections.get(fromId);
+        if (entry && entry.pc.signalingState !== 'stable') {
+          await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.payload));
+        }
+      } else if (sig.type === 'ice') {
+        const entry = p2pConnections.get(fromId);
+        if (entry && sig.payload) {
+          await entry.pc.addIceCandidate(new RTCIceCandidate(sig.payload)).catch(() => {});
+        }
+      }
+    }
+
+    const myId = getOrCreateP2pDeviceId();
+    p2pPeersOnline.forEach(p => {
+      if (!p2pConnections.has(p.deviceId) && myId < p.deviceId) {
+        connectToP2pPeer(p.deviceId);
+      }
+    });
+    renderP2pPeersList();
+  } catch (_) {}
+}
+
+async function sendManifestToPeer(peerId) {
+  const entry = p2pConnections.get(peerId);
+  if (!entry || !entry.dc || entry.dc.readyState !== 'open') return;
+  await scanLocalP2pFolder();
+  const files = Array.from(p2pLocalFiles.values()).map(f => ({
+    relPath: f.relPath,
+    size: f.size,
+    lastModified: f.lastModified
+  }));
+  entry.dc.send(JSON.stringify({ type: 'manifest', files }));
+}
+
+async function runP2pSyncCycle(manual = false) {
+  if (!p2pDirHandle) {
+    if (manual && typeof showStatus === 'function') showStatus('Please choose a local folder first.', 'warning');
+    return;
+  }
+  await scanLocalP2pFolder();
+  let syncedPeers = 0;
+  for (const [peerId, entry] of p2pConnections.entries()) {
+    if (entry.dc && entry.dc.readyState === 'open') {
+      await sendManifestToPeer(peerId);
+      syncedPeers++;
+    }
+  }
+  if (manual) {
+    if (syncedPeers === 0) {
+      appendP2pSyncLog('Scanned local folder. Connect a second device to sync.', 'info');
+    } else {
+      appendP2pSyncLog(`Triggered sync check with ${syncedPeers} connected device(s).`, 'info');
+    }
+  }
+}
+
+async function handleP2pDataMessage(peerId, msg) {
+  if (!msg || !msg.type) return;
+  const entry = p2pConnections.get(peerId);
+  if (!entry) return;
+
+  if (msg.type === 'manifest') {
+    await scanLocalP2pFolder();
+    const remoteMap = new Map((msg.files || []).map(f => [f.relPath, f]));
+    // Send any file that remote is missing (restores accidental deletes!) OR where local is newer
+    for (const [relPath, localFile] of p2pLocalFiles.entries()) {
+      const remoteFile = remoteMap.get(relPath);
+      const needsSend = !remoteFile || (localFile.lastModified > (remoteFile.lastModified || 0) + 2000);
+      if (needsSend) {
+        await sendFileOverDataChannel(entry.dc, localFile, !remoteFile);
+      }
+    }
+  } else if (msg.type === 'file-start') {
+    entry.incoming = {
+      relPath: msg.relPath,
+      size: msg.size,
+      lastModified: msg.lastModified,
+      isRestore: !!msg.isRestore,
+      chunks: []
+    };
+  } else if (msg.type === 'file-chunk' && entry.incoming && entry.incoming.relPath === msg.relPath) {
+    entry.incoming.chunks.push(msg.data);
+  } else if (msg.type === 'file-end' && entry.incoming && entry.incoming.relPath === msg.relPath) {
+    const inc = entry.incoming;
+    entry.incoming = null;
+    await writeReceivedP2pFile(inc, peerId);
+  }
+}
+
+function arrayBufferToBase64(buf) {
+  const bytes = new Uint8Array(buf);
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function base64ChunksToBlob(chunks) {
+  const byteArrays = chunks.map(b64 => {
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  });
+  return new Blob(byteArrays);
+}
+
+async function sendFileOverDataChannel(dc, localFile, isRestore) {
+  if (!dc || dc.readyState !== 'open' || !localFile.fileHandle) return;
+  try {
+    const file = await localFile.fileHandle.getFile();
+    const buf = await file.arrayBuffer();
+    const b64 = arrayBufferToBase64(buf);
+    dc.send(JSON.stringify({
+      type: 'file-start',
+      relPath: localFile.relPath,
+      size: file.size,
+      lastModified: file.lastModified || Date.now(),
+      isRestore: !!isRestore
+    }));
+    for (let offset = 0; offset < b64.length; offset += P2P_CHUNK_SIZE) {
+      while (dc.bufferedAmount > 512 * 1024) {
+        await new Promise(r => setTimeout(r, 25));
+      }
+      dc.send(JSON.stringify({
+        type: 'file-chunk',
+        relPath: localFile.relPath,
+        data: b64.slice(offset, offset + P2P_CHUNK_SIZE)
+      }));
+    }
+    dc.send(JSON.stringify({ type: 'file-end', relPath: localFile.relPath }));
+    appendP2pSyncLog(`${isRestore ? 'Auto-restored missing file to peer' : 'Sent updated file'}: ${localFile.relPath}`, isRestore ? 'restore' : 'success');
+  } catch (err) {
+    appendP2pSyncLog(`Failed sending ${localFile.relPath}: ${err.message}`, 'error');
+  }
+}
+
+async function writeReceivedP2pFile(inc, peerId) {
+  if (!p2pDirHandle) {
+    appendP2pSyncLog(`Received "${inc.relPath}" from ${getPeerName(peerId)} (select a folder to auto-save).`, 'warning');
+    return;
+  }
+  try {
+    const parts = String(inc.relPath || '').split('/').filter(Boolean);
+    if (parts.length === 0) return;
+    let dir = p2pDirHandle;
+    for (let i = 0; i < parts.length - 1; i++) {
+      dir = await dir.getDirectoryHandle(parts[i], { create: true });
+    }
+    const fileHandle = await dir.getFileHandle(parts[parts.length - 1], { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(base64ChunksToBlob(inc.chunks));
+    await writable.close();
+    await scanLocalP2pFolder();
+    appendP2pSyncLog(
+      `${inc.isRestore ? 'Auto-restored deleted/missing file' : 'Synced updated file'} from ${getPeerName(peerId)}: ${inc.relPath}`,
+      inc.isRestore ? 'restore' : 'success'
+    );
+  } catch (err) {
+    appendP2pSyncLog(`Failed saving ${inc.relPath}: ${err.message}`, 'error');
+  }
+}
