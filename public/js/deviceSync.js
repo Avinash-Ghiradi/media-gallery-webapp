@@ -26,6 +26,7 @@ let p2pSyncTimer = null;
 let p2pHeartbeatTimer = null;
 let p2pAutoSyncEnabled = true;
 let p2pSyncInitialized = false;
+let p2pPollInFlight = false;
 let p2pCurrentUser = { login: '', fullName: '', roleDetails: '', isSuperAdmin: false };
 let p2pIsMainComputer = false;
 let p2pSavedHandlePendingGrant = null;
@@ -737,7 +738,8 @@ function createPeerConnection(peerId) {
     relayTimer: null,
     pendingIce: [],
     remoteManifest: null,
-    incoming: null
+    isSending: false,
+    incomingMap: new Map()
   };
   p2pConnections.set(peerId, entry);
 
@@ -832,7 +834,8 @@ async function connectToP2pPeer(peerId, userClicked = false) {
 }
 
 async function pollP2pSignals() {
-  if (!p2pSyncInitialized) return;
+  if (!p2pSyncInitialized || p2pPollInFlight) return;
+  p2pPollInFlight = true;
   try {
     const res = await apiCall(`/api/p2p-sync/poll?deviceId=${encodeURIComponent(getOrCreateP2pDeviceId())}`);
     if (!res || res.status !== 'success') return;
@@ -937,12 +940,15 @@ async function pollP2pSignals() {
       }
     });
     renderP2pPeersList();
-  } catch (_) {}
+  } catch (_) {
+  } finally {
+    p2pPollInFlight = false;
+  }
 }
 
 async function sendManifestToPeer(peerId) {
   const entry = p2pConnections.get(peerId);
-  if (!isPeerConnected(entry)) return;
+  if (!isPeerConnected(entry) || entry.isSending) return;
   await scanLocalP2pFolder();
   const files = Array.from(p2pLocalFiles.values()).map(f => ({
     relPath: f.relPath,
@@ -961,7 +967,9 @@ async function runP2pSyncCycle(manual = false) {
   let syncedPeers = 0;
   for (const [peerId, entry] of p2pConnections.entries()) {
     if (isPeerConnected(entry)) {
-      await sendManifestToPeer(peerId);
+      if (!entry.isSending) {
+        await sendManifestToPeer(peerId);
+      }
       syncedPeers++;
     }
   }
@@ -980,36 +988,46 @@ async function handleP2pDataMessage(peerId, msg) {
   if (!entry) return;
 
   if (msg.type === 'manifest') {
-    await scanLocalP2pFolder();
-    const remoteMap = new Map((msg.files || []).map(f => [f.relPath, f]));
-    // Send any file that remote is missing (unless pending Super Admin delete approval) OR where local is newer
-    for (const [relPath, localFile] of p2pLocalFiles.entries()) {
-      const remoteFile = remoteMap.get(relPath);
-      if (!remoteFile && p2pPendingDeletePaths.has(relPath)) {
-        continue;
+    if (entry.isSending) return;
+    entry.isSending = true;
+    try {
+      await scanLocalP2pFolder();
+      const remoteMap = new Map((msg.files || []).map(f => [f.relPath, f]));
+      // Send any file that remote is missing (unless pending Super Admin delete approval) OR where local is newer
+      for (const [relPath, localFile] of p2pLocalFiles.entries()) {
+        const remoteFile = remoteMap.get(relPath);
+        if (!remoteFile && p2pPendingDeletePaths.has(relPath)) {
+          continue;
+        }
+        if (!remoteFile && p2pApprovedDeletePaths.has(relPath)) {
+          continue;
+        }
+        const needsSend = !remoteFile || (localFile.lastModified > (remoteFile.lastModified || 0) + 2000);
+        if (needsSend) {
+          await sendFileOverDataChannel(peerId, localFile, !remoteFile);
+        }
       }
-      if (!remoteFile && p2pApprovedDeletePaths.has(relPath)) {
-        continue;
-      }
-      const needsSend = !remoteFile || (localFile.lastModified > (remoteFile.lastModified || 0) + 2000);
-      if (needsSend) {
-        await sendFileOverDataChannel(peerId, localFile, !remoteFile);
-      }
+    } finally {
+      entry.isSending = false;
     }
   } else if (msg.type === 'file-start') {
-    entry.incoming = {
+    entry.incomingMap.set(msg.relPath, {
       relPath: msg.relPath,
       size: msg.size,
       lastModified: msg.lastModified,
       isRestore: !!msg.isRestore,
       chunks: []
-    };
-  } else if (msg.type === 'file-chunk' && entry.incoming && entry.incoming.relPath === msg.relPath) {
-    entry.incoming.chunks.push(msg.data);
-  } else if (msg.type === 'file-end' && entry.incoming && entry.incoming.relPath === msg.relPath) {
-    const inc = entry.incoming;
-    entry.incoming = null;
-    await writeReceivedP2pFile(inc, peerId);
+    });
+    appendP2pSyncLog(`Receiving "${msg.relPath}" from ${getPeerName(peerId)}...`, 'info');
+  } else if (msg.type === 'file-chunk') {
+    const inc = entry.incomingMap.get(msg.relPath);
+    if (inc) inc.chunks.push(msg.data);
+  } else if (msg.type === 'file-end') {
+    const inc = entry.incomingMap.get(msg.relPath);
+    if (inc) {
+      entry.incomingMap.delete(msg.relPath);
+      await writeReceivedP2pFile(inc, peerId);
+    }
   }
 }
 
@@ -1039,6 +1057,8 @@ async function sendFileOverDataChannel(peerId, localFile, isRestore) {
     const file = await localFile.fileHandle.getFile();
     const buf = await file.arrayBuffer();
     const b64 = arrayBufferToBase64(buf);
+    const useRelayChunk = entry.relayOpen && !(entry.dc && entry.dc.readyState === 'open');
+    const chunkSize = useRelayChunk ? 524288 : P2P_CHUNK_SIZE;
     await sendP2pPacket(peerId, {
       type: 'file-start',
       relPath: localFile.relPath,
@@ -1046,11 +1066,11 @@ async function sendFileOverDataChannel(peerId, localFile, isRestore) {
       lastModified: file.lastModified || Date.now(),
       isRestore: !!isRestore
     });
-    for (let offset = 0; offset < b64.length; offset += P2P_CHUNK_SIZE) {
+    for (let offset = 0; offset < b64.length; offset += chunkSize) {
       await sendP2pPacket(peerId, {
         type: 'file-chunk',
         relPath: localFile.relPath,
-        data: b64.slice(offset, offset + P2P_CHUNK_SIZE)
+        data: b64.slice(offset, offset + chunkSize)
       });
     }
     await sendP2pPacket(peerId, { type: 'file-end', relPath: localFile.relPath });
@@ -1076,7 +1096,8 @@ async function writeReceivedP2pFile(inc, peerId) {
     const writable = await fileHandle.createWritable();
     await writable.write(base64ChunksToBlob(inc.chunks));
     await writable.close();
-    await scanLocalP2pFolder();
+    await scanLocalP2pFolder(false);
+    await registerP2pDevice(false);
     appendP2pSyncLog(
       `${inc.isRestore ? 'Auto-restored deleted/missing file' : 'Synced updated file'} from ${getPeerName(peerId)}: ${inc.relPath}`,
       inc.isRestore ? 'restore' : 'success'
