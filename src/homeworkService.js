@@ -2177,6 +2177,14 @@ async function saveSubstitutions(sessionUser, payload, publicOrigin = '') {
   const substitutionsRows = (gasBundle && gasBundle.substitutions) || [];
   const state = computeTimetableSubstitutionState(timetableRows, bellTimingsRows, substitutionsRows, targetDate);
 
+  const absentSet = new Set(entries.map(e => normalizeName(e.absentTeacher)).filter(Boolean));
+  (substitutionsRows || []).forEach(s => {
+    if (normalizeDateStr(s.date) === targetDate && s.absentTeacher) {
+      absentSet.add(normalizeName(s.absentTeacher));
+    }
+  });
+  const batchSubByPeriod = {};
+
   for (const e of entries) {
     const p = Number(e.period);
     const subNorm = normalizeName(e.substituteTeacher);
@@ -2184,12 +2192,17 @@ async function saveSubstitutions(sessionUser, payload, publicOrigin = '') {
     if (!e.className || !p || !e.absentTeacher || !e.substituteTeacher) {
       return { status: 'error', message: 'Each substitution needs class, period, absent teacher, and substitute teacher.' };
     }
-    if (subNorm === absNorm) {
-      return { status: 'error', message: `${e.substituteTeacher} cannot substitute for themselves.` };
+    if (subNorm === absNorm || absentSet.has(subNorm)) {
+      return { status: 'error', message: `${e.substituteTeacher} is marked absent on ${targetDate} and cannot be assigned as a substitute.` };
     }
     if (state.busyByPeriod[p] && state.busyByPeriod[p].has(subNorm)) {
       return { status: 'error', message: `${e.substituteTeacher} already has a regular class in Period ${p} on ${state.dayName}.` };
     }
+    if (!batchSubByPeriod[p]) batchSubByPeriod[p] = new Set();
+    if (batchSubByPeriod[p].has(subNorm)) {
+      return { status: 'error', message: `${e.substituteTeacher} cannot be assigned to multiple classes in Period ${p}.` };
+    }
+    batchSubByPeriod[p].add(subNorm);
   }
 
   const assignedAt = nowIstString();
