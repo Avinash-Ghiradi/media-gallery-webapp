@@ -398,6 +398,28 @@ function appendP2pSyncLog(msg, tone = 'info') {
   }
 }
 
+function toggleP2pSetupDrawer(forceState) {
+  const drawer = document.getElementById('p2pSetupDrawer');
+  const btn = document.getElementById('p2pSetupToggleBtn');
+  if (!drawer) return;
+  const shouldShow = typeof forceState === 'boolean' ? forceState : drawer.style.display === 'none';
+  drawer.style.display = shouldShow ? 'block' : 'none';
+  if (btn) {
+    btn.innerHTML = shouldShow
+      ? '<i class="fas fa-chevron-up"></i> Hide Setup'
+      : '<i class="fas fa-cog"></i> Setup &amp; Timing';
+  }
+}
+
+function updateP2pQuickSummary() {
+  const el = document.getElementById('p2pQuickSummaryText');
+  if (!el) return;
+  const devName = String(document.getElementById('p2pDeviceNameInput')?.value || getDefaultDeviceName()).trim();
+  const sel = document.getElementById('p2pSyncIntervalSelect');
+  const freq = sel ? (sel.options[sel.selectedIndex]?.text || 'Instant') : 'Instant';
+  el.textContent = `${devName} • ${freq}`;
+}
+
 function initializeDeviceSyncTab() {
   getOrCreateP2pDeviceId();
   try {
@@ -443,6 +465,8 @@ function initializeDeviceSyncTab() {
   renderP2pLocalFilesTable();
   renderP2pPeersList();
   renderP2pPendingDeletes();
+  updateP2pQuickSummary();
+  toggleP2pSetupDrawer(!p2pDirHandle);
 }
 
 function updateP2pMainHubButtonUI() {
@@ -574,6 +598,8 @@ async function selectP2pLocalFolder() {
     }
     await scanLocalP2pFolder(false);
     p2pKnownFiles = new Set(p2pLocalFiles.keys());
+    toggleP2pSetupDrawer(false);
+    updateP2pQuickSummary();
     await registerP2pDevice(false);
     appendP2pSyncLog(`Selected local folder "${p2pDirHandle.name}" (${p2pLocalFiles.size} file(s)).`, 'success');
     await runP2pSyncCycle(true);
@@ -914,10 +940,16 @@ function renderP2pLocalFilesTable() {
     folderWrap.innerHTML = pills.join('');
   }
 
+  const searchQ = String(document.getElementById('p2pFileSearchInput')?.value || '').trim().toLowerCase();
   const files = allFiles.filter(f => {
-    if (p2pSelectedFolderFilter === 'ALL') return true;
-    if (p2pSelectedFolderFilter === 'ROOT') return !f.relPath.includes('/');
-    return f.relPath === p2pSelectedFolderFilter || f.relPath.startsWith(p2pSelectedFolderFilter + '/');
+    const matchFolder = p2pSelectedFolderFilter === 'ALL'
+      ? true
+      : (p2pSelectedFolderFilter === 'ROOT'
+        ? !f.relPath.includes('/')
+        : (f.relPath === p2pSelectedFolderFilter || f.relPath.startsWith(p2pSelectedFolderFilter + '/')));
+    if (!matchFolder) return false;
+    if (searchQ && !f.relPath.toLowerCase().includes(searchQ)) return false;
+    return true;
   });
 
   if (files.length === 0) {
