@@ -439,6 +439,7 @@ function renderCompetitionsDashboard() {
 }
 
 let compRecordSort = { field: '', dir: 'asc' };
+let compRecordSort2 = { field: '', dir: 'asc' };
 
 function getCompClassRank(cls) {
   const order = ['nursery', 'lkg', 'ukg', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
@@ -447,29 +448,66 @@ function getCompClassRank(cls) {
   return idx >= 0 ? idx : 999;
 }
 
+function populateCompCompetitionFilter() {
+  const sel = document.getElementById('compFilterCompetition');
+  if (!sel) return;
+  const current = sel.value || '';
+  const names = Array.from(new Set(
+    (compData.achievements || []).map(a => String(a.competitionName || a.subCategory || '').trim()).filter(Boolean)
+  )).sort((a, b) => a.localeCompare(b));
+  sel.innerHTML = '<option value="">All Competitions</option>' +
+    names.map(n => `<option value="${escapeCompHtml(n)}">${escapeCompHtml(n)}</option>`).join('');
+  if (current && names.includes(current)) sel.value = current;
+}
+
+function clearCompRecordFilters() {
+  ['compFilterSearch', 'compFilterCategory', 'compFilterEventType', 'compFilterClass', 'compFilterCompetition', 'compFilterPrize', 'compSortBy', 'compSortBy2'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  compRecordSort = { field: '', dir: 'asc' };
+  compRecordSort2 = { field: '', dir: 'asc' };
+  renderCompetitionsRecordsTable();
+}
+
 function toggleCompRecordSort(field) {
   if (!field) return;
   if (compRecordSort.field === field) {
     compRecordSort.dir = compRecordSort.dir === 'asc' ? 'desc' : 'asc';
   } else {
+    if (compRecordSort.field) {
+      compRecordSort2 = { ...compRecordSort };
+    }
     compRecordSort.field = field;
     compRecordSort.dir = (field === 'points' || field === 'date') ? 'desc' : 'asc';
   }
-  const sel = document.getElementById('compSortBy');
-  if (sel) {
+  const sel1 = document.getElementById('compSortBy');
+  if (sel1) {
     const val = `${compRecordSort.field}:${compRecordSort.dir}`;
-    sel.value = Array.from(sel.options).some(o => o.value === val) ? val : '';
+    sel1.value = Array.from(sel1.options).some(o => o.value === val) ? val : '';
+  }
+  const sel2 = document.getElementById('compSortBy2');
+  if (sel2) {
+    const val2 = compRecordSort2.field ? `${compRecordSort2.field}:${compRecordSort2.dir}` : '';
+    sel2.value = Array.from(sel2.options).some(o => o.value === val2) ? val2 : '';
   }
   renderCompetitionsRecordsTable();
 }
 
 function onCompSortSelectChange() {
-  const val = document.getElementById('compSortBy')?.value || '';
-  if (!val) {
+  const val1 = document.getElementById('compSortBy')?.value || '';
+  if (!val1) {
     compRecordSort = { field: '', dir: 'asc' };
   } else {
-    const [field, dir] = val.split(':');
+    const [field, dir] = val1.split(':');
     compRecordSort = { field: field || '', dir: dir || 'asc' };
+  }
+  const val2 = document.getElementById('compSortBy2')?.value || '';
+  if (!val2) {
+    compRecordSort2 = { field: '', dir: 'asc' };
+  } else {
+    const [field2, dir2] = val2.split(':');
+    compRecordSort2 = { field: field2 || '', dir: dir2 || 'asc' };
   }
   renderCompetitionsRecordsTable();
 }
@@ -477,7 +515,10 @@ function onCompSortSelectChange() {
 function renderCompetitionsRecordsTable() {
   const wrap = document.getElementById('compRecordsTableWrap');
   if (!wrap) return;
+  populateCompCompetitionFilter();
   const list = getFilteredCompetitionRecords();
+  const countBadge = document.getElementById('compRecordsCountBadge');
+  if (countBadge) countBadge.textContent = `${list.length}`;
   if (list.length === 0) {
     wrap.innerHTML = '<p style="color:#64748b;font-size:0.84rem;">No achievement records match the filter.</p>';
     return;
@@ -1079,34 +1120,55 @@ function printCompCertificatesA4() {
 }
 
 
-function getFilteredCompetitionRecords() {
-  const catF = document.getElementById('compFilterCategory')?.value || '';
-  const clsF = document.getElementById('compFilterClass')?.value || '';
-  const filtered = (compData.achievements || []).filter(a =>
-    (!catF || a.category === catF) && (!clsF || a.className === clsF)
-  );
-  if (!compRecordSort.field) return filtered;
+function compareCompRecordsBySpec(a, b, spec) {
+  if (!spec || !spec.field) return 0;
   const prizeRank = { Gold: 1, Silver: 2, Bronze: 3 };
-  const mult = compRecordSort.dir === 'desc' ? -1 : 1;
-  return [...filtered].sort((a, b) => {
-    let cmp = 0;
-    if (compRecordSort.field === 'student') {
-      cmp = String(a.studentName || '').localeCompare(String(b.studentName || ''));
-    } else if (compRecordSort.field === 'class') {
-      cmp = getCompClassRank(a.className) - getCompClassRank(b.className);
-      if (cmp === 0) cmp = String(a.className || '').localeCompare(String(b.className || ''));
-    } else if (compRecordSort.field === 'category') {
-      cmp = String(a.category || '').localeCompare(String(b.category || ''));
-    } else if (compRecordSort.field === 'competition') {
-      cmp = String(a.competitionName || a.subCategory || '').localeCompare(String(b.competitionName || b.subCategory || ''));
-    } else if (compRecordSort.field === 'prize') {
-      cmp = (prizeRank[a.prize] || 9) - (prizeRank[b.prize] || 9);
-    } else if (compRecordSort.field === 'points') {
-      cmp = (Number(a.points) || 0) - (Number(b.points) || 0);
-    } else if (compRecordSort.field === 'date') {
-      cmp = String(a.date || '').localeCompare(String(b.date || ''));
+  const mult = spec.dir === 'desc' ? -1 : 1;
+  let cmp = 0;
+  if (spec.field === 'student') {
+    cmp = String(a.studentName || '').localeCompare(String(b.studentName || ''));
+  } else if (spec.field === 'class') {
+    cmp = getCompClassRank(a.className) - getCompClassRank(b.className);
+    if (cmp === 0) cmp = String(a.className || '').localeCompare(String(b.className || ''));
+  } else if (spec.field === 'category') {
+    cmp = String(a.category || '').localeCompare(String(b.category || ''));
+  } else if (spec.field === 'competition') {
+    cmp = String(a.competitionName || a.subCategory || '').localeCompare(String(b.competitionName || b.subCategory || ''));
+  } else if (spec.field === 'prize') {
+    cmp = (prizeRank[a.prize] || 9) - (prizeRank[b.prize] || 9);
+  } else if (spec.field === 'points') {
+    cmp = (Number(a.points) || 0) - (Number(b.points) || 0);
+  } else if (spec.field === 'date') {
+    cmp = String(a.date || '').localeCompare(String(b.date || ''));
+  }
+  return cmp * mult;
+}
+
+function getFilteredCompetitionRecords() {
+  const searchQ = String(document.getElementById('compFilterSearch')?.value || '').trim().toLowerCase();
+  const catF = document.getElementById('compFilterCategory')?.value || '';
+  const typeF = document.getElementById('compFilterEventType')?.value || '';
+  const clsF = document.getElementById('compFilterClass')?.value || '';
+  const compF = document.getElementById('compFilterCompetition')?.value || '';
+  const prizeF = document.getElementById('compFilterPrize')?.value || '';
+
+  const filtered = (compData.achievements || []).filter(a => {
+    if (catF && a.category !== catF) return false;
+    if (typeF && (a.eventType || 'Individual') !== typeF) return false;
+    if (clsF && a.className !== clsF) return false;
+    if (compF && String(a.competitionName || a.subCategory || '').trim() !== compF) return false;
+    if (prizeF && a.prize !== prizeF) return false;
+    if (searchQ) {
+      const hay = `${a.studentName || ''} ${a.rollNo || ''} ${a.className || ''} ${a.competitionName || ''} ${a.subCategory || ''} ${a.date || ''}`.toLowerCase();
+      if (!hay.includes(searchQ)) return false;
     }
-    return cmp * mult;
+    return true;
+  });
+  if (!compRecordSort.field && !compRecordSort2.field) return filtered;
+  return [...filtered].sort((a, b) => {
+    const primary = compareCompRecordsBySpec(a, b, compRecordSort);
+    if (primary !== 0) return primary;
+    return compareCompRecordsBySpec(a, b, compRecordSort2);
   });
 }
 
