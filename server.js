@@ -1043,6 +1043,78 @@ app.post('/api/students/register', auth.requireAuth, async (req, res) => {
   }
 });
 
+// ============================================================================
+// CLOUD-FREE P2P DEVICE SYNC SIGNALING (No files stored on server/cloud)
+// ============================================================================
+const p2pSyncRooms = new Map();
+
+function getP2pSyncRoom(sessionUser) {
+  const emailKey = String((sessionUser && (sessionUser.email || sessionUser.username)) || '').trim().toLowerCase();
+  if (!emailKey) return { emailKey: '', room: null };
+  if (!p2pSyncRooms.has(emailKey)) {
+    p2pSyncRooms.set(emailKey, { peers: new Map(), signals: new Map() });
+  }
+  const room = p2pSyncRooms.get(emailKey);
+  const cutoff = Date.now() - 30000;
+  for (const [id, peer] of room.peers.entries()) {
+    if ((peer.lastSeen || 0) < cutoff) {
+      room.peers.delete(id);
+      room.signals.delete(id);
+    }
+  }
+  return { emailKey, room };
+}
+
+app.post('/api/p2p-sync/register', auth.requireAuth, (req, res) => {
+  const { emailKey, room } = getP2pSyncRoom(req.session.user);
+  if (!room) return res.status(400).json({ status: 'error', message: 'User email/login not found.' });
+  const { deviceId, deviceName, folderName, fileCount, syncMode } = req.body || {};
+  const id = String(deviceId || '').trim();
+  if (!id) return res.status(400).json({ status: 'error', message: 'deviceId is required.' });
+
+  room.peers.set(id, {
+    deviceId: id,
+    deviceName: String(deviceName || 'Device').slice(0, 60),
+    folderName: String(folderName || 'No folder selected').slice(0, 80),
+    fileCount: Number(fileCount) || 0,
+    syncMode: String(syncMode || 'Instant'),
+    lastSeen: Date.now()
+  });
+
+  const peers = Array.from(room.peers.values()).filter(p => p.deviceId !== id);
+  res.json({ status: 'success', email: emailKey, peers });
+});
+
+app.post('/api/p2p-sync/signal', auth.requireAuth, (req, res) => {
+  const { room } = getP2pSyncRoom(req.session.user);
+  if (!room) return res.status(400).json({ status: 'error', message: 'User email/login not found.' });
+  const { fromDeviceId, toDeviceId, type, payload } = req.body || {};
+  const fromId = String(fromDeviceId || '').trim();
+  const toId = String(toDeviceId || '').trim();
+  if (!fromId || !toId || !type) {
+    return res.status(400).json({ status: 'error', message: 'Missing signal fields.' });
+  }
+  if (!room.signals.has(toId)) room.signals.set(toId, []);
+  const queue = room.signals.get(toId);
+  queue.push({ fromDeviceId: fromId, type: String(type), payload, at: Date.now() });
+  if (queue.length > 100) queue.splice(0, queue.length - 100);
+  res.json({ status: 'success' });
+});
+
+app.get('/api/p2p-sync/poll', auth.requireAuth, (req, res) => {
+  const { emailKey, room } = getP2pSyncRoom(req.session.user);
+  if (!room) return res.status(400).json({ status: 'error', message: 'User email/login not found.' });
+  const id = String(req.query.deviceId || '').trim();
+  if (!id) return res.status(400).json({ status: 'error', message: 'deviceId is required.' });
+
+  const existing = room.peers.get(id);
+  if (existing) existing.lastSeen = Date.now();
+  const signals = room.signals.get(id) || [];
+  room.signals.set(id, []);
+  const peers = Array.from(room.peers.values()).filter(p => p.deviceId !== id);
+  res.json({ status: 'success', email: emailKey, peers, signals });
+});
+
 app.get('/api/examination', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.getExaminationData(req.session.user);
