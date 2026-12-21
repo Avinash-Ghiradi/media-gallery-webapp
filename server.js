@@ -1048,13 +1048,12 @@ app.post('/api/students/register', auth.requireAuth, async (req, res) => {
 // ============================================================================
 const p2pSyncRooms = new Map();
 
-function getP2pSyncRoom(sessionUser) {
-  const emailKey = String((sessionUser && (sessionUser.email || sessionUser.username)) || '').trim().toLowerCase();
-  if (!emailKey) return { emailKey: '', room: null };
-  if (!p2pSyncRooms.has(emailKey)) {
-    p2pSyncRooms.set(emailKey, { peers: new Map(), signals: new Map() });
+function getP2pSyncRoom() {
+  const roomKey = 'school_workspace';
+  if (!p2pSyncRooms.has(roomKey)) {
+    p2pSyncRooms.set(roomKey, { peers: new Map(), signals: new Map(), pendingDeletes: [] });
   }
-  const room = p2pSyncRooms.get(emailKey);
+  const room = p2pSyncRooms.get(roomKey);
   const cutoff = Date.now() - 30000;
   for (const [id, peer] of room.peers.entries()) {
     if ((peer.lastSeen || 0) < cutoff) {
@@ -1062,32 +1061,54 @@ function getP2pSyncRoom(sessionUser) {
       room.signals.delete(id);
     }
   }
-  return { emailKey, room };
+  // Keep delete requests from last 24 hours
+  const delCutoff = Date.now() - 24 * 60 * 60 * 1000;
+  room.pendingDeletes = room.pendingDeletes.filter(d => (d.createdAtMs || 0) >= delCutoff);
+  return { roomKey, room };
+}
+
+function getP2pUserMeta(sessionUser) {
+  const login = String((sessionUser && (sessionUser.email || sessionUser.username)) || '').trim();
+  const fullName = String((sessionUser && (sessionUser.fullName || sessionUser.name || sessionUser.username)) || login || 'User').trim();
+  const roleDetails = String((sessionUser && sessionUser.details) || '').trim();
+  const isSuperAdmin = auth.isSuperAdminUser(sessionUser);
+  return { login, fullName, roleDetails, isSuperAdmin };
 }
 
 app.post('/api/p2p-sync/register', auth.requireAuth, (req, res) => {
-  const { emailKey, room } = getP2pSyncRoom(req.session.user);
-  if (!room) return res.status(400).json({ status: 'error', message: 'User email/login not found.' });
-  const { deviceId, deviceName, folderName, fileCount, syncMode } = req.body || {};
+  const { room } = getP2pSyncRoom();
+  const userMeta = getP2pUserMeta(req.session.user);
+  const { deviceId, deviceName, folderName, fileCount, syncMode, isMainComputer } = req.body || {};
   const id = String(deviceId || '').trim();
   if (!id) return res.status(400).json({ status: 'error', message: 'deviceId is required.' });
 
+  const mainHub = Boolean(isMainComputer) && userMeta.isSuperAdmin;
   room.peers.set(id, {
     deviceId: id,
     deviceName: String(deviceName || 'Device').slice(0, 60),
     folderName: String(folderName || 'No folder selected').slice(0, 80),
     fileCount: Number(fileCount) || 0,
     syncMode: String(syncMode || 'Instant'),
+    userLogin: userMeta.login,
+    userName: userMeta.fullName,
+    userRole: userMeta.roleDetails || (userMeta.isSuperAdmin ? 'Super Admin' : 'Staff'),
+    isSuperAdmin: userMeta.isSuperAdmin,
+    isMainComputer: mainHub,
     lastSeen: Date.now()
   });
 
   const peers = Array.from(room.peers.values()).filter(p => p.deviceId !== id);
-  res.json({ status: 'success', email: emailKey, peers });
+  const pendingDeletes = room.pendingDeletes.filter(d => d.status === 'pending');
+  res.json({
+    status: 'success',
+    user: userMeta,
+    peers,
+    pendingDeletes
+  });
 });
 
 app.post('/api/p2p-sync/signal', auth.requireAuth, (req, res) => {
-  const { room } = getP2pSyncRoom(req.session.user);
-  if (!room) return res.status(400).json({ status: 'error', message: 'User email/login not found.' });
+  const { room } = getP2pSyncRoom();
   const { fromDeviceId, toDeviceId, type, payload } = req.body || {};
   const fromId = String(fromDeviceId || '').trim();
   const toId = String(toDeviceId || '').trim();
@@ -1101,9 +1122,77 @@ app.post('/api/p2p-sync/signal', auth.requireAuth, (req, res) => {
   res.json({ status: 'success' });
 });
 
+app.post('/api/p2p-sync/delete-request', auth.requireAuth, (req, res) => {
+  const { room } = getP2pSyncRoom();
+  const userMeta = getP2pUserMeta(req.session.user);
+  const { deviceId, deviceName, relPath } = req.body || {};
+  const cleanPath = String(relPath || '').trim();
+  if (!cleanPath) return res.status(400).json({ status: 'error', message: 'relPath is required.' });
+
+  const existing = room.pendingDeletes.find(d => d.relPath === cleanPath && d.status === 'pending');
+  if (existing) {
+    return res.json({ status: 'success', request: existing, duplicate: true });
+  }
+
+  const reqObj = {
+    id: 'del_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+    relPath: cleanPath,
+    requestedBy: userMeta.fullName,
+    requestedLogin: userMeta.login,
+    deviceId: String(deviceId || '').trim(),
+    deviceName: String(deviceName || 'Device').slice(0, 60),
+    requestedAt: new Date().toLocaleString('en-IN', {
+      timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
+    }),
+    createdAtMs: Date.now(),
+    status: 'pending'
+  };
+  room.pendingDeletes.unshift(reqObj);
+  res.json({ status: 'success', request: reqObj });
+});
+
+app.post('/api/p2p-sync/delete-decision', auth.requireSuperAdmin, (req, res) => {
+  const { room } = getP2pSyncRoom();
+  const { requestId, decision } = req.body || {};
+  const id = String(requestId || '').trim();
+  const act = String(decision || '').trim().toLowerCase();
+  if (!id || (act !== 'approved' && act !== 'rejected')) {
+    return res.status(400).json({ status: 'error', message: 'Valid requestId and decision (approved/rejected) required.' });
+  }
+
+  const item = room.pendingDeletes.find(d => d.id === id);
+  if (!item) return res.status(404).json({ status: 'error', message: 'Delete request not found.' });
+
+  item.status = act;
+  item.decidedAt = new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
+  });
+  const decider = getP2pUserMeta(req.session.user);
+  item.decidedBy = decider.fullName;
+
+  // Notify all online peers so Main Computer & clients execute approve/reject immediately
+  for (const peerId of room.peers.keys()) {
+    if (!room.signals.has(peerId)) room.signals.set(peerId, []);
+    room.signals.get(peerId).push({
+      fromDeviceId: 'super_admin_server',
+      type: 'delete-decision',
+      payload: {
+        id: item.id,
+        relPath: item.relPath,
+        decision: act,
+        targetDeviceId: item.deviceId,
+        decidedBy: decider.fullName
+      },
+      at: Date.now()
+    });
+  }
+
+  res.json({ status: 'success', request: item });
+});
+
 app.get('/api/p2p-sync/poll', auth.requireAuth, (req, res) => {
-  const { emailKey, room } = getP2pSyncRoom(req.session.user);
-  if (!room) return res.status(400).json({ status: 'error', message: 'User email/login not found.' });
+  const { room } = getP2pSyncRoom();
+  const userMeta = getP2pUserMeta(req.session.user);
   const id = String(req.query.deviceId || '').trim();
   if (!id) return res.status(400).json({ status: 'error', message: 'deviceId is required.' });
 
@@ -1112,7 +1201,8 @@ app.get('/api/p2p-sync/poll', auth.requireAuth, (req, res) => {
   const signals = room.signals.get(id) || [];
   room.signals.set(id, []);
   const peers = Array.from(room.peers.values()).filter(p => p.deviceId !== id);
-  res.json({ status: 'success', email: emailKey, peers, signals });
+  const pendingDeletes = room.pendingDeletes.filter(d => d.status === 'pending');
+  res.json({ status: 'success', user: userMeta, peers, signals, pendingDeletes });
 });
 
 app.get('/api/examination', auth.requireAuth, async (req, res) => {
