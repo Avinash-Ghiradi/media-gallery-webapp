@@ -307,6 +307,34 @@ async function tick() {
   } catch (e) { console.error('Sync err:', e.message); }
 }
 console.log('MySuccess Background Sync running on:', SYNC_DIR);
+try {
+  const http = require('http');
+  const { execFile } = require('child_process');
+  const rootAbs = path.resolve(SYNC_DIR);
+  http.createServer((req, res) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Private-Network', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+    const u = new URL(req.url, 'http://127.0.0.1:47890');
+    if (u.pathname === '/open') {
+      const rel = String(u.searchParams.get('relPath') || '').replace(/^\\/+/, '');
+      const target = path.resolve(rootAbs, ...rel.split('/'));
+      if (!target.startsWith(rootAbs + path.sep) || !fs.existsSync(target)) {
+        res.writeHead(404, { 'Content-Type': 'application/json' });
+        return res.end(JSON.stringify({ status: 'error', message: 'File not found' }));
+      }
+      if (process.platform === 'win32') {
+        execFile('cmd', ['/c', 'start', '', target], { windowsHide: true });
+      } else {
+        execFile(process.platform === 'darwin' ? 'open' : 'xdg-open', [target]);
+      }
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      return res.end(JSON.stringify({ status: 'success', opened: rel }));
+    }
+    res.writeHead(404); res.end();
+  }).listen(47890, '127.0.0.1', () => console.log('Local app launcher ready on 127.0.0.1:47890'));
+} catch (_) {}
 setInterval(tick, 5000);
 tick();
 `;
@@ -718,11 +746,92 @@ function setP2pFolderFilter(folderName) {
 async function openP2pLocalFile(relPath) {
   const f = p2pLocalFiles.get(relPath);
   if (!f || !f.fileHandle) return;
+
+  // 1. Try opening directly in native Windows/Mac app via local PC Agent (no separate download, saves in-place)
+  try {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 900);
+    const resp = await fetch(`http://127.0.0.1:47890/open?relPath=${encodeURIComponent(relPath)}`, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (resp.ok) {
+      appendP2pSyncLog(`Opened "${relPath}" in its desktop app (edits save directly in sync folder).`, 'success');
+      if (typeof showStatus === 'function') showStatus(`Opened "${getP2pBaseName(relPath)}" in desktop app.`, 'success');
+      return;
+    }
+  } catch (_) {}
+
+  // 2. Pure browser fallback (no separate UUID download!)
   try {
     const file = await f.fileHandle.getFile();
-    const url = URL.createObjectURL(file);
-    window.open(url, '_blank', 'noopener');
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    const ext = getP2pBaseName(relPath).split('.').pop().toLowerCase();
+    const isImg = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp'].includes(ext);
+    const isPdf = ext === 'pdf';
+    const isVid = ['mp4', 'webm', 'mov'].includes(ext);
+    const isAud = ['mp3', 'wav', 'ogg', 'm4a'].includes(ext);
+
+    let modal = document.getElementById('p2pInAppPreviewModal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'p2pInAppPreviewModal';
+      modal.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(15,23,42,0.68);display:flex;align-items:center;justify-content:center;padding:16px;';
+      document.body.appendChild(modal);
+    }
+
+    const fileName = getP2pBaseName(relPath);
+    const folderName = p2pDirHandle ? p2pDirHandle.name : 'Sync Folder';
+    let bodyHtml = '';
+    let blobUrl = '';
+
+    if (isImg || isPdf || isVid || isAud) {
+      blobUrl = URL.createObjectURL(file);
+      if (isImg) {
+        bodyHtml = `<img src="${blobUrl}" alt="${escapeP2pHtml(fileName)}" style="max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;">`;
+      } else if (isPdf) {
+        bodyHtml = `<iframe src="${blobUrl}" style="width:100%;height:70vh;border:none;border-radius:8px;"></iframe>`;
+      } else if (isVid) {
+        bodyHtml = `<video src="${blobUrl}" controls autoplay style="max-width:100%;max-height:70vh;border-radius:8px;display:block;margin:0 auto;"></video>`;
+      } else {
+        bodyHtml = `<audio src="${blobUrl}" controls autoplay style="width:100%;margin:20px 0;"></audio>`;
+      }
+    } else {
+      bodyHtml = `
+        <div style="padding:18px;text-align:center;color:#334155;">
+          <div style="font-size:2rem;margin-bottom:8px;">📄</div>
+          <div style="font-weight:800;font-size:0.95rem;color:#0f172a;margin-bottom:6px;">${escapeP2pHtml(fileName)}</div>
+          <p style="font-size:0.82rem;color:#475569;line-height:1.5;margin:0 0 14px 0;">
+            Browsers block opening Word/Excel files directly without downloading a copy.<br>
+            To open and edit directly inside <strong>${escapeP2pHtml(folderName)}</strong> (so Ctrl+S updates this folder with the same name), run the <strong>PC 24/7 Agent</strong> or open it from File Explorer:
+          </p>
+          <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;font-family:monospace;font-size:0.78rem;color:#0f172a;margin-bottom:14px;word-break:break-all;">
+            ${escapeP2pHtml(folderName)}/${escapeP2pHtml(relPath)}
+          </div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+            <button type="button" onclick="downloadP2pWindowsAgent()" class="btn-primary" style="padding:8px 14px;font-size:0.78rem;">
+              <i class="fas fa-desktop"></i> Download PC 24/7 Agent
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    modal.style.display = 'flex';
+    modal.innerHTML = `
+      <div style="background:#ffffff;border-radius:14px;max-width:860px;width:100%;max-height:90vh;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,0.3);">
+        <div style="display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid #e2e8f0;background:#f8fafc;">
+          <strong style="font-size:0.88rem;color:#0f172a;"><i class="fas fa-file-alt" style="color:#2563eb;margin-right:6px;"></i>${escapeP2pHtml(relPath)}</strong>
+          <button type="button" id="p2pPreviewCloseBtn" style="padding:5px 11px;border:1px solid #cbd5e1;border-radius:7px;background:#fff;color:#334155;font-weight:700;font-size:0.78rem;cursor:pointer;">Close</button>
+        </div>
+        <div style="padding:14px;overflow:auto;">${bodyHtml}</div>
+      </div>
+    `;
+    const closeFn = () => {
+      modal.style.display = 'none';
+      modal.innerHTML = '';
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+    };
+    const closeBtn = document.getElementById('p2pPreviewCloseBtn');
+    if (closeBtn) closeBtn.onclick = closeFn;
+    modal.onclick = (ev) => { if (ev.target === modal) closeFn(); };
   } catch (err) {
     if (typeof showStatus === 'function') showStatus('Could not open file: ' + err.message, 'error');
   }
