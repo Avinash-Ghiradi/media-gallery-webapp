@@ -1221,26 +1221,47 @@ function printCompetitionsRecords() {
     timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
   });
 
-  const buildSectionHtml = (sectionList, sectionClassLabel, isPageBreak) => {
+  const buildSectionHtml = (sectionList, sectionClassLabel, isFirstClass) => {
     const totalPts = sectionList.reduce((s, a) => s + (Number(a.points) || 0), 0);
     const gold = sectionList.filter(a => a.prize === 'Gold').length;
     const silver = sectionList.filter(a => a.prize === 'Silver').length;
     const bronze = sectionList.filter(a => a.prize === 'Bronze').length;
-    const rowsHtml = sectionList.map((a, idx) => `
-      <tr>
-        <td style="text-align:center;">${idx + 1}</td>
-        <td style="font-weight:700;">${escapeCompHtml(a.studentName || '')}${a.rollNo ? ` (#${escapeCompHtml(a.rollNo)})` : ''}</td>
-        <td>${escapeCompHtml(a.className || '')}</td>
-        <td>${escapeCompHtml(a.category || '')} (${escapeCompHtml(a.eventType || 'Individual')})</td>
-        <td>${escapeCompHtml(a.competitionName || a.subCategory || '')}</td>
-        <td style="font-weight:700;">${escapeCompHtml(a.prize || '')}</td>
-        <td style="text-align:center;font-weight:800;">${Number(a.points) || 0}</td>
-        <td>${escapeCompHtml(a.date || '')}</td>
-      </tr>
-    `).join('');
 
-    return `
-      <div class="class-section" style="${isPageBreak ? 'page-break-before: always;' : ''}">
+    const FIRST_PAGE_ROWS = 22;
+    const NEXT_PAGE_ROWS = 26;
+    const pageChunks = [];
+    if (sectionList.length <= FIRST_PAGE_ROWS) {
+      pageChunks.push(sectionList);
+    } else {
+      pageChunks.push(sectionList.slice(0, FIRST_PAGE_ROWS));
+      for (let i = FIRST_PAGE_ROWS; i < sectionList.length; i += NEXT_PAGE_ROWS) {
+        pageChunks.push(sectionList.slice(i, i + NEXT_PAGE_ROWS));
+      }
+    }
+
+    const contentPages = pageChunks.length;
+    const needsDuplexPad = contentPages >= 3 && contentPages % 2 === 1;
+    const totalOutputPages = needsDuplexPad ? contentPages + 1 : contentPages;
+    let runningIdx = 0;
+
+    const pagesHtml = pageChunks.map((chunk, pIdx) => {
+      const rowsHtml = chunk.map(a => {
+        runningIdx += 1;
+        return `
+          <tr>
+            <td style="text-align:center;">${runningIdx}</td>
+            <td style="font-weight:700;">${escapeCompHtml(a.studentName || '')}${a.rollNo ? ` (#${escapeCompHtml(a.rollNo)})` : ''}</td>
+            <td>${escapeCompHtml(a.className || '')}</td>
+            <td>${escapeCompHtml(a.category || '')} (${escapeCompHtml(a.eventType || 'Individual')})</td>
+            <td>${escapeCompHtml(a.competitionName || a.subCategory || '')}</td>
+            <td style="font-weight:700;">${escapeCompHtml(a.prize || '')}</td>
+            <td style="text-align:center;font-weight:800;">${Number(a.points) || 0}</td>
+            <td>${escapeCompHtml(a.date || '')}</td>
+          </tr>
+        `;
+      }).join('');
+
+      const headerBlock = pIdx === 0 ? `
         <div class="hdr">
           ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
           <div style="flex:1;">
@@ -1254,29 +1275,55 @@ function printCompetitionsRecords() {
           <span>Gold: ${gold} | Silver: ${silver} | Bronze: ${bronze}</span>
           <span>Total Points: ${totalPts}</span>
         </div>
-        <table>
-          <thead>
-            <tr>
-              <th style="text-align:center;width:32px;">No.</th>
-              <th>Student</th>
-              <th>Class</th>
-              <th>Category</th>
-              <th>Competition</th>
-              <th>Prize</th>
-              <th style="text-align:center;">Pts</th>
-              <th>Date</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-        <div class="stamp">Generated on ${escapeCompHtml(generatedIst)} IST</div>
-      </div>
-    `;
+      ` : `
+        <div class="hdr" style="padding-bottom:6px;margin-bottom:8px;">
+          <div style="flex:1;">
+            <h1 style="font-size:14px;">SUCCESS SCHOOL INDI — ${escapeCompHtml(sectionClassLabel)} (Continued)</h1>
+          </div>
+          <div class="cls-pill" style="font-size:11px;padding:4px 10px;">Page ${pIdx + 1} of ${contentPages}</div>
+        </div>
+      `;
+
+      return `
+        <div class="print-page" style="${(!isFirstClass || pIdx > 0) ? 'page-break-before: always;' : ''}">
+          ${headerBlock}
+          <table>
+            <thead>
+              <tr>
+                <th style="text-align:center;width:32px;">No.</th>
+                <th>Student</th>
+                <th>Class</th>
+                <th>Category</th>
+                <th>Competition</th>
+                <th>Prize</th>
+                <th style="text-align:center;">Pts</th>
+                <th>Date</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+          <div class="stamp">Class: ${escapeCompHtml(sectionClassLabel)} &bull; Page ${pIdx + 1} of ${totalOutputPages} &bull; Generated on ${escapeCompHtml(generatedIst)} IST</div>
+        </div>
+      `;
+    });
+
+    if (needsDuplexPad) {
+      pagesHtml.push(`
+        <div class="print-page blank-duplex-page" style="page-break-before: always;display:flex;align-items:center;justify-content:center;min-height:240mm;color:#94a3b8;font-size:11px;text-align:center;">
+          <div>
+            <div style="font-weight:700;margin-bottom:4px;">${escapeCompHtml(sectionClassLabel)} &mdash; Page ${totalOutputPages} of ${totalOutputPages}</div>
+            <div>Intentionally blank page for both-side (duplex) printing separation</div>
+          </div>
+        </div>
+      `);
+    }
+
+    return pagesHtml.join('');
   };
 
   let sectionsHtml = '';
   if (!rawClsFilter) {
-    // All Classes selected: separate each class onto its own page with its own header
+    // All Classes selected: separate each class with its own header and duplex-friendly page count
     const byClass = new Map();
     list.forEach(a => {
       const cName = a.className || 'Unassigned';
@@ -1287,9 +1334,9 @@ function printCompetitionsRecords() {
       const diff = getCompClassRank(a) - getCompClassRank(b);
       return diff !== 0 ? diff : a.localeCompare(b);
     });
-    sectionsHtml = sortedClasses.map((cName, i) => buildSectionHtml(byClass.get(cName), cName, i > 0)).join('');
+    sectionsHtml = sortedClasses.map((cName, i) => buildSectionHtml(byClass.get(cName), cName, i === 0)).join('');
   } else {
-    sectionsHtml = buildSectionHtml(list, clsF, false);
+    sectionsHtml = buildSectionHtml(list, clsF, true);
   }
 
   const html = `<!DOCTYPE html>
