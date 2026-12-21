@@ -12,7 +12,35 @@ const P2P_SYNC_INTERVAL_KEY = 'mysuccess_p2p_sync_interval';
 const P2P_MAIN_HUB_KEY = 'mysuccess_p2p_is_main_computer';
 const P2P_ORGANIZE_FORMAT_KEY = 'mysuccess_p2p_organize_by_format';
 const P2P_DEVICE_TOKEN_KEY = 'mysuccess_p2p_device_token';
+const P2P_SYNC_LEDGER_KEY = 'mysuccess_p2p_sync_ledger';
 const P2P_CHUNK_SIZE = 32768; // 32KB base64 chunks over DataChannel
+
+function getP2pBaseName(relPath) {
+  return String(relPath || '').split('/').pop() || '';
+}
+
+function loadP2pSyncLedger() {
+  try {
+    return JSON.parse(localStorage.getItem(P2P_SYNC_LEDGER_KEY) || '{}') || {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function saveP2pSyncLedgerEntry(peerId, relPath, size, lastModified) {
+  try {
+    const ledger = loadP2pSyncLedger();
+    const rec = { size: Number(size) || 0, lastModified: Number(lastModified) || 0, syncedAt: Date.now() };
+    ledger[`${peerId}::${relPath}`] = rec;
+    const base = getP2pBaseName(relPath);
+    if (base) ledger[`${peerId}::name::${base}`] = rec;
+    const keys = Object.keys(ledger);
+    if (keys.length > 2000) {
+      keys.slice(0, keys.length - 1500).forEach(k => delete ledger[k]);
+    }
+    localStorage.setItem(P2P_SYNC_LEDGER_KEY, JSON.stringify(ledger));
+  } catch (_) {}
+}
 
 let p2pDeviceId = '';
 let p2pDirHandle = null;
@@ -196,6 +224,7 @@ const IS_MAIN = ${isMain};
 const SYNC_DIR = process.argv[2] ? path.resolve(process.argv[2]) : process.cwd();
 if (!fs.existsSync(SYNC_DIR)) fs.mkdirSync(SYNC_DIR, { recursive: true });
 const incoming = new Map();
+const syncedLedger = new Map();
 function getFormatFolder(name) {
   const ext = path.extname(name).slice(1).toLowerCase();
   if (['png','jpg','jpeg','gif','webp','svg','bmp','ico','heic'].includes(ext)) return 'Images';
@@ -241,16 +270,21 @@ async function tick() {
       if (sig.type === 'relay-msg' && sig.payload) {
         const m = sig.payload;
         if (m.type === 'manifest') {
-          const rMap = new Map((m.files || []).map(f => [f.relPath, f]));
+          const rList = m.files || [];
+          const rMap = new Map(rList.map(f => [f.relPath, f]));
+          const rByName = new Map(rList.map(f => [path.basename(f.relPath), f]));
           for (const lf of files) {
-            const rf = rMap.get(lf.relPath);
-            if (!rf || lf.lastModified > (rf.lastModified || 0) + 2000) {
+            const rf = rMap.get(lf.relPath) || rByName.get(path.basename(lf.relPath));
+            const prev = syncedLedger.get(sig.fromDeviceId + '::' + lf.relPath);
+            const modified = !prev || prev.size !== lf.size || Math.abs(lf.lastModified - prev.lastModified) > 2000;
+            if ((!rf && !prev) || (rf && modified && lf.lastModified > (rf.lastModified || 0) + 2000)) {
               const b64 = fs.readFileSync(lf.full).toString('base64');
               await api('/api/p2p-sync/signal', 'POST', { fromDeviceId: DEVICE_ID, toDeviceId: sig.fromDeviceId, type: 'relay-msg', payload: { type: 'file-start', relPath: lf.relPath, size: lf.size, lastModified: lf.lastModified } });
               for (let i = 0; i < b64.length; i += 524288) {
                 await api('/api/p2p-sync/signal', 'POST', { fromDeviceId: DEVICE_ID, toDeviceId: sig.fromDeviceId, type: 'relay-msg', payload: { type: 'file-chunk', relPath: lf.relPath, data: b64.slice(i, i + 524288) } });
               }
               await api('/api/p2p-sync/signal', 'POST', { fromDeviceId: DEVICE_ID, toDeviceId: sig.fromDeviceId, type: 'relay-msg', payload: { type: 'file-end', relPath: lf.relPath } });
+              syncedLedger.set(sig.fromDeviceId + '::' + lf.relPath, { size: lf.size, lastModified: lf.lastModified });
             }
           }
         } else if (m.type === 'file-start') {
@@ -264,6 +298,8 @@ async function tick() {
           const dest = path.join(SYNC_DIR, ...rel.split('/'));
           fs.mkdirSync(path.dirname(dest), { recursive: true });
           fs.writeFileSync(dest, Buffer.from(chunks.join(''), 'base64'));
+          const st = fs.statSync(dest);
+          syncedLedger.set(sig.fromDeviceId + '::' + rel, { size: st.size, lastModified: st.mtimeMs });
           console.log('Synced:', rel);
         }
       }
@@ -1344,19 +1380,32 @@ async function handleP2pDataMessage(peerId, msg) {
     entry.isSending = true;
     try {
       await scanLocalP2pFolder();
-      const remoteMap = new Map((msg.files || []).map(f => [f.relPath, f]));
-      // Send any file that remote is missing (unless pending Super Admin delete approval) OR where local is newer
+      const remoteFiles = msg.files || [];
+      const remoteMap = new Map(remoteFiles.map(f => [f.relPath, f]));
+      const remoteByName = new Map(remoteFiles.map(f => [getP2pBaseName(f.relPath), f]));
+      const ledger = loadP2pSyncLedger();
+      // OneDrive-style sync: only upload missing files OR files modified since last sync
       for (const [relPath, localFile] of p2pLocalFiles.entries()) {
-        const remoteFile = remoteMap.get(relPath);
+        const baseName = getP2pBaseName(relPath);
+        const remoteFile = remoteMap.get(relPath) || (p2pOrganizeByFormat ? remoteByName.get(baseName) : null);
         if (!remoteFile && p2pPendingDeletePaths.has(relPath)) {
           continue;
         }
         if (!remoteFile && p2pApprovedDeletePaths.has(relPath)) {
           continue;
         }
-        const needsSend = !remoteFile || (localFile.lastModified > (remoteFile.lastModified || 0) + 2000);
-        if (needsSend) {
-          await sendFileOverDataChannel(peerId, localFile, !remoteFile);
+        const prevSynced = ledger[`${peerId}::${relPath}`] || ledger[`${peerId}::name::${baseName}`];
+        const isModifiedLocally = !prevSynced
+          || prevSynced.size !== localFile.size
+          || Math.abs(localFile.lastModified - prevSynced.lastModified) > 2000;
+
+        if (!remoteFile) {
+          // Only send if never synced to this peer, or remote folder is empty, or file was modified locally
+          if (!prevSynced || remoteFiles.length === 0 || isModifiedLocally) {
+            await sendFileOverDataChannel(peerId, localFile, false);
+          }
+        } else if (isModifiedLocally && localFile.lastModified > (remoteFile.lastModified || 0) + 2000) {
+          await sendFileOverDataChannel(peerId, localFile, false);
         }
       }
     } finally {
@@ -1446,6 +1495,7 @@ async function sendFileOverDataChannel(peerId, localFile, isRestore) {
       renderP2pTransferBanner();
     }
     await sendP2pPacket(peerId, { type: 'file-end', relPath: localFile.relPath });
+    saveP2pSyncLedgerEntry(peerId, localFile.relPath, file.size, localFile.lastModified);
     p2pActiveTransfers.delete(localFile.relPath);
     p2pFileBadges.set(localFile.relPath, { label: isRestore ? 'Restored' : 'Uploaded', at: Date.now() });
     renderP2pTransferBanner();
@@ -1478,6 +1528,8 @@ async function writeReceivedP2pFile(inc, peerId) {
     const writable = await fileHandle.createWritable();
     await writable.write(base64ChunksToBlob(inc.chunks));
     await writable.close();
+    const savedFile = await fileHandle.getFile();
+    saveP2pSyncLedgerEntry(peerId, targetRelPath, savedFile.size, savedFile.lastModified);
     p2pFileBadges.set(targetRelPath, { label: inc.isRestore ? 'Restored' : 'Updated', at: Date.now() });
     await scanLocalP2pFolder(false);
     await registerP2pDevice(false);
