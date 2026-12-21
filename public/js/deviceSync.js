@@ -926,14 +926,16 @@ function renderP2pLocalFilesTable() {
   }
 
   const now = Date.now();
+  const ledger = loadP2pSyncLedger();
+  const ledgerKeys = Object.keys(ledger);
   wrap.innerHTML = `
     <table style="width:100%;border-collapse:collapse;font-size:0.81rem;">
       <thead>
         <tr style="background:#f8fafc;border-bottom:2px solid #cbd5e1;text-align:left;">
-          <th style="padding:7px 8px;">File / Folder</th>
+          <th style="padding:7px 8px;">Name</th>
           <th style="padding:7px 8px;width:95px;">Status</th>
           <th style="padding:7px 8px;width:75px;">Size</th>
-          <th style="padding:7px 8px;width:130px;">Modified</th>
+          <th style="padding:7px 8px;width:130px;">Date modified</th>
           <th style="padding:7px 8px;width:120px;text-align:right;">Actions</th>
         </tr>
       </thead>
@@ -945,12 +947,20 @@ function renderP2pLocalFilesTable() {
           const safePath = escapeP2pHtml(f.relPath).replace(/'/g, "\\'");
           const activeTx = p2pActiveTransfers.get(f.relPath);
           const badge = p2pFileBadges.get(f.relPath);
-          let statusHtml = '<span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;">Synced</span>';
-          if (activeTx) {
-            statusHtml = `<span style="background:#dbeafe;color:#1d4ed8;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;"><i class="fas fa-spinner fa-spin"></i> ${Math.round(activeTx.percent || 0)}%</span>`;
+          const baseName = getP2pBaseName(f.relPath);
+          const hasSyncedBefore = ledgerKeys.some(k => k.endsWith(`::${f.relPath}`) || k.endsWith(`::name::${baseName}`));
+
+          let statusHtml = hasSyncedBefore
+            ? '<span title="Always available on this device &amp; synced" style="display:inline-flex;align-items:center;gap:5px;color:#16a34a;font-size:0.88rem;"><i class="fas fa-check-circle"></i><i class="fas fa-user" style="color:#64748b;font-size:0.72rem;"></i></span>'
+            : '<span title="Sync pending with peer" style="display:inline-flex;align-items:center;gap:5px;color:#0284c7;font-size:0.82rem;"><i class="fas fa-sync-alt"></i><i class="fas fa-user" style="color:#94a3b8;font-size:0.72rem;"></i></span>';
+
+          if (p2pPendingDeletePaths.has(f.relPath)) {
+            statusHtml = '<span title="Waiting for Admin delete approval" style="display:inline-flex;align-items:center;gap:4px;color:#d97706;font-size:0.78rem;font-weight:700;"><i class="fas fa-clock"></i> Pending</span>';
+          } else if (activeTx) {
+            statusHtml = `<span title="Syncing..." style="display:inline-flex;align-items:center;gap:4px;color:#2563eb;font-size:0.74rem;font-weight:800;"><i class="fas fa-sync-alt fa-spin"></i> ${Math.round(activeTx.percent || 0)}%</span>`;
           } else if (badge && (now - badge.at) < 300000) {
             const isRest = badge.label === 'Restored';
-            statusHtml = `<span style="background:${isRest ? '#f3e8ff' : '#dcfce7'};color:${isRest ? '#7e22ce' : '#15803d'};padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">✨ ${escapeP2pHtml(badge.label)}</span>`;
+            statusHtml = `<span title="${escapeP2pHtml(badge.label)}" style="display:inline-flex;align-items:center;gap:4px;color:${isRest ? '#7e22ce' : '#16a34a'};font-size:0.75rem;font-weight:800;"><i class="fas fa-check-circle"></i> ${escapeP2pHtml(badge.label)}</span>`;
           }
           return `
             <tr style="border-bottom:1px solid #f1f5f9;">
