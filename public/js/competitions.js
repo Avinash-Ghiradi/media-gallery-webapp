@@ -1367,8 +1367,8 @@ function printCompetitionsRecords() {
     const silver = sectionList.filter(a => a.prize === 'Silver').length;
     const bronze = sectionList.filter(a => a.prize === 'Bronze').length;
 
-    const FIRST_PAGE_ROWS = 37;
-    const NEXT_PAGE_ROWS = 40;
+    const FIRST_PAGE_ROWS = 35;
+    const NEXT_PAGE_ROWS = 38;
     const pageChunks = [];
     if (sectionList.length <= FIRST_PAGE_ROWS) {
       pageChunks.push(sectionList);
