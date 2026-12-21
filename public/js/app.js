@@ -772,6 +772,9 @@ function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = 
   if (typeof initRealtimeLiveSync === 'function') {
     initRealtimeLiveSync();
   }
+  if (!isLiveViewOnly && typeof autoStartP2pBackgroundSync === 'function') {
+    autoStartP2pBackgroundSync();
+  }
 
   if (!isLiveViewOnly && window._justLoggedIn) {
     window._justLoggedIn = false;
