@@ -1118,7 +1118,7 @@ app.post('/api/p2p-sync/signal', auth.requireAuth, (req, res) => {
   if (!room.signals.has(toId)) room.signals.set(toId, []);
   const queue = room.signals.get(toId);
   queue.push({ fromDeviceId: fromId, type: String(type), payload, at: Date.now() });
-  if (queue.length > 1500) queue.splice(0, queue.length - 1500);
+  if (queue.length > 5000) queue.splice(0, queue.length - 5000);
   res.json({ status: 'success' });
 });
 
