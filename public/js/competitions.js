@@ -1367,8 +1367,8 @@ function printCompetitionsRecords() {
     const silver = sectionList.filter(a => a.prize === 'Silver').length;
     const bronze = sectionList.filter(a => a.prize === 'Bronze').length;
 
-    const FIRST_PAGE_ROWS = 30;
-    const NEXT_PAGE_ROWS = 33;
+    const FIRST_PAGE_ROWS = 37;
+    const NEXT_PAGE_ROWS = 40;
     const pageChunks = [];
     if (sectionList.length <= FIRST_PAGE_ROWS) {
       pageChunks.push(sectionList);
@@ -1419,6 +1419,14 @@ function printCompetitionsRecords() {
         ` : ''}
       `;
 
+      const isLastContentPage = pIdx === contentPages - 1;
+      const medalSummaryBox = isLastContentPage ? `
+        <div style="margin-top:8px;padding:7px 10px;background:#eff6ff;border:1.5px solid #1e3a8a;border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:11px;font-weight:700;color:#1e3a8a;">
+          <span>Class Medal Summary (${escapeCompHtml(sectionClassLabel)}):</span>
+          <span>🥇 Gold: ${gold} &nbsp;|&nbsp; 🥈 Silver: ${silver} &nbsp;|&nbsp; 🥉 Bronze: ${bronze} &nbsp;|&nbsp; Total Medals: ${sectionList.length} &nbsp;|&nbsp; Total Points: ${totalPts}</span>
+        </div>
+      ` : '';
+
       return `
         <div class="print-page" style="${(!isFirstClass || pIdx > 0) ? 'page-break-before: always;' : ''}">
           ${headerBlock}
@@ -1437,6 +1445,7 @@ function printCompetitionsRecords() {
             </thead>
             <tbody>${rowsHtml}</tbody>
           </table>
+          ${medalSummaryBox}
           <div class="stamp">Class: ${escapeCompHtml(sectionClassLabel)} &bull; Page ${pIdx + 1} of ${totalOutputPages} &bull; Generated on ${escapeCompHtml(generatedIst)} IST</div>
         </div>
       `;
@@ -1459,7 +1468,7 @@ function printCompetitionsRecords() {
   let sectionsHtml = '';
   const distinctClasses = new Set(list.map(a => a.className || 'Unassigned'));
   if (distinctClasses.size > 1) {
-    // All Classes selected: separate each class with its own header and duplex-friendly page count
+    // Separate each class with its own header and duplex-friendly page count
     const byClass = new Map();
     list.forEach(a => {
       const cName = a.className || 'Unassigned';
@@ -1470,7 +1479,67 @@ function printCompetitionsRecords() {
       const diff = getCompClassRank(a) - getCompClassRank(b);
       return diff !== 0 ? diff : a.localeCompare(b);
     });
-    sectionsHtml = sortedClasses.map((cName, i) => buildSectionHtml(byClass.get(cName), cName, i === 0)).join('');
+    const classSections = sortedClasses.map((cName, i) => buildSectionHtml(byClass.get(cName), cName, i === 0)).join('');
+    const tallyRows = sortedClasses.map((cName, idx) => {
+      const items = byClass.get(cName) || [];
+      const g = items.filter(x => x.prize === 'Gold').length;
+      const s = items.filter(x => x.prize === 'Silver').length;
+      const b = items.filter(x => x.prize === 'Bronze').length;
+      const pts = items.reduce((acc, x) => acc + (Number(x.points) || 0), 0);
+      return `
+        <tr>
+          <td style="text-align:center;">${idx + 1}</td>
+          <td style="font-weight:700;">${escapeCompHtml(cName)}</td>
+          <td style="text-align:center;">${g}</td>
+          <td style="text-align:center;">${s}</td>
+          <td style="text-align:center;">${b}</td>
+          <td style="text-align:center;font-weight:700;">${items.length}</td>
+          <td style="text-align:center;font-weight:800;">${pts}</td>
+        </tr>
+      `;
+    }).join('');
+    const grandG = list.filter(x => x.prize === 'Gold').length;
+    const grandS = list.filter(x => x.prize === 'Silver').length;
+    const grandB = list.filter(x => x.prize === 'Bronze').length;
+    const grandPts = list.reduce((acc, x) => acc + (Number(x.points) || 0), 0);
+    const overallTallyHtml = `
+      <div class="print-page" style="page-break-before: always;">
+        <div class="hdr">
+          ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
+          <div style="flex:1;">
+            <h1>SUCCESS SCHOOL INDI — CLASS-WISE MEDAL TALLY SUMMARY</h1>
+            <p>Filter: ${escapeCompHtml(catF)} | All Classes Summary</p>
+          </div>
+          <div class="cls-pill">Medal Tally</div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="text-align:center;width:36px;">No.</th>
+              <th>Class</th>
+              <th style="text-align:center;">🥇 Gold</th>
+              <th style="text-align:center;">🥈 Silver</th>
+              <th style="text-align:center;">🥉 Bronze</th>
+              <th style="text-align:center;">Total Medals</th>
+              <th style="text-align:center;">Total Points</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${tallyRows}
+            <tr style="background:#eff6ff;font-weight:800;">
+              <td colspan="2" style="text-align:right;">GRAND TOTAL</td>
+              <td style="text-align:center;">${grandG}</td>
+              <td style="text-align:center;">${grandS}</td>
+              <td style="text-align:center;">${grandB}</td>
+              <td style="text-align:center;">${list.length}</td>
+              <td style="text-align:center;">${grandPts}</td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="stamp">Generated on ${escapeCompHtml(generatedIst)} IST</div>
+      </div>
+    `;
+    sectionsHtml = classSections + overallTallyHtml;
   } else {
     sectionsHtml = buildSectionHtml(list, clsF, true);
   }
@@ -1489,9 +1558,9 @@ function printCompetitionsRecords() {
   .hdr p { margin: 2px 0 0; font-size: 11px; color: #475569; font-weight: 600; }
   .cls-pill { background: #eff6ff; border: 1.5px solid #1e3a8a; color: #1e3a8a; padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; white-space: nowrap; }
   .meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
-  table { width: 100%; border-collapse: collapse; font-size: 11px; }
-  th { background: #1e3a8a; color: #fff; text-align: left; padding: 6px; border: 1px solid #1e3a8a; }
-  td { padding: 4px 6px; border: 1px solid #cbd5e1; }
+  table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+  th { background: #1e3a8a; color: #fff; text-align: left; padding: 5px 6px; border: 1px solid #1e3a8a; }
+  td { padding: 3.5px 6px; border: 1px solid #cbd5e1; }
   tr:nth-child(even) { background: #f8fafc; }
   .stamp { margin-top: 12px; text-align: right; font-size: 10px; color: #64748b; }
 </style>
