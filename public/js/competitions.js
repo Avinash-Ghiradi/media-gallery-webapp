@@ -1387,43 +1387,54 @@ function printCompetitionsRecords() {
     const pagesHtml = pageChunks.map((chunk, pIdx) => {
       const rowsHtml = chunk.map(a => {
         runningIdx += 1;
+        const pBadge = a.prize === 'Gold'
+          ? '<span class="p-badge p-gold">🥇 Gold</span>'
+          : (a.prize === 'Silver' ? '<span class="p-badge p-silver">🥈 Silver</span>' : '<span class="p-badge p-bronze">🥉 Bronze</span>');
         return `
           <tr>
-            <td style="text-align:center;">${runningIdx}</td>
-            <td style="font-weight:700;">${escapeCompHtml(a.studentName || '')}${a.rollNo ? ` (#${escapeCompHtml(a.rollNo)})` : ''}</td>
+            <td style="text-align:center;color:#64748b;font-weight:700;">${runningIdx}</td>
+            <td style="font-weight:700;color:#0f172a;">${escapeCompHtml(a.studentName || '')}${a.rollNo ? ` <span style="color:#64748b;font-weight:500;">(#${escapeCompHtml(a.rollNo)})</span>` : ''}</td>
             <td>${escapeCompHtml(a.className || '')}</td>
-            <td>${escapeCompHtml(a.category || '')} (${escapeCompHtml(a.eventType || 'Individual')})</td>
+            <td>${escapeCompHtml(a.category || '')} <span style="color:#64748b;font-size:9.5px;">(${escapeCompHtml(a.eventType || 'Individual')})</span></td>
             <td>${escapeCompHtml(a.competitionName || a.subCategory || '')}</td>
-            <td style="font-weight:700;">${escapeCompHtml(a.prize || '')}</td>
-            <td style="text-align:center;font-weight:800;">${Number(a.points) || 0}</td>
-            <td>${escapeCompHtml(a.date || '')}</td>
+            <td>${pBadge}</td>
+            <td style="text-align:center;font-weight:800;color:#1e3a8a;">${Number(a.points) || 0}</td>
+            <td style="color:#475569;">${escapeCompHtml(a.date || '')}</td>
           </tr>
         `;
       }).join('');
 
       const headerBlock = `
+        <div class="top-accent"></div>
         <div class="hdr">
           ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
           <div style="flex:1;">
-            <h1>SUCCESS SCHOOL INDI — COMPETITION ACHIEVEMENTS REPORT</h1>
-            <p>Filter: ${escapeCompHtml(catF)} | Class: <strong style="color:#1e3a8a;font-size:12px;">${escapeCompHtml(sectionClassLabel)}</strong>${contentPages > 1 ? ` &bull; Page ${pIdx + 1} of ${contentPages}` : ''}</p>
+            <h1>SUCCESS SCHOOL INDI</h1>
+            <div class="sub">COMPETITION ACHIEVEMENTS REPORT &bull; ${escapeCompHtml(catF)}${contentPages > 1 ? ` &bull; Page ${pIdx + 1} of ${contentPages}` : ''}</div>
           </div>
           <div class="cls-pill">${escapeCompHtml(sectionClassLabel)}</div>
         </div>
         ${pIdx === 0 ? `
           <div class="meta">
-            <span>Total Records: ${sectionList.length}</span>
-            <span>Gold: ${gold} | Silver: ${silver} | Bronze: ${bronze}</span>
-            <span>Total Points: ${totalPts}</span>
+            <span class="m-pill">📋 Records: <strong>${sectionList.length}</strong></span>
+            <span class="m-pill m-gold">🥇 Gold: <strong>${gold}</strong></span>
+            <span class="m-pill m-silver">🥈 Silver: <strong>${silver}</strong></span>
+            <span class="m-pill m-bronze">🥉 Bronze: <strong>${bronze}</strong></span>
+            <span class="m-pill m-pts">⭐ Total Points: <strong>${totalPts}</strong></span>
           </div>
         ` : ''}
       `;
 
       const isLastContentPage = pIdx === contentPages - 1;
       const medalSummaryBox = isLastContentPage ? `
-        <div style="margin-top:8px;padding:7px 10px;background:#eff6ff;border:1.5px solid #1e3a8a;border-radius:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;font-size:11px;font-weight:700;color:#1e3a8a;">
-          <span>Class Medal Summary (${escapeCompHtml(sectionClassLabel)}):</span>
-          <span>🥇 Gold: ${gold} &nbsp;|&nbsp; 🥈 Silver: ${silver} &nbsp;|&nbsp; 🥉 Bronze: ${bronze} &nbsp;|&nbsp; Total Medals: ${sectionList.length} &nbsp;|&nbsp; Total Points: ${totalPts}</span>
+        <div class="summary-bar">
+          <span>🏆 ${escapeCompHtml(sectionClassLabel)} Medal Summary</span>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <span class="m-pill m-gold">🥇 Gold: ${gold}</span>
+            <span class="m-pill m-silver">🥈 Silver: ${silver}</span>
+            <span class="m-pill m-bronze">🥉 Bronze: ${bronze}</span>
+            <span class="m-pill m-pts">Total: ${sectionList.length} | ${totalPts} Pts</span>
+          </div>
         </div>
       ` : '';
 
@@ -1550,19 +1561,30 @@ function printCompetitionsRecords() {
 <meta charset="UTF-8">
 <title>Competition Achievements Report</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm; }
+  @page { size: A4 portrait; margin: 11mm; }
   body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .hdr { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 10px; }
-  .hdr img { width: 52px; height: 52px; object-fit: contain; }
-  .hdr h1 { margin: 0; font-size: 16px; color: #1e3a8a; }
-  .hdr p { margin: 2px 0 0; font-size: 11px; color: #475569; font-weight: 600; }
-  .cls-pill { background: #eff6ff; border: 1.5px solid #1e3a8a; color: #1e3a8a; padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; white-space: nowrap; }
-  .meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
+  .top-accent { height: 4px; background: linear-gradient(90deg, #1e3a8a, #3b82f6, #7c3aed); border-radius: 3px; margin-bottom: 8px; }
+  .hdr { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #cbd5e1; padding-bottom: 8px; margin-bottom: 8px; }
+  .hdr img { width: 48px; height: 48px; object-fit: contain; border-radius: 8px; background: #fff; }
+  .hdr h1 { margin: 0; font-size: 16px; font-weight: 800; color: #1e3a8a; letter-spacing: 0.3px; }
+  .hdr .sub { margin: 2px 0 0; font-size: 10.5px; color: #475569; font-weight: 700; }
+  .cls-pill { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; padding: 5px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 6px rgba(30,58,138,0.2); }
+  .meta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+  .m-pill { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px 8px; font-size: 10.5px; font-weight: 700; color: #334155; }
+  .m-gold { background: #fefce8; border-color: #fde047; color: #854d0e; }
+  .m-silver { background: #f8fafc; border-color: #cbd5e1; color: #334155; }
+  .m-bronze { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
+  .m-pts { background: #eff6ff; border-color: #93c5fd; color: #1e3a8a; }
+  .summary-bar { margin-top: 8px; padding: 6px 10px; background: #f8fafc; border: 1.5px solid #93c5fd; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 11px; font-weight: 800; color: #1e3a8a; }
+  .p-badge { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 800; }
+  .p-gold { background: #fef08a; color: #854d0e; }
+  .p-silver { background: #e2e8f0; color: #334155; }
+  .p-bronze { background: #fed7aa; color: #9a3412; }
   table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
-  th { background: #1e3a8a; color: #fff; text-align: left; padding: 5px 6px; border: 1px solid #1e3a8a; }
-  td { padding: 3.5px 6px; border: 1px solid #cbd5e1; }
+  th { background: #1e3a8a; color: #fff; text-align: left; padding: 5px 6px; border: 1px solid #1e3a8a; font-weight: 700; }
+  td { padding: 3.5px 6px; border: 1px solid #e2e8f0; }
   tr:nth-child(even) { background: #f8fafc; }
-  .stamp { margin-top: 12px; text-align: right; font-size: 10px; color: #64748b; }
+  .stamp { margin-top: 8px; text-align: right; font-size: 9.5px; color: #64748b; }
 </style>
 </head>
 <body>${sectionsHtml}</body>
