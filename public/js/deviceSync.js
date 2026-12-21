@@ -10,11 +10,17 @@ const P2P_DEVICE_ID_KEY = 'mysuccess_p2p_device_id';
 const P2P_DEVICE_NAME_KEY = 'mysuccess_p2p_device_name';
 const P2P_SYNC_INTERVAL_KEY = 'mysuccess_p2p_sync_interval';
 const P2P_MAIN_HUB_KEY = 'mysuccess_p2p_is_main_computer';
+const P2P_ORGANIZE_FORMAT_KEY = 'mysuccess_p2p_organize_by_format';
 const P2P_CHUNK_SIZE = 32768; // 32KB base64 chunks over DataChannel
 
 let p2pDeviceId = '';
 let p2pDirHandle = null;
 let p2pLocalFiles = new Map(); // relPath -> { relPath, size, lastModified, fileHandle }
+let p2pLocalFolders = new Set(); // folder paths including empty subfolders
+let p2pSelectedFolderFilter = 'ALL';
+let p2pOrganizeByFormat = true;
+let p2pActiveTransfers = new Map(); // relPath -> { direction: 'upload'|'download', percent: 0..100, peerName }
+let p2pFileBadges = new Map(); // relPath -> { label: 'Updated'|'Uploaded'|'Restored', at: number }
 let p2pKnownFiles = new Set(); // tracks files from previous scan to detect deletions
 let p2pPendingDeletes = []; // [{ id, relPath, requestedBy, deviceName, requestedAt, status }]
 let p2pPendingDeletePaths = new Set();
@@ -205,9 +211,14 @@ function initializeDeviceSyncTab() {
   getOrCreateP2pDeviceId();
   try {
     p2pIsMainComputer = localStorage.getItem(P2P_MAIN_HUB_KEY) === 'true' && Boolean(window._isSuperAdmin);
+    const savedOrg = localStorage.getItem(P2P_ORGANIZE_FORMAT_KEY);
+    p2pOrganizeByFormat = savedOrg === null ? true : savedOrg === 'true';
   } catch (_) {
     p2pIsMainComputer = false;
+    p2pOrganizeByFormat = true;
   }
+  const orgChk = document.getElementById('p2pOrganizeByFormatChk');
+  if (orgChk) orgChk.checked = p2pOrganizeByFormat;
   const nameInp = document.getElementById('p2pDeviceNameInput');
   if (nameInp && !nameInp.value) {
     nameInp.value = getDefaultDeviceName();
@@ -382,7 +393,7 @@ async function selectP2pLocalFolder() {
   }
 }
 
-async function walkDirectoryHandle(dirHandle, prefix = '', outMap = new Map()) {
+async function walkDirectoryHandle(dirHandle, prefix = '', outMap = new Map(), folderSet = new Set()) {
   for await (const [name, handle] of dirHandle.entries()) {
     if (!name || name.startsWith('.')) continue;
     const relPath = prefix ? `${prefix}/${name}` : name;
@@ -397,15 +408,140 @@ async function walkDirectoryHandle(dirHandle, prefix = '', outMap = new Map()) {
         });
       } catch (_) {}
     } else if (handle.kind === 'directory') {
-      await walkDirectoryHandle(handle, relPath, outMap);
+      folderSet.add(relPath);
+      await walkDirectoryHandle(handle, relPath, outMap, folderSet);
     }
   }
   return outMap;
 }
 
+function getP2pFormatFolder(fileName) {
+  const ext = String(fileName || '').split('.').pop().toLowerCase();
+  if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico', 'heic'].includes(ext)) return 'Images';
+  if (ext === 'pdf') return 'PDFs';
+  if (['doc', 'docx', 'txt', 'rtf', 'odt', 'md'].includes(ext)) return 'Documents';
+  if (['xls', 'xlsx', 'csv', 'ods'].includes(ext)) return 'Spreadsheets';
+  if (['ppt', 'pptx', 'odp'].includes(ext)) return 'Presentations';
+  if (['mp4', 'mov', 'avi', 'mkv', 'webm', 'm4v'].includes(ext)) return 'Videos';
+  if (['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac'].includes(ext)) return 'Audio';
+  if (['zip', 'rar', '7z', 'tar', 'gz'].includes(ext)) return 'Archives';
+  return 'Others';
+}
+
+function toggleP2pOrganizeByFormat() {
+  const chk = document.getElementById('p2pOrganizeByFormatChk');
+  p2pOrganizeByFormat = chk ? chk.checked : true;
+  try { localStorage.setItem(P2P_ORGANIZE_FORMAT_KEY, p2pOrganizeByFormat ? 'true' : 'false'); } catch (_) {}
+  appendP2pSyncLog(
+    p2pOrganizeByFormat
+      ? 'Format folders ON: Incoming files will save into Images, PDFs, Documents, etc.'
+      : 'Format folders OFF: Incoming files will save with original relative paths.',
+    'info'
+  );
+}
+
+async function createP2pSubfolder() {
+  if (!p2pDirHandle) {
+    if (typeof showStatus === 'function') showStatus('Please choose a local folder first.', 'warning');
+    return;
+  }
+  const inp = document.getElementById('p2pNewFolderNameInput');
+  const rawName = String(inp?.value || '').trim().replace(/[\\/:*?"<>|]/g, '');
+  if (!rawName) {
+    if (typeof showStatus === 'function') showStatus('Enter a folder name.', 'warning');
+    return;
+  }
+  try {
+    await p2pDirHandle.getDirectoryHandle(rawName, { create: true });
+    if (inp) inp.value = '';
+    p2pSelectedFolderFilter = rawName;
+    await scanLocalP2pFolder(false);
+    appendP2pSyncLog(`Created folder "${rawName}".`, 'success');
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Could not create folder: ' + err.message, 'error');
+  }
+}
+
+async function organizeExistingP2pFilesByFormat() {
+  if (!p2pDirHandle) {
+    if (typeof showStatus === 'function') showStatus('Please choose a local folder first.', 'warning');
+    return;
+  }
+  await scanLocalP2pFolder(false);
+  let moved = 0;
+  for (const [relPath, localFile] of Array.from(p2pLocalFiles.entries())) {
+    if (relPath.includes('/')) continue; // already inside a subfolder
+    const targetFolder = getP2pFormatFolder(relPath);
+    try {
+      const file = await localFile.fileHandle.getFile();
+      const buf = await file.arrayBuffer();
+      const subDir = await p2pDirHandle.getDirectoryHandle(targetFolder, { create: true });
+      const destHandle = await subDir.getFileHandle(relPath, { create: true });
+      const writable = await destHandle.createWritable();
+      await writable.write(buf);
+      await writable.close();
+      await p2pDirHandle.removeEntry(relPath);
+      p2pFileBadges.set(`${targetFolder}/${relPath}`, { label: 'Updated', at: Date.now() });
+      moved++;
+    } catch (_) {}
+  }
+  await scanLocalP2pFolder(false);
+  await registerP2pDevice(false);
+  appendP2pSyncLog(
+    moved > 0 ? `Organized ${moved} file(s) into format folders (Images, PDFs, Documents, etc.).` : 'All files are already organized in folders.',
+    moved > 0 ? 'success' : 'info'
+  );
+}
+
+function setP2pFolderFilter(folderName) {
+  p2pSelectedFolderFilter = folderName || 'ALL';
+  renderP2pLocalFilesTable();
+}
+
+async function openP2pLocalFile(relPath) {
+  const f = p2pLocalFiles.get(relPath);
+  if (!f || !f.fileHandle) return;
+  try {
+    const file = await f.fileHandle.getFile();
+    const url = URL.createObjectURL(file);
+    window.open(url, '_blank', 'noopener');
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Could not open file: ' + err.message, 'error');
+  }
+}
+
+function renderP2pTransferBanner() {
+  const banner = document.getElementById('p2pTransferStatusBanner');
+  if (!banner) return;
+  const active = Array.from(p2pActiveTransfers.entries());
+  if (active.length === 0) {
+    banner.style.display = 'none';
+    banner.innerHTML = '';
+    return;
+  }
+  const [relPath, info] = active[0];
+  const isUp = info.direction === 'upload';
+  const pct = Math.min(100, Math.max(0, Math.round(info.percent || 0)));
+  banner.style.display = 'block';
+  banner.innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:6px;">
+      <div style="display:flex;align-items:center;gap:8px;font-size:0.8rem;font-weight:800;color:${isUp ? '#1d4ed8' : '#047857'};">
+        <i class="fas ${isUp ? 'fa-cloud-upload-alt' : 'fa-cloud-download-alt'} fa-beat-fade"></i>
+        <span>${isUp ? 'Uploading' : 'Syncing'}: ${escapeP2pHtml(relPath)}</span>
+      </div>
+      <span style="font-size:0.74rem;font-weight:800;color:#334155;">${pct}%</span>
+    </div>
+    <div style="width:100%;height:6px;background:#e2e8f0;border-radius:999px;overflow:hidden;">
+      <div style="width:${pct}%;height:100%;background:${isUp ? 'linear-gradient(90deg,#2563eb,#7c3aed)' : 'linear-gradient(90deg,#059669,#0ea5e9)'};transition:width 0.2s ease;"></div>
+    </div>
+  `;
+}
+
 async function scanLocalP2pFolder(detectDeletes = true) {
   if (!p2pDirHandle) return p2pLocalFiles;
-  const fresh = await walkDirectoryHandle(p2pDirHandle, '', new Map());
+  const folderSet = new Set();
+  const fresh = await walkDirectoryHandle(p2pDirHandle, '', new Map(), folderSet);
 
   if (detectDeletes && p2pKnownFiles.size > 0) {
     for (const prevPath of p2pKnownFiles) {
@@ -421,6 +557,7 @@ async function scanLocalP2pFolder(detectDeletes = true) {
   }
 
   p2pLocalFiles = fresh;
+  p2pLocalFolders = folderSet;
   p2pKnownFiles = new Set(fresh.keys());
   renderP2pLocalFilesTable();
   const countEl = document.getElementById('p2pLocalFileCount');
@@ -540,24 +677,73 @@ function renderP2pPendingDeletes() {
 
 function renderP2pLocalFilesTable() {
   const wrap = document.getElementById('p2pLocalFilesWrap');
+  const folderWrap = document.getElementById('p2pFolderFilterWrap');
   if (!wrap) return;
   if (!p2pDirHandle) {
+    if (folderWrap) folderWrap.innerHTML = '';
     wrap.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;">Click <strong>Choose Local Folder</strong> above to start syncing files directly between your devices (zero cloud storage).</div>';
     return;
   }
-  const files = Array.from(p2pLocalFiles.values()).sort((a, b) => a.relPath.localeCompare(b.relPath));
+
+  const allFiles = Array.from(p2pLocalFiles.values()).sort((a, b) => a.relPath.localeCompare(b.relPath));
+
+  // Build folder-wise stats
+  const folderStats = new Map();
+  for (const folderName of p2pLocalFolders) {
+    folderStats.set(folderName, { count: 0, bytes: 0 });
+  }
+  let rootCount = 0;
+  let rootBytes = 0;
+  for (const f of allFiles) {
+    const slashIdx = f.relPath.indexOf('/');
+    if (slashIdx > 0) {
+      const topFolder = f.relPath.slice(0, slashIdx);
+      const st = folderStats.get(topFolder) || { count: 0, bytes: 0 };
+      st.count += 1;
+      st.bytes += Number(f.size) || 0;
+      folderStats.set(topFolder, st);
+    } else {
+      rootCount += 1;
+      rootBytes += Number(f.size) || 0;
+    }
+  }
+
+  if (folderWrap) {
+    const pills = [
+      `<button type="button" onclick="setP2pFolderFilter('ALL')" style="padding:5px 10px;border-radius:999px;font-size:0.74rem;font-weight:700;cursor:pointer;border:1px solid ${p2pSelectedFolderFilter === 'ALL' ? '#2563eb' : '#cbd5e1'};background:${p2pSelectedFolderFilter === 'ALL' ? '#dbeafe' : '#ffffff'};color:${p2pSelectedFolderFilter === 'ALL' ? '#1d4ed8' : '#334155'};">📁 All (${allFiles.length})</button>`
+    ];
+    if (rootCount > 0) {
+      pills.push(`<button type="button" onclick="setP2pFolderFilter('ROOT')" style="padding:5px 10px;border-radius:999px;font-size:0.74rem;font-weight:700;cursor:pointer;border:1px solid ${p2pSelectedFolderFilter === 'ROOT' ? '#2563eb' : '#cbd5e1'};background:${p2pSelectedFolderFilter === 'ROOT' ? '#dbeafe' : '#ffffff'};color:${p2pSelectedFolderFilter === 'ROOT' ? '#1d4ed8' : '#334155'};">📄 Root (${rootCount} &bull; ${formatP2pBytes(rootBytes)})</button>`);
+    }
+    Array.from(folderStats.entries()).sort((a, b) => a[0].localeCompare(b[0])).forEach(([fname, st]) => {
+      const active = p2pSelectedFolderFilter === fname;
+      const safeFolder = escapeP2pHtml(fname).replace(/'/g, "\\'");
+      pills.push(`<button type="button" onclick="setP2pFolderFilter('${safeFolder}')" style="padding:5px 10px;border-radius:999px;font-size:0.74rem;font-weight:700;cursor:pointer;border:1px solid ${active ? '#2563eb' : '#cbd5e1'};background:${active ? '#dbeafe' : '#ffffff'};color:${active ? '#1d4ed8' : '#334155'};">📂 ${escapeP2pHtml(fname)} (${st.count}${st.bytes ? ' &bull; ' + formatP2pBytes(st.bytes) : ''})</button>`);
+    });
+    folderWrap.innerHTML = pills.join('');
+  }
+
+  const files = allFiles.filter(f => {
+    if (p2pSelectedFolderFilter === 'ALL') return true;
+    if (p2pSelectedFolderFilter === 'ROOT') return !f.relPath.includes('/');
+    return f.relPath === p2pSelectedFolderFilter || f.relPath.startsWith(p2pSelectedFolderFilter + '/');
+  });
+
   if (files.length === 0) {
-    wrap.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;">Selected folder is empty. Any files on your other connected device(s) will auto-sync here.</div>';
+    wrap.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;border:1px dashed #cbd5e1;border-radius:10px;">No files in this folder yet.</div>';
     return;
   }
+
+  const now = Date.now();
   wrap.innerHTML = `
     <table style="width:100%;border-collapse:collapse;font-size:0.81rem;">
       <thead>
         <tr style="background:#f8fafc;border-bottom:2px solid #cbd5e1;text-align:left;">
-          <th style="padding:7px 8px;">File Path</th>
-          <th style="padding:7px 8px;width:85px;">Size</th>
-          <th style="padding:7px 8px;width:150px;">Last Modified</th>
-          <th style="padding:7px 8px;width:95px;text-align:right;">Action</th>
+          <th style="padding:7px 8px;">File / Folder</th>
+          <th style="padding:7px 8px;width:95px;">Status</th>
+          <th style="padding:7px 8px;width:75px;">Size</th>
+          <th style="padding:7px 8px;width:130px;">Modified</th>
+          <th style="padding:7px 8px;width:120px;text-align:right;">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -566,15 +752,24 @@ function renderP2pLocalFilesTable() {
             timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
           });
           const safePath = escapeP2pHtml(f.relPath).replace(/'/g, "\\'");
+          const activeTx = p2pActiveTransfers.get(f.relPath);
+          const badge = p2pFileBadges.get(f.relPath);
+          let statusHtml = '<span style="background:#f1f5f9;color:#475569;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:700;">Synced</span>';
+          if (activeTx) {
+            statusHtml = `<span style="background:#dbeafe;color:#1d4ed8;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;"><i class="fas fa-spinner fa-spin"></i> ${Math.round(activeTx.percent || 0)}%</span>`;
+          } else if (badge && (now - badge.at) < 300000) {
+            const isRest = badge.label === 'Restored';
+            statusHtml = `<span style="background:${isRest ? '#f3e8ff' : '#dcfce7'};color:${isRest ? '#7e22ce' : '#15803d'};padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">✨ ${escapeP2pHtml(badge.label)}</span>`;
+          }
           return `
             <tr style="border-bottom:1px solid #f1f5f9;">
               <td style="padding:6px 8px;font-weight:600;color:#0f172a;"><i class="fas fa-file-alt" style="color:#2563eb;margin-right:6px;"></i>${escapeP2pHtml(f.relPath)}</td>
+              <td style="padding:6px 8px;">${statusHtml}</td>
               <td style="padding:6px 8px;color:#475569;">${formatP2pBytes(f.size)}</td>
-              <td style="padding:6px 8px;color:#64748b;font-size:0.75rem;">${escapeP2pHtml(dtStr)}</td>
-              <td style="padding:6px 8px;text-align:right;">
-                <button type="button" onclick="requestP2pFileDelete('${safePath}', true)" style="padding:3px 8px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:0.7rem;font-weight:700;cursor:pointer;" title="Requires Admin approval">
-                  Delete
-                </button>
+              <td style="padding:6px 8px;color:#64748b;font-size:0.74rem;">${escapeP2pHtml(dtStr)}</td>
+              <td style="padding:6px 8px;text-align:right;white-space:nowrap;">
+                <button type="button" onclick="openP2pLocalFile('${safePath}')" style="padding:3px 7px;border:1px solid #bfdbfe;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;cursor:pointer;margin-right:4px;">Open</button>
+                <button type="button" onclick="requestP2pFileDelete('${safePath}', true)" style="padding:3px 7px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:0.7rem;font-weight:700;cursor:pointer;" title="Requires Admin approval">Delete</button>
               </td>
             </tr>
           `;
@@ -1017,14 +1212,26 @@ async function handleP2pDataMessage(peerId, msg) {
       size: msg.size,
       lastModified: msg.lastModified,
       isRestore: !!msg.isRestore,
+      receivedChars: 0,
       chunks: []
     });
+    p2pActiveTransfers.set(msg.relPath, { direction: 'download', percent: 5, peerName: getPeerName(peerId) });
+    renderP2pTransferBanner();
     appendP2pSyncLog(`Receiving "${msg.relPath}" from ${getPeerName(peerId)}...`, 'info');
   } else if (msg.type === 'file-chunk') {
     const inc = entry.incomingMap.get(msg.relPath);
-    if (inc) inc.chunks.push(msg.data);
+    if (inc) {
+      inc.chunks.push(msg.data);
+      inc.receivedChars += (msg.data ? msg.data.length : 0);
+      const estTotalChars = Math.max(1, Math.ceil((inc.size || 1) * 1.37));
+      const pct = Math.min(95, Math.round((inc.receivedChars / estTotalChars) * 100));
+      p2pActiveTransfers.set(msg.relPath, { direction: 'download', percent: pct, peerName: getPeerName(peerId) });
+      renderP2pTransferBanner();
+    }
   } else if (msg.type === 'file-end') {
     const inc = entry.incomingMap.get(msg.relPath);
+    p2pActiveTransfers.delete(msg.relPath);
+    renderP2pTransferBanner();
     if (inc) {
       entry.incomingMap.delete(msg.relPath);
       await writeReceivedP2pFile(inc, peerId);
@@ -1060,6 +1267,10 @@ async function sendFileOverDataChannel(peerId, localFile, isRestore) {
     const b64 = arrayBufferToBase64(buf);
     const useRelayChunk = entry.relayOpen && !(entry.dc && entry.dc.readyState === 'open');
     const chunkSize = useRelayChunk ? 524288 : P2P_CHUNK_SIZE;
+    p2pActiveTransfers.set(localFile.relPath, { direction: 'upload', percent: 5, peerName: getPeerName(peerId) });
+    renderP2pTransferBanner();
+    renderP2pLocalFilesTable();
+
     await sendP2pPacket(peerId, {
       type: 'file-start',
       relPath: localFile.relPath,
@@ -1067,16 +1278,26 @@ async function sendFileOverDataChannel(peerId, localFile, isRestore) {
       lastModified: file.lastModified || Date.now(),
       isRestore: !!isRestore
     });
+    const totalLen = Math.max(1, b64.length);
     for (let offset = 0; offset < b64.length; offset += chunkSize) {
       await sendP2pPacket(peerId, {
         type: 'file-chunk',
         relPath: localFile.relPath,
         data: b64.slice(offset, offset + chunkSize)
       });
+      const pct = Math.min(98, Math.round(((offset + chunkSize) / totalLen) * 100));
+      p2pActiveTransfers.set(localFile.relPath, { direction: 'upload', percent: pct, peerName: getPeerName(peerId) });
+      renderP2pTransferBanner();
     }
     await sendP2pPacket(peerId, { type: 'file-end', relPath: localFile.relPath });
+    p2pActiveTransfers.delete(localFile.relPath);
+    p2pFileBadges.set(localFile.relPath, { label: isRestore ? 'Restored' : 'Uploaded', at: Date.now() });
+    renderP2pTransferBanner();
+    renderP2pLocalFilesTable();
     appendP2pSyncLog(`${isRestore ? 'Auto-restored missing file to peer' : 'Sent updated file'}: ${localFile.relPath}`, isRestore ? 'restore' : 'success');
   } catch (err) {
+    p2pActiveTransfers.delete(localFile.relPath);
+    renderP2pTransferBanner();
     appendP2pSyncLog(`Failed sending ${localFile.relPath}: ${err.message}`, 'error');
   }
 }
@@ -1087,7 +1308,11 @@ async function writeReceivedP2pFile(inc, peerId) {
     return;
   }
   try {
-    const parts = String(inc.relPath || '').split('/').filter(Boolean);
+    let targetRelPath = String(inc.relPath || '').replace(/^\/+/, '');
+    if (p2pOrganizeByFormat && targetRelPath && !targetRelPath.includes('/')) {
+      targetRelPath = `${getP2pFormatFolder(targetRelPath)}/${targetRelPath}`;
+    }
+    const parts = targetRelPath.split('/').filter(Boolean);
     if (parts.length === 0) return;
     let dir = p2pDirHandle;
     for (let i = 0; i < parts.length - 1; i++) {
@@ -1097,10 +1322,11 @@ async function writeReceivedP2pFile(inc, peerId) {
     const writable = await fileHandle.createWritable();
     await writable.write(base64ChunksToBlob(inc.chunks));
     await writable.close();
+    p2pFileBadges.set(targetRelPath, { label: inc.isRestore ? 'Restored' : 'Updated', at: Date.now() });
     await scanLocalP2pFolder(false);
     await registerP2pDevice(false);
     appendP2pSyncLog(
-      `${inc.isRestore ? 'Auto-restored deleted/missing file' : 'Synced updated file'} from ${getPeerName(peerId)}: ${inc.relPath}`,
+      `${inc.isRestore ? 'Auto-restored deleted/missing file' : 'Synced updated file'} from ${getPeerName(peerId)}: ${targetRelPath}`,
       inc.isRestore ? 'restore' : 'success'
     );
   } catch (err) {
