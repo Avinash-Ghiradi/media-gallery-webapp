@@ -2224,53 +2224,33 @@
                   </button>
                 </div>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;">
-                <input type="text" id="compFilterSearch" oninput="renderCompetitionsRecordsTable()" placeholder="Search student, roll no, competition..." style="width:auto;min-width:190px;flex:1 1 190px;height:34px;padding:0 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;background:#ffffff;">
-                <select id="compFilterCategory" onchange="renderCompetitionsRecordsTable()" style="width:auto;min-width:120px;flex:0 0 auto;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.76rem;font-weight:600;background:#ffffff;">
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px;">
+                <input type="text" id="compFilterSearch" oninput="renderCompetitionsRecordsTable()" placeholder="Search student or competition..." style="width:auto;min-width:170px;flex:1 1 170px;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;background:#ffffff;">
+                <select id="compFilterCategory" onchange="renderCompetitionsRecordsTable()" style="width:auto;min-width:125px;flex:0 0 auto;height:36px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:600;background:#ffffff;">
                   <option value="">All Categories</option>
                   <option value="Cultural">Cultural</option>
                   <option value="Sports">Sports</option>
                 </select>
-                <select id="compFilterEventType" onchange="renderCompetitionsRecordsTable()" style="width:auto;min-width:110px;flex:0 0 auto;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.76rem;font-weight:600;background:#ffffff;">
-                  <option value="">All Types</option>
-                  <option value="Individual">Individual</option>
-                  <option value="Group">Group</option>
-                </select>
-                <select id="compFilterClass" onchange="renderCompetitionsRecordsTable()" style="width:auto;min-width:115px;flex:0 0 auto;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.76rem;font-weight:600;background:#ffffff;">
+                <select id="compFilterClass" onchange="renderCompetitionsRecordsTable()" style="width:auto;min-width:115px;flex:0 0 auto;height:36px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:600;background:#ffffff;">
                   <option value="">All Classes</option>
                 </select>
-                <select id="compFilterCompetition" onchange="renderCompetitionsRecordsTable()" style="width:auto;min-width:140px;flex:0 0 auto;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.76rem;font-weight:600;background:#ffffff;">
+                <select id="compFilterCompetition" onchange="renderCompetitionsRecordsTable()" style="width:auto;min-width:140px;flex:0 0 auto;height:36px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:600;background:#ffffff;">
                   <option value="">All Competitions</option>
                 </select>
-                <select id="compFilterPrize" onchange="renderCompetitionsRecordsTable()" style="width:auto;min-width:110px;flex:0 0 auto;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.76rem;font-weight:600;background:#ffffff;">
+                <select id="compFilterPrize" onchange="renderCompetitionsRecordsTable()" style="width:auto;min-width:110px;flex:0 0 auto;height:36px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:600;background:#ffffff;">
                   <option value="">All Prizes</option>
                   <option value="Gold">🥇 Gold</option>
                   <option value="Silver">🥈 Silver</option>
                   <option value="Bronze">🥉 Bronze</option>
                 </select>
-                <select id="compSortBy" onchange="onCompSortSelectChange()" style="width:auto;min-width:140px;flex:0 0 auto;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.76rem;font-weight:600;background:#ffffff;">
-                  <option value="">Sort 1: Default</option>
+                <select id="compSortBy" onchange="onCompSortSelectChange()" style="width:auto;min-width:135px;flex:0 0 auto;height:36px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:600;background:#ffffff;">
+                  <option value="">Sort: Default</option>
                   <option value="student:asc">Student (A &rarr; Z)</option>
-                  <option value="student:desc">Student (Z &rarr; A)</option>
-                  <option value="class:asc">Class (Order)</option>
-                  <option value="category:asc">Category (A &rarr; Z)</option>
+                  <option value="class:asc">Class</option>
                   <option value="competition:asc">Competition (A &rarr; Z)</option>
                   <option value="prize:asc">Prize (Gold &rarr; Bronze)</option>
                   <option value="points:desc">Points (High &rarr; Low)</option>
-                  <option value="date:desc">Date (Newest First)</option>
-                  <option value="date:asc">Date (Oldest First)</option>
-                </select>
-                <select id="compSortBy2" onchange="onCompSortSelectChange()" style="width:auto;min-width:140px;flex:0 0 auto;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.76rem;font-weight:600;background:#ffffff;">
-                  <option value="">Then By: None</option>
-                  <option value="student:asc">Student (A &rarr; Z)</option>
-                  <option value="student:desc">Student (Z &rarr; A)</option>
-                  <option value="class:asc">Class (Order)</option>
-                  <option value="category:asc">Category (A &rarr; Z)</option>
-                  <option value="competition:asc">Competition (A &rarr; Z)</option>
-                  <option value="prize:asc">Prize (Gold &rarr; Bronze)</option>
-                  <option value="points:desc">Points (High &rarr; Low)</option>
-                  <option value="date:desc">Date (Newest First)</option>
-                  <option value="date:asc">Date (Oldest First)</option>
+                  <option value="date:desc">Date (Newest)</option>
                 </select>
               </div>
               <div id="compRecordsTableWrap" style="overflow-x:auto;"></div>
@@ -3888,12 +3868,12 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=480"></script>
-  <script src="/js/homework.js?v=480"></script>
-  <script src="/js/liveClasses.js?v=480"></script>
-  <script src="/js/examination.js?v=480"></script>
-  <script src="/js/questionGenerator.js?v=480"></script>
-  <script src="/js/competitions.js?v=480"></script>
-  <script src="/js/deviceSync.js?v=480"></script>
+  <script src="/js/app.js?v=481"></script>
+  <script src="/js/homework.js?v=481"></script>
+  <script src="/js/liveClasses.js?v=481"></script>
+  <script src="/js/examination.js?v=481"></script>
+  <script src="/js/questionGenerator.js?v=481"></script>
+  <script src="/js/competitions.js?v=481"></script>
+  <script src="/js/deviceSync.js?v=481"></script>
 </body>
 </html>
