@@ -1621,10 +1621,10 @@ function renderAbsentTeachersPicker() {
     const pCount = ((lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[t]) || []).length;
     return `
       <button type="button" onclick="toggleAbsentTeacher('${escapeLcHtml(t).replace(/'/g, "\\'")}')"
-        style="width:auto!important;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font-size:0.78rem;font-weight:700;cursor:pointer;border:1px solid ${isSelected ? '#ef4444' : '#cbd5e1'};background:${isSelected ? '#fef2f2' : '#ffffff'};color:${isSelected ? '#b91c1c' : '#334155'};">
-        <i class="fas ${isSelected ? 'fa-user-times' : 'fa-user'}"></i>
+        style="width:auto!important;min-height:0!important;flex:0 0 auto;display:inline-flex;align-items:center;gap:4px;padding:4px 9px!important;border-radius:7px;font-size:0.72rem;font-weight:700;line-height:1.2;cursor:pointer;border:1px solid ${isSelected ? '#ef4444' : '#cbd5e1'};background:${isSelected ? '#fef2f2' : '#ffffff'};color:${isSelected ? '#b91c1c' : '#334155'};">
+        <i class="fas ${isSelected ? 'fa-user-times' : 'fa-user'}" style="font-size:0.68rem;"></i>
         <span>${escapeLcHtml(t)}</span>
-        <span style="font-size:0.68rem;opacity:0.75;">(${pCount}p)</span>
+        <span style="font-size:0.64rem;opacity:0.75;">(${pCount}p)</span>
       </button>
     `;
   }).join('');
