@@ -1573,6 +1573,63 @@ function setSubstitutionDateToday() {
   loadSubstitutionBoard();
 }
 
+let lcSubSelectedAbsent = new Set();
+let lcSubPendingAssignments = {};
+
+function getSubEntryKey(absentTeacher, period, className) {
+  return `${String(absentTeacher || '').trim()}__${Number(period)}__${String(className || '').trim()}`;
+}
+
+function toggleAbsentTeacher(teacherName) {
+  const name = String(teacherName || '').trim();
+  if (!name) return;
+  if (lcSubSelectedAbsent.has(name)) {
+    lcSubSelectedAbsent.delete(name);
+    Object.keys(lcSubPendingAssignments).forEach(k => {
+      if (k.startsWith(`${name}__`)) delete lcSubPendingAssignments[k];
+    });
+  } else {
+    lcSubSelectedAbsent.add(name);
+    // Remove this teacher if they were tentatively assigned as a substitute elsewhere
+    Object.keys(lcSubPendingAssignments).forEach(k => {
+      if (String(lcSubPendingAssignments[k] || '').toLowerCase() === name.toLowerCase()) {
+        delete lcSubPendingAssignments[k];
+      }
+    });
+  }
+  renderAbsentTeachersPicker();
+  renderSubstitutionAbsentPeriods();
+}
+
+function clearSelectedAbsentTeachers() {
+  lcSubSelectedAbsent.clear();
+  lcSubPendingAssignments = {};
+  renderAbsentTeachersPicker();
+  renderSubstitutionAbsentPeriods();
+}
+
+function renderAbsentTeachersPicker() {
+  const wrap = document.getElementById('lcSubAbsentTeachersList');
+  if (!wrap || !lcSubBoardData) return;
+  const teachers = lcSubBoardData.teachers || [];
+  if (teachers.length === 0) {
+    wrap.innerHTML = '<span style="color:#64748b;font-size:0.82rem;">No teachers found in timetable.</span>';
+    return;
+  }
+  wrap.innerHTML = teachers.map(t => {
+    const isSelected = lcSubSelectedAbsent.has(t);
+    const pCount = ((lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[t]) || []).length;
+    return `
+      <button type="button" onclick="toggleAbsentTeacher('${escapeLcHtml(t).replace(/'/g, "\\'")}')"
+        style="width:auto!important;flex:0 0 auto;display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:999px;font-size:0.78rem;font-weight:700;cursor:pointer;border:1px solid ${isSelected ? '#ef4444' : '#cbd5e1'};background:${isSelected ? '#fef2f2' : '#ffffff'};color:${isSelected ? '#b91c1c' : '#334155'};">
+        <i class="fas ${isSelected ? 'fa-user-times' : 'fa-user'}"></i>
+        <span>${escapeLcHtml(t)}</span>
+        <span style="font-size:0.68rem;opacity:0.75;">(${pCount}p)</span>
+      </button>
+    `;
+  }).join('');
+}
+
 async function loadSubstitutionBoard() {
   const dateEl = document.getElementById('lcSubDate');
   const date = (dateEl && dateEl.value) ? dateEl.value : getTodayIstIso();
@@ -1594,16 +1651,17 @@ async function loadSubstitutionBoard() {
     const badge = document.getElementById('lcSubDayBadge');
     if (badge) badge.textContent = `${res.dayName} • ${res.friendlyDate}`;
 
-    const teacherSelect = document.getElementById('lcSubAbsentTeacher');
-    if (teacherSelect) {
-      const prev = teacherSelect.value;
-      teacherSelect.innerHTML = '<option value="">-- Select Absent Teacher --</option>' +
-        (res.teachers || []).map(t => `<option value="${escapeLcHtml(t)}">${escapeLcHtml(t)}</option>`).join('');
-      if (prev && (res.teachers || []).includes(prev)) {
-        teacherSelect.value = prev;
-      }
+    const validTeachers = new Set(res.teachers || []);
+    lcSubSelectedAbsent = new Set(Array.from(lcSubSelectedAbsent).filter(t => validTeachers.has(t)));
+    if (lcSubSelectedAbsent.size === 0 && Array.isArray(res.savedSubstitutions)) {
+      res.savedSubstitutions.forEach(s => {
+        if (s.absentTeacher && validTeachers.has(s.absentTeacher)) {
+          lcSubSelectedAbsent.add(s.absentTeacher);
+        }
+      });
     }
 
+    renderAbsentTeachersPicker();
     renderSubstitutionAbsentPeriods();
     renderSavedSubstitutionsList(res.savedSubstitutions || []);
     updateSubstitutionWhatsappBox(res.whatsappText || '', res.pdfUrl || '');
@@ -1612,64 +1670,215 @@ async function loadSubstitutionBoard() {
   }
 }
 
+function onSubSelectChanged(absentTeacher, period, className, subTeacher) {
+  const key = getSubEntryKey(absentTeacher, period, className);
+  if (subTeacher) {
+    lcSubPendingAssignments[key] = subTeacher;
+  } else {
+    delete lcSubPendingAssignments[key];
+  }
+  renderSubstitutionAbsentPeriods();
+}
+
+function getSubWorkloadAndBusyState() {
+  const savedSubs = (lcSubBoardData && lcSubBoardData.savedSubstitutions) || [];
+  const countBySub = {};
+  const busyByPeriod = {};
+
+  const addRecord = (subTeacher, period, ownerKey) => {
+    const norm = String(subTeacher || '').trim().toLowerCase();
+    if (!norm) return;
+    countBySub[norm] = (countBySub[norm] || 0) + 1;
+    const p = Number(period);
+    if (!busyByPeriod[p]) busyByPeriod[p] = {};
+    if (!busyByPeriod[p][norm]) busyByPeriod[p][norm] = ownerKey;
+  };
+
+  savedSubs.forEach(s => {
+    const key = getSubEntryKey(s.absentTeacher, s.period, s.className);
+    if (!(key in lcSubPendingAssignments)) {
+      addRecord(s.substituteTeacher, s.period, key);
+    }
+  });
+
+  Object.entries(lcSubPendingAssignments).forEach(([key, subTeacher]) => {
+    const parts = key.split('__');
+    const period = Number(parts[1]);
+    addRecord(subTeacher, period, key);
+  });
+
+  return { countBySub, busyByPeriod };
+}
+
+function autoAssignAllSubstitutions() {
+  if (!lcSubBoardData || lcSubSelectedAbsent.size === 0) {
+    showStatus('Please select at least one absent teacher first.', 'warning');
+    return;
+  }
+  const absentLower = new Set(Array.from(lcSubSelectedAbsent).map(t => t.toLowerCase()));
+  const savedSubs = lcSubBoardData.savedSubstitutions || [];
+  const { countBySub, busyByPeriod } = getSubWorkloadAndBusyState();
+  let assignedCount = 0;
+
+  Array.from(lcSubSelectedAbsent).forEach(absentTeacher => {
+    const periods = (lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[absentTeacher]) || [];
+    periods.forEach(p => {
+      const key = getSubEntryKey(absentTeacher, p.period, p.className);
+      const existing = savedSubs.find(s =>
+        Number(s.period) === Number(p.period) &&
+        String(s.className || '').toLowerCase() === String(p.className || '').toLowerCase() &&
+        String(s.absentTeacher || '').toLowerCase() === absentTeacher.toLowerCase()
+      );
+      const currentSub = (key in lcSubPendingAssignments)
+        ? lcSubPendingAssignments[key]
+        : (existing ? existing.substituteTeacher : '');
+      if (currentSub) return;
+
+      const freeList = (lcSubBoardData.freeTeachersByPeriod && lcSubBoardData.freeTeachersByPeriod[p.period]) || [];
+      const candidates = freeList
+        .filter(t => {
+          const low = t.toLowerCase();
+          if (absentLower.has(low)) return false;
+          if (busyByPeriod[p.period] && busyByPeriod[p.period][low]) return false;
+          return true;
+        })
+        .sort((a, b) => (countBySub[a.toLowerCase()] || 0) - (countBySub[b.toLowerCase()] || 0));
+
+      if (candidates.length > 0) {
+        const chosen = candidates[0];
+        const low = chosen.toLowerCase();
+        lcSubPendingAssignments[key] = chosen;
+        countBySub[low] = (countBySub[low] || 0) + 1;
+        if (!busyByPeriod[p.period]) busyByPeriod[p.period] = {};
+        busyByPeriod[p.period][low] = key;
+        assignedCount++;
+      }
+    });
+  });
+
+  renderSubstitutionAbsentPeriods();
+  showStatus(
+    assignedCount > 0
+      ? `Auto-assigned ${assignedCount} period(s) fairly across free teachers. Review and click Save!`
+      : 'All periods already have substitutes or no free teachers are available.',
+    assignedCount > 0 ? 'success' : 'info'
+  );
+}
+
 function renderSubstitutionAbsentPeriods() {
   const container = document.getElementById('lcSubPeriodsContainer');
+  const summaryBar = document.getElementById('lcSubSummaryBar');
   const saveBtn = document.getElementById('lcSaveSubBtn');
-  const absentTeacher = (document.getElementById('lcSubAbsentTeacher') || {}).value || '';
-
   if (!container) return;
-  if (!absentTeacher || !lcSubBoardData) {
-    container.innerHTML = '<p style="color:#64748b;">Select an absent teacher above to see their periods and available free teachers.</p>';
+
+  if (!lcSubBoardData || lcSubSelectedAbsent.size === 0) {
+    container.innerHTML = '<p style="color:#64748b;">Select one or more absent teachers above to view their periods and assign free substitutes.</p>';
+    if (summaryBar) summaryBar.style.display = 'none';
     if (saveBtn) saveBtn.style.display = 'none';
     return;
   }
 
-  const periods = (lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[absentTeacher]) || [];
-  if (periods.length === 0) {
-    container.innerHTML = `<p style="color:#64748b;">No periods scheduled for <strong>${escapeLcHtml(absentTeacher)}</strong> on ${escapeLcHtml(lcSubBoardData.dayName)}.</p>`;
-    if (saveBtn) saveBtn.style.display = 'none';
-    return;
-  }
-
+  const absentList = Array.from(lcSubSelectedAbsent);
+  const absentLower = new Set(absentList.map(t => t.toLowerCase()));
   const savedSubs = lcSubBoardData.savedSubstitutions || [];
-  container.innerHTML = periods.map(p => {
-    const freeList = (lcSubBoardData.freeTeachersByPeriod && lcSubBoardData.freeTeachersByPeriod[p.period]) || [];
-    const existing = savedSubs.find(s =>
-      Number(s.period) === Number(p.period) &&
-      String(s.className || '').toLowerCase() === String(p.className || '').toLowerCase() &&
-      String(s.absentTeacher || '').toLowerCase() === absentTeacher.toLowerCase()
-    );
-    const optionsList = [...freeList];
-    if (existing && existing.substituteTeacher && !optionsList.includes(existing.substituteTeacher)) {
-      optionsList.unshift(existing.substituteTeacher);
+  const { countBySub, busyByPeriod } = getSubWorkloadAndBusyState();
+
+  let totalPeriods = 0;
+  let assignedPeriods = 0;
+
+  const sectionsHtml = absentList.map(absentTeacher => {
+    const periods = (lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[absentTeacher]) || [];
+    if (periods.length === 0) {
+      return `
+        <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#f8fafc;">
+          <strong style="color:#b91c1c;"><i class="fas fa-user-times"></i> ${escapeLcHtml(absentTeacher)}</strong>
+          <span style="color:#64748b;font-size:0.82rem;margin-left:8px;">No periods scheduled on ${escapeLcHtml(lcSubBoardData.dayName)}.</span>
+        </div>
+      `;
     }
 
+    const rowsHtml = periods.map(p => {
+      totalPeriods++;
+      const key = getSubEntryKey(absentTeacher, p.period, p.className);
+      const existing = savedSubs.find(s =>
+        Number(s.period) === Number(p.period) &&
+        String(s.className || '').toLowerCase() === String(p.className || '').toLowerCase() &&
+        String(s.absentTeacher || '').toLowerCase() === absentTeacher.toLowerCase()
+      );
+      const selectedSub = (key in lcSubPendingAssignments)
+        ? lcSubPendingAssignments[key]
+        : (existing ? existing.substituteTeacher : '');
+      if (selectedSub) assignedPeriods++;
+
+      const freeList = (lcSubBoardData.freeTeachersByPeriod && lcSubBoardData.freeTeachersByPeriod[p.period]) || [];
+      const availableList = freeList
+        .filter(t => !absentLower.has(t.toLowerCase()))
+        .sort((a, b) => (countBySub[a.toLowerCase()] || 0) - (countBySub[b.toLowerCase()] || 0));
+
+      const optionsList = [...availableList];
+      if (selectedSub && !optionsList.includes(selectedSub) && !absentLower.has(selectedSub.toLowerCase())) {
+        optionsList.unshift(selectedSub);
+      }
+
+      return `
+        <div style="border:1px solid ${selectedSub ? '#bbf7d0' : '#e2e8f0'};background:${selectedSub ? '#f0fdf4' : '#ffffff'};border-radius:9px;padding:9px 11px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <span class="assigned-class-badge">Period ${p.period}</span>
+            <strong style="margin-left:6px;color:#0f172a;">${escapeLcHtml(p.className)}</strong>
+            <span style="margin-left:8px;color:#4338ca;font-weight:600;">${escapeLcHtml(p.subject || 'General')}</span>
+            <div style="font-size:0.76rem;color:#64748b;margin-top:2px;"><i class="fas fa-clock"></i> ${escapeLcHtml(p.time)} • ${availableList.length} free</div>
+          </div>
+          <div style="min-width:220px;flex:0 1 280px;">
+            <select class="lc-sub-select" data-absent="${escapeLcHtml(absentTeacher)}" data-period="${p.period}" data-class="${escapeLcHtml(p.className)}" data-subject="${escapeLcHtml(p.subject || '')}"
+              onchange="onSubSelectChanged('${escapeLcHtml(absentTeacher).replace(/'/g, "\\'")}', ${p.period}, '${escapeLcHtml(p.className).replace(/'/g, "\\'")}', this.value)"
+              style="width:100%;padding:7px 8px;border:1px solid ${selectedSub ? '#16a34a' : '#cbd5e1'};border-radius:8px;background:#fff;font-weight:600;">
+              <option value="">-- Select Free Substitute --</option>
+              ${optionsList.map(t => {
+                const low = t.toLowerCase();
+                const owner = busyByPeriod[p.period] && busyByPeriod[p.period][low];
+                const isConflict = owner && owner !== key;
+                const subCount = countBySub[low] || 0;
+                const label = isConflict
+                  ? `${t} (Busy in P${p.period})`
+                  : `${t} (${subCount} sub${subCount === 1 ? '' : 's'})`;
+                return `<option value="${escapeLcHtml(t)}" ${selectedSub === t ? 'selected' : ''} ${isConflict ? 'disabled' : ''}>${escapeLcHtml(label)}</option>`;
+              }).join('')}
+            </select>
+          </div>
+        </div>
+      `;
+    }).join('');
+
     return `
-      <div style="border:1px solid #e2e8f0;background:#f8fafc;border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-        <div>
-          <span class="assigned-class-badge">Period ${p.period}</span>
-          <strong style="margin-left:6px;color:#0f172a;">${escapeLcHtml(p.className)}</strong>
-          <span style="margin-left:8px;color:#4338ca;font-weight:600;">${escapeLcHtml(p.subject || 'General')}</span>
-          <div style="font-size:0.78rem;color:#64748b;margin-top:2px;"><i class="fas fa-clock"></i> ${escapeLcHtml(p.time)} • ${freeList.length} free teacher(s)</div>
+      <div style="border:1px solid #fecaca;border-radius:12px;padding:10px 12px;margin-bottom:12px;background:#fffafa;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <strong style="color:#b91c1c;font-size:0.92rem;"><i class="fas fa-user-times"></i> Absent: ${escapeLcHtml(absentTeacher)}</strong>
+          <span style="font-size:0.75rem;font-weight:700;color:#64748b;">${periods.length} period(s)</span>
         </div>
-        <div style="min-width:220px;flex:0 1 280px;">
-          <select class="lc-sub-select" data-period="${p.period}" data-class="${escapeLcHtml(p.className)}" data-subject="${escapeLcHtml(p.subject || '')}" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;">
-            <option value="">-- Select Free Substitute --</option>
-            ${optionsList.map(t => `<option value="${escapeLcHtml(t)}" ${existing && existing.substituteTeacher === t ? 'selected' : ''}>${escapeLcHtml(t)}</option>`).join('')}
-          </select>
-        </div>
+        ${rowsHtml}
       </div>
     `;
   }).join('');
 
-  if (saveBtn) saveBtn.style.display = 'inline-flex';
+  container.innerHTML = sectionsHtml;
+  if (summaryBar) {
+    summaryBar.style.display = 'flex';
+    summaryBar.style.cssText = 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;padding:8px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;margin-bottom:10px;font-size:0.82rem;font-weight:700;color:#1e3a8a;';
+    summaryBar.innerHTML = `
+      <span><i class="fas fa-users-slash"></i> ${absentList.length} Absent Teacher(s)</span>
+      <span>&bull;</span>
+      <span><i class="fas fa-chalkboard"></i> ${totalPeriods} Period(s) to Cover</span>
+      <span>&bull;</span>
+      <span style="color:${assignedPeriods === totalPeriods && totalPeriods > 0 ? '#15803d' : '#b45309'};"><i class="fas fa-check-circle"></i> ${assignedPeriods}/${totalPeriods} Assigned</span>
+    `;
+  }
+  if (saveBtn) saveBtn.style.display = totalPeriods > 0 ? 'inline-flex' : 'none';
 }
 
 async function saveSubstitutionAssignments() {
   const date = (document.getElementById('lcSubDate') || {}).value || getTodayIstIso();
-  const absentTeacher = (document.getElementById('lcSubAbsentTeacher') || {}).value || '';
-  if (!absentTeacher) {
-    showStatus('Please select an absent teacher.', 'error');
+  if (lcSubSelectedAbsent.size === 0) {
+    showStatus('Please select at least one absent teacher.', 'error');
     return;
   }
 
@@ -1680,7 +1889,7 @@ async function saveSubstitutionAssignments() {
       className: sel.getAttribute('data-class'),
       period: parseInt(sel.getAttribute('data-period'), 10),
       subject: sel.getAttribute('data-subject') || '',
-      absentTeacher,
+      absentTeacher: sel.getAttribute('data-absent') || '',
       substituteTeacher: sel.value
     }));
 
@@ -1698,6 +1907,7 @@ async function saveSubstitutionAssignments() {
   try {
     const res = await apiCall('/api/live-classes/substitutions', 'POST', { date, entries });
     if (res && res.status === 'success') {
+      lcSubPendingAssignments = {};
       showStatus(res.message || 'Substitutions saved & Signature PDF generated!', 'success');
       updateSubstitutionWhatsappBox(res.whatsappText || '', res.pdfUrl || '');
       await loadSubstitutionBoard();
@@ -1713,7 +1923,7 @@ async function saveSubstitutionAssignments() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = '<i class="fas fa-save"></i> Save Substitutions &amp; Generate PDF';
+      btn.innerHTML = '<i class="fas fa-save"></i> Save All Substitutions &amp; Generate PDF';
     }
   }
 }
