@@ -438,29 +438,68 @@ function renderCompetitionsDashboard() {
   renderCompetitionsRecordsTable();
 }
 
+let compRecordSort = { field: '', dir: 'asc' };
+
+function getCompClassRank(cls) {
+  const order = ['nursery', 'lkg', 'ukg', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
+  const low = String(cls || '').trim().toLowerCase();
+  const idx = order.findIndex(k => low.startsWith(k));
+  return idx >= 0 ? idx : 999;
+}
+
+function toggleCompRecordSort(field) {
+  if (!field) return;
+  if (compRecordSort.field === field) {
+    compRecordSort.dir = compRecordSort.dir === 'asc' ? 'desc' : 'asc';
+  } else {
+    compRecordSort.field = field;
+    compRecordSort.dir = (field === 'points' || field === 'date') ? 'desc' : 'asc';
+  }
+  const sel = document.getElementById('compSortBy');
+  if (sel) {
+    const val = `${compRecordSort.field}:${compRecordSort.dir}`;
+    sel.value = Array.from(sel.options).some(o => o.value === val) ? val : '';
+  }
+  renderCompetitionsRecordsTable();
+}
+
+function onCompSortSelectChange() {
+  const val = document.getElementById('compSortBy')?.value || '';
+  if (!val) {
+    compRecordSort = { field: '', dir: 'asc' };
+  } else {
+    const [field, dir] = val.split(':');
+    compRecordSort = { field: field || '', dir: dir || 'asc' };
+  }
+  renderCompetitionsRecordsTable();
+}
+
 function renderCompetitionsRecordsTable() {
   const wrap = document.getElementById('compRecordsTableWrap');
   if (!wrap) return;
-  const catF = document.getElementById('compFilterCategory')?.value || '';
-  const clsF = document.getElementById('compFilterClass')?.value || '';
-  const list = (compData.achievements || []).filter(a =>
-    (!catF || a.category === catF) && (!clsF || a.className === clsF)
-  );
+  const list = getFilteredCompetitionRecords();
   if (list.length === 0) {
     wrap.innerHTML = '<p style="color:#64748b;font-size:0.84rem;">No achievement records match the filter.</p>';
     return;
   }
+  const sortIcon = (field) => {
+    if (compRecordSort.field !== field) return '<span style="opacity:0.4;font-size:0.7rem;margin-left:3px;">⇅</span>';
+    return compRecordSort.dir === 'asc'
+      ? '<span style="color:#2563eb;font-size:0.72rem;margin-left:3px;">▲</span>'
+      : '<span style="color:#2563eb;font-size:0.72rem;margin-left:3px;">▼</span>';
+  };
+  const thStyle = 'padding:8px;cursor:pointer;user-select:none;white-space:nowrap;';
   wrap.innerHTML = `
     <table style="width:100%;border-collapse:collapse;font-size:0.82rem;">
       <thead>
         <tr style="background:#f8fafc;border-bottom:2px solid #e2e8f0;text-align:left;">
-          <th style="padding:8px;">Student</th>
-          <th style="padding:8px;">Class</th>
-          <th style="padding:8px;">Category</th>
-          <th style="padding:8px;">Competition</th>
-          <th style="padding:8px;">Prize</th>
-          <th style="padding:8px;">Pts</th>
-          <th style="padding:8px;">Date</th>
+          <th style="${thStyle}" onclick="toggleCompRecordSort('student')">Student${sortIcon('student')}</th>
+          <th style="${thStyle}" onclick="toggleCompRecordSort('class')">Class${sortIcon('class')}</th>
+          <th style="${thStyle}" onclick="toggleCompRecordSort('category')">Category${sortIcon('category')}</th>
+          <th style="${thStyle}" onclick="toggleCompRecordSort('competition')">Competition${sortIcon('competition')}</th>
+          <th style="${thStyle}" onclick="toggleCompRecordSort('prize')">Prize${sortIcon('prize')}</th>
+          <th style="${thStyle}" onclick="toggleCompRecordSort('points')">Pts${sortIcon('points')}</th>
+          <th style="${thStyle}" onclick="toggleCompRecordSort('date')">Date${sortIcon('date')}</th>
           <th style="padding:8px;">Action</th>
         </tr>
       </thead>
@@ -1043,9 +1082,32 @@ function printCompCertificatesA4() {
 function getFilteredCompetitionRecords() {
   const catF = document.getElementById('compFilterCategory')?.value || '';
   const clsF = document.getElementById('compFilterClass')?.value || '';
-  return (compData.achievements || []).filter(a =>
+  const filtered = (compData.achievements || []).filter(a =>
     (!catF || a.category === catF) && (!clsF || a.className === clsF)
   );
+  if (!compRecordSort.field) return filtered;
+  const prizeRank = { Gold: 1, Silver: 2, Bronze: 3 };
+  const mult = compRecordSort.dir === 'desc' ? -1 : 1;
+  return [...filtered].sort((a, b) => {
+    let cmp = 0;
+    if (compRecordSort.field === 'student') {
+      cmp = String(a.studentName || '').localeCompare(String(b.studentName || ''));
+    } else if (compRecordSort.field === 'class') {
+      cmp = getCompClassRank(a.className) - getCompClassRank(b.className);
+      if (cmp === 0) cmp = String(a.className || '').localeCompare(String(b.className || ''));
+    } else if (compRecordSort.field === 'category') {
+      cmp = String(a.category || '').localeCompare(String(b.category || ''));
+    } else if (compRecordSort.field === 'competition') {
+      cmp = String(a.competitionName || a.subCategory || '').localeCompare(String(b.competitionName || b.subCategory || ''));
+    } else if (compRecordSort.field === 'prize') {
+      cmp = (prizeRank[a.prize] || 9) - (prizeRank[b.prize] || 9);
+    } else if (compRecordSort.field === 'points') {
+      cmp = (Number(a.points) || 0) - (Number(b.points) || 0);
+    } else if (compRecordSort.field === 'date') {
+      cmp = String(a.date || '').localeCompare(String(b.date || ''));
+    }
+    return cmp * mult;
+  });
 }
 
 function exportCompetitionsExcel() {
@@ -1089,29 +1151,84 @@ function printCompetitionsRecords() {
     return;
   }
   const catF = document.getElementById('compFilterCategory')?.value || 'All Categories';
-  const clsF = document.getElementById('compFilterClass')?.value || 'All Classes';
+  const rawClsFilter = document.getElementById('compFilterClass')?.value || '';
+  const clsF = rawClsFilter || 'All Classes';
   const logoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
   const logoSrc = (logoEl && logoEl.src) || '';
-  const totalPts = list.reduce((s, a) => s + (Number(a.points) || 0), 0);
-  const gold = list.filter(a => a.prize === 'Gold').length;
-  const silver = list.filter(a => a.prize === 'Silver').length;
-  const bronze = list.filter(a => a.prize === 'Bronze').length;
   const generatedIst = new Date().toLocaleString('en-IN', {
     timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
   });
 
-  const rowsHtml = list.map((a, idx) => `
-    <tr>
-      <td style="text-align:center;">${idx + 1}</td>
-      <td style="font-weight:700;">${escapeCompHtml(a.studentName || '')}${a.rollNo ? ` (#${escapeCompHtml(a.rollNo)})` : ''}</td>
-      <td>${escapeCompHtml(a.className || '')}</td>
-      <td>${escapeCompHtml(a.category || '')} (${escapeCompHtml(a.eventType || 'Individual')})</td>
-      <td>${escapeCompHtml(a.competitionName || a.subCategory || '')}</td>
-      <td style="font-weight:700;">${escapeCompHtml(a.prize || '')}</td>
-      <td style="text-align:center;font-weight:800;">${Number(a.points) || 0}</td>
-      <td>${escapeCompHtml(a.date || '')}</td>
-    </tr>
-  `).join('');
+  const buildSectionHtml = (sectionList, sectionClassLabel, isPageBreak) => {
+    const totalPts = sectionList.reduce((s, a) => s + (Number(a.points) || 0), 0);
+    const gold = sectionList.filter(a => a.prize === 'Gold').length;
+    const silver = sectionList.filter(a => a.prize === 'Silver').length;
+    const bronze = sectionList.filter(a => a.prize === 'Bronze').length;
+    const rowsHtml = sectionList.map((a, idx) => `
+      <tr>
+        <td style="text-align:center;">${idx + 1}</td>
+        <td style="font-weight:700;">${escapeCompHtml(a.studentName || '')}${a.rollNo ? ` (#${escapeCompHtml(a.rollNo)})` : ''}</td>
+        <td>${escapeCompHtml(a.className || '')}</td>
+        <td>${escapeCompHtml(a.category || '')} (${escapeCompHtml(a.eventType || 'Individual')})</td>
+        <td>${escapeCompHtml(a.competitionName || a.subCategory || '')}</td>
+        <td style="font-weight:700;">${escapeCompHtml(a.prize || '')}</td>
+        <td style="text-align:center;font-weight:800;">${Number(a.points) || 0}</td>
+        <td>${escapeCompHtml(a.date || '')}</td>
+      </tr>
+    `).join('');
+
+    return `
+      <div class="class-section" style="${isPageBreak ? 'page-break-before: always;' : ''}">
+        <div class="hdr">
+          ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
+          <div style="flex:1;">
+            <h1>SUCCESS SCHOOL INDI — COMPETITION ACHIEVEMENTS REPORT</h1>
+            <p>Category: ${escapeCompHtml(catF)} | Class: <strong style="color:#1e3a8a;font-size:12px;">${escapeCompHtml(sectionClassLabel)}</strong></p>
+          </div>
+          <div class="cls-pill">${escapeCompHtml(sectionClassLabel)}</div>
+        </div>
+        <div class="meta">
+          <span>Total Records: ${sectionList.length}</span>
+          <span>Gold: ${gold} | Silver: ${silver} | Bronze: ${bronze}</span>
+          <span>Total Points: ${totalPts}</span>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="text-align:center;width:32px;">No.</th>
+              <th>Student</th>
+              <th>Class</th>
+              <th>Category</th>
+              <th>Competition</th>
+              <th>Prize</th>
+              <th style="text-align:center;">Pts</th>
+              <th>Date</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div class="stamp">Generated on ${escapeCompHtml(generatedIst)} IST</div>
+      </div>
+    `;
+  };
+
+  let sectionsHtml = '';
+  if (!rawClsFilter) {
+    // All Classes selected: separate each class onto its own page with its own header
+    const byClass = new Map();
+    list.forEach(a => {
+      const cName = a.className || 'Unassigned';
+      if (!byClass.has(cName)) byClass.set(cName, []);
+      byClass.get(cName).push(a);
+    });
+    const sortedClasses = Array.from(byClass.keys()).sort((a, b) => {
+      const diff = getCompClassRank(a) - getCompClassRank(b);
+      return diff !== 0 ? diff : a.localeCompare(b);
+    });
+    sectionsHtml = sortedClasses.map((cName, i) => buildSectionHtml(byClass.get(cName), cName, i > 0)).join('');
+  } else {
+    sectionsHtml = buildSectionHtml(list, clsF, false);
+  }
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -1123,46 +1240,18 @@ function printCompetitionsRecords() {
   body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .hdr { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #1e3a8a; padding-bottom: 8px; margin-bottom: 10px; }
   .hdr img { width: 52px; height: 52px; object-fit: contain; }
-  .hdr h1 { margin: 0; font-size: 17px; color: #1e3a8a; }
+  .hdr h1 { margin: 0; font-size: 16px; color: #1e3a8a; }
   .hdr p { margin: 2px 0 0; font-size: 11px; color: #475569; font-weight: 600; }
+  .cls-pill { background: #eff6ff; border: 1.5px solid #1e3a8a; color: #1e3a8a; padding: 5px 12px; border-radius: 8px; font-size: 12px; font-weight: 800; white-space: nowrap; }
   .meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; margin-bottom: 10px; }
   table { width: 100%; border-collapse: collapse; font-size: 11px; }
   th { background: #1e3a8a; color: #fff; text-align: left; padding: 7px 6px; border: 1px solid #1e3a8a; }
   td { padding: 6px; border: 1px solid #cbd5e1; }
   tr:nth-child(even) { background: #f8fafc; }
-  .stamp { margin-top: 14px; text-align: right; font-size: 10px; color: #64748b; }
+  .stamp { margin-top: 12px; text-align: right; font-size: 10px; color: #64748b; }
 </style>
 </head>
-<body>
-  <div class="hdr">
-    ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
-    <div>
-      <h1>SUCCESS SCHOOL INDI — COMPETITION ACHIEVEMENTS REPORT</h1>
-      <p>Filter: ${escapeCompHtml(catF)} | ${escapeCompHtml(clsF)}</p>
-    </div>
-  </div>
-  <div class="meta">
-    <span>Total Records: ${list.length}</span>
-    <span>Gold: ${gold} | Silver: ${silver} | Bronze: ${bronze}</span>
-    <span>Total Points: ${totalPts}</span>
-  </div>
-  <table>
-    <thead>
-      <tr>
-        <th style="text-align:center;width:32px;">No.</th>
-        <th>Student</th>
-        <th>Class</th>
-        <th>Category</th>
-        <th>Competition</th>
-        <th>Prize</th>
-        <th style="text-align:center;">Pts</th>
-        <th>Date</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-  <div class="stamp">Generated on ${escapeCompHtml(generatedIst)} IST</div>
-</body>
+<body>${sectionsHtml}</body>
 </html>`;
 
   const oldFrame = document.getElementById('compRecordsPrintFrame');
