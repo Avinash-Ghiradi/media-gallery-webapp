@@ -1367,7 +1367,7 @@ function printCompetitionsRecords() {
     const silver = sectionList.filter(a => a.prize === 'Silver').length;
     const bronze = sectionList.filter(a => a.prize === 'Bronze').length;
 
-    const FIRST_PAGE_ROWS = 35;
+    const FIRST_PAGE_ROWS = 36;
     const NEXT_PAGE_ROWS = 38;
     const pageChunks = [];
     if (sectionList.length <= FIRST_PAGE_ROWS) {
@@ -1377,6 +1377,14 @@ function printCompetitionsRecords() {
       for (let i = FIRST_PAGE_ROWS; i < sectionList.length; i += NEXT_PAGE_ROWS) {
         pageChunks.push(sectionList.slice(i, i + NEXT_PAGE_ROWS));
       }
+    }
+    // Ensure last page has room (~150px) for Medal Cards + Class Teacher & Principal Signatures without overflowing
+    const lastIdx = pageChunks.length - 1;
+    const maxRowsWithFooter = lastIdx === 0 ? 26 : 28;
+    if (pageChunks[lastIdx].length > maxRowsWithFooter) {
+      const overflow = pageChunks[lastIdx].slice(maxRowsWithFooter);
+      pageChunks[lastIdx] = pageChunks[lastIdx].slice(0, maxRowsWithFooter);
+      pageChunks.push(overflow);
     }
 
     const contentPages = pageChunks.length;
@@ -1414,26 +1422,36 @@ function printCompetitionsRecords() {
           </div>
           <div class="cls-pill">${escapeCompHtml(sectionClassLabel)}</div>
         </div>
-        ${pIdx === 0 ? `
-          <div class="meta">
-            <span class="m-pill">📋 Records: <strong>${sectionList.length}</strong></span>
-            <span class="m-pill m-gold">🥇 Gold: <strong>${gold}</strong></span>
-            <span class="m-pill m-silver">🥈 Silver: <strong>${silver}</strong></span>
-            <span class="m-pill m-bronze">🥉 Bronze: <strong>${bronze}</strong></span>
-            <span class="m-pill m-pts">⭐ Total Points: <strong>${totalPts}</strong></span>
-          </div>
-        ` : ''}
       `;
 
       const isLastContentPage = pIdx === contentPages - 1;
       const medalSummaryBox = isLastContentPage ? `
-        <div class="summary-bar">
-          <span>🏆 ${escapeCompHtml(sectionClassLabel)} Medal Summary</span>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-            <span class="m-pill m-gold">🥇 Gold: ${gold}</span>
-            <span class="m-pill m-silver">🥈 Silver: ${silver}</span>
-            <span class="m-pill m-bronze">🥉 Bronze: ${bronze}</span>
-            <span class="m-pill m-pts">Total: ${sectionList.length} | ${totalPts} Pts</span>
+        <div class="medal-cards-grid">
+          <div class="medal-card mc-gold">
+            <div class="mc-icon">🥇</div>
+            <div class="mc-num">${gold}</div>
+            <div class="mc-lbl">Gold</div>
+          </div>
+          <div class="medal-card mc-silver">
+            <div class="mc-icon">🥈</div>
+            <div class="mc-num">${silver}</div>
+            <div class="mc-lbl">Silver</div>
+          </div>
+          <div class="medal-card mc-bronze">
+            <div class="mc-icon">🥉</div>
+            <div class="mc-num">${bronze}</div>
+            <div class="mc-lbl">Bronze</div>
+          </div>
+        </div>
+        <div class="medal-totals-line">Total Medals: <strong>${sectionList.length}</strong> &nbsp;&bull;&nbsp; Total Points: <strong>${totalPts}</strong></div>
+        <div class="sig-row">
+          <div class="sig-box">
+            <div class="sig-line"></div>
+            <div class="sig-lbl">Class Teacher Signature</div>
+          </div>
+          <div class="sig-box">
+            <div class="sig-line"></div>
+            <div class="sig-lbl">Principal Signature</div>
           </div>
         </div>
       ` : '';
@@ -1575,7 +1593,19 @@ function printCompetitionsRecords() {
   .m-silver { background: #f8fafc; border-color: #cbd5e1; color: #334155; }
   .m-bronze { background: #fff7ed; border-color: #fdba74; color: #9a3412; }
   .m-pts { background: #eff6ff; border-color: #93c5fd; color: #1e3a8a; }
-  .summary-bar { margin-top: 8px; padding: 6px 10px; background: #f8fafc; border: 1.5px solid #93c5fd; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; font-size: 11px; font-weight: 800; color: #1e3a8a; }
+  .medal-cards-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 12px; }
+  .medal-card { border-radius: 10px; padding: 10px 8px; text-align: center; border: 1px solid #cbd5e1; }
+  .mc-gold { background: #fef9c3; border-color: #fde047; color: #854d0e; }
+  .mc-silver { background: #f1f5f9; border-color: #cbd5e1; color: #334155; }
+  .mc-bronze { background: #ffedd5; border-color: #fdba74; color: #c2410c; }
+  .mc-icon { font-size: 16px; line-height: 1.2; }
+  .mc-num { font-size: 22px; font-weight: 800; line-height: 1.15; margin: 2px 0; }
+  .mc-lbl { font-size: 11px; font-weight: 700; color: #334155; }
+  .medal-totals-line { text-align: center; font-size: 10.5px; color: #475569; margin-top: 6px; font-weight: 600; }
+  .sig-row { display: flex; justify-content: space-between; align-items: flex-end; gap: 40px; margin-top: 26px; padding: 0 14px; }
+  .sig-box { width: 190px; text-align: center; }
+  .sig-line { border-top: 1.5px solid #334155; margin-bottom: 4px; }
+  .sig-lbl { font-size: 10.5px; font-weight: 700; color: #1e293b; }
   .p-badge { display: inline-block; padding: 1px 6px; border-radius: 999px; font-size: 10px; font-weight: 800; }
   .p-gold { background: #fef08a; color: #854d0e; }
   .p-silver { background: #e2e8f0; color: #334155; }
