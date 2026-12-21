@@ -32,11 +32,15 @@ function saveP2pSyncLedgerEntry(peerId, relPath, size, lastModified) {
     const ledger = loadP2pSyncLedger();
     const rec = { size: Number(size) || 0, lastModified: Number(lastModified) || 0, syncedAt: Date.now() };
     ledger[`${peerId}::${relPath}`] = rec;
+    ledger[`global::${relPath}`] = rec;
     const base = getP2pBaseName(relPath);
-    if (base) ledger[`${peerId}::name::${base}`] = rec;
+    if (base) {
+      ledger[`${peerId}::name::${base}`] = rec;
+      ledger[`global::name::${base}`] = rec;
+    }
     const keys = Object.keys(ledger);
-    if (keys.length > 2000) {
-      keys.slice(0, keys.length - 1500).forEach(k => delete ledger[k]);
+    if (keys.length > 2500) {
+      keys.slice(0, keys.length - 1800).forEach(k => delete ledger[k]);
     }
     localStorage.setItem(P2P_SYNC_LEDGER_KEY, JSON.stringify(ledger));
   } catch (_) {}
@@ -309,9 +313,14 @@ async function tick() {
           const rByName = new Map(rList.map(f => [path.basename(f.relPath), f]));
           for (const lf of files) {
             const rf = rMap.get(lf.relPath) || rByName.get(path.basename(lf.relPath));
-            const prev = syncedLedger.get(sig.fromDeviceId + '::' + lf.relPath);
-            const modified = !prev || prev.size !== lf.size || Math.abs(lf.lastModified - prev.lastModified) > 2000;
-            if ((!rf && !prev) || (rf && modified && lf.lastModified > (rf.lastModified || 0) + 2000)) {
+            const prev = syncedLedger.get(lf.relPath) || syncedLedger.get(path.basename(lf.relPath));
+            if (rf && rf.size === lf.size && !prev) {
+              syncedLedger.set(lf.relPath, { size: lf.size, lastModified: lf.lastModified });
+              syncedLedger.set(path.basename(lf.relPath), { size: lf.size, lastModified: lf.lastModified });
+              continue;
+            }
+            const modified = prev ? (prev.size !== lf.size || Math.abs(lf.lastModified - prev.lastModified) > 2000) : true;
+            if ((!rf && !prev) || (rf && modified && (lf.size !== rf.size || lf.lastModified > (rf.lastModified || 0) + 2000))) {
               const b64 = fs.readFileSync(lf.full).toString('base64');
               await api('/api/p2p-sync/signal', 'POST', { fromDeviceId: DEVICE_ID, toDeviceId: sig.fromDeviceId, type: 'relay-msg', payload: { type: 'file-start', relPath: lf.relPath, size: lf.size, lastModified: lf.lastModified } });
               for (let i = 0; i < b64.length; i += 524288) {
@@ -397,11 +406,11 @@ if (typeof window !== 'undefined') {
 function getOrCreateP2pDeviceId() {
   if (p2pDeviceId) return p2pDeviceId;
   try {
-    let saved = sessionStorage.getItem(P2P_DEVICE_ID_KEY);
+    let saved = localStorage.getItem(P2P_DEVICE_ID_KEY) || sessionStorage.getItem(P2P_DEVICE_ID_KEY);
     if (!saved) {
       saved = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 8);
-      sessionStorage.setItem(P2P_DEVICE_ID_KEY, saved);
     }
+    localStorage.setItem(P2P_DEVICE_ID_KEY, saved);
     p2pDeviceId = saved;
   } catch (_) {
     p2pDeviceId = 'dev_' + Math.random().toString(36).slice(2, 10);
@@ -1316,7 +1325,7 @@ function renderP2pLocalFilesTable() {
           <th style="padding:7px 8px;width:90px;">Status</th>
           <th style="padding:7px 8px;width:75px;">Size</th>
           <th style="padding:7px 8px;width:130px;">Date modified</th>
-          <th style="padding:7px 8px;width:165px;text-align:right;">Actions</th>
+          <th style="padding:7px 8px;width:135px;text-align:right;">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -1329,14 +1338,14 @@ function renderP2pLocalFilesTable() {
           return `
             <tr style="border-bottom:1px solid #f1f5f9;">
               <td style="padding:6px 6px;"><input type="checkbox" ${p2pSelectedFilesSet.has(f.relPath) ? 'checked' : ''} onchange="toggleP2pSelectFile('${safePath}', this.checked)" style="width:14px;height:14px;cursor:pointer;"></td>
-              <td style="padding:6px 8px;font-weight:600;color:#0f172a;"><i class="fas fa-file-alt" style="color:#2563eb;margin-right:6px;"></i>${escapeP2pHtml(f.relPath)}</td>
+              <td style="padding:6px 8px;font-weight:600;color:#0f172a;word-break:break-word;"><i class="fas fa-file-alt" style="color:#2563eb;margin-right:6px;"></i>${escapeP2pHtml(f.relPath)}</td>
               <td style="padding:6px 8px;">${statusHtml}</td>
-              <td style="padding:6px 8px;color:#475569;">${formatP2pBytes(f.size)}</td>
-              <td style="padding:6px 8px;color:#64748b;font-size:0.74rem;">${escapeP2pHtml(dtStr)}</td>
+              <td style="padding:6px 8px;color:#475569;white-space:nowrap;">${formatP2pBytes(f.size)}</td>
+              <td style="padding:6px 8px;color:#64748b;font-size:0.74rem;white-space:nowrap;">${escapeP2pHtml(dtStr)}</td>
               <td style="padding:6px 8px;text-align:right;white-space:nowrap;">
-                <button type="button" onclick="openP2pLocalFile('${safePath}')" style="padding:3px 7px;border:1px solid #bfdbfe;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;cursor:pointer;margin-right:3px;">Open</button>
-                <button type="button" onclick="renameP2pLocalFile('${safePath}')" style="padding:3px 7px;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#334155;font-size:0.7rem;font-weight:700;cursor:pointer;margin-right:3px;" title="Rename">Rename</button>
-                <button type="button" onclick="requestP2pFileDelete('${safePath}', true)" style="padding:3px 7px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:0.7rem;font-weight:700;cursor:pointer;" title="Requires Admin approval">Delete</button>
+                <button type="button" onclick="openP2pLocalFile('${safePath}')" style="padding:3px 7px;min-height:0;border:1px solid #bfdbfe;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:0.7rem;font-weight:700;cursor:pointer;margin-right:3px;">Open</button>
+                <button type="button" onclick="renameP2pLocalFile('${safePath}')" style="padding:3px 6px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#334155;font-size:0.7rem;font-weight:700;cursor:pointer;margin-right:3px;" title="Rename"><i class="fas fa-pen"></i></button>
+                <button type="button" onclick="requestP2pFileDelete('${safePath}', true)" style="padding:3px 6px;min-height:0;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:0.7rem;font-weight:700;cursor:pointer;" title="Delete (Requires Admin approval)"><i class="fas fa-trash"></i></button>
               </td>
             </tr>
           `;
@@ -1770,17 +1779,23 @@ async function handleP2pDataMessage(peerId, msg) {
         if (!remoteFile && p2pApprovedDeletePaths.has(relPath)) {
           continue;
         }
-        const prevSynced = ledger[`${peerId}::${relPath}`] || ledger[`${peerId}::name::${baseName}`];
-        const isModifiedLocally = !prevSynced
-          || prevSynced.size !== localFile.size
-          || Math.abs(localFile.lastModified - prevSynced.lastModified) > 2000;
+        const prevSynced = ledger[`global::${relPath}`] || ledger[`global::name::${baseName}`] || ledger[`${peerId}::${relPath}`] || ledger[`${peerId}::name::${baseName}`];
+
+        // If peer already has the exact same file size and we haven't recorded it yet, mark synced & skip (prevents ping-pong!)
+        if (remoteFile && remoteFile.size === localFile.size && !prevSynced) {
+          saveP2pSyncLedgerEntry(peerId, relPath, localFile.size, localFile.lastModified);
+          continue;
+        }
+
+        const isEditedLocally = prevSynced
+          ? (prevSynced.size !== localFile.size || Math.abs(localFile.lastModified - prevSynced.lastModified) > 2000)
+          : true;
 
         if (!remoteFile) {
-          // Only send if never synced to this peer, or remote folder is empty, or file was modified locally
-          if (!prevSynced || remoteFiles.length === 0 || isModifiedLocally) {
+          if (!prevSynced || remoteFiles.length === 0 || isEditedLocally) {
             await sendFileOverDataChannel(peerId, localFile, false);
           }
-        } else if (isModifiedLocally && localFile.lastModified > (remoteFile.lastModified || 0) + 2000) {
+        } else if (isEditedLocally && (localFile.size !== remoteFile.size || localFile.lastModified > (remoteFile.lastModified || 0) + 2000)) {
           await sendFileOverDataChannel(peerId, localFile, false);
         }
       }
