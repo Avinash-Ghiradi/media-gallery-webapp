@@ -2635,27 +2635,30 @@
           <div class="page-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;">
             <div>
               <h1><i class="fas fa-sync-alt"></i> Cloud-Free Device Sync</h1>
-              <p class="page-subtitle">Direct peer-to-peer folder sync across your devices &mdash; zero cloud storage &amp; auto-restore if deleted</p>
+              <p class="page-subtitle">All staff logins sync directly to the Main Computer &mdash; zero cloud storage &amp; Super Admin delete approval</p>
             </div>
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span id="p2pConnectedEmailBadge" style="background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe;padding:6px 12px;border-radius:999px;font-size:0.78rem;font-weight:700;">
                 <i class="fas fa-user-shield"></i> Signed in
               </span>
+              <button type="button" id="p2pMainHubToggleBtn" onclick="toggleP2pMainComputer()" style="display:none;padding:6px 12px;border-radius:999px;font-size:0.78rem;font-weight:800;border:1px solid #cbd5e1;background:#f8fafc;color:#334155;cursor:pointer;">
+                <i class="fas fa-server"></i> Set as Main Computer
+              </button>
             </div>
           </div>
 
           <div style="margin-bottom:14px;padding:12px 14px;background:linear-gradient(135deg,#eef2ff,#f0f9ff);border:1px solid #c7d2fe;border-radius:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
             <div style="font-size:0.78rem;color:#1e293b;line-height:1.45;">
               <span style="display:inline-block;background:#4f46e5;color:#fff;font-weight:800;font-size:0.68rem;padding:2px 7px;border-radius:999px;margin-bottom:4px;">STEP 1</span><br>
-              <strong>Choose Local Folder</strong> on this device &amp; open MySuccess on your other device with the same email.
+              <strong>Main Computer (Super Admin):</strong> Click <em>Set as Main Computer</em> on the master PC and choose its folder.
             </div>
             <div style="font-size:0.78rem;color:#1e293b;line-height:1.45;">
               <span style="display:inline-block;background:#0284c7;color:#fff;font-weight:800;font-size:0.68rem;padding:2px 7px;border-radius:999px;margin-bottom:4px;">STEP 2</span><br>
-              <strong>Set Sync Timing</strong> (Instant 5s or scheduled) and click <em>Connect &amp; Sync</em> on your peer device.
+              <strong>Staff / Teacher PCs:</strong> Log in with your own account, open <em>Device Sync</em>, and choose your local folder.
             </div>
             <div style="font-size:0.78rem;color:#1e293b;line-height:1.45;">
               <span style="display:inline-block;background:#059669;color:#fff;font-weight:800;font-size:0.68rem;padding:2px 7px;border-radius:999px;margin-bottom:4px;">STEP 3</span><br>
-              <strong>Zero Cloud + Auto-Restore:</strong> Files sync directly P2P. If deleted on one device, the other restores it.
+              <strong>Save &amp; Delete Protection:</strong> Updates save directly into the Main Computer. Any deletion requires <strong>Super Admin Approval</strong>.
             </div>
           </div>
 
@@ -2730,11 +2733,11 @@
             <!-- Connected Devices Card -->
             <div class="card" style="margin-bottom:0;">
               <h2 style="font-size:1rem;font-weight:800;color:#0f172a;margin:0 0 10px 0;display:flex;align-items:center;gap:8px;">
-                <i class="fas fa-network-wired" style="color:#7c3aed;"></i> Online Devices (Same Email)
+                <i class="fas fa-network-wired" style="color:#7c3aed;"></i> Online Devices (School Workspace)
               </h2>
               <div id="p2pPeersListWrap" style="display:flex;flex-direction:column;gap:8px;">
                 <div style="padding:14px;text-align:center;color:#64748b;font-size:0.82rem;background:#f8fafc;border-radius:8px;">
-                  Waiting for other devices signed in with the same email...
+                  Waiting for Main Computer or other logged-in devices...
                 </div>
               </div>
             </div>
@@ -2748,6 +2751,19 @@
                 <div style="padding:14px;text-align:center;color:#64748b;font-size:0.82rem;background:#f8fafc;border-radius:8px;">
                   Choose a local folder to view and sync files.
                 </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Pending Delete Approvals Card (Super Admin) -->
+          <div class="card" id="p2pDeleteApprovalsCard" style="margin-bottom:14px;border:1px solid #fed7aa;background:#fffbeb;">
+            <h2 style="font-size:1rem;font-weight:800;color:#9a3412;margin:0 0 10px 0;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+              <span><i class="fas fa-user-lock" style="color:#ea580c;"></i> Pending Delete Approvals (Super Admin)</span>
+              <span id="p2pPendingDeleteCount" style="background:#ffedd5;color:#9a3412;padding:3px 10px;border-radius:999px;font-size:0.74rem;font-weight:800;">0 pending</span>
+            </h2>
+            <div id="p2pPendingDeletesWrap" style="display:flex;flex-direction:column;gap:8px;">
+              <div style="padding:12px;text-align:center;color:#9a3412;font-size:0.8rem;background:#ffffff;border-radius:8px;border:1px dashed #fdba74;">
+                No pending delete requests. Any deleted file stays protected until Super Admin approves.
               </div>
             </div>
           </div>
@@ -3812,12 +3828,12 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=468"></script>
-  <script src="/js/homework.js?v=468"></script>
-  <script src="/js/liveClasses.js?v=468"></script>
-  <script src="/js/examination.js?v=468"></script>
-  <script src="/js/questionGenerator.js?v=468"></script>
-  <script src="/js/competitions.js?v=468"></script>
-  <script src="/js/deviceSync.js?v=468"></script>
+  <script src="/js/app.js?v=469"></script>
+  <script src="/js/homework.js?v=469"></script>
+  <script src="/js/liveClasses.js?v=469"></script>
+  <script src="/js/examination.js?v=469"></script>
+  <script src="/js/questionGenerator.js?v=469"></script>
+  <script src="/js/competitions.js?v=469"></script>
+  <script src="/js/deviceSync.js?v=469"></script>
 </body>
 </html>
