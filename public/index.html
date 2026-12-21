@@ -1940,12 +1940,6 @@
               </div>
 
               <div style="display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;align-items:center;margin-top:8px;">
-                <button type="button" id="qpgMathsAiBtn" class="btn-secondary lc-inline-btn" onclick="openQpgMathsAiModal()" style="background:#fef3c7;border-color:#fde68a;color:#b45309;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Generate a Maths AI Worksheet for any class &amp; topic">
-                  <i class="fas fa-calculator"></i> Maths AI Worksheet
-                </button>
-                <button type="button" id="qpgPictureWsBtn" class="btn-secondary lc-inline-btn" onclick="openQpgPictureWsModal()" style="background:#dcfce7;border-color:#86efac;color:#15803d;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Create colorful Kids Picture Worksheets (Tick, Circle) with A4 Print / PDF">
-                  <i class="fas fa-shapes"></i> Picture Worksheet
-                </button>
                 <button type="button" id="qpgAiScanBtn" class="btn-secondary lc-inline-btn" onclick="openQpgAiScanModal('photo')" style="background:#f5f3ff;border-color:#ddd6fe;color:#6d28d9;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;">
                   <i class="fas fa-magic"></i> AI Scan / Paste Paper
                 </button>
@@ -1957,6 +1951,17 @@
                 </button>
                 <button type="button" id="qpgStudentsBtn" class="btn-secondary lc-inline-btn" onclick="openQpgStudentsModal()" style="background:#f0f9ff;border-color:#bae6fd;color:#0369a1;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Manage class students &amp; print personalized papers with student Name &amp; Class">
                   <i class="fas fa-user-graduate"></i> Students List
+                </button>
+                <button type="button" id="qpgWorksheetsToggleBtn" class="btn-secondary lc-inline-btn" onclick="const d=document.getElementById('qpgWorksheetsDrawer'); if(d) d.style.display = d.style.display==='none' ? 'flex' : 'none';" style="background:#f8fafc;border-color:#cbd5e1;color:#475569;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Open Maths AI &amp; Picture Worksheets">
+                  <i class="fas fa-layer-group"></i> Worksheets &#9662;
+                </button>
+              </div>
+              <div id="qpgWorksheetsDrawer" style="display:none;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:8px 10px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:9px;">
+                <button type="button" id="qpgMathsAiBtn" class="btn-secondary lc-inline-btn" onclick="openQpgMathsAiModal()" style="background:#fef3c7;border-color:#fde68a;color:#b45309;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Generate a Maths AI Worksheet for any class &amp; topic">
+                  <i class="fas fa-calculator"></i> Maths AI Worksheet
+                </button>
+                <button type="button" id="qpgPictureWsBtn" class="btn-secondary lc-inline-btn" onclick="openQpgPictureWsModal()" style="background:#dcfce7;border-color:#86efac;color:#15803d;font-weight:700;padding:6px 10px;font-size:0.78rem;white-space:nowrap;flex-shrink:0;" title="Create colorful Kids Picture Worksheets (Tick, Circle) with A4 Print / PDF">
+                  <i class="fas fa-shapes"></i> Picture Worksheet
                 </button>
               </div>
             </div>
@@ -3740,12 +3745,12 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=493"></script>
-  <script src="/js/homework.js?v=493"></script>
-  <script src="/js/liveClasses.js?v=493"></script>
-  <script src="/js/examination.js?v=493"></script>
-  <script src="/js/questionGenerator.js?v=493"></script>
-  <script src="/js/competitions.js?v=493"></script>
-  <script src="/js/deviceSync.js?v=493"></script>
+  <script src="/js/app.js?v=494"></script>
+  <script src="/js/homework.js?v=494"></script>
+  <script src="/js/liveClasses.js?v=494"></script>
+  <script src="/js/examination.js?v=494"></script>
+  <script src="/js/questionGenerator.js?v=494"></script>
+  <script src="/js/competitions.js?v=494"></script>
+  <script src="/js/deviceSync.js?v=494"></script>
 </body>
 </html>
