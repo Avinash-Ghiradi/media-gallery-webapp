@@ -9,11 +9,16 @@
 const P2P_DEVICE_ID_KEY = 'mysuccess_p2p_device_id';
 const P2P_DEVICE_NAME_KEY = 'mysuccess_p2p_device_name';
 const P2P_SYNC_INTERVAL_KEY = 'mysuccess_p2p_sync_interval';
+const P2P_MAIN_HUB_KEY = 'mysuccess_p2p_is_main_computer';
 const P2P_CHUNK_SIZE = 32768; // 32KB base64 chunks over DataChannel
 
 let p2pDeviceId = '';
 let p2pDirHandle = null;
 let p2pLocalFiles = new Map(); // relPath -> { relPath, size, lastModified, fileHandle }
+let p2pKnownFiles = new Set(); // tracks files from previous scan to detect deletions
+let p2pPendingDeletes = []; // [{ id, relPath, requestedBy, deviceName, requestedAt, status }]
+let p2pPendingDeletePaths = new Set();
+let p2pApprovedDeletePaths = new Set();
 let p2pPeersOnline = [];
 let p2pConnections = new Map(); // peerId -> { pc, dc, status, remoteManifest, incoming }
 let p2pPollTimer = null;
@@ -21,7 +26,8 @@ let p2pSyncTimer = null;
 let p2pHeartbeatTimer = null;
 let p2pAutoSyncEnabled = true;
 let p2pSyncInitialized = false;
-let p2pUserEmail = '';
+let p2pCurrentUser = { login: '', fullName: '', roleDetails: '', isSuperAdmin: false };
+let p2pIsMainComputer = false;
 
 function getOrCreateP2pDeviceId() {
   if (p2pDeviceId) return p2pDeviceId;
@@ -94,6 +100,11 @@ function appendP2pSyncLog(msg, tone = 'info') {
 
 function initializeDeviceSyncTab() {
   getOrCreateP2pDeviceId();
+  try {
+    p2pIsMainComputer = localStorage.getItem(P2P_MAIN_HUB_KEY) === 'true' && Boolean(window._isSuperAdmin);
+  } catch (_) {
+    p2pIsMainComputer = false;
+  }
   const nameInp = document.getElementById('p2pDeviceNameInput');
   if (nameInp && !nameInp.value) {
     nameInp.value = getDefaultDeviceName();
@@ -108,8 +119,14 @@ function initializeDeviceSyncTab() {
 
   const supportBanner = document.getElementById('p2pBrowserSupportNote');
   if (supportBanner) {
-    supportBanner.style.display = typeof window.showDirectoryPicker === 'function' ? 'none' : 'block';
+    const supported = typeof window.showDirectoryPicker === 'function';
+    supportBanner.style.display = supported ? 'none' : 'block';
+    if (!supported) {
+      supportBanner.textContent = 'Folder sync requires Chrome or Edge on Desktop (File System Access API).';
+    }
   }
+
+  updateP2pMainHubButtonUI();
 
   if (!p2pSyncInitialized) {
     p2pSyncInitialized = true;
@@ -120,6 +137,43 @@ function initializeDeviceSyncTab() {
   }
   renderP2pLocalFilesTable();
   renderP2pPeersList();
+  renderP2pPendingDeletes();
+}
+
+function updateP2pMainHubButtonUI() {
+  const btn = document.getElementById('p2pMainHubToggleBtn');
+  if (!btn) return;
+  const isSuper = Boolean(p2pCurrentUser.isSuperAdmin || window._isSuperAdmin);
+  btn.style.display = isSuper ? 'inline-flex' : 'none';
+  if (p2pIsMainComputer && isSuper) {
+    btn.innerHTML = '<i class="fas fa-server"></i> Main Computer: ON';
+    btn.style.background = '#dcfce7';
+    btn.style.color = '#166534';
+    btn.style.borderColor = '#86efac';
+  } else {
+    btn.innerHTML = '<i class="fas fa-server"></i> Set as Main Computer';
+    btn.style.background = '#f8fafc';
+    btn.style.color = '#334155';
+    btn.style.borderColor = '#cbd5e1';
+  }
+}
+
+function toggleP2pMainComputer() {
+  const isSuper = Boolean(p2pCurrentUser.isSuperAdmin || window._isSuperAdmin);
+  if (!isSuper) {
+    if (typeof showStatus === 'function') showStatus('Only Super Admin can set the Main Computer.', 'warning');
+    return;
+  }
+  p2pIsMainComputer = !p2pIsMainComputer;
+  try { localStorage.setItem(P2P_MAIN_HUB_KEY, p2pIsMainComputer ? 'true' : 'false'); } catch (_) {}
+  updateP2pMainHubButtonUI();
+  registerP2pDevice(false);
+  appendP2pSyncLog(
+    p2pIsMainComputer
+      ? 'This PC is now set as the MAIN COMPUTER (Master Hub).'
+      : 'Main Computer mode turned off for this PC.',
+    p2pIsMainComputer ? 'success' : 'info'
+  );
 }
 
 function onP2pDeviceNameChange() {
@@ -210,7 +264,8 @@ async function selectP2pLocalFolder() {
       badge.style.color = '#166534';
       badge.style.borderColor = '#86efac';
     }
-    await scanLocalP2pFolder();
+    await scanLocalP2pFolder(false);
+    p2pKnownFiles = new Set(p2pLocalFiles.keys());
     await registerP2pDevice(false);
     appendP2pSyncLog(`Selected local folder "${p2pDirHandle.name}" (${p2pLocalFiles.size} file(s)).`, 'success');
     await runP2pSyncCycle(true);
@@ -242,14 +297,139 @@ async function walkDirectoryHandle(dirHandle, prefix = '', outMap = new Map()) {
   return outMap;
 }
 
-async function scanLocalP2pFolder() {
+async function scanLocalP2pFolder(detectDeletes = true) {
   if (!p2pDirHandle) return p2pLocalFiles;
   const fresh = await walkDirectoryHandle(p2pDirHandle, '', new Map());
+
+  if (detectDeletes && p2pKnownFiles.size > 0) {
+    for (const prevPath of p2pKnownFiles) {
+      if (!fresh.has(prevPath) && !p2pApprovedDeletePaths.has(prevPath) && !p2pPendingDeletePaths.has(prevPath)) {
+        if (p2pIsMainComputer) {
+          p2pApprovedDeletePaths.add(prevPath);
+          appendP2pSyncLog(`Removed on Main Computer: ${prevPath}`, 'warning');
+        } else {
+          requestP2pFileDelete(prevPath);
+        }
+      }
+    }
+  }
+
   p2pLocalFiles = fresh;
+  p2pKnownFiles = new Set(fresh.keys());
   renderP2pLocalFilesTable();
   const countEl = document.getElementById('p2pLocalFileCount');
   if (countEl) countEl.textContent = `${p2pLocalFiles.size} file(s)`;
   return p2pLocalFiles;
+}
+
+async function requestP2pFileDelete(relPath, removeLocal = false) {
+  if (!relPath) return;
+  if (p2pCurrentUser.isSuperAdmin && p2pIsMainComputer) {
+    p2pApprovedDeletePaths.add(relPath);
+    if (removeLocal) await deleteLocalP2pFile(relPath);
+    appendP2pSyncLog(`Main Computer Super Admin deleted: ${relPath}`, 'warning');
+    return;
+  }
+
+  p2pPendingDeletePaths.add(relPath);
+  if (removeLocal) {
+    await deleteLocalP2pFile(relPath);
+  }
+  const deviceId = getOrCreateP2pDeviceId();
+  const deviceName = String(document.getElementById('p2pDeviceNameInput')?.value || getDefaultDeviceName()).trim();
+  try {
+    const res = await apiCall('/api/p2p-sync/delete-request', 'POST', {
+      deviceId,
+      deviceName,
+      relPath
+    });
+    if (res && res.status === 'success') {
+      if (res.request && !p2pPendingDeletes.some(d => d.id === res.request.id)) {
+        p2pPendingDeletes.unshift(res.request);
+      }
+      renderP2pPendingDeletes();
+      appendP2pSyncLog(`Delete detected for "${relPath}" — sent to Super Admin for approval.`, 'warning');
+    }
+  } catch (err) {
+    appendP2pSyncLog(`Could not send delete approval request for ${relPath}: ${err.message}`, 'error');
+  }
+}
+
+async function deleteLocalP2pFile(relPath) {
+  if (!p2pDirHandle || !relPath) return;
+  try {
+    const parts = String(relPath).split('/').filter(Boolean);
+    if (parts.length === 0) return;
+    let dir = p2pDirHandle;
+    for (let i = 0; i < parts.length - 1; i++) {
+      dir = await dir.getDirectoryHandle(parts[i], { create: false });
+    }
+    await dir.removeEntry(parts[parts.length - 1]);
+    p2pLocalFiles.delete(relPath);
+    p2pKnownFiles.delete(relPath);
+    renderP2pLocalFilesTable();
+    const countEl = document.getElementById('p2pLocalFileCount');
+    if (countEl) countEl.textContent = `${p2pLocalFiles.size} file(s)`;
+  } catch (_) {}
+}
+
+async function decideP2pDelete(requestId, decision) {
+  try {
+    const res = await apiCall('/api/p2p-sync/delete-decision', 'POST', { requestId, decision });
+    if (res && res.status === 'success') {
+      p2pPendingDeletes = p2pPendingDeletes.filter(d => d.id !== requestId);
+      renderP2pPendingDeletes();
+      if (typeof showStatus === 'function') {
+        showStatus(decision === 'approved' ? 'Deletion approved.' : 'Deletion rejected — file will be restored.', 'success');
+      }
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Action failed: ' + err.message, 'error');
+  }
+}
+
+function renderP2pPendingDeletes() {
+  const wrap = document.getElementById('p2pPendingDeletesWrap');
+  const countBadge = document.getElementById('p2pPendingDeleteCount');
+  if (countBadge) countBadge.textContent = `${p2pPendingDeletes.length} pending`;
+  if (!wrap) return;
+
+  if (!p2pPendingDeletes || p2pPendingDeletes.length === 0) {
+    wrap.innerHTML = `
+      <div style="padding:12px;text-align:center;color:#9a3412;font-size:0.8rem;background:#ffffff;border-radius:8px;border:1px dashed #fdba74;">
+        No pending delete requests. Any deleted file stays protected until Super Admin approves.
+      </div>
+    `;
+    return;
+  }
+
+  const isSuper = Boolean(p2pCurrentUser.isSuperAdmin || window._isSuperAdmin);
+  wrap.innerHTML = p2pPendingDeletes.map(d => `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 12px;background:#ffffff;border:1px solid #fdba74;border-radius:10px;">
+      <div>
+        <div style="font-weight:800;color:#9a3412;font-size:0.84rem;">
+          <i class="fas fa-trash-alt"></i> ${escapeP2pHtml(d.relPath)}
+        </div>
+        <div style="font-size:0.74rem;color:#475569;margin-top:2px;">
+          Deleted by <strong>${escapeP2pHtml(d.requestedBy || 'User')}</strong> on <em>${escapeP2pHtml(d.deviceName || 'Device')}</em> &bull; ${escapeP2pHtml(d.requestedAt || '')}
+        </div>
+      </div>
+      ${isSuper ? `
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" onclick="decideP2pDelete('${escapeP2pHtml(d.id)}','approved')" style="padding:6px 11px;border:none;border-radius:8px;background:#dc2626;color:#fff;font-size:0.75rem;font-weight:700;cursor:pointer;">
+            <i class="fas fa-check"></i> Approve Delete
+          </button>
+          <button type="button" onclick="decideP2pDelete('${escapeP2pHtml(d.id)}','rejected')" style="padding:6px 11px;border:none;border-radius:8px;background:#059669;color:#fff;font-size:0.75rem;font-weight:700;cursor:pointer;">
+            <i class="fas fa-undo"></i> Reject &amp; Restore
+          </button>
+        </div>
+      ` : `
+        <span style="background:#fef3c7;color:#92400e;padding:4px 10px;border-radius:999px;font-size:0.73rem;font-weight:700;">
+          ⏳ Waiting for Super Admin Approval
+        </span>
+      `}
+    </div>
+  `).join('');
 }
 
 function renderP2pLocalFilesTable() {
@@ -269,8 +449,9 @@ function renderP2pLocalFilesTable() {
       <thead>
         <tr style="background:#f8fafc;border-bottom:2px solid #cbd5e1;text-align:left;">
           <th style="padding:7px 8px;">File Path</th>
-          <th style="padding:7px 8px;width:90px;">Size</th>
-          <th style="padding:7px 8px;width:165px;">Last Modified</th>
+          <th style="padding:7px 8px;width:85px;">Size</th>
+          <th style="padding:7px 8px;width:150px;">Last Modified</th>
+          <th style="padding:7px 8px;width:95px;text-align:right;">Action</th>
         </tr>
       </thead>
       <tbody>
@@ -278,11 +459,17 @@ function renderP2pLocalFilesTable() {
           const dtStr = new Date(f.lastModified).toLocaleString('en-IN', {
             timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true
           });
+          const safePath = escapeP2pHtml(f.relPath).replace(/'/g, "\\'");
           return `
             <tr style="border-bottom:1px solid #f1f5f9;">
               <td style="padding:6px 8px;font-weight:600;color:#0f172a;"><i class="fas fa-file-alt" style="color:#2563eb;margin-right:6px;"></i>${escapeP2pHtml(f.relPath)}</td>
               <td style="padding:6px 8px;color:#475569;">${formatP2pBytes(f.size)}</td>
               <td style="padding:6px 8px;color:#64748b;font-size:0.75rem;">${escapeP2pHtml(dtStr)}</td>
+              <td style="padding:6px 8px;text-align:right;">
+                <button type="button" onclick="requestP2pFileDelete('${safePath}', true)" style="padding:3px 8px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:0.7rem;font-weight:700;cursor:pointer;" title="Requires Super Admin approval">
+                  Delete
+                </button>
+              </td>
             </tr>
           `;
         }).join('')}
@@ -304,16 +491,24 @@ async function registerP2pDevice(isInitial = false) {
       deviceName,
       folderName,
       fileCount: p2pLocalFiles.size,
-      syncMode
+      syncMode,
+      isMainComputer: p2pIsMainComputer
     });
     if (res && res.status === 'success') {
-      p2pUserEmail = res.email || '';
+      if (res.user) p2pCurrentUser = res.user;
+      updateP2pMainHubButtonUI();
       const emailEl = document.getElementById('p2pConnectedEmailBadge');
-      if (emailEl) emailEl.textContent = p2pUserEmail || 'Signed-in Account';
+      if (emailEl) {
+        const roleTag = p2pCurrentUser.isSuperAdmin ? 'Super Admin' : (p2pCurrentUser.roleDetails || 'Staff');
+        emailEl.innerHTML = `<i class="fas fa-user-shield"></i> ${escapeP2pHtml(p2pCurrentUser.fullName || p2pCurrentUser.login || 'Signed in')} (${escapeP2pHtml(roleTag)})`;
+      }
       p2pPeersOnline = Array.isArray(res.peers) ? res.peers : [];
+      p2pPendingDeletes = Array.isArray(res.pendingDeletes) ? res.pendingDeletes : [];
+      p2pPendingDeletePaths = new Set(p2pPendingDeletes.map(d => d.relPath));
       renderP2pPeersList();
+      renderP2pPendingDeletes();
       if (isInitial) {
-        appendP2pSyncLog(`Device registered under account "${p2pUserEmail}".`, 'info');
+        appendP2pSyncLog(`Connected to school sync workspace as ${p2pCurrentUser.fullName || p2pCurrentUser.login}.`, 'info');
       }
       // Auto-connect to online peers if our ID is lexicographically smaller (polite initiator rule)
       p2pPeersOnline.forEach(p => {
@@ -331,8 +526,8 @@ function renderP2pPeersList() {
   if (!p2pPeersOnline || p2pPeersOnline.length === 0) {
     wrap.innerHTML = `
       <div style="padding:14px;text-align:center;color:#64748b;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:0.82rem;">
-        No other devices online with <strong>${escapeP2pHtml(p2pUserEmail || 'your email')}</strong> right now.<br>
-        Open MySuccess with the same login on your second PC/device and open <strong>Device Sync</strong>.
+        No other devices online in the school workspace right now.<br>
+        Open MySuccess on the <strong>Main Computer</strong> or another staff PC and open <strong>Device Sync</strong>.
       </div>
     `;
     return;
@@ -341,11 +536,20 @@ function renderP2pPeersList() {
     const conn = p2pConnections.get(p.deviceId);
     const isConnected = conn && conn.dc && conn.dc.readyState === 'open';
     const statusLabel = isConnected ? '🟢 Connected P2P' : (conn ? '🟡 Connecting...' : '⚪ Standby');
+    const hubBadge = p.isMainComputer
+      ? '<span style="background:#dcfce7;color:#166534;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;margin-left:6px;">⭐ MAIN COMPUTER</span>'
+      : '';
     return `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid ${isConnected ? '#86efac' : '#e2e8f0'};background:${isConnected ? '#f0fdf4' : '#ffffff'};border-radius:10px;margin-bottom:8px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 12px;border:1px solid ${p.isMainComputer ? '#86efac' : (isConnected ? '#93c5fd' : '#e2e8f0')};background:${p.isMainComputer ? '#f0fdf4' : '#ffffff'};border-radius:10px;margin-bottom:8px;">
         <div>
-          <div style="font-weight:800;color:#0f172a;font-size:0.88rem;"><i class="fas fa-laptop" style="color:#2563eb;"></i> ${escapeP2pHtml(p.deviceName)}</div>
-          <div style="font-size:0.74rem;color:#475569;margin-top:2px;">
+          <div style="font-weight:800;color:#0f172a;font-size:0.88rem;">
+            <i class="fas ${p.isMainComputer ? 'fa-server' : 'fa-laptop'}" style="color:${p.isMainComputer ? '#15803d' : '#2563eb'};"></i>
+            ${escapeP2pHtml(p.deviceName)}${hubBadge}
+          </div>
+          <div style="font-size:0.74rem;color:#334155;margin-top:2px;">
+            👤 <strong>${escapeP2pHtml(p.userName || p.userLogin || 'Staff')}</strong> (${escapeP2pHtml(p.userRole || 'Staff')})
+          </div>
+          <div style="font-size:0.73rem;color:#475569;margin-top:2px;">
             📁 ${escapeP2pHtml(p.folderName)} &bull; ${p.fileCount || 0} file(s) &bull; <strong>${statusLabel}</strong>
           </div>
         </div>
@@ -450,11 +654,34 @@ async function pollP2pSignals() {
   try {
     const res = await apiCall(`/api/p2p-sync/poll?deviceId=${encodeURIComponent(getOrCreateP2pDeviceId())}`);
     if (!res || res.status !== 'success') return;
+    if (res.user) p2pCurrentUser = res.user;
     p2pPeersOnline = Array.isArray(res.peers) ? res.peers : [];
+    p2pPendingDeletes = Array.isArray(res.pendingDeletes) ? res.pendingDeletes : [];
+    p2pPendingDeletePaths = new Set(p2pPendingDeletes.map(d => d.relPath));
+    renderP2pPendingDeletes();
     const signals = Array.isArray(res.signals) ? res.signals : [];
 
     for (const sig of signals) {
       const fromId = sig.fromDeviceId;
+      if (sig.type === 'delete-decision' && sig.payload) {
+        const { relPath, decision, targetDeviceId, decidedBy } = sig.payload;
+        p2pPendingDeletePaths.delete(relPath);
+        if (decision === 'approved') {
+          p2pApprovedDeletePaths.add(relPath);
+          await deleteLocalP2pFile(relPath);
+          appendP2pSyncLog(`Super Admin (${decidedBy || 'Admin'}) approved deletion of "${relPath}".`, 'warning');
+        } else if (decision === 'rejected') {
+          appendP2pSyncLog(`Super Admin (${decidedBy || 'Admin'}) rejected deletion of "${relPath}" — restoring file.`, 'restore');
+          const localFile = p2pLocalFiles.get(relPath);
+          if (localFile && targetDeviceId) {
+            const targetConn = p2pConnections.get(targetDeviceId);
+            if (targetConn && targetConn.dc && targetConn.dc.readyState === 'open') {
+              await sendFileOverDataChannel(targetConn.dc, localFile, true);
+            }
+          }
+        }
+        continue;
+      }
       if (sig.type === 'offer') {
         const entry = createPeerConnection(fromId);
         await entry.pc.setRemoteDescription(new RTCSessionDescription(sig.payload));
@@ -531,9 +758,15 @@ async function handleP2pDataMessage(peerId, msg) {
   if (msg.type === 'manifest') {
     await scanLocalP2pFolder();
     const remoteMap = new Map((msg.files || []).map(f => [f.relPath, f]));
-    // Send any file that remote is missing (restores accidental deletes!) OR where local is newer
+    // Send any file that remote is missing (unless pending Super Admin delete approval) OR where local is newer
     for (const [relPath, localFile] of p2pLocalFiles.entries()) {
       const remoteFile = remoteMap.get(relPath);
+      if (!remoteFile && p2pPendingDeletePaths.has(relPath)) {
+        continue;
+      }
+      if (!remoteFile && p2pApprovedDeletePaths.has(relPath)) {
+        continue;
+      }
       const needsSend = !remoteFile || (localFile.lastModified > (remoteFile.lastModified || 0) + 2000);
       if (needsSend) {
         await sendFileOverDataChannel(entry.dc, localFile, !remoteFile);
