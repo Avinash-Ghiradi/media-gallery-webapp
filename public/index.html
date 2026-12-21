@@ -2221,6 +2221,18 @@
                   <select id="compFilterClass" onchange="renderCompetitionsRecordsTable()" style="width:auto;min-width:120px;flex:0 0 auto;padding:6px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:600;">
                     <option value="">All Classes</option>
                   </select>
+                  <select id="compSortBy" onchange="onCompSortSelectChange()" style="width:auto;min-width:145px;flex:0 0 auto;padding:6px 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:600;">
+                    <option value="">Sort: Default</option>
+                    <option value="student:asc">Student (A &rarr; Z)</option>
+                    <option value="student:desc">Student (Z &rarr; A)</option>
+                    <option value="class:asc">Class (Order)</option>
+                    <option value="category:asc">Category (A &rarr; Z)</option>
+                    <option value="competition:asc">Competition (A &rarr; Z)</option>
+                    <option value="prize:asc">Prize (Gold &rarr; Bronze)</option>
+                    <option value="points:desc">Points (High &rarr; Low)</option>
+                    <option value="date:desc">Date (Newest First)</option>
+                    <option value="date:asc">Date (Oldest First)</option>
+                  </select>
                   <button type="button" onclick="exportCompetitionsExcel()" class="btn-secondary lc-inline-btn" style="flex:0 0 auto;white-space:nowrap;padding:6px 11px;font-size:0.76rem;color:#15803d;border-color:#86efac;background:#f0fdf4;font-weight:700;">
                     <i class="fas fa-file-excel"></i> Download .xlsx
                   </button>
@@ -3844,12 +3856,12 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=478"></script>
-  <script src="/js/homework.js?v=478"></script>
-  <script src="/js/liveClasses.js?v=478"></script>
-  <script src="/js/examination.js?v=478"></script>
-  <script src="/js/questionGenerator.js?v=478"></script>
-  <script src="/js/competitions.js?v=478"></script>
-  <script src="/js/deviceSync.js?v=478"></script>
+  <script src="/js/app.js?v=479"></script>
+  <script src="/js/homework.js?v=479"></script>
+  <script src="/js/liveClasses.js?v=479"></script>
+  <script src="/js/examination.js?v=479"></script>
+  <script src="/js/questionGenerator.js?v=479"></script>
+  <script src="/js/competitions.js?v=479"></script>
+  <script src="/js/deviceSync.js?v=479"></script>
 </body>
 </html>
