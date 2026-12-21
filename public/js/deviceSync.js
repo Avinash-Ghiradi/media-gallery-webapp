@@ -216,6 +216,8 @@ function downloadP2pWindowsAgent() {
 // Usage: node MySuccess-Background-Sync.js "E:\\\\Success School, Indi"
 const fs = require('fs');
 const path = require('path');
+const http = require('http');
+const https = require('https');
 const SERVER_URL = ${JSON.stringify(serverUrl)};
 const DEVICE_TOKEN = ${JSON.stringify(tok)};
 const DEVICE_ID = ${JSON.stringify(deviceId + '_bg')};
@@ -225,6 +227,12 @@ const SYNC_DIR = process.argv[2] ? path.resolve(process.argv[2]) : process.cwd()
 if (!fs.existsSync(SYNC_DIR)) fs.mkdirSync(SYNC_DIR, { recursive: true });
 const incoming = new Map();
 const syncedLedger = new Map();
+let tickRunning = false;
+const parsedServer = new URL(SERVER_URL);
+const isHttps = parsedServer.protocol === 'https:';
+const netAgent = isHttps
+  ? new https.Agent({ keepAlive: true, family: 4 })
+  : new http.Agent({ keepAlive: true, family: 4 });
 function getFormatFolder(name) {
   const ext = path.extname(name).slice(1).toLowerCase();
   if (['png','jpg','jpeg','gif','webp','svg','bmp','ico','heic'].includes(ext)) return 'Images';
@@ -250,15 +258,41 @@ function scanDir(dir, prefix = '', out = []) {
   }
   return out;
 }
-async function api(ep, method = 'GET', body = null) {
-  const r = await fetch(SERVER_URL + ep, {
-    method,
-    headers: { 'Content-Type': 'application/json', 'x-p2p-device-token': DEVICE_TOKEN },
-    body: body ? JSON.stringify(body) : undefined
+function api(ep, method = 'GET', body = null) {
+  return new Promise((resolve, reject) => {
+    const payload = body ? JSON.stringify(body) : null;
+    const reqOpts = {
+      protocol: parsedServer.protocol,
+      hostname: parsedServer.hostname,
+      port: parsedServer.port || (isHttps ? 443 : 80),
+      path: ep,
+      method,
+      family: 4,
+      agent: netAgent,
+      timeout: 20000,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-p2p-device-token': DEVICE_TOKEN
+      }
+    };
+    if (payload) reqOpts.headers['Content-Length'] = Buffer.byteLength(payload);
+    const mod = isHttps ? https : http;
+    const req = mod.request(reqOpts, (res) => {
+      let data = '';
+      res.on('data', chunk => { data += chunk; });
+      res.on('end', () => {
+        try { resolve(JSON.parse(data || '{}')); } catch (_) { resolve({}); }
+      });
+    });
+    req.on('timeout', () => req.destroy(new Error('Request timeout')));
+    req.on('error', reject);
+    if (payload) req.write(payload);
+    req.end();
   });
-  return r.json();
 }
 async function tick() {
+  if (tickRunning) return;
+  tickRunning = true;
   try {
     const files = scanDir(SYNC_DIR);
     await api('/api/p2p-sync/register', 'POST', {
@@ -304,11 +338,14 @@ async function tick() {
         }
       }
     }
-  } catch (e) { console.error('Sync err:', e.message); }
+  } catch (e) {
+    console.error('Sync err:', (e && (e.code || e.message)) || e);
+  } finally {
+    tickRunning = false;
+  }
 }
 console.log('MySuccess Background Sync running on:', SYNC_DIR);
 try {
-  const http = require('http');
   const { execFile } = require('child_process');
   const rootAbs = path.resolve(SYNC_DIR);
   http.createServer((req, res) => {
