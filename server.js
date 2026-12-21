@@ -1047,6 +1047,47 @@ app.post('/api/students/register', auth.requireAuth, async (req, res) => {
 // CLOUD-FREE P2P DEVICE SYNC SIGNALING (No files stored on server/cloud)
 // ============================================================================
 const p2pSyncRooms = new Map();
+const P2P_TOKENS_FILE = path.join(__dirname, 'p2p_device_tokens.json');
+const p2pDeviceTokens = new Map();
+
+try {
+  if (fs.existsSync(P2P_TOKENS_FILE)) {
+    const rawTokens = JSON.parse(fs.readFileSync(P2P_TOKENS_FILE, 'utf8'));
+    if (Array.isArray(rawTokens)) {
+      rawTokens.forEach(t => {
+        if (t && t.token) p2pDeviceTokens.set(t.token, t);
+      });
+    }
+  }
+} catch (_) {}
+
+function saveP2pTokensToDisk() {
+  try {
+    fs.writeFileSync(P2P_TOKENS_FILE, JSON.stringify(Array.from(p2pDeviceTokens.values()), null, 2));
+  } catch (_) {}
+}
+
+function requireP2pAuth(req, res, next) {
+  if (req.session && req.session.user) {
+    req.p2pUser = req.session.user;
+    return next();
+  }
+  const tok = String(
+    req.headers['x-p2p-device-token'] || req.query.deviceToken || (req.body && req.body.deviceToken) || ''
+  ).trim();
+  if (tok && p2pDeviceTokens.has(tok)) {
+    const rec = p2pDeviceTokens.get(tok);
+    req.p2pUser = {
+      username: rec.login,
+      email: rec.login,
+      fullName: rec.fullName,
+      details: rec.roleDetails,
+      _isSuperAdminToken: Boolean(rec.isSuperAdmin)
+    };
+    return next();
+  }
+  return res.status(401).json({ status: 'error', message: 'Authentication or linked device token required.' });
+}
 
 function getP2pSyncRoom() {
   const roomKey = 'school_workspace';
@@ -1071,13 +1112,43 @@ function getP2pUserMeta(sessionUser) {
   const login = String((sessionUser && (sessionUser.email || sessionUser.username)) || '').trim();
   const fullName = String((sessionUser && (sessionUser.fullName || sessionUser.name || sessionUser.username)) || login || 'User').trim();
   const roleDetails = String((sessionUser && sessionUser.details) || '').trim();
-  const isSuperAdmin = auth.isSuperAdminUser(sessionUser);
+  const isSuperAdmin = Boolean(sessionUser && sessionUser._isSuperAdminToken) || auth.isSuperAdminUser(sessionUser);
   return { login, fullName, roleDetails, isSuperAdmin };
 }
 
-app.post('/api/p2p-sync/register', auth.requireAuth, (req, res) => {
-  const { room } = getP2pSyncRoom();
+app.post('/api/p2p-sync/issue-device-token', auth.requireAuth, (req, res) => {
   const userMeta = getP2pUserMeta(req.session.user);
+  const { deviceId, deviceName, isMainComputer } = req.body || {};
+  const id = String(deviceId || '').trim();
+  if (!id) return res.status(400).json({ status: 'error', message: 'deviceId is required.' });
+
+  let existingRec = null;
+  for (const rec of p2pDeviceTokens.values()) {
+    if (rec.deviceId === id && rec.login === userMeta.login) {
+      existingRec = rec;
+      break;
+    }
+  }
+  const token = existingRec ? existingRec.token : crypto.randomBytes(24).toString('hex');
+  const record = {
+    token,
+    deviceId: id,
+    deviceName: String(deviceName || 'Device').slice(0, 60),
+    login: userMeta.login,
+    fullName: userMeta.fullName,
+    roleDetails: userMeta.roleDetails,
+    isSuperAdmin: userMeta.isSuperAdmin,
+    isMainComputer: Boolean(isMainComputer) && userMeta.isSuperAdmin,
+    updatedAt: Date.now()
+  };
+  p2pDeviceTokens.set(token, record);
+  saveP2pTokensToDisk();
+  res.json({ status: 'success', deviceToken: token });
+});
+
+app.post('/api/p2p-sync/register', requireP2pAuth, (req, res) => {
+  const { room } = getP2pSyncRoom();
+  const userMeta = getP2pUserMeta(req.p2pUser);
   const { deviceId, deviceName, folderName, fileCount, syncMode, isMainComputer } = req.body || {};
   const id = String(deviceId || '').trim();
   if (!id) return res.status(400).json({ status: 'error', message: 'deviceId is required.' });
@@ -1107,7 +1178,7 @@ app.post('/api/p2p-sync/register', auth.requireAuth, (req, res) => {
   });
 });
 
-app.post('/api/p2p-sync/signal', auth.requireAuth, (req, res) => {
+app.post('/api/p2p-sync/signal', requireP2pAuth, (req, res) => {
   const { room } = getP2pSyncRoom();
   const { fromDeviceId, toDeviceId, type, payload } = req.body || {};
   const fromId = String(fromDeviceId || '').trim();
@@ -1122,9 +1193,9 @@ app.post('/api/p2p-sync/signal', auth.requireAuth, (req, res) => {
   res.json({ status: 'success' });
 });
 
-app.post('/api/p2p-sync/delete-request', auth.requireAuth, (req, res) => {
+app.post('/api/p2p-sync/delete-request', requireP2pAuth, (req, res) => {
   const { room } = getP2pSyncRoom();
-  const userMeta = getP2pUserMeta(req.session.user);
+  const userMeta = getP2pUserMeta(req.p2pUser);
   const { deviceId, deviceName, relPath } = req.body || {};
   const cleanPath = String(relPath || '').trim();
   if (!cleanPath) return res.status(400).json({ status: 'error', message: 'relPath is required.' });
@@ -1190,9 +1261,9 @@ app.post('/api/p2p-sync/delete-decision', auth.requireSuperAdmin, (req, res) => 
   res.json({ status: 'success', request: item });
 });
 
-app.get('/api/p2p-sync/poll', auth.requireAuth, (req, res) => {
+app.get('/api/p2p-sync/poll', requireP2pAuth, (req, res) => {
   const { room } = getP2pSyncRoom();
-  const userMeta = getP2pUserMeta(req.session.user);
+  const userMeta = getP2pUserMeta(req.p2pUser);
   const id = String(req.query.deviceId || '').trim();
   if (!id) return res.status(400).json({ status: 'error', message: 'deviceId is required.' });
 
