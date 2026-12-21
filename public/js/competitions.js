@@ -438,8 +438,7 @@ function renderCompetitionsDashboard() {
   renderCompetitionsRecordsTable();
 }
 
-let compRecordSort = { field: '', dir: 'asc' };
-let compRecordSort2 = { field: '', dir: 'asc' };
+let compSortChain = []; // ordered list of { field, dir } — preserves priority without shuffling
 let compColumnFilters = {}; // field -> Set of allowed string values
 
 function getCompColValue(a, field) {
@@ -553,10 +552,12 @@ function toggleCompColAllChecks(checked) {
 }
 
 function applyCompColQuickSort(field, dir) {
-  if (compRecordSort.field && compRecordSort.field !== field) {
-    compRecordSort2 = { ...compRecordSort };
+  const existing = compSortChain.find(s => s.field === field);
+  if (existing) {
+    existing.dir = dir;
+  } else {
+    compSortChain.push({ field, dir });
   }
-  compRecordSort = { field, dir };
   closeCompColumnFilterPopover();
   renderCompetitionsRecordsTable();
 }
@@ -584,8 +585,7 @@ function clearCompRecordFilters() {
     const el = document.getElementById(id);
     if (el) el.value = '';
   });
-  compRecordSort = { field: '', dir: 'asc' };
-  compRecordSort2 = { field: '', dir: 'asc' };
+  compSortChain = [];
   compColumnFilters = {};
   closeCompColumnFilterPopover();
   renderCompetitionsRecordsTable();
@@ -593,43 +593,16 @@ function clearCompRecordFilters() {
 
 function toggleCompRecordSort(field) {
   if (!field) return;
-  if (compRecordSort.field === field) {
-    compRecordSort.dir = compRecordSort.dir === 'asc' ? 'desc' : 'asc';
+  const idx = compSortChain.findIndex(s => s.field === field);
+  if (idx >= 0) {
+    compSortChain[idx].dir = compSortChain[idx].dir === 'asc' ? 'desc' : 'asc';
   } else {
-    if (compRecordSort.field) {
-      compRecordSort2 = { ...compRecordSort };
-    }
-    compRecordSort.field = field;
-    compRecordSort.dir = (field === 'points' || field === 'date') ? 'desc' : 'asc';
-  }
-  const sel1 = document.getElementById('compSortBy');
-  if (sel1) {
-    const val = `${compRecordSort.field}:${compRecordSort.dir}`;
-    sel1.value = Array.from(sel1.options).some(o => o.value === val) ? val : '';
-  }
-  const sel2 = document.getElementById('compSortBy2');
-  if (sel2) {
-    const val2 = compRecordSort2.field ? `${compRecordSort2.field}:${compRecordSort2.dir}` : '';
-    sel2.value = Array.from(sel2.options).some(o => o.value === val2) ? val2 : '';
+    compSortChain.push({ field, dir: (field === 'points' || field === 'date') ? 'desc' : 'asc' });
   }
   renderCompetitionsRecordsTable();
 }
 
 function onCompSortSelectChange() {
-  const val1 = document.getElementById('compSortBy')?.value || '';
-  if (!val1) {
-    compRecordSort = { field: '', dir: 'asc' };
-  } else {
-    const [field, dir] = val1.split(':');
-    compRecordSort = { field: field || '', dir: dir || 'asc' };
-  }
-  const val2 = document.getElementById('compSortBy2')?.value || '';
-  if (!val2) {
-    compRecordSort2 = { field: '', dir: 'asc' };
-  } else {
-    const [field2, dir2] = val2.split(':');
-    compRecordSort2 = { field: field2 || '', dir: dir2 || 'asc' };
-  }
   renderCompetitionsRecordsTable();
 }
 
@@ -645,10 +618,11 @@ function renderCompetitionsRecordsTable() {
     return;
   }
   const sortIcon = (field) => {
-    if (compRecordSort.field !== field) return '<span style="opacity:0.4;font-size:0.7rem;margin-left:3px;">⇅</span>';
-    return compRecordSort.dir === 'asc'
-      ? '<span style="color:#2563eb;font-size:0.72rem;margin-left:3px;">▲</span>'
-      : '<span style="color:#2563eb;font-size:0.72rem;margin-left:3px;">▼</span>';
+    const idx = compSortChain.findIndex(s => s.field === field);
+    if (idx < 0) return '<span style="opacity:0.4;font-size:0.7rem;margin-left:3px;">⇅</span>';
+    const arrow = compSortChain[idx].dir === 'asc' ? '▲' : '▼';
+    const num = compSortChain.length > 1 ? `<sup style="font-size:0.62rem;">${idx + 1}</sup>` : '';
+    return `<span style="color:#2563eb;font-size:0.72rem;margin-left:3px;">${arrow}${num}</span>`;
   };
   const colHdr = (label, field) => {
     const hasFilter = Boolean(compColumnFilters[field]);
@@ -1304,11 +1278,22 @@ function getFilteredCompetitionRecords(excludeColField = '') {
     }
     return true;
   });
-  if (!compRecordSort.field && !compRecordSort2.field) return filtered;
+  const defaultTieBreakers = [
+    { field: 'class', dir: 'asc' },
+    { field: 'student', dir: 'asc' },
+    { field: 'competition', dir: 'asc' },
+    { field: 'prize', dir: 'asc' }
+  ];
+  const activeChain = [...compSortChain];
+  defaultTieBreakers.forEach(tb => {
+    if (!activeChain.some(s => s.field === tb.field)) activeChain.push(tb);
+  });
   return [...filtered].sort((a, b) => {
-    const primary = compareCompRecordsBySpec(a, b, compRecordSort);
-    if (primary !== 0) return primary;
-    return compareCompRecordsBySpec(a, b, compRecordSort2);
+    for (const spec of activeChain) {
+      const cmp = compareCompRecordsBySpec(a, b, spec);
+      if (cmp !== 0) return cmp;
+    }
+    return 0;
   });
 }
 
@@ -1367,8 +1352,8 @@ function printCompetitionsRecords() {
     const silver = sectionList.filter(a => a.prize === 'Silver').length;
     const bronze = sectionList.filter(a => a.prize === 'Bronze').length;
 
-    const FIRST_PAGE_ROWS = 36;
-    const NEXT_PAGE_ROWS = 38;
+    const FIRST_PAGE_ROWS = 34;
+    const NEXT_PAGE_ROWS = 37;
     const pageChunks = [];
     if (sectionList.length <= FIRST_PAGE_ROWS) {
       pageChunks.push(sectionList);
@@ -1582,11 +1567,11 @@ function printCompetitionsRecords() {
   @page { size: A4 portrait; margin: 11mm; }
   body { margin: 0; font-family: 'Segoe UI', Arial, sans-serif; color: #0f172a; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .top-accent { height: 4px; background: linear-gradient(90deg, #1e3a8a, #3b82f6, #7c3aed); border-radius: 3px; margin-bottom: 8px; }
-  .hdr { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #cbd5e1; padding-bottom: 8px; margin-bottom: 8px; }
-  .hdr img { width: 48px; height: 48px; object-fit: contain; border-radius: 8px; background: #fff; }
-  .hdr h1 { margin: 0; font-size: 16px; font-weight: 800; color: #1e3a8a; letter-spacing: 0.3px; }
-  .hdr .sub { margin: 2px 0 0; font-size: 10.5px; color: #475569; font-weight: 700; }
-  .cls-pill { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; padding: 5px 14px; border-radius: 999px; font-size: 11.5px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 6px rgba(30,58,138,0.2); }
+  .hdr { display: flex; align-items: center; gap: 14px; border-bottom: 2.5px solid #cbd5e1; padding-bottom: 10px; margin-bottom: 10px; }
+  .hdr img { width: 56px; height: 56px; object-fit: contain; border-radius: 8px; background: #fff; }
+  .hdr h1 { margin: 0; font-size: 18px; font-weight: 800; color: #1e3a8a; letter-spacing: 0.3px; }
+  .hdr .sub { margin: 3px 0 0; font-size: 11.5px; color: #475569; font-weight: 700; }
+  .cls-pill { background: linear-gradient(135deg, #1e3a8a, #2563eb); color: #ffffff; padding: 7px 18px; border-radius: 999px; font-size: 15px; font-weight: 800; white-space: nowrap; box-shadow: 0 2px 6px rgba(30,58,138,0.22); }
   .meta { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
   .m-pill { background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 3px 8px; font-size: 10.5px; font-weight: 700; color: #334155; }
   .m-gold { background: #fefce8; border-color: #fde047; color: #854d0e; }
