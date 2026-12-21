@@ -264,7 +264,7 @@ function updateP2pMainHubButtonUI() {
 function toggleP2pMainComputer() {
   const isSuper = Boolean(p2pCurrentUser.isSuperAdmin || window._isSuperAdmin);
   if (!isSuper) {
-    if (typeof showStatus === 'function') showStatus('Only Super Admin can set the Main Computer.', 'warning');
+    if (typeof showStatus === 'function') showStatus('Only Admin can set the Main Computer.', 'warning');
     return;
   }
   p2pIsMainComputer = !p2pIsMainComputer;
@@ -433,7 +433,7 @@ async function requestP2pFileDelete(relPath, removeLocal = false) {
   if (p2pCurrentUser.isSuperAdmin && p2pIsMainComputer) {
     p2pApprovedDeletePaths.add(relPath);
     if (removeLocal) await deleteLocalP2pFile(relPath);
-    appendP2pSyncLog(`Main Computer Super Admin deleted: ${relPath}`, 'warning');
+    appendP2pSyncLog(`Main Computer removed: ${relPath}`, 'warning');
     return;
   }
 
@@ -454,7 +454,7 @@ async function requestP2pFileDelete(relPath, removeLocal = false) {
         p2pPendingDeletes.unshift(res.request);
       }
       renderP2pPendingDeletes();
-      appendP2pSyncLog(`Delete detected for "${relPath}" — sent to Super Admin for approval.`, 'warning');
+      appendP2pSyncLog(`Delete detected for "${relPath}" — sent for Admin approval.`, 'warning');
     }
   } catch (err) {
     appendP2pSyncLog(`Could not send delete approval request for ${relPath}: ${err.message}`, 'error');
@@ -503,7 +503,7 @@ function renderP2pPendingDeletes() {
   if (!p2pPendingDeletes || p2pPendingDeletes.length === 0) {
     wrap.innerHTML = `
       <div style="padding:12px;text-align:center;color:#9a3412;font-size:0.8rem;background:#ffffff;border-radius:8px;border:1px dashed #fdba74;">
-        No pending delete requests. Any deleted file stays protected until Super Admin approves.
+        No pending delete requests. Any deleted file stays protected until Admin approves.
       </div>
     `;
     return;
@@ -531,7 +531,7 @@ function renderP2pPendingDeletes() {
         </div>
       ` : `
         <span style="background:#fef3c7;color:#92400e;padding:4px 10px;border-radius:999px;font-size:0.73rem;font-weight:700;">
-          ⏳ Waiting for Super Admin Approval
+          ⏳ Waiting for Admin Approval
         </span>
       `}
     </div>
@@ -572,7 +572,7 @@ function renderP2pLocalFilesTable() {
               <td style="padding:6px 8px;color:#475569;">${formatP2pBytes(f.size)}</td>
               <td style="padding:6px 8px;color:#64748b;font-size:0.75rem;">${escapeP2pHtml(dtStr)}</td>
               <td style="padding:6px 8px;text-align:right;">
-                <button type="button" onclick="requestP2pFileDelete('${safePath}', true)" style="padding:3px 8px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:0.7rem;font-weight:700;cursor:pointer;" title="Requires Super Admin approval">
+                <button type="button" onclick="requestP2pFileDelete('${safePath}', true)" style="padding:3px 8px;border:1px solid #fecaca;border-radius:6px;background:#fef2f2;color:#dc2626;font-size:0.7rem;font-weight:700;cursor:pointer;" title="Requires Admin approval">
                   Delete
                 </button>
               </td>
@@ -605,8 +605,9 @@ async function registerP2pDevice(isInitial = false) {
       updateP2pMainHubButtonUI();
       const emailEl = document.getElementById('p2pConnectedEmailBadge');
       if (emailEl) {
-        const roleTag = p2pCurrentUser.isSuperAdmin ? 'Super Admin' : (p2pCurrentUser.roleDetails || 'Staff');
-        emailEl.innerHTML = `<i class="fas fa-user-shield"></i> ${escapeP2pHtml(p2pCurrentUser.fullName || p2pCurrentUser.login || 'Signed in')} (${escapeP2pHtml(roleTag)})`;
+        const rawRole = p2pCurrentUser.isSuperAdmin ? '' : String(p2pCurrentUser.roleDetails || '').trim();
+        const roleSuffix = rawRole && !/super\s*admin/i.test(rawRole) ? ` (${rawRole})` : '';
+        emailEl.innerHTML = `<i class="fas fa-user-shield"></i> ${escapeP2pHtml(p2pCurrentUser.fullName || p2pCurrentUser.login || 'Signed in')}${escapeP2pHtml(roleSuffix)}`;
       }
       p2pPeersOnline = Array.isArray(res.peers) ? res.peers : [];
       p2pPendingDeletes = Array.isArray(res.pendingDeletes) ? res.pendingDeletes : [];
@@ -654,7 +655,7 @@ function renderP2pPeersList() {
             ${escapeP2pHtml(p.deviceName)}${hubBadge}
           </div>
           <div style="font-size:0.74rem;color:#334155;margin-top:2px;">
-            👤 <strong>${escapeP2pHtml(p.userName || p.userLogin || 'Staff')}</strong> (${escapeP2pHtml(p.userRole || 'Staff')})
+            👤 <strong>${escapeP2pHtml(p.userName || p.userLogin || 'Staff')}</strong>${(!p.isSuperAdmin && p.userRole && !/super\s*admin/i.test(p.userRole)) ? ` (${escapeP2pHtml(p.userRole)})` : ''}
           </div>
           <div style="font-size:0.73rem;color:#475569;margin-top:2px;">
             📁 ${escapeP2pHtml(p.folderName)} &bull; ${p.fileCount || 0} file(s) &bull; <strong>${statusLabel}</strong>
@@ -854,9 +855,9 @@ async function pollP2pSignals() {
         if (decision === 'approved') {
           p2pApprovedDeletePaths.add(relPath);
           await deleteLocalP2pFile(relPath);
-          appendP2pSyncLog(`Super Admin (${decidedBy || 'Admin'}) approved deletion of "${relPath}".`, 'warning');
+          appendP2pSyncLog(`Admin (${decidedBy || 'Admin'}) approved deletion of "${relPath}".`, 'warning');
         } else if (decision === 'rejected') {
-          appendP2pSyncLog(`Super Admin (${decidedBy || 'Admin'}) rejected deletion of "${relPath}" — restoring file.`, 'restore');
+          appendP2pSyncLog(`Admin (${decidedBy || 'Admin'}) rejected deletion of "${relPath}" — restoring file.`, 'restore');
           const localFile = p2pLocalFiles.get(relPath);
           if (localFile && targetDeviceId) {
             const targetConn = p2pConnections.get(targetDeviceId);
