@@ -14,7 +14,6 @@ const homeworkService = require('./src/homeworkService');
 const pushService = require('./src/pushService');
 const docxGenerator = require('./src/docxGenerator');
 const videoWatermark = require('./src/videoWatermark');
-const socialService = require('./src/socialService');
 
 const MAX_FILE_SIZE_BYTES = 500 * 1024 * 1024; // 500MB per file
 const upload = multer({
@@ -422,9 +421,6 @@ app.post('/api/upload', auth.requireAuth, async (req, res) => {
   try {
     const { filesData, eventName, className, addWatermark, originalFilesData } = req.body;
     const result = await googleService.uploadFilesToDrive(filesData, eventName, className, addWatermark, originalFilesData);
-    if (result && result.status === 'success') {
-      socialService.queueEventAutoPost({ eventName, className, uploadedResult: result, req });
-    }
     res.json(result);
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
@@ -468,9 +464,6 @@ app.post('/api/upload-multipart', auth.requireAuth, (req, res) => {
       const originalFilesData = uploadedOriginals.map(toFileData);
 
       const result = await googleService.uploadFilesToDrive(filesData, eventName, className, addWatermark, originalFilesData);
-      if (result && result.status === 'success') {
-        socialService.queueEventAutoPost({ eventName, className, uploadedResult: result, req });
-      }
       res.json(result);
     } catch (err) {
       res.status(500).json({ status: 'error', message: err.message });
@@ -3035,12 +3028,6 @@ async function publishToThreads(cfg, mediaItems, caption) {
   return { ok: true, id: pj.id };
 }
 
-socialService.registerSocialPublishers({
-  publishToFacebookPage,
-  publishToInstagram,
-  publishToThreads
-});
-
 app.get('/api/public/drive-media/:fileId', async (req, res) => {
   const fileId = String(req.params.fileId || '').replace(/[^a-zA-Z0-9_-]/g, '');
   if (!fileId) return res.status(400).send('Invalid file ID');
@@ -3078,78 +3065,6 @@ app.get('/api/public/drive-media/:fileId', async (req, res) => {
     return res.redirect(`https://drive.google.com/uc?export=download&id=${encodeURIComponent(fileId)}`);
   } catch (err) {
     if (!res.headersSent) res.status(404).send('Media not found');
-  }
-});
-
-app.get('/api/social/config', auth.requireSuperAdmin, async (req, res) => {
-  try {
-    const data = await socialService.getPublicSocialStatus(req);
-    res.json({ status: 'success', ...data });
-  } catch (err) {
-    res.status(500).json({ status: 'error', message: err.message });
-  }
-});
-
-app.post('/api/social/config', auth.requireSuperAdmin, async (req, res) => {
-  try {
-    const data = await socialService.updateSocialConfig(req.body || {}, req);
-    res.json({ status: 'success', ...data, message: 'Social Auto-Post settings saved!' });
-  } catch (err) {
-    res.status(500).json({ status: 'error', message: err.message });
-  }
-});
-
-app.post('/api/social/publish-event', auth.requireSuperAdmin, async (req, res) => {
-  try {
-    const { eventName, platforms, customCaption } = req.body || {};
-    if (!eventName) return res.status(400).json({ status: 'error', message: 'Select an event first.' });
-    const cfg = socialService.getSocialConfig(req);
-    const out = await socialService.executeEventPublish({
-      eventName: String(eventName).trim(),
-      platforms: Array.isArray(platforms) && platforms.length > 0 ? platforms : undefined,
-      customCaption: String(customCaption || '').trim(),
-      publicBaseUrl: cfg.publicBaseUrl,
-      trigger: 'manual-admin'
-    });
-    res.json(out);
-  } catch (err) {
-    res.status(500).json({ status: 'error', message: err.message });
-  }
-});
-
-app.post('/api/social/publish', auth.requireAuth, async (req, res) => {
-  try {
-    const { platforms = [], mediaItems = [], title = '', description = '', tags = '' } = req.body || {};
-    if (!Array.isArray(platforms) || platforms.length === 0) {
-      return res.status(400).json({ status: 'error', message: 'Select at least one platform (Instagram, Facebook, or Threads).' });
-    }
-    const cfg = socialService.getSocialConfig(req);
-    const fullCaption = [String(title || '').trim(), String(description || '').trim(), String(tags || '').trim()]
-      .filter(Boolean)
-      .join('\n\n');
-
-    const preparedMedia = (Array.isArray(mediaItems) ? mediaItems : []).map(it => {
-      const fid = String(it.fileId || '').replace(/[^a-zA-Z0-9_-]/g, '');
-      const mType = it.mediaType === 'video' ? 'video' : 'photo';
-      const proxyUrl = fid ? `${cfg.publicBaseUrl}/api/public/drive-media/${fid}?type=${mType}` : (it.fullUrl || '');
-      return { ...it, mediaType: mType, publicMediaUrl: proxyUrl };
-    }).filter(it => it.publicMediaUrl);
-
-    const results = {};
-    if (platforms.includes('facebook')) {
-      results.facebook = await publishToFacebookPage(cfg, preparedMedia, fullCaption);
-    }
-    if (platforms.includes('instagram')) {
-      results.instagram = await publishToInstagram(cfg, preparedMedia, fullCaption);
-    }
-    if (platforms.includes('threads')) {
-      results.threads = await publishToThreads(cfg, preparedMedia, fullCaption);
-    }
-
-    const anyOk = Object.values(results).some(r => r && r.ok);
-    return res.json({ status: anyOk ? 'success' : 'error', results });
-  } catch (err) {
-    return res.status(500).json({ status: 'error', message: err.message });
   }
 });
 
