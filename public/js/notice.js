@@ -1,0 +1,405 @@
+/* ==========================================================================
+   SCHOOL NOTICE GENERATOR & CLASS-STRENGTH BATCH PRINT
+   - Supports 2, 4, 6, 8 slips per A4 sheet (or Auto by message length)
+   - Supports Particular Class, All/Selected Classes (by student strength), or Custom count
+   - Supports English & Kannada Unicode cleanly
+   ========================================================================== */
+
+const NOTICE_SCHOOL_CFG_KEY = 'mysuccess_notice_school_cfg';
+let noticeClassStudentsMap = {}; // lowerClassName -> [students]
+let noticeClassDisplayNames = []; // ordered list of class names
+let noticeInitialized = false;
+
+const NOTICE_CLASS_ORDER = [
+  'Nursery', 'LKG', 'UKG',
+  '1st Standard', '2nd Standard', '3rd Standard', '4th Standard', '5th Standard',
+  '6th Standard', '7th Standard', '8th Standard', '9th Standard', '10th Standard'
+];
+
+function escapeNoticeHtml(str) {
+  return String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function getNoticeTodayDdMmYyyy() {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric'
+  }).formatToParts(new Date());
+  const d = parts.find(p => p.type === 'day')?.value || '01';
+  const m = parts.find(p => p.type === 'month')?.value || '01';
+  const y = parts.find(p => p.type === 'year')?.value || '2026';
+  return `${d}/${m}/${y}`;
+}
+
+function loadNoticeSchoolDefaults() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(NOTICE_SCHOOL_CFG_KEY) || '{}') || {};
+    const setIfEmpty = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && !el.value) el.value = val;
+    };
+    setIfEmpty('noticeTagline', saved.tagline || 'Success Eduventures');
+    setIfEmpty('noticeSchoolName', saved.schoolName || 'SUCCESS SCHOOL, INDI');
+    setIfEmpty('noticeSchoolAddress', saved.address || 'Pin Code - 586 209, Dist || Vijayapur, Karnataka');
+    setIfEmpty('noticeSchoolEmail', saved.email || 'successschoolindi@gmail.com');
+    setIfEmpty('noticeSchoolPhone', saved.phone || '9900944375, 9964882070');
+    setIfEmpty('noticeRegards', saved.regards || 'Regards : -/HM, Success School, Indi');
+  } catch (_) {}
+
+  const dateEl = document.getElementById('noticeDateInput');
+  if (dateEl && !dateEl.value) dateEl.value = getNoticeTodayDdMmYyyy();
+  const refEl = document.getElementById('noticeRefInput');
+  if (refEl && !refEl.value) refEl.value = 'Notice/2026-27/01';
+}
+
+function saveNoticeSchoolDefaults() {
+  try {
+    const cfg = {
+      tagline: document.getElementById('noticeTagline')?.value || '',
+      schoolName: document.getElementById('noticeSchoolName')?.value || '',
+      address: document.getElementById('noticeSchoolAddress')?.value || '',
+      email: document.getElementById('noticeSchoolEmail')?.value || '',
+      phone: document.getElementById('noticeSchoolPhone')?.value || '',
+      regards: document.getElementById('noticeRegards')?.value || ''
+    };
+    localStorage.setItem(NOTICE_SCHOOL_CFG_KEY, JSON.stringify(cfg));
+  } catch (_) {}
+}
+
+async function initializeNoticeTab() {
+  loadNoticeSchoolDefaults();
+  if (!noticeInitialized) {
+    noticeInitialized = true;
+    await refreshNoticeClassStrengths();
+  } else {
+    renderNoticeClassControls();
+  }
+  renderNoticeLivePreview();
+}
+
+async function refreshNoticeClassStrengths() {
+  const map = {};
+  const pullFromObj = (obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    Object.keys(obj).forEach(k => {
+      const arr = Array.isArray(obj[k]) ? obj[k] : [];
+      const low = String(k || '').trim().toLowerCase();
+      if (low && arr.length > 0) map[low] = arr;
+    });
+  };
+
+  if (typeof compData !== 'undefined' && compData && compData.classStudents) {
+    pullFromObj(compData.classStudents);
+  }
+  if (Object.keys(map).length === 0 && typeof exData !== 'undefined' && exData && exData.classStudentsMap) {
+    pullFromObj(exData.classStudentsMap);
+  }
+  if (Object.keys(map).length === 0) {
+    try {
+      const res = await apiCall('/api/competitions', 'GET');
+      if (res && res.classStudents) pullFromObj(res.classStudents);
+    } catch (_) {}
+  }
+  if (Object.keys(map).length === 0) {
+    try {
+      const res = await apiCall('/api/examination', 'GET');
+      if (res && res.classStudentsMap) pullFromObj(res.classStudentsMap);
+    } catch (_) {}
+  }
+
+  noticeClassStudentsMap = map;
+  const knownOrderLower = NOTICE_CLASS_ORDER.map(c => c.toLowerCase());
+  const allKeys = new Set([...knownOrderLower, ...Object.keys(map)]);
+  const ordered = [];
+  NOTICE_CLASS_ORDER.forEach(c => {
+    if (allKeys.has(c.toLowerCase())) ordered.push(c);
+  });
+  Object.keys(map).sort().forEach(k => {
+    if (!knownOrderLower.includes(k)) ordered.push(k);
+  });
+  noticeClassDisplayNames = ordered;
+  renderNoticeClassControls();
+}
+
+function getNoticeClassStrength(clsName) {
+  const low = String(clsName || '').trim().toLowerCase();
+  const arr = noticeClassStudentsMap[low];
+  return Array.isArray(arr) ? arr.length : 0;
+}
+
+function renderNoticeClassControls() {
+  const singleSel = document.getElementById('noticeSingleClassSelect');
+  if (singleSel) {
+    const prev = singleSel.value;
+    singleSel.innerHTML = noticeClassDisplayNames.map(c => {
+      const cnt = getNoticeClassStrength(c);
+      return `<option value="${escapeNoticeHtml(c)}">${escapeNoticeHtml(c)} (${cnt} students)</option>`;
+    }).join('');
+    if (prev && noticeClassDisplayNames.includes(prev)) singleSel.value = prev;
+  }
+
+  const multiWrap = document.getElementById('noticeMultiClassesWrap');
+  if (multiWrap) {
+    multiWrap.innerHTML = noticeClassDisplayNames.map(c => {
+      const cnt = getNoticeClassStrength(c);
+      return `
+        <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;">
+          <input type="checkbox" class="notice-cls-chk" value="${escapeNoticeHtml(c)}" ${cnt > 0 ? 'checked' : ''} onchange="updateNoticeStrengthSummary()">
+          <span>${escapeNoticeHtml(c)}</span>
+          <span style="background:#eff6ff;color:#1d4ed8;padding:1px 6px;border-radius:999px;font-size:0.7rem;">${cnt}</span>
+        </label>
+      `;
+    }).join('');
+  }
+  onNoticeQtyModeChange();
+}
+
+function toggleAllNoticeClasses(checked) {
+  document.querySelectorAll('.notice-cls-chk').forEach(cb => {
+    cb.checked = checked;
+  });
+  updateNoticeStrengthSummary();
+}
+
+function onNoticeQtyModeChange() {
+  const mode = document.getElementById('noticeQtyModeSelect')?.value || 'particular';
+  const singleBox = document.getElementById('noticeParticularClassBox');
+  const multiBox = document.getElementById('noticeAllClassesBox');
+  const customBox = document.getElementById('noticeCustomCountBox');
+  if (singleBox) singleBox.style.display = mode === 'particular' ? 'block' : 'none';
+  if (multiBox) multiBox.style.display = mode === 'multi' ? 'block' : 'none';
+  if (customBox) customBox.style.display = mode === 'custom' ? 'block' : 'none';
+  updateNoticeStrengthSummary();
+}
+
+function getEffectiveNoticePerSheet() {
+  const raw = document.getElementById('noticePerSheetSelect')?.value || 'auto';
+  if (raw !== 'auto') return parseInt(raw, 10) || 6;
+  const msgLen = String(document.getElementById('noticeBodyInput')?.value || '').trim().length;
+  if (msgLen <= 160) return 8;
+  if (msgLen <= 380) return 6;
+  if (msgLen <= 650) return 4;
+  return 2;
+}
+
+function getNoticePrintPlan() {
+  const mode = document.getElementById('noticeQtyModeSelect')?.value || 'particular';
+  const extra = Math.max(0, parseInt(document.getElementById('noticeExtraCopiesInput')?.value || '0', 10) || 0);
+  const perSheet = getEffectiveNoticePerSheet();
+  const bundles = [];
+
+  if (mode === 'particular') {
+    const cls = document.getElementById('noticeSingleClassSelect')?.value || '';
+    const strength = getNoticeClassStrength(cls);
+    const copies = Math.max(1, strength + extra);
+    bundles.push({ className: cls || 'Class', copies, strength });
+  } else if (mode === 'multi') {
+    document.querySelectorAll('.notice-cls-chk:checked').forEach(cb => {
+      const cls = cb.value;
+      const strength = getNoticeClassStrength(cls);
+      const copies = strength + extra;
+      if (copies > 0) bundles.push({ className: cls, copies, strength });
+    });
+  } else {
+    const custom = Math.max(1, parseInt(document.getElementById('noticeCustomCountInput')?.value || '6', 10) || 6);
+    bundles.push({ className: '', copies: custom, strength: custom });
+  }
+
+  const totalCopies = bundles.reduce((s, b) => s + b.copies, 0);
+  const totalSheets = bundles.reduce((s, b) => s + Math.ceil(b.copies / perSheet), 0);
+  return { mode, perSheet, bundles, totalCopies, totalSheets };
+}
+
+function updateNoticeStrengthSummary() {
+  const el = document.getElementById('noticeStrengthSummary');
+  if (!el) return;
+  const plan = getNoticePrintPlan();
+  const autoTag = (document.getElementById('noticePerSheetSelect')?.value || 'auto') === 'auto' ? ` (Auto: ${plan.perSheet}/sheet)` : '';
+  el.innerHTML = `Total Notices: <strong>${plan.totalCopies}</strong> &bull; Per Sheet: <strong>${plan.perSheet}${escapeNoticeHtml(autoTag)}</strong> &bull; A4 Sheets Needed: <strong>${plan.totalSheets}</strong>`;
+}
+
+function setNoticeSalutationPreset(val) {
+  const el = document.getElementById('noticeSalutationInput');
+  if (el) {
+    el.value = val;
+    renderNoticeLivePreview();
+  }
+}
+
+function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '') {
+  const tagline = document.getElementById('noticeTagline')?.value || 'Success Eduventures';
+  const schoolName = document.getElementById('noticeSchoolName')?.value || 'SUCCESS SCHOOL, INDI';
+  const address = document.getElementById('noticeSchoolAddress')?.value || 'Pin Code - 586 209, Dist || Vijayapur, Karnataka';
+  const email = document.getElementById('noticeSchoolEmail')?.value || 'successschoolindi@gmail.com';
+  const phone = document.getElementById('noticeSchoolPhone')?.value || '9900944375, 9964882070';
+  const refNo = document.getElementById('noticeRefInput')?.value || '';
+  const dateStr = document.getElementById('noticeDateInput')?.value || getNoticeTodayDdMmYyyy();
+  const title = document.getElementById('noticeTitleInput')?.value || 'Notice';
+  const salutation = document.getElementById('noticeSalutationInput')?.value || '';
+  const bodyRaw = document.getElementById('noticeBodyInput')?.value || '';
+  const wishLine = document.getElementById('noticeWishInput')?.value || '';
+  const regards = document.getElementById('noticeRegards')?.value || 'Regards : -/HM, Success School, Indi';
+  const showClassOnSlip = Boolean(document.getElementById('noticeShowClassOnSlipChk')?.checked);
+
+  const logoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
+  const logoSrc = (logoEl && logoEl.src) || '';
+
+  // Auto-scale typography by perSheet density & message length
+  const msgLen = bodyRaw.trim().length;
+  let bodyFont = 11;
+  let titleFont = 12;
+  let schoolFont = 16;
+  if (perSheet === 8) {
+    bodyFont = msgLen > 140 ? 8.8 : 9.5;
+    titleFont = 10.5;
+    schoolFont = 13.5;
+  } else if (perSheet === 6) {
+    bodyFont = msgLen > 320 ? 9.5 : 10.5;
+    titleFont = 11.5;
+    schoolFont = 15;
+  } else if (perSheet === 4) {
+    bodyFont = msgLen > 520 ? 10.5 : 11.5;
+    titleFont = 12.5;
+    schoolFont = 16.5;
+  } else {
+    bodyFont = msgLen > 850 ? 11.5 : 13;
+    titleFont = 14;
+    schoolFont = 18;
+  }
+
+  const bodyHtml = escapeNoticeHtml(bodyRaw).replace(/\n/g, '<br>');
+
+  return `
+    <div class="n-slip">
+      <div class="n-hdr">
+        ${logoSrc ? `<img class="n-logo" src="${escapeNoticeHtml(logoSrc)}" alt="Logo">` : ''}
+        <div class="n-hdr-text">
+          ${tagline ? `<div class="n-tagline">${escapeNoticeHtml(tagline)}</div>` : ''}
+          <div class="n-school" style="font-size:${schoolFont}px;">${escapeNoticeHtml(schoolName)}</div>
+          ${address ? `<div class="n-addr">${escapeNoticeHtml(address)}</div>` : ''}
+        </div>
+      </div>
+      <div class="n-contact">
+        <span>${email ? `E-Mail ID - <u>${escapeNoticeHtml(email)}</u>` : ''}</span>
+        <span>${phone ? `Mob. No.: <u>${escapeNoticeHtml(phone)}</u>` : ''}</span>
+      </div>
+      <div class="n-ref-row">
+        <span>${refNo ? `Notice : ${escapeNoticeHtml(refNo)}` : ''}</span>
+        <span>${showClassOnSlip && classBadgeText ? `<strong>[${escapeNoticeHtml(classBadgeText)}]</strong> &nbsp;` : ''}${dateStr ? `Date : ${escapeNoticeHtml(dateStr)}` : ''}</span>
+      </div>
+      ${title ? `<div class="n-title" style="font-size:${titleFont}px;"><u>${escapeNoticeHtml(title)}</u></div>` : ''}
+      <div class="n-body" style="font-size:${bodyFont}px;">
+        ${salutation ? `<div class="n-sal">${escapeNoticeHtml(salutation)}</div>` : ''}
+        <div class="n-msg">${bodyHtml || '<span style="color:#94a3b8;">Enter notice message...</span>'}</div>
+        ${wishLine ? `<div class="n-wish">&ldquo;${escapeNoticeHtml(wishLine)}&rdquo;</div>` : ''}
+      </div>
+      <div class="n-regards" style="font-size:${Math.max(8.5, bodyFont - 0.5)}px;">${escapeNoticeHtml(regards)}</div>
+    </div>
+  `;
+}
+
+function renderNoticeLivePreview() {
+  saveNoticeSchoolDefaults();
+  updateNoticeStrengthSummary();
+  const wrap = document.getElementById('noticeLivePreviewWrap');
+  if (!wrap) return;
+  const perSheet = getEffectiveNoticePerSheet();
+  wrap.innerHTML = buildSingleNoticeSlipHtml(perSheet, 'Sample Class');
+}
+
+function printSchoolNotices() {
+  saveNoticeSchoolDefaults();
+  const plan = getNoticePrintPlan();
+  if (plan.totalCopies <= 0 || plan.bundles.length === 0) {
+    if (typeof showStatus === 'function') showStatus('Select at least 1 class with students or enter custom copies.', 'warning');
+    return;
+  }
+
+  const perSheet = plan.perSheet;
+  const isLandscape = perSheet === 6 || perSheet === 8;
+  const cols = perSheet === 2 ? 1 : 2;
+  const rows = Math.ceil(perSheet / cols);
+  const pageHeightMm = isLandscape ? 196 : 283; // A4 minus margins
+  const slipHeightMm = (pageHeightMm / rows).toFixed(2);
+
+  let sheetsHtml = '';
+  let sheetCounter = 0;
+
+  plan.bundles.forEach(bundle => {
+    const numSheets = Math.ceil(bundle.copies / perSheet);
+    for (let s = 0; s < numSheets; s++) {
+      const startIdx = s * perSheet;
+      const countOnThisSheet = Math.min(perSheet, bundle.copies - startIdx);
+      let slips = '';
+      for (let k = 0; k < countOnThisSheet; k++) {
+        slips += buildSingleNoticeSlipHtml(perSheet, bundle.className);
+      }
+      // Fill remaining grid slots as empty dashed placeholders so cut lines stay aligned
+      for (let k = countOnThisSheet; k < perSheet; k++) {
+        slips += '<div class="n-slip n-slip-empty"></div>';
+      }
+      sheetsHtml += `
+        <div class="n-sheet" style="${sheetCounter > 0 ? 'page-break-before: always;' : ''}grid-template-columns:repeat(${cols}, 1fr);grid-template-rows:repeat(${rows}, ${slipHeightMm}mm);">
+          ${slips}
+        </div>
+      `;
+      sheetCounter++;
+    }
+  });
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>School Notice Print</title>
+<style>
+  @page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 6mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: 'Nirmala UI', 'Noto Sans Kannada', 'Segoe UI', Arial, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .n-sheet { display: grid; width: 100%; border-collapse: collapse; }
+  .n-slip { border: 1.2px solid #000; padding: 5px 8px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: #fff; }
+  .n-slip-empty { border: 1px dashed #cbd5e1; }
+  .n-hdr { display: flex; align-items: center; gap: 8px; }
+  .n-logo { width: 42px; height: 34px; object-fit: contain; flex-shrink: 0; }
+  .n-hdr-text { flex: 1; text-align: center; line-height: 1.1; }
+  .n-tagline { font-size: 8.5px; font-weight: 700; }
+  .n-school { font-weight: 900; letter-spacing: 0.4px; }
+  .n-addr { font-size: 8.5px; font-weight: 700; }
+  .n-contact { display: flex; justify-content: space-between; font-size: 8.5px; border-bottom: 1.2px solid #000; padding: 2px 0; margin-top: 2px; }
+  .n-ref-row { display: flex; justify-content: space-between; font-size: 9px; font-weight: 600; padding: 2px 0; }
+  .n-title { text-align: center; font-weight: 800; margin: 2px 0; }
+  .n-body { flex: 1; line-height: 1.32; }
+  .n-sal { font-weight: 600; margin-bottom: 2px; }
+  .n-msg { text-align: justify; text-indent: 18px; }
+  .n-wish { text-align: center; font-weight: 800; margin-top: 4px; }
+  .n-regards { font-weight: 600; margin-top: 3px; }
+</style>
+</head>
+<body>${sheetsHtml}</body>
+</html>`;
+
+  let iframe = document.getElementById('noticePrintHiddenFrame');
+  if (!iframe) {
+    iframe = document.createElement('iframe');
+    iframe.id = 'noticePrintHiddenFrame';
+    iframe.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;';
+    document.body.appendChild(iframe);
+  }
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(html);
+  doc.close();
+  setTimeout(() => {
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (_) {}
+  }, 350);
+}
