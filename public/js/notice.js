@@ -126,7 +126,13 @@ async function saveCurrentNotice(silent = false) {
       if (res.notice && res.notice.id) noticeEditingId = res.notice.id;
       noticeSavedList = Array.isArray(res.notices) ? res.notices : noticeSavedList;
       renderSavedNoticesList();
-      if (!silent && typeof showStatus === 'function') showStatus('Notice saved for future use!', 'success');
+      if (!silent && typeof showStatus === 'function') {
+        if (res.sheetSynced === false) {
+          showStatus(`Saved locally, but Google Sheet sync failed (${res.sheetError || 'check Sheet/GAS deploy'}).`, 'warning');
+        } else {
+          showStatus('Notice saved to Google Sheet!', 'success');
+        }
+      }
     }
   } catch (err) {
     if (!silent && typeof showStatus === 'function') showStatus('Could not save notice: ' + err.message, 'error');
