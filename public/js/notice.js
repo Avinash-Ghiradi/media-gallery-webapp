@@ -1103,177 +1103,58 @@ async function renderNoticeSlipToCanvas(className) {
   }
 }
 
-let noticeWhatsAppGroupsMap = {}; // lowerClassName -> { className, name, phoneOrLink }
-let noticeGeneratedJpgItems = []; // [{ className, safeName, jpgBlob, pngBlob, jpgUrl, group }]
-
-async function loadNoticeWhatsAppGroups() {
-  if (Object.keys(noticeWhatsAppGroupsMap).length > 0) return noticeWhatsAppGroupsMap;
-  try {
-    const res = await apiCall('/api/notice/whatsapp-groups', 'GET');
-    if (res && Array.isArray(res.groups)) {
-      const m = {};
-      res.groups.forEach(g => {
-        const low = String(g.className || '').trim().toLowerCase();
-        if (low) m[low] = g;
-      });
-      noticeWhatsAppGroupsMap = m;
-    }
-  } catch (_) {}
-  return noticeWhatsAppGroupsMap;
-}
-
-function buildNoticeWhatsAppText(clsName) {
-  const title = String(document.getElementById('noticeTitleInput')?.value || 'School Notice').trim();
-  const dateStr = String(document.getElementById('noticeDateInput')?.value || getNoticeTodayDdMmYyyy()).trim();
-  const school = String(document.getElementById('noticeSchoolName')?.value || 'SUCCESS SCHOOL, INDI').trim();
-  const customComp = getNoticeClassCustomDetail(clsName, false) || getNoticeClassCustomDetail(clsName, true);
-  const side2Title = getNoticeSide2Data() ? String(document.getElementById('noticeSide2TitleInput')?.value || '').trim() : '';
-  const parts = [
-    `*${school}*`,
-    `📢 *${title}*${clsName ? ` (${clsName})` : ''}`,
-    `📅 Date: ${dateStr}`
-  ];
-  if (side2Title) parts.push(`📌 *${side2Title}*`);
-  if (customComp) parts.push(`🏆 ${clsName}: ${customComp}`);
-  return parts.join('\n');
-}
-
-async function copyNoticeJpgItem(idx) {
-  const item = noticeGeneratedJpgItems[idx];
-  if (!item) return false;
-  if (item.pngBlob && navigator.clipboard && typeof ClipboardItem !== 'undefined') {
-    try {
-      await navigator.clipboard.write([new ClipboardItem({ 'image/png': item.pngBlob })]);
-      return true;
-    } catch (_) {}
-  }
-  return false;
-}
-
-async function downloadNoticeJpgItem(idx) {
-  const item = noticeGeneratedJpgItems[idx];
-  if (!item) return;
-  const a = document.createElement('a');
-  a.href = item.jpgUrl;
-  a.download = item.safeName;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-}
-
-async function sendNoticeItemToWhatsApp(idx) {
-  const item = noticeGeneratedJpgItems[idx];
-  if (!item) return;
-  const text = buildNoticeWhatsAppText(item.className);
-
-  // Copy image to clipboard FIRST while user click has focus, then download JPG + open wa.me/?text=...
-  const copied = await copyNoticeJpgItem(idx);
-  downloadNoticeJpgItem(idx);
-  const rawTarget = item.group && item.group.phoneOrLink ? String(item.group.phoneOrLink).trim() : '';
-  const isInviteLink = /^https?:\/\//i.test(rawTarget);
-  const phoneDigits = !isInviteLink ? rawTarget.replace(/\D/g, '') : '';
-  const waUrl = phoneDigits
-    ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(text)}`
-    : `https://wa.me/?text=${encodeURIComponent(text)}`;
-
-  if (typeof showStatus === 'function') {
-    showStatus(
-      copied
-        ? `Copied "${item.className || 'Notice'}" JPG! Press Ctrl+V in WhatsApp to paste & send.`
-        : `Opening WhatsApp for "${item.className || 'Notice'}" — attach the downloaded JPG.`,
-      'success'
-    );
-  }
-  window.open(waUrl, '_blank', 'noopener,noreferrer');
-}
-
-function renderNoticeWhatsAppSendRows() {
-  const box = document.getElementById('noticeWhatsAppSendBox');
-  const rowsWrap = document.getElementById('noticeWhatsAppClassRows');
-  if (!box || !rowsWrap) return;
-  if (noticeGeneratedJpgItems.length === 0) {
-    box.style.display = 'none';
-    rowsWrap.innerHTML = '';
-    return;
-  }
-  box.style.display = 'block';
-  rowsWrap.innerHTML = noticeGeneratedJpgItems.map((it, idx) => {
-    const grpName = it.group && (it.group.name || it.group.groupName) ? (it.group.name || it.group.groupName) : '';
-    const hasTarget = Boolean(it.group && it.group.phoneOrLink);
-    return `
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:7px 10px;background:#fff;border:1px solid #bbf7d0;border-radius:8px;">
-        <div style="display:flex;flex-direction:column;gap:1px;">
-          <strong style="font-size:0.8rem;color:#0f172a;">${escapeNoticeHtml(it.className || 'School Notice')}</strong>
-          <span style="font-size:0.7rem;color:#15803d;">${grpName ? `Group: ${escapeNoticeHtml(grpName)}` : (hasTarget ? 'Configured WhatsApp Target' : 'Select group in WhatsApp')}</span>
-        </div>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-          <button type="button" onclick="downloadNoticeJpgItem(${idx})" style="padding:5px 9px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;color:#334155;font-size:0.72rem;font-weight:700;cursor:pointer;">
-            <i class="fas fa-download"></i> JPG
-          </button>
-          <button type="button" onclick="copyNoticeJpgItem(${idx}).then(ok => typeof showStatus==='function' && showStatus(ok?'JPG copied! Press Ctrl+V in WhatsApp.':'Could not copy image.', ok?'success':'warning'))" style="padding:5px 9px;min-height:0;border:1px solid #bfdbfe;border-radius:6px;background:#eff6ff;color:#1d4ed8;font-size:0.72rem;font-weight:700;cursor:pointer;">
-            <i class="fas fa-copy"></i> Copy JPG
-          </button>
-          <button type="button" onclick="sendNoticeItemToWhatsApp(${idx})" style="padding:5px 11px;min-height:0;border:none;border-radius:6px;background:#16a34a;color:#fff;font-size:0.74rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
-            <i class="fab fa-whatsapp"></i> Send to WhatsApp
-          </button>
-        </div>
-      </div>
-    `;
-  }).join('');
-}
-
-async function shareNoticeJpgToWhatsApp() {
+async function downloadNoticeJpg() {
   if (typeof window.html2canvas !== 'function') {
     if (typeof showStatus === 'function') showStatus('Image generator is still loading, please try again in a second.', 'warning');
     return;
   }
-  const btn = document.getElementById('noticeWhatsAppJpgBtn');
+  const btn = document.getElementById('noticeDownloadJpgBtn');
   const origHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating JPG...';
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving JPG...';
   }
   try {
     await saveCurrentNotice(true);
-    const groupsMap = await loadNoticeWhatsAppGroups();
     const plan = getNoticePrintPlan();
+    const perClassOn = Boolean(document.getElementById('noticePerClassModeChk')?.checked);
     const mode = plan.mode;
     const dateStr = String(document.getElementById('noticeDateInput')?.value || getNoticeTodayDdMmYyyy()).replace(/\//g, '-');
 
-    const targetClasses = mode === 'multi' && plan.bundles.length > 0
+    const targetClasses = (mode === 'multi' && perClassOn && plan.bundles.length > 0)
       ? plan.bundles.map(b => b.className)
-      : [mode === 'particular' ? (document.getElementById('noticeSingleClassSelect')?.value || '') : ''];
-
-    noticeGeneratedJpgItems.forEach(it => { if (it.jpgUrl) URL.revokeObjectURL(it.jpgUrl); });
-    noticeGeneratedJpgItems = [];
+      : [mode === 'particular'
+          ? (document.getElementById('noticeSingleClassSelect')?.value || '')
+          : (mode === 'multi' && plan.bundles[0] ? plan.bundles[0].className : '')];
 
     for (const cls of targetClasses) {
       const canvas = await renderNoticeSlipToCanvas(cls);
       const jpgBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
-      const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
-      const jpgUrl = URL.createObjectURL(jpgBlob);
-      const safeName = `Notice_${(cls || 'School').replace(/[^a-z0-9]+/gi, '_')}_${dateStr}.jpg`;
-      const low = String(cls || '').trim().toLowerCase();
-      noticeGeneratedJpgItems.push({
-        className: cls,
-        safeName,
-        jpgBlob,
-        pngBlob,
-        jpgUrl,
-        group: groupsMap[low] || null
-      });
+      const dlUrl = URL.createObjectURL(jpgBlob);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = `Notice_${(cls || 'School').replace(/[^a-z0-9]+/gi, '_')}_${dateStr}.jpg`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+      if (targetClasses.length > 1) await new Promise(r => setTimeout(r, 200));
     }
 
-    renderNoticeWhatsAppSendRows();
     if (typeof showStatus === 'function') {
-      showStatus(`Generated ${noticeGeneratedJpgItems.length} Notice JPG(s)! Click "Send to WhatsApp" below for each class.`, 'success');
+      showStatus(
+        targetClasses.length > 1
+          ? `Downloaded ${targetClasses.length} class Notice JPGs!`
+          : 'Notice JPG downloaded!',
+        'success'
+      );
     }
   } catch (err) {
     if (typeof showStatus === 'function') showStatus('Could not create Notice JPG: ' + err.message, 'error');
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = origHtml || '<i class="fab fa-whatsapp"></i> Generate JPG &amp; Send WhatsApp';
+      btn.innerHTML = origHtml || '<i class="fas fa-image"></i> Download JPG';
     }
   }
 }
