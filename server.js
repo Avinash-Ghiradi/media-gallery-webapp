@@ -1646,7 +1646,15 @@ app.post('/api/notices', auth.requireAuth, async (req, res) => {
     perSheet: String(b.perSheet || '6'),
     totalCopies: Number(b.totalCopies) || 0,
     createdBy,
-    updatedAtIst: nowIst
+    updatedAtIst: nowIst,
+    bothSides: Boolean(b.bothSides),
+    side2Title: String(b.side2Title || '').trim(),
+    side2Body: String(b.side2Body || '').trim(),
+    side2WishLine: String(b.side2WishLine || '').trim(),
+    side2Regards: String(b.side2Regards || '').trim(),
+    perClassMode: Boolean(b.perClassMode),
+    perClassTargetSide: String(b.perClassTargetSide || 'auto').trim(),
+    perClassDetails: (b.perClassDetails && typeof b.perClassDetails === 'object') ? b.perClassDetails : {}
   };
 
   try {
