@@ -1300,7 +1300,7 @@ async function shareNoticeJpgMobile() {
   } finally {
     if (btn) {
       btn.disabled = false;
-      btn.innerHTML = origHtml || '<i class="fab fa-whatsapp"></i> Share JPG (Mobile)';
+      btn.innerHTML = origHtml || '<i class="fab fa-whatsapp"></i> Share JPG';
     }
   }
 }
