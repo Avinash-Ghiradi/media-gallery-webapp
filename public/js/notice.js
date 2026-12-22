@@ -1164,20 +1164,9 @@ async function downloadNoticeJpgItem(idx) {
 async function sendNoticeItemToWhatsApp(idx) {
   const item = noticeGeneratedJpgItems[idx];
   if (!item) return;
-  const file = new File([item.jpgBlob], item.safeName, { type: 'image/jpeg' });
   const text = buildNoticeWhatsAppText(item.className);
 
-  // Mobile native share with JPG file
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try {
-      await navigator.share({ title: item.safeName, text, files: [file] });
-      return;
-    } catch (e) {
-      if (e && e.name === 'AbortError') return;
-    }
-  }
-
-  // Desktop: copy image to clipboard on direct user click, then open WhatsApp target just like Homework!
+  // Copy image to clipboard on direct user click, then open WhatsApp directly (just like Homework)
   const copied = await copyNoticeJpgItem(idx);
   const rawTarget = item.group && item.group.phoneOrLink ? String(item.group.phoneOrLink).trim() : '';
   const isInviteLink = /^https?:\/\//i.test(rawTarget);
