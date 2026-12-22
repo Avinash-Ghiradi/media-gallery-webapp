@@ -1166,9 +1166,9 @@ async function sendNoticeItemToWhatsApp(idx) {
   if (!item) return;
   const text = buildNoticeWhatsAppText(item.className);
 
-  // Download JPG + copy image to clipboard on direct user click, then open wa.me/?text=... just like Homework!
-  downloadNoticeJpgItem(idx);
+  // Copy image to clipboard FIRST while user click has focus, then download JPG + open wa.me/?text=...
   const copied = await copyNoticeJpgItem(idx);
+  downloadNoticeJpgItem(idx);
   const rawTarget = item.group && item.group.phoneOrLink ? String(item.group.phoneOrLink).trim() : '';
   const isInviteLink = /^https?:\/\//i.test(rawTarget);
   const phoneDigits = !isInviteLink ? rawTarget.replace(/\D/g, '') : '';
