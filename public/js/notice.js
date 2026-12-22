@@ -1166,16 +1166,14 @@ async function sendNoticeItemToWhatsApp(idx) {
   if (!item) return;
   const text = buildNoticeWhatsAppText(item.className);
 
-  // Copy image to clipboard on direct user click, then open WhatsApp directly (just like Homework)
+  // Copy image to clipboard on direct user click, then open wa.me/?text=... just like Homework!
   const copied = await copyNoticeJpgItem(idx);
   const rawTarget = item.group && item.group.phoneOrLink ? String(item.group.phoneOrLink).trim() : '';
   const isInviteLink = /^https?:\/\//i.test(rawTarget);
   const phoneDigits = !isInviteLink ? rawTarget.replace(/\D/g, '') : '';
-  const waUrl = isInviteLink
-    ? rawTarget
-    : (phoneDigits
-      ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(text)}`
-      : `https://wa.me/?text=${encodeURIComponent(text)}`);
+  const waUrl = phoneDigits
+    ? `https://wa.me/${phoneDigits}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/?text=${encodeURIComponent(text)}`;
 
   if (typeof showStatus === 'function') {
     showStatus(
