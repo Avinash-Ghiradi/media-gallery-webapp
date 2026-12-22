@@ -1257,17 +1257,26 @@ async function renderFestivalPosterCanvas() {
   return canvas;
 }
 
+function onFestivalWishEdited() {
+  const val = String(document.getElementById('noticeFestivalWishInput')?.value || '').trim();
+  if (val) {
+    noticeFestivalPostState.wishMessage = val;
+    renderFestivalPosterCanvas();
+  }
+}
+
 async function generateFestivalAiPost() {
   const fest = String(document.getElementById('noticeFestivalNameInput')?.value || '').trim();
-  if (!fest) {
-    if (typeof showStatus === 'function') showStatus('Please enter a Festival / Occasion name first.', 'warning');
+  const customImagePrompt = String(document.getElementById('noticeFestivalPromptInput')?.value || '').trim();
+  if (!fest && !customImagePrompt) {
+    if (typeof showStatus === 'function') showStatus('Please enter a Festival / Occasion name or Image Prompt first.', 'warning');
     return;
   }
   const btn = document.getElementById('noticeGenerateFestivalBtn');
   const origHtml = btn ? btn.innerHTML : '';
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating AI Festival Post...';
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating AI Image &amp; Message...';
   }
   try {
     const res = await apiCall('/api/notice/ai-festival-post', 'POST', {
@@ -1275,23 +1284,28 @@ async function generateFestivalAiPost() {
       language: document.getElementById('noticeFestivalLangSelect')?.value || 'Both',
       style: document.getElementById('noticeFestivalStyleSelect')?.value || 'Traditional Indian Festive',
       customWish: document.getElementById('noticeFestivalWishInput')?.value || '',
+      customImagePrompt,
       schoolName: document.getElementById('noticeSchoolName')?.value || 'Success School, Indi'
     });
     if (res && res.status === 'success') {
       noticeFestivalPostState = {
-        festivalName: fest,
+        festivalName: fest || 'Festival',
         headline: res.headline || `Happy ${fest}!`,
         wishMessage: res.wishMessage || '',
         imageDataUrl: res.imageDataUrl || '',
         usedAiImage: Boolean(res.usedAiImage)
       };
+      const promptEl = document.getElementById('noticeFestivalPromptInput');
+      if (promptEl && res.usedPrompt && !customImagePrompt) promptEl.value = res.usedPrompt;
+      const wishEl = document.getElementById('noticeFestivalWishInput');
+      if (wishEl && res.wishMessage) wishEl.value = res.wishMessage;
       await renderFestivalPosterCanvas();
       if (typeof showStatus === 'function') {
         showStatus(
           res.usedAiImage
-            ? `AI Festival Post generated for ${fest}! Click Download JPG or Share JPG (Mobile).`
-            : `Festival Post created for ${fest}! (Used festive theme background).`,
-          'success'
+            ? `Gemini AI Festival Post generated for ${fest || 'your prompt'}!`
+            : `Festival message generated! (${res.imageError || 'Image model unavailable on API key — used festive theme'})`,
+          res.usedAiImage ? 'success' : 'warning'
         );
       }
     }
