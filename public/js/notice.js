@@ -389,14 +389,15 @@ async function refreshNoticeClassStrengths() {
         noticeUserProfile = compData.profile;
       } else {
         const pRes = await apiCall('/api/homework/profile', 'GET');
-        if (pRes && (pRes.status === 'success' || typeof pRes.isAdmin === 'boolean')) {
-          noticeUserProfile = pRes;
+        const prof = (pRes && pRes.profile) ? pRes.profile : pRes;
+        if (prof && typeof prof.isAdmin === 'boolean') {
+          noticeUserProfile = prof;
         }
       }
     } catch (_) {}
   }
   let finalOrdered = ordered;
-  if (noticeUserProfile && !noticeUserProfile.isAdmin) {
+  if (noticeUserProfile && noticeUserProfile.isAdmin === false) {
     const allowedSet = new Set(
       (Array.isArray(noticeUserProfile.classTeacherOf) ? noticeUserProfile.classTeacherOf : [])
         .map(c => String(c || '').trim().toLowerCase())
@@ -407,7 +408,7 @@ async function refreshNoticeClassStrengths() {
       if (finalOrdered.length === 0) {
         finalOrdered = noticeUserProfile.classTeacherOf.map(c => String(c || '').trim()).filter(Boolean);
       }
-    } else {
+    } else if (noticeUserProfile.isClassTeacher) {
       finalOrdered = [];
     }
   }
