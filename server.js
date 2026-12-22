@@ -1503,12 +1503,14 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
       noticeTitle = '',
       language = 'Kannada',
       dateStr = '',
-      schoolName = 'Success School, Indi'
+      schoolName = 'Success School, Indi',
+      perClassCompetitions = ''
     } = req.body || {};
     const topic = String(subjects || noticeTitle || '').trim();
     if (!topic) {
       return res.status(400).json({ status: 'error', message: 'Please enter Subjects / Topic or Notice Name first.' });
     }
+    const classCompNote = String(perClassCompetitions || '').trim();
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
     if (!apiKey) {
       const isKn = /kannada/i.test(language);
@@ -1517,8 +1519,8 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
         title: String(noticeTitle || '').trim() || (isKn ? `${topic} - ಪ್ರಕಟಣೆ` : `${topic} Notice`),
         salutation: isKn ? 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,' : 'Dear Parents,',
         body: isKn
-          ? `${topic} ಕುರಿತು ಶಾಲೆಯಿಂದ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ಎಲ್ಲಾ ವಿದ್ಯಾರ್ಥಿಗಳು ಹಾಗೂ ಪಾಲಕರು ಸಹಕರಿಸಬೇಕಾಗಿ ವಿನಂತಿ.`
-          : `This is to inform all parents regarding ${topic}. Kindly note the schedule on ${dateStr || 'the scheduled date'} and cooperate with the school.`,
+          ? `${topic} ಕುರಿತು ಶಾಲೆಯಿಂದ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ನಡೆಯಲಿರುವ ಈ ಕಾರ್ಯಕ್ರಮ/ಸ್ಪರ್ಧೆಯಲ್ಲಿ ನಿಮ್ಮ ಮಗುವಿನ ತರಗತಿಗೆ ನೀಡಲಾದ ವಿಷಯದಂತೆ ಸಿದ್ಧತೆಯೊಂದಿಗೆ ಭಾಗವಹಿಸಲು ಪ್ರೋತ್ಸಾಹಿಸಬೇಕಾಗಿ ವಿನಂತಿ.`
+          : `This is to inform all parents regarding ${topic} on ${dateStr || 'the scheduled date'}. Kindly encourage your child to prepare well according to their class topic/competition details shown on this slip and participate enthusiastically.`,
         wishLine: ''
       });
     }
@@ -1529,9 +1531,13 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
         ? 'Write a short paragraph in clear English followed by its natural Kannada translation.'
         : 'Write strictly in natural, polite, formal Kannada script suitable for a school parent circular/notice slip.');
 
+    const compHint = classCompNote
+      ? `\nNote: Each student's slip also displays their class-specific competition/topic (examples: ${classCompNote}). Write a clear, encouraging message that mentions the competition/topic shown for their class on the slip and asks parents to help their child prepare.`
+      : '';
+
     const prompt = `You are a school Principal/Headmaster at "${schoolName}".
-Based on these subjects / topics: "${topic}"${noticeTitle && subjects ? ` (existing title hint: "${noticeTitle}")` : ''}, create a complete, ready-to-print school notice slip including a crisp Notice Title/Name and the notice message.
-Notice Date: "${dateStr || 'today'}".
+Based on these subjects / topics: "${topic}"${noticeTitle && subjects ? ` (existing title hint: "${noticeTitle}")` : ''}, create a complete, ready-to-print school notice slip including a crisp Notice Title/Name and a clear, specific notice message.
+Notice Date: "${dateStr || 'today'}".${compHint}
 ${langRule}
 Keep the message compact (2 to 4 sentences) so it fits neatly on a small 6-per-sheet A4 notice slip.
 Return ONLY valid JSON with these exact keys:
