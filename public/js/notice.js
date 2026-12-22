@@ -15,9 +15,9 @@ let noticeClassDisplayNames = []; // ordered list of class names
 let noticeInitialized = false;
 
 const NOTICE_CLASS_ORDER = [
-  'Nursery', 'LKG', 'UKG',
-  '1st Standard', '2nd Standard', '3rd Standard', '4th Standard', '5th Standard',
-  '6th Standard', '7th Standard', '8th Standard', '9th Standard', '10th Standard'
+  'Nursery', 'LKG A', 'LKG B', 'UKG',
+  '1st Standard', '2nd Standard', '3rd Standard A', '3rd Standard B',
+  '4th Standard', '5th Standard', '6th Standard'
 ];
 
 function escapeNoticeHtml(str) {
@@ -85,6 +85,7 @@ async function initializeNoticeTab() {
   } else {
     renderNoticeClassControls();
     renderSavedNoticesList();
+    refreshNoticeClassStrengths();
   }
   renderNoticeLivePreview();
 }
@@ -247,13 +248,22 @@ async function refreshNoticeClassStrengths() {
 
   noticeClassStudentsMap = map;
   const attMap = {};
+  const attOrderedNames = [];
+  const origNameByLow = {};
+  Object.keys(map).forEach(low => {
+    const first = Array.isArray(map[low]) && map[low][0];
+    if (first && first.className) origNameByLow[low] = String(first.className).trim();
+  });
   try {
     const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
     const attRes = await apiCall(`/api/live-classes/attendance?date=${encodeURIComponent(todayIso)}`, 'GET');
     if (attRes && attRes.status === 'success' && Array.isArray(attRes.rows)) {
       attRes.rows.forEach(r => {
-        const low = String(r.className || '').trim().toLowerCase();
+        const clsName = String(r.className || '').trim();
+        const low = clsName.toLowerCase();
         if (low) {
+          attOrderedNames.push(clsName);
+          origNameByLow[low] = clsName;
           attMap[low] = {
             marked: Boolean(r.marked),
             present: Number(r.present) || 0,
@@ -266,15 +276,22 @@ async function refreshNoticeClassStrengths() {
   } catch (_) {}
   noticeTodayAttendanceMap = attMap;
 
-  const knownOrderLower = NOTICE_CLASS_ORDER.map(c => c.toLowerCase());
-  const allKeys = new Set([...knownOrderLower, ...Object.keys(map), ...Object.keys(attMap)]);
   const ordered = [];
-  NOTICE_CLASS_ORDER.forEach(c => {
-    if (allKeys.has(c.toLowerCase())) ordered.push(c);
-  });
-  Object.keys(map).sort().forEach(k => {
-    if (!knownOrderLower.includes(k)) ordered.push(k);
-  });
+  const seenLow = new Set();
+  const addCls = (name) => {
+    const clean = String(name || '').trim();
+    const low = clean.toLowerCase();
+    if (!low || seenLow.has(low)) return;
+    seenLow.add(low);
+    ordered.push(origNameByLow[low] || clean);
+  };
+
+  if (attOrderedNames.length > 0) {
+    attOrderedNames.forEach(addCls);
+  } else {
+    NOTICE_CLASS_ORDER.forEach(addCls);
+  }
+  Object.keys(map).sort().forEach(k => addCls(origNameByLow[k] || k));
   noticeClassDisplayNames = ordered;
   renderNoticeClassControls();
 }
