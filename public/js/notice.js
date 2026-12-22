@@ -924,15 +924,26 @@ function printSchoolNotices() {
     `;
   };
 
+  const blankSide2IfNoComp = Boolean(document.getElementById('noticeBlankSide2IfNoCompChk')?.checked);
+  const perClassModeOn = Boolean(document.getElementById('noticePerClassModeChk')?.checked);
+
   plan.bundles.forEach(bundle => {
     const numSheets = Math.ceil(bundle.copies / perSheet);
+    const clsLow = String(bundle.className || '').trim().toLowerCase();
+    const hasClassComp = Boolean(noticePerClassDetailsMap[clsLow] && String(noticePerClassDetailsMap[clsLow]).trim());
+    const skipSide2Content = Boolean(side2Data && blankSide2IfNoComp && perClassModeOn && bundle.className && !hasClassComp);
+
     for (let s = 0; s < numSheets; s++) {
       const startIdx = s * perSheet;
       const countOnThisSheet = Math.min(perSheet, bundle.copies - startIdx);
       sheetsHtml += buildSheetHtml(bundle, startIdx, countOnThisSheet, false, sheetCounter > 0);
       sheetCounter++;
       if (side2Data) {
-        sheetsHtml += buildSheetHtml(bundle, startIdx, countOnThisSheet, true, true);
+        if (skipSide2Content) {
+          sheetsHtml += `<div class="n-sheet" style="page-break-before: always;height:${pageHeightMm}mm;"></div>`;
+        } else {
+          sheetsHtml += buildSheetHtml(bundle, startIdx, countOnThisSheet, true, true);
+        }
         sheetCounter++;
       }
     }
