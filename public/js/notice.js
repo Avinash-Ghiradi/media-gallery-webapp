@@ -678,7 +678,11 @@ function updateNoticeStrengthSummary() {
   const plan = getNoticePrintPlan();
   const bothSides = Boolean(document.getElementById('noticeBothSidesChk')?.checked);
   const autoTag = (document.getElementById('noticePerSheetSelect')?.value || 'auto') === 'auto' ? ` (Auto: ${plan.perSheet}/sheet)` : '';
-  const duplexTag = bothSides ? ` &bull; Both-Side: <strong>${plan.totalSheets * 2}</strong> A4 sides` : '';
+  const isLandscape = plan.perSheet === 6 || plan.perSheet === 8;
+  const duplexEdge = isLandscape ? 'Flip on Short Edge (Landscape)' : 'Flip on Long Edge (Portrait)';
+  const duplexTag = bothSides
+    ? ` &bull; Both-Side: <strong>${plan.totalSheets * 2}</strong> A4 sides<div style="margin-top:4px;font-size:0.74rem;color:#047857;font-weight:700;"><i class="fas fa-print"></i> Duplex Setting: Select <u>${duplexEdge}</u> when printing</div>`
+    : '';
   el.innerHTML = `Total Notices: <strong>${plan.totalCopies}</strong> &bull; Per Sheet: <strong>${plan.perSheet}${escapeNoticeHtml(autoTag)}</strong> &bull; A4 Sheets Needed: <strong>${plan.totalSheets}</strong>${duplexTag}`;
 }
 
