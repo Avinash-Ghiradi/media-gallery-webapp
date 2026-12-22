@@ -1581,11 +1581,18 @@ function persistNoticesHistory() {
   } catch (_) {}
 }
 
-app.get('/api/notices', auth.requireAuth, (req, res) => {
-  res.json({ status: 'success', notices: savedNoticesCache });
+app.get('/api/notices', auth.requireAuth, async (req, res) => {
+  try {
+    const sheetNotices = await homeworkService.readNoticesFromSheet();
+    if (Array.isArray(sheetNotices)) {
+      savedNoticesCache = sheetNotices;
+      persistNoticesHistory();
+    }
+  } catch (_) {}
+  res.json({ status: 'success', notices: savedNoticesCache, storage: 'google_sheet' });
 });
 
-app.post('/api/notices', auth.requireAuth, (req, res) => {
+app.post('/api/notices', auth.requireAuth, async (req, res) => {
   const b = req.body || {};
   const title = String(b.title || '').trim();
   const body = String(b.body || '').trim();
@@ -1614,6 +1621,11 @@ app.post('/api/notices', auth.requireAuth, (req, res) => {
     updatedAtIst: nowIst
   };
 
+  try {
+    const sheetNotices = await homeworkService.readNoticesFromSheet();
+    if (Array.isArray(sheetNotices)) savedNoticesCache = sheetNotices;
+  } catch (_) {}
+
   const existingIdx = savedNoticesCache.findIndex(n => n.id === id);
   if (existingIdx >= 0) {
     savedNoticesCache[existingIdx] = record;
@@ -1622,14 +1634,20 @@ app.post('/api/notices', auth.requireAuth, (req, res) => {
   }
   if (savedNoticesCache.length > 500) savedNoticesCache = savedNoticesCache.slice(0, 500);
   persistNoticesHistory();
-  res.json({ status: 'success', notice: record, notices: savedNoticesCache });
+  await homeworkService.writeNoticesToSheet(savedNoticesCache);
+  res.json({ status: 'success', notice: record, notices: savedNoticesCache, storage: 'google_sheet' });
 });
 
-app.delete('/api/notices/:id', auth.requireAuth, (req, res) => {
+app.delete('/api/notices/:id', auth.requireAuth, async (req, res) => {
   const id = String(req.params.id || '').trim();
+  try {
+    const sheetNotices = await homeworkService.readNoticesFromSheet();
+    if (Array.isArray(sheetNotices)) savedNoticesCache = sheetNotices;
+  } catch (_) {}
   savedNoticesCache = savedNoticesCache.filter(n => n.id !== id);
   persistNoticesHistory();
-  res.json({ status: 'success', notices: savedNoticesCache });
+  await homeworkService.writeNoticesToSheet(savedNoticesCache);
+  res.json({ status: 'success', notices: savedNoticesCache, storage: 'google_sheet' });
 });
 
 app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) => {
