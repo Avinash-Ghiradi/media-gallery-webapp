@@ -233,6 +233,52 @@ function setNoticeSalutationPreset(val) {
   }
 }
 
+async function generateNoticeWithAi() {
+  const titleEl = document.getElementById('noticeTitleInput');
+  const title = String(titleEl?.value || '').trim();
+  if (!title) {
+    if (typeof showStatus === 'function') showStatus('Please enter Notice Name / Subject first (e.g. Deepavali Holiday Notice).', 'warning');
+    if (titleEl) titleEl.focus();
+    return;
+  }
+  const btn = document.getElementById('noticeAiGenerateBtn');
+  const lang = document.getElementById('noticeAiLangSelect')?.value || 'Kannada';
+  const dateStr = document.getElementById('noticeDateInput')?.value || getNoticeTodayDdMmYyyy();
+  const schoolName = document.getElementById('noticeSchoolName')?.value || 'Success School, Indi';
+
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Writing...';
+  }
+  try {
+    const res = await apiCall('/api/notice/ai-generate', 'POST', {
+      noticeTitle: title,
+      language: lang,
+      dateStr,
+      schoolName
+    });
+    if (res && res.status === 'success') {
+      const salEl = document.getElementById('noticeSalutationInput');
+      const bodyEl = document.getElementById('noticeBodyInput');
+      const wishEl = document.getElementById('noticeWishInput');
+      if (salEl && res.salutation) salEl.value = res.salutation;
+      if (bodyEl && res.body) bodyEl.value = res.body;
+      if (wishEl) wishEl.value = res.wishLine || '';
+      renderNoticeLivePreview();
+      if (typeof showStatus === 'function') showStatus('AI generated notice message!', 'success');
+    } else {
+      if (typeof showStatus === 'function') showStatus((res && res.message) || 'Could not generate notice.', 'error');
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('AI notice error: ' + err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-magic"></i> AI Write';
+    }
+  }
+}
+
 function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '') {
   const tagline = document.getElementById('noticeTagline')?.value || 'Success Eduventures';
   const schoolName = document.getElementById('noticeSchoolName')?.value || 'SUCCESS SCHOOL, INDI';
