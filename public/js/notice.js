@@ -382,33 +382,29 @@ async function refreshNoticeClassStrengths() {
     Object.keys(map).sort().forEach(k => addCls(origNameByLow[k] || k));
   }
 
-  // Scope classes to Class Teacher's assigned class(es) only (Admins see all classes)
-  if (!noticeUserProfile) {
-    try {
-      if (typeof compData !== 'undefined' && compData && compData.profile) {
-        noticeUserProfile = compData.profile;
-      } else {
-        const pRes = await apiCall('/api/homework/profile', 'GET');
-        const prof = (pRes && pRes.profile) ? pRes.profile : pRes;
-        if (prof && typeof prof.isAdmin === 'boolean') {
-          noticeUserProfile = prof;
-        }
-      }
-    } catch (_) {}
-  }
+  // Always fetch fresh profile so switching accounts / Class Teacher logins scope immediately
+  try {
+    const pRes = await apiCall('/api/homework/profile', 'GET');
+    const prof = (pRes && pRes.profile) ? pRes.profile : pRes;
+    if (prof && typeof prof.isAdmin === 'boolean') {
+      noticeUserProfile = prof;
+    }
+  } catch (_) {}
+
   let finalOrdered = ordered;
   if (noticeUserProfile && noticeUserProfile.isAdmin === false) {
+    const rawAllowed = (Array.isArray(noticeUserProfile.classTeacherOf) && noticeUserProfile.classTeacherOf.length > 0)
+      ? noticeUserProfile.classTeacherOf
+      : (Array.isArray(noticeUserProfile.assignedClasses) ? noticeUserProfile.assignedClasses : []);
     const allowedSet = new Set(
-      (Array.isArray(noticeUserProfile.classTeacherOf) ? noticeUserProfile.classTeacherOf : [])
-        .map(c => String(c || '').trim().toLowerCase())
-        .filter(Boolean)
+      rawAllowed.map(c => String(c || '').trim().toLowerCase()).filter(Boolean)
     );
     if (allowedSet.size > 0) {
       finalOrdered = ordered.filter(c => allowedSet.has(String(c || '').trim().toLowerCase()));
       if (finalOrdered.length === 0) {
-        finalOrdered = noticeUserProfile.classTeacherOf.map(c => String(c || '').trim()).filter(Boolean);
+        finalOrdered = rawAllowed.map(c => String(c || '').trim()).filter(Boolean);
       }
-    } else if (noticeUserProfile.isClassTeacher) {
+    } else {
       finalOrdered = [];
     }
   }
