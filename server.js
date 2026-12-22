@@ -1496,6 +1496,73 @@ async function callGeminiWithFallback(apiKey, requestBody) {
   return { ok: false, error: lastErr };
 }
 
+app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
+  try {
+    const { noticeTitle, language = 'Kannada', dateStr = '', schoolName = 'Success School, Indi' } = req.body || {};
+    const title = String(noticeTitle || '').trim();
+    if (!title) {
+      return res.status(400).json({ status: 'error', message: 'Please enter a Notice Name / Subject first.' });
+    }
+    const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
+    if (!apiKey) {
+      const isKn = /kannada/i.test(language);
+      return res.json({
+        status: 'success',
+        salutation: isKn ? 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,' : 'Dear Parents,',
+        body: isKn
+          ? `${title} ಕುರಿತು ಶಾಲೆಯಿಂದ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ಎಲ್ಲಾ ವಿದ್ಯಾರ್ಥಿಗಳು ಹಾಗೂ ಪಾಲಕರು ಸಹಕರಿಸಬೇಕಾಗಿ ವಿನಂತಿ.`
+          : `This is to inform all parents regarding ${title}. Kindly note the schedule on ${dateStr || 'the scheduled date'} and cooperate with the school.`,
+        wishLine: ''
+      });
+    }
+
+    const langRule = language === 'English'
+      ? 'Write strictly in clear, formal, polite English suitable for an Indian school parent notice slip.'
+      : (language === 'Both'
+        ? 'Write a short paragraph in clear English followed by its natural Kannada translation.'
+        : 'Write strictly in natural, polite, formal Kannada script suitable for a school parent circular/notice slip.');
+
+    const prompt = `You are a school Principal/Headmaster at "${schoolName}".
+Create a concise, ready-to-print school notice slip for the notice title: "${title}".
+Notice Date: "${dateStr || 'today'}".
+${langRule}
+Keep the message compact (2 to 4 sentences) so it fits neatly on a small 6-per-sheet A4 notice slip.
+Return ONLY valid JSON with these exact keys:
+{
+  "salutation": "e.g. ಆತ್ಮೀಯ ಪಾಲಕರೇ, or Dear Parents,",
+  "body": "Main notice paragraph(s) without salutation or regards",
+  "wishLine": "Short optional festive wish or closing highlight line (empty string if not applicable)"
+}`;
+
+    const out = await callGeminiWithFallback(apiKey, {
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.4,
+        responseMimeType: 'application/json'
+      }
+    });
+
+    if (!out.ok) {
+      return res.status(502).json({ status: 'error', message: out.error || 'AI generation failed.' });
+    }
+    const rawText = out.json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    let parsed = {};
+    try {
+      parsed = JSON.parse(rawText.replace(/^```json\s*|\s*```$/g, '').trim());
+    } catch (_) {
+      parsed = { salutation: language === 'English' ? 'Dear Parents,' : 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,', body: rawText, wishLine: '' };
+    }
+    res.json({
+      status: 'success',
+      salutation: String(parsed.salutation || '').trim(),
+      body: String(parsed.body || '').trim(),
+      wishLine: String(parsed.wishLine || '').trim()
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) => {
   try {
     const { imageDataUrl, rawText: pastedText, subject, className, sectionTypeHint, autoGrammarFix } = req.body || {};
