@@ -2739,8 +2739,18 @@
               </div>
 
               <div style="margin-bottom:10px;">
-                <label for="noticeTitleInput" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Notice Subject / Heading</label>
-                <input type="text" id="noticeTitleInput" oninput="renderNoticeLivePreview()" placeholder="e.g. Deepavali Holiday Notice" style="width:100%;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;box-sizing:border-box;">
+                <label for="noticeTitleInput" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Notice Name / Subject</label>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                  <input type="text" id="noticeTitleInput" oninput="renderNoticeLivePreview()" placeholder="e.g. Deepavali Holiday Notice" style="flex:1 1 180px;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;box-sizing:border-box;">
+                  <select id="noticeAiLangSelect" style="width:auto;height:36px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.76rem;font-weight:700;background:#ffffff;">
+                    <option value="Kannada">ಕನ್ನಡ (Kannada)</option>
+                    <option value="English">English</option>
+                    <option value="Both">Both (Eng + ಕನ್ನಡ)</option>
+                  </select>
+                  <button type="button" id="noticeAiGenerateBtn" onclick="generateNoticeWithAi()" class="btn-primary lc-inline-btn" style="height:36px;min-height:0;padding:0 12px;font-size:0.76rem;border-radius:8px;background:linear-gradient(135deg,#6d28d9,#4f46e5);white-space:nowrap;">
+                    <i class="fas fa-magic"></i> AI Write
+                  </button>
+                </div>
               </div>
 
               <div style="margin-bottom:10px;">
@@ -3902,13 +3912,13 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=499"></script>
-  <script src="/js/homework.js?v=499"></script>
-  <script src="/js/liveClasses.js?v=499"></script>
-  <script src="/js/examination.js?v=499"></script>
-  <script src="/js/questionGenerator.js?v=499"></script>
-  <script src="/js/competitions.js?v=499"></script>
-  <script src="/js/deviceSync.js?v=499"></script>
-  <script src="/js/notice.js?v=499"></script>
+  <script src="/js/app.js?v=500"></script>
+  <script src="/js/homework.js?v=500"></script>
+  <script src="/js/liveClasses.js?v=500"></script>
+  <script src="/js/examination.js?v=500"></script>
+  <script src="/js/questionGenerator.js?v=500"></script>
+  <script src="/js/competitions.js?v=500"></script>
+  <script src="/js/deviceSync.js?v=500"></script>
+  <script src="/js/notice.js?v=500"></script>
 </body>
 </html>
