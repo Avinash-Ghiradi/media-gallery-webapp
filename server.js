@@ -1601,6 +1601,15 @@ function persistNoticesHistory() {
   } catch (_) {}
 }
 
+app.get('/api/notice/whatsapp-groups', auth.requireAuth, async (req, res) => {
+  try {
+    const meta = await homeworkService.loadMetadata();
+    res.json({ status: 'success', groups: Array.isArray(meta && meta.groups) ? meta.groups : [] });
+  } catch (err) {
+    res.json({ status: 'success', groups: [] });
+  }
+});
+
 app.get('/api/notices', auth.requireAuth, async (req, res) => {
   let sheetSynced = false;
   try {
