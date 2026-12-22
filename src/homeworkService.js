@@ -2992,6 +2992,110 @@ async function saveExamTimetable(sessionUser, payload = {}) {
 }
 
 let compSheetsEnsured = false;
+let noticeSheetEnsured = false;
+
+async function ensureNoticesSheetTab() {
+  if (noticeSheetEnsured) return true;
+  const sheets = getSheetsClient();
+  if (!sheets || !config.homeworkSheetId) return false;
+  try {
+    const ss = await sheets.spreadsheets.get({ spreadsheetId: config.homeworkSheetId });
+    const existingTitles = new Set((ss.data.sheets || []).map(s => s.properties.title));
+    if (!existingTitles.has('Notices')) {
+      await sheets.spreadsheets.batchUpdate({
+        spreadsheetId: config.homeworkSheetId,
+        requestBody: { requests: [{ addSheet: { properties: { title: 'Notices' } } }] }
+      });
+    }
+    const ex = await sheets.spreadsheets.values.get({ spreadsheetId: config.homeworkSheetId, range: 'Notices!A1:M2' });
+    if (!ex.data.values || ex.data.values.length === 0) {
+      await sheets.spreadsheets.values.update({
+        spreadsheetId: config.homeworkSheetId,
+        range: 'Notices!A1',
+        valueInputOption: 'USER_ENTERED',
+        requestBody: {
+          values: [['ID', 'NoticeType', 'RefNo', 'DateStr', 'Title', 'Salutation', 'Body', 'WishLine', 'Regards', 'PerSheet', 'TotalCopies', 'CreatedBy', 'UpdatedAtIST']]
+        }
+      });
+    }
+    noticeSheetEnsured = true;
+    return true;
+  } catch (e) {
+    console.warn('[Sheets] ensureNoticesSheetTab failed:', e.message);
+    return false;
+  }
+}
+
+async function readNoticesFromSheet() {
+  const ok = await ensureNoticesSheetTab();
+  if (!ok) return null;
+  const sheets = getSheetsClient();
+  try {
+    const res = await sheets.spreadsheets.values.get({
+      spreadsheetId: config.homeworkSheetId,
+      range: 'Notices!A2:M'
+    });
+    const rows = res.data.values || [];
+    return rows.filter(r => r && r[0]).map(r => ({
+      id: String(r[0] || ''),
+      noticeType: String(r[1] || 'general'),
+      refNo: String(r[2] || ''),
+      dateStr: String(r[3] || ''),
+      title: String(r[4] || ''),
+      salutation: String(r[5] || ''),
+      body: String(r[6] || ''),
+      wishLine: String(r[7] || ''),
+      regards: String(r[8] || ''),
+      perSheet: String(r[9] || '6'),
+      totalCopies: Number(r[10]) || 0,
+      createdBy: String(r[11] || ''),
+      updatedAtIst: String(r[12] || '')
+    }));
+  } catch (e) {
+    console.warn('[Sheets] readNoticesFromSheet failed:', e.message);
+    return null;
+  }
+}
+
+async function writeNoticesToSheet(noticesList = []) {
+  const ok = await ensureNoticesSheetTab();
+  if (!ok) return false;
+  const sheets = getSheetsClient();
+  try {
+    await sheets.spreadsheets.values.clear({
+      spreadsheetId: config.homeworkSheetId,
+      range: 'Notices!A2:M'
+    });
+    if (noticesList.length > 0) {
+      const values = noticesList.map(n => [
+        n.id || '',
+        n.noticeType || 'general',
+        n.refNo || '',
+        n.dateStr || '',
+        n.title || '',
+        n.salutation || '',
+        n.body || '',
+        n.wishLine || '',
+        n.regards || '',
+        String(n.perSheet || '6'),
+        Number(n.totalCopies) || 0,
+        n.createdBy || '',
+        n.updatedAtIst || ''
+      ]);
+      await sheets.spreadsheets.values.update({
+        spreadsheetId: config.homeworkSheetId,
+        range: 'Notices!A2',
+        valueInputOption: 'USER_ENTERED',
+        requestBody: { values }
+      });
+    }
+    return true;
+  } catch (e) {
+    console.warn('[Sheets] writeNoticesToSheet failed:', e.message);
+    return false;
+  }
+}
+
 async function ensureExtraSheetTabs() {
   if (compSheetsEnsured) return true;
   const sheets = getSheetsClient();
@@ -5210,6 +5314,8 @@ module.exports = {
   saveGeneratedQuestionPaper,
   getGeneratedQuestionPaper,
   deleteGeneratedQuestionPaper,
+  readNoticesFromSheet,
+  writeNoticesToSheet,
   saveClassStudents,
   addSingleStudentToSupabase,
   saveExamTimetable,
