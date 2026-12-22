@@ -1563,6 +1563,75 @@ Return ONLY valid JSON with these exact keys:
   }
 });
 
+// ============================================================================
+// SAVED NOTICES HISTORY (Persistent across sessions)
+// ============================================================================
+const NOTICES_HISTORY_FILE = path.join(__dirname, 'notices_history.json');
+let savedNoticesCache = [];
+try {
+  if (fs.existsSync(NOTICES_HISTORY_FILE)) {
+    const parsedNotices = JSON.parse(fs.readFileSync(NOTICES_HISTORY_FILE, 'utf8'));
+    if (Array.isArray(parsedNotices)) savedNoticesCache = parsedNotices;
+  }
+} catch (_) {}
+
+function persistNoticesHistory() {
+  try {
+    fs.writeFileSync(NOTICES_HISTORY_FILE, JSON.stringify(savedNoticesCache, null, 2));
+  } catch (_) {}
+}
+
+app.get('/api/notices', auth.requireAuth, (req, res) => {
+  res.json({ status: 'success', notices: savedNoticesCache });
+});
+
+app.post('/api/notices', auth.requireAuth, (req, res) => {
+  const b = req.body || {};
+  const title = String(b.title || '').trim();
+  const body = String(b.body || '').trim();
+  if (!title && !body) {
+    return res.status(400).json({ status: 'error', message: 'Enter a notice title or message before saving.' });
+  }
+  const user = req.session.user || {};
+  const createdBy = String(user.fullName || user.username || 'Staff').trim();
+  const nowIst = new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
+  });
+  const id = String(b.id || '').trim() || ('nt_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
+  const record = {
+    id,
+    noticeType: String(b.noticeType || 'general'),
+    refNo: String(b.refNo || '').trim(),
+    dateStr: String(b.dateStr || '').trim(),
+    title,
+    salutation: String(b.salutation || '').trim(),
+    body,
+    wishLine: String(b.wishLine || '').trim(),
+    regards: String(b.regards || '').trim(),
+    perSheet: String(b.perSheet || '6'),
+    totalCopies: Number(b.totalCopies) || 0,
+    createdBy,
+    updatedAtIst: nowIst
+  };
+
+  const existingIdx = savedNoticesCache.findIndex(n => n.id === id);
+  if (existingIdx >= 0) {
+    savedNoticesCache[existingIdx] = record;
+  } else {
+    savedNoticesCache.unshift(record);
+  }
+  if (savedNoticesCache.length > 500) savedNoticesCache = savedNoticesCache.slice(0, 500);
+  persistNoticesHistory();
+  res.json({ status: 'success', notice: record, notices: savedNoticesCache });
+});
+
+app.delete('/api/notices/:id', auth.requireAuth, (req, res) => {
+  const id = String(req.params.id || '').trim();
+  savedNoticesCache = savedNoticesCache.filter(n => n.id !== id);
+  persistNoticesHistory();
+  res.json({ status: 'success', notices: savedNoticesCache });
+});
+
 app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) => {
   try {
     const { imageDataUrl, rawText: pastedText, subject, className, sectionTypeHint, autoGrammarFix } = req.body || {};
