@@ -392,6 +392,7 @@ function onNoticePerClassDetailInput(input) {
   const low = String(input?.getAttribute('data-notice-cls') || '').trim().toLowerCase();
   if (!low) return;
   noticePerClassDetailsMap[low] = String(input.value || '');
+  updateNoticeStrengthSummary();
   renderNoticeLivePreview();
 }
 
@@ -645,15 +646,25 @@ function getNoticePrintPlan() {
   const bundles = [];
 
   const isFeeMode = getNoticeType() === 'fee' && noticeFeeStudents.length > 0;
+  const perClassOn = Boolean(document.getElementById('noticePerClassModeChk')?.checked);
+  const skipEmptyComp = Boolean(document.getElementById('noticeSkipEmptyCompClassChk')?.checked);
+  const bothSidesOn = Boolean(document.getElementById('noticeBothSidesChk')?.checked);
+  const isClassSkipped = (clsName) => {
+    if (!perClassOn || !skipEmptyComp || bothSidesOn) return false;
+    const low = String(clsName || '').trim().toLowerCase();
+    return !String(noticePerClassDetailsMap[low] || '').trim();
+  };
+
   if (mode === 'particular') {
     const cls = document.getElementById('noticeSingleClassSelect')?.value || '';
     const strength = getNoticeClassStrength(cls);
     const feeList = isFeeMode ? getActiveNoticeFeeStudentsForClass(cls) : [];
-    const copies = isFeeMode ? feeList.length : Math.max(1, strength + extra);
-    bundles.push({ className: cls || 'Class', copies, strength, feeList });
+    const copies = isClassSkipped(cls) ? 0 : (isFeeMode ? feeList.length : Math.max(1, strength + extra));
+    if (copies > 0) bundles.push({ className: cls || 'Class', copies, strength, feeList });
   } else if (mode === 'multi') {
     document.querySelectorAll('.notice-cls-chk:checked').forEach(cb => {
       const cls = cb.value;
+      if (isClassSkipped(cls)) return;
       const strength = getNoticeClassStrength(cls);
       const feeList = isFeeMode ? getActiveNoticeFeeStudentsForClass(cls) : [];
       const copies = isFeeMode ? feeList.length : (strength + extra);
