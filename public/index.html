@@ -2812,7 +2812,15 @@
                 <div id="noticePerClassBox" style="display:none;margin-top:8px;">
                   <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
                     <span style="font-size:0.7rem;color:#64748b;">Each class slip automatically shows its own competition/details.</span>
-                    <button type="button" onclick="clearNoticePerClassDetails()" style="padding:2px 8px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:0.68rem;font-weight:700;cursor:pointer;color:#64748b;">Clear All</button>
+                    <div style="display:flex;align-items:center;gap:6px;">
+                      <select id="noticePerClassTargetSide" onchange="renderNoticeLivePreview()" style="height:24px;padding:0 6px;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:0.68rem;font-weight:700;color:#0f172a;">
+                        <option value="auto" selected>Show on: Auto (Side 2 if Both-Side)</option>
+                        <option value="side1">Show on: Side 1 (Front)</option>
+                        <option value="side2">Show on: Side 2 (Back)</option>
+                        <option value="both">Show on: Both Sides</option>
+                      </select>
+                      <button type="button" onclick="clearNoticePerClassDetails()" style="padding:2px 8px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:0.68rem;font-weight:700;cursor:pointer;color:#64748b;">Clear All</button>
+                    </div>
                   </div>
                   <div id="noticePerClassGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;max-height:175px;overflow-y:auto;"></div>
                 </div>
@@ -4014,13 +4022,13 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=509"></script>
-  <script src="/js/homework.js?v=509"></script>
-  <script src="/js/liveClasses.js?v=509"></script>
-  <script src="/js/examination.js?v=509"></script>
-  <script src="/js/questionGenerator.js?v=509"></script>
-  <script src="/js/competitions.js?v=509"></script>
-  <script src="/js/deviceSync.js?v=509"></script>
-  <script src="/js/notice.js?v=509"></script>
+  <script src="/js/app.js?v=510"></script>
+  <script src="/js/homework.js?v=510"></script>
+  <script src="/js/liveClasses.js?v=510"></script>
+  <script src="/js/examination.js?v=510"></script>
+  <script src="/js/questionGenerator.js?v=510"></script>
+  <script src="/js/competitions.js?v=510"></script>
+  <script src="/js/deviceSync.js?v=510"></script>
+  <script src="/js/notice.js?v=510"></script>
 </body>
 </html>
