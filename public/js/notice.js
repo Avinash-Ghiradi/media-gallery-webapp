@@ -1158,3 +1158,58 @@ async function downloadNoticeJpg() {
     }
   }
 }
+
+async function shareNoticeJpgMobile() {
+  if (typeof window.html2canvas !== 'function') {
+    if (typeof showStatus === 'function') showStatus('Image generator is still loading, please try again in a second.', 'warning');
+    return;
+  }
+  const btn = document.getElementById('noticeShareMobileBtn');
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparing...';
+  }
+  try {
+    await saveCurrentNotice(true);
+    const plan = getNoticePrintPlan();
+    const perClassOn = Boolean(document.getElementById('noticePerClassModeChk')?.checked);
+    const mode = plan.mode;
+    const dateStr = String(document.getElementById('noticeDateInput')?.value || getNoticeTodayDdMmYyyy()).replace(/\//g, '-');
+    const title = String(document.getElementById('noticeTitleInput')?.value || 'School Notice').trim();
+
+    const targetClasses = (mode === 'multi' && perClassOn && plan.bundles.length > 0)
+      ? plan.bundles.map(b => b.className)
+      : [mode === 'particular'
+          ? (document.getElementById('noticeSingleClassSelect')?.value || '')
+          : (mode === 'multi' && plan.bundles[0] ? plan.bundles[0].className : '')];
+
+    const files = [];
+    for (const cls of targetClasses) {
+      const canvas = await renderNoticeSlipToCanvas(cls);
+      const jpgBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+      const safeName = `Notice_${(cls || 'School').replace(/[^a-z0-9]+/gi, '_')}_${dateStr}.jpg`;
+      files.push(new File([jpgBlob], safeName, { type: 'image/jpeg' }));
+    }
+
+    if (navigator.canShare && navigator.canShare({ files })) {
+      await navigator.share({
+        title,
+        text: `${title} (${dateStr})`,
+        files
+      });
+      if (typeof showStatus === 'function') showStatus('Notice JPG shared!', 'success');
+    } else {
+      if (typeof showStatus === 'function') showStatus('Direct file sharing is supported on Mobile browsers; downloading JPG instead.', 'info');
+      await downloadNoticeJpg();
+    }
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    if (typeof showStatus === 'function') showStatus('Could not share Notice JPG: ' + err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml || '<i class="fab fa-whatsapp"></i> Share JPG (Mobile)';
+    }
+  }
+}
