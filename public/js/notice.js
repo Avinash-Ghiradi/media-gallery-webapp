@@ -8,6 +8,7 @@
 const NOTICE_SCHOOL_CFG_KEY = 'mysuccess_notice_school_cfg';
 let noticeClassStudentsMap = {}; // lowerClassName -> [students]
 let noticeTodayAttendanceMap = {}; // lowerClassName -> { marked, present, absent, totalStrength }
+let noticeFeeStudents = []; // [{ studentName, className, rollNo, remainingFees, totalFees, paidFees }]
 let noticeClassDisplayNames = []; // ordered list of class names
 let noticeInitialized = false;
 
@@ -149,11 +150,119 @@ async function refreshNoticeClassStrengths() {
   renderNoticeClassControls();
 }
 
+function getNoticeType() {
+  return document.getElementById('noticeTypeSelect')?.value || 'general';
+}
+
+function onNoticeTypeChange() {
+  const type = getNoticeType();
+  const feeBox = document.getElementById('noticeFeeExcelBox');
+  if (feeBox) feeBox.style.display = type === 'fee' ? 'block' : 'none';
+  if (type === 'fee') {
+    const titleEl = document.getElementById('noticeTitleInput');
+    if (titleEl && !titleEl.value.trim()) titleEl.value = 'Fee Reminder Notice';
+    const refEl = document.getElementById('noticeRefInput');
+    if (refEl && (!refEl.value.trim() || refEl.value === 'Notice/2026-27/01')) refEl.value = 'Fees/2026-27/01';
+  }
+  renderNoticeClassControls();
+  renderNoticeLivePreview();
+}
+
+function downloadNoticeFeeSampleExcel() {
+  if (typeof XLSX === 'undefined') {
+    if (typeof showStatus === 'function') showStatus('Excel library is still loading.', 'warning');
+    return;
+  }
+  const sampleRows = [
+    { 'Student Name': 'Aarav Tolanur', 'Class': 'Nursery', 'Roll No': '01', 'Total Fees': 15000, 'Paid Fees': 10000, 'Remaining Fees': 5000 },
+    { 'Student Name': 'Adviti Pattar', 'Class': 'Nursery', 'Roll No': '02', 'Total Fees': 15000, 'Paid Fees': 15000, 'Remaining Fees': 0 },
+    { 'Student Name': 'Shreya Awati', 'Class': 'UKG', 'Roll No': '24', 'Total Fees': 18000, 'Paid Fees': 12000, 'Remaining Fees': 6000 }
+  ];
+  const ws = XLSX.utils.json_to_sheet(sampleRows);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'RemainingFees');
+  XLSX.writeFile(wb, 'Sample_Remaining_Fees.xlsx');
+}
+
+function parseNoticeFeeNumber(val) {
+  const num = Number(String(val ?? '').replace(/[^0-9.-]/g, ''));
+  return Number.isFinite(num) ? Math.max(0, num) : 0;
+}
+
+function handleNoticeFeeExcelUpload(file) {
+  if (!file) return;
+  if (typeof XLSX === 'undefined') {
+    if (typeof showStatus === 'function') showStatus('Excel library is still loading.', 'error');
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    try {
+      const wb = XLSX.read(ev.target.result, { type: 'array' });
+      const firstSheet = wb.SheetNames[0];
+      const rows = XLSX.utils.sheet_to_json(wb.Sheets[firstSheet], { defval: '' });
+      const pickCol = (row, patterns) => {
+        const keys = Object.keys(row);
+        for (const p of patterns) {
+          const k = keys.find(key => p.test(String(key).trim().toLowerCase()));
+          if (k !== undefined && String(row[k]).trim() !== '') return row[k];
+        }
+        return '';
+      };
+
+      const parsed = [];
+      rows.forEach(r => {
+        const studentName = String(pickCol(r, [/^student.?name$/, /^full.?name$/, /^name$/])).trim();
+        const className = String(pickCol(r, [/^class.?name$/, /^class$/, /^std$/])).trim();
+        const rollNo = String(pickCol(r, [/^roll.?no/, /^roll.?number$/, /^admission/, /^adm/])).trim();
+        const totalFees = parseNoticeFeeNumber(pickCol(r, [/total.?fee/, /^total$/]));
+        const paidFees = parseNoticeFeeNumber(pickCol(r, [/paid.?fee/, /^paid$/]));
+        let remainingFees = parseNoticeFeeNumber(pickCol(r, [/remain/, /pending/, /balance/, /due/, /^fee/, /^amount$/]));
+        if (!remainingFees && totalFees > paidFees) {
+          remainingFees = totalFees - paidFees;
+        }
+        if (studentName) {
+          parsed.push({ studentName, className, rollNo, totalFees, paidFees, remainingFees });
+        }
+      });
+
+      noticeFeeStudents = parsed;
+      const dueList = parsed.filter(s => s.remainingFees > 0);
+      const totalDue = dueList.reduce((acc, s) => acc + s.remainingFees, 0);
+      const statusEl = document.getElementById('noticeFeeStatusBadge');
+      if (statusEl) {
+        statusEl.textContent = `${dueList.length} due (${parsed.length} total) • ₹${totalDue.toLocaleString('en-IN')}`;
+      }
+      if (typeof showStatus === 'function') {
+        showStatus(`Loaded ${parsed.length} student(s) from Excel (${dueList.length} with remaining fees).`, 'success');
+      }
+      renderNoticeClassControls();
+      renderNoticeLivePreview();
+    } catch (err) {
+      if (typeof showStatus === 'function') showStatus('Could not read Excel file: ' + err.message, 'error');
+    }
+  };
+  reader.readAsArrayBuffer(file);
+}
+
+function getActiveNoticeFeeStudentsForClass(clsName = '') {
+  const onlyDue = document.getElementById('noticeFeeOnlyDueChk')?.checked !== false;
+  const lowCls = String(clsName || '').trim().toLowerCase();
+  return noticeFeeStudents.filter(s => {
+    if (onlyDue && !(s.remainingFees > 0)) return false;
+    if (lowCls && String(s.className || '').trim().toLowerCase() !== lowCls) return false;
+    return true;
+  });
+}
+
 function getNoticeCountSource() {
   return document.getElementById('noticeCountSourceSelect')?.value || 'strength';
 }
 
 function getNoticeClassStrength(clsName) {
+  if (getNoticeType() === 'fee' && noticeFeeStudents.length > 0) {
+    return getActiveNoticeFeeStudentsForClass(clsName).length;
+  }
   const low = String(clsName || '').trim().toLowerCase();
   const source = getNoticeCountSource();
   if (source === 'attendance') {
@@ -167,6 +276,9 @@ function getNoticeClassStrength(clsName) {
 }
 
 function getNoticeClassCountLabel(clsName) {
+  if (getNoticeType() === 'fee' && noticeFeeStudents.length > 0) {
+    return `${getNoticeClassStrength(clsName)} fee due`;
+  }
   const low = String(clsName || '').trim().toLowerCase();
   const source = getNoticeCountSource();
   const cnt = getNoticeClassStrength(clsName);
@@ -242,21 +354,27 @@ function getNoticePrintPlan() {
   const perSheet = getEffectiveNoticePerSheet();
   const bundles = [];
 
+  const isFeeMode = getNoticeType() === 'fee' && noticeFeeStudents.length > 0;
   if (mode === 'particular') {
     const cls = document.getElementById('noticeSingleClassSelect')?.value || '';
     const strength = getNoticeClassStrength(cls);
-    const copies = Math.max(1, strength + extra);
-    bundles.push({ className: cls || 'Class', copies, strength });
+    const feeList = isFeeMode ? getActiveNoticeFeeStudentsForClass(cls) : [];
+    const copies = isFeeMode ? feeList.length : Math.max(1, strength + extra);
+    bundles.push({ className: cls || 'Class', copies, strength, feeList });
   } else if (mode === 'multi') {
     document.querySelectorAll('.notice-cls-chk:checked').forEach(cb => {
       const cls = cb.value;
       const strength = getNoticeClassStrength(cls);
-      const copies = strength + extra;
-      if (copies > 0) bundles.push({ className: cls, copies, strength });
+      const feeList = isFeeMode ? getActiveNoticeFeeStudentsForClass(cls) : [];
+      const copies = isFeeMode ? feeList.length : (strength + extra);
+      if (copies > 0) bundles.push({ className: cls, copies, strength, feeList });
     });
   } else {
-    const custom = Math.max(1, parseInt(document.getElementById('noticeCustomCountInput')?.value || '6', 10) || 6);
-    bundles.push({ className: '', copies: custom, strength: custom });
+    const feeList = isFeeMode ? getActiveNoticeFeeStudentsForClass('') : [];
+    const custom = isFeeMode
+      ? feeList.length
+      : Math.max(1, parseInt(document.getElementById('noticeCustomCountInput')?.value || '6', 10) || 6);
+    bundles.push({ className: '', copies: custom, strength: custom, feeList });
   }
 
   const totalCopies = bundles.reduce((s, b) => s + b.copies, 0);
@@ -326,7 +444,7 @@ async function generateNoticeWithAi() {
   }
 }
 
-function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '') {
+function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = null) {
   const tagline = document.getElementById('noticeTagline')?.value || 'Success Eduventures';
   const schoolName = document.getElementById('noticeSchoolName')?.value || 'SUCCESS SCHOOL, INDI';
   const address = document.getElementById('noticeSchoolAddress')?.value || 'Pin Code - 586 209, Dist || Vijayapur, Karnataka';
@@ -368,6 +486,13 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '') {
   }
 
   const bodyHtml = escapeNoticeHtml(bodyRaw).replace(/\n/g, '<br>');
+  const feeBoxHtml = feeStudent ? `
+    <div style="margin:3px 0;padding:3px 6px;background:#fef3c7;border:1px solid #d97706;border-radius:4px;font-size:${Math.max(8.5, bodyFont - 0.5)}px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;">
+      <span><strong>Student:</strong> ${escapeNoticeHtml(feeStudent.studentName)}${feeStudent.rollNo ? ` (#${escapeNoticeHtml(feeStudent.rollNo)})` : ''}</span>
+      <span><strong>Remaining Fees: ₹${Number(feeStudent.remainingFees || 0).toLocaleString('en-IN')}</strong></span>
+    </div>
+  ` : '';
+  const slipClassText = (feeStudent && feeStudent.className) ? feeStudent.className : classBadgeText;
 
   return `
     <div class="n-slip" style="display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#000;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
@@ -380,9 +505,10 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '') {
       </div>
       <div class="n-ref-row" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:9px;font-weight:600;padding:3px 0;">
         <span>${refNo ? `Notice : ${escapeNoticeHtml(refNo)}` : ''}</span>
-        <span>${showClassOnSlip && classBadgeText ? `<strong>[${escapeNoticeHtml(classBadgeText)}]</strong> &nbsp;` : ''}${dateStr ? `Date : ${escapeNoticeHtml(dateStr)}` : ''}</span>
+        <span>${showClassOnSlip && slipClassText ? `<strong>[${escapeNoticeHtml(slipClassText)}]</strong> &nbsp;` : ''}${dateStr ? `Date : ${escapeNoticeHtml(dateStr)}` : ''}</span>
       </div>
       ${title ? `<div class="n-title" style="font-size:${titleFont}px;text-align:center;font-weight:800;margin:2px 0;"><u>${escapeNoticeHtml(title)}</u></div>` : ''}
+      ${feeBoxHtml}
       <div class="n-body" style="font-size:${bodyFont}px;flex:1;line-height:1.35;margin:3px 0;">
         ${salutation ? `<div class="n-sal" style="font-weight:600;margin-bottom:2px;">${escapeNoticeHtml(salutation)}</div>` : ''}
         <div class="n-msg" style="text-align:justify;text-indent:18px;">${bodyHtml || '<span style="color:#94a3b8;">Enter notice message...</span>'}</div>
@@ -399,11 +525,20 @@ function renderNoticeLivePreview() {
   const wrap = document.getElementById('noticeLivePreviewWrap');
   if (!wrap) return;
   const perSheet = getEffectiveNoticePerSheet();
-  wrap.innerHTML = buildSingleNoticeSlipHtml(perSheet, 'Sample Class');
+  let sampleFeeStudent = null;
+  if (getNoticeType() === 'fee') {
+    const due = getActiveNoticeFeeStudentsForClass('');
+    sampleFeeStudent = due[0] || { studentName: 'Sample Student', className: 'Nursery', rollNo: '01', remainingFees: 5000 };
+  }
+  wrap.innerHTML = buildSingleNoticeSlipHtml(perSheet, 'Sample Class', sampleFeeStudent);
 }
 
 function printSchoolNotices() {
   saveNoticeSchoolDefaults();
+  if (getNoticeType() === 'fee' && noticeFeeStudents.length === 0) {
+    if (typeof showStatus === 'function') showStatus('Please upload the Fee Excel sheet (.xlsx) first.', 'warning');
+    return;
+  }
   const plan = getNoticePrintPlan();
   if (plan.totalCopies <= 0 || plan.bundles.length === 0) {
     if (typeof showStatus === 'function') showStatus('Select at least 1 class with students or enter custom copies.', 'warning');
@@ -427,7 +562,8 @@ function printSchoolNotices() {
       const countOnThisSheet = Math.min(perSheet, bundle.copies - startIdx);
       let slips = '';
       for (let k = 0; k < countOnThisSheet; k++) {
-        slips += buildSingleNoticeSlipHtml(perSheet, bundle.className);
+        const feeStu = Array.isArray(bundle.feeList) && bundle.feeList.length > 0 ? bundle.feeList[startIdx + k] : null;
+        slips += buildSingleNoticeSlipHtml(perSheet, bundle.className, feeStu);
       }
       // Fill remaining grid slots as empty dashed placeholders so cut lines stay aligned
       for (let k = countOnThisSheet; k < perSheet; k++) {
