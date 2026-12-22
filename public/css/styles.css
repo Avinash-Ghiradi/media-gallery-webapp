@@ -216,7 +216,7 @@ body {
 /* Navigation */
 .section-switcher {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.65rem;
   padding: 0.65rem 1.5rem;
   background: var(--white);
@@ -5732,7 +5732,7 @@ body {
 /* YONO SBI Connected Folder-Tab Section Switcher */
 .section-switcher {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.25rem;
   padding: 0.55rem 0.85rem 0 !important;
   background: rgba(232, 229, 245, 0.9) !important;
