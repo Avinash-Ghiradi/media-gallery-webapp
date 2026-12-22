@@ -334,11 +334,32 @@ function clearNoticePerClassDetails() {
   renderNoticeLivePreview();
 }
 
-function getNoticeClassCustomDetail(clsName) {
+function getNoticeClassCustomDetail(clsName, isSide2 = false) {
   const chk = document.getElementById('noticePerClassModeChk');
   if (!chk || !chk.checked) return '';
+  const target = document.getElementById('noticePerClassTargetSide')?.value || 'auto';
+  const bothSides = Boolean(document.getElementById('noticeBothSidesChk')?.checked);
+  if (target === 'auto') {
+    if (bothSides && !isSide2) return '';
+    if (!bothSides && isSide2) return '';
+  } else if (target === 'side1' && isSide2) {
+    return '';
+  } else if (target === 'side2' && !isSide2) {
+    return '';
+  }
   const low = String(clsName || '').trim().toLowerCase();
   return String(noticePerClassDetailsMap[low] || '').trim();
+}
+
+function getNoticePerClassAiSummary(isSide2 = false) {
+  const chk = document.getElementById('noticePerClassModeChk');
+  if (!chk || !chk.checked) return '';
+  const entries = noticeClassDisplayNames
+    .map(c => ({ c, d: getNoticeClassCustomDetail(c, isSide2) }))
+    .filter(x => x.d)
+    .slice(0, 6)
+    .map(x => `${x.c}: ${x.d}`);
+  return entries.join('; ');
 }
 
 function toggleNoticeBothSidesBox() {
@@ -627,7 +648,8 @@ async function generateNoticeWithAi() {
       noticeTitle: title,
       language: lang,
       dateStr,
-      schoolName
+      schoolName,
+      perClassCompetitions: getNoticePerClassAiSummary(false)
     });
     if (res && res.status === 'success') {
       const salEl = document.getElementById('noticeSalutationInput');
@@ -676,7 +698,8 @@ async function generateNoticeSide2WithAi() {
       noticeTitle: title,
       language: lang,
       dateStr,
-      schoolName
+      schoolName,
+      perClassCompetitions: getNoticePerClassAiSummary(true)
     });
     if (res && res.status === 'success') {
       const bodyEl = document.getElementById('noticeSide2BodyInput');
@@ -749,7 +772,7 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
     </div>
   ` : '';
   const slipClassText = (feeStudent && feeStudent.className) ? feeStudent.className : classBadgeText;
-  const classCustomDetail = !isSide2 ? getNoticeClassCustomDetail(slipClassText) : '';
+  const classCustomDetail = getNoticeClassCustomDetail(slipClassText, isSide2);
   const classDetailHtml = classCustomDetail ? `
     <div style="margin:3px 0;padding:3px 6px;background:#f1f5f9;border-left:3px solid #0284c7;border-radius:3px;font-size:${Math.max(8.5, bodyFont - 0.5)}px;font-weight:700;color:#0f172a;">
       ${escapeNoticeHtml(slipClassText || 'Class')}: ${escapeNoticeHtml(classCustomDetail)}
@@ -805,7 +828,10 @@ function renderNoticeLivePreview() {
   }
   let previewClass = 'Sample Class';
   if (document.getElementById('noticePerClassModeChk')?.checked) {
-    const firstEntered = noticeClassDisplayNames.find(c => getNoticeClassCustomDetail(c));
+    const firstEntered = noticeClassDisplayNames.find(c => {
+      const low = String(c || '').trim().toLowerCase();
+      return Boolean(noticePerClassDetailsMap[low]);
+    });
     if (firstEntered) previewClass = firstEntered;
   }
   wrap.innerHTML = buildSingleNoticeSlipHtml(perSheet, previewClass, sampleFeeStudent, null);
