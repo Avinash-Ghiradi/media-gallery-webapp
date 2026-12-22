@@ -7,6 +7,7 @@
 
 const NOTICE_SCHOOL_CFG_KEY = 'mysuccess_notice_school_cfg';
 let noticeClassStudentsMap = {}; // lowerClassName -> [students]
+let noticeTodayAttendanceMap = {}; // lowerClassName -> { marked, present, absent, totalStrength }
 let noticeClassDisplayNames = []; // ordered list of class names
 let noticeInitialized = false;
 
@@ -115,8 +116,28 @@ async function refreshNoticeClassStrengths() {
   }
 
   noticeClassStudentsMap = map;
+  const attMap = {};
+  try {
+    const todayIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+    const attRes = await apiCall(`/api/live-classes/attendance?date=${encodeURIComponent(todayIso)}`, 'GET');
+    if (attRes && attRes.status === 'success' && Array.isArray(attRes.rows)) {
+      attRes.rows.forEach(r => {
+        const low = String(r.className || '').trim().toLowerCase();
+        if (low) {
+          attMap[low] = {
+            marked: Boolean(r.marked),
+            present: Number(r.present) || 0,
+            absent: Number(r.absent) || 0,
+            totalStrength: Number(r.totalStrength) || 0
+          };
+        }
+      });
+    }
+  } catch (_) {}
+  noticeTodayAttendanceMap = attMap;
+
   const knownOrderLower = NOTICE_CLASS_ORDER.map(c => c.toLowerCase());
-  const allKeys = new Set([...knownOrderLower, ...Object.keys(map)]);
+  const allKeys = new Set([...knownOrderLower, ...Object.keys(map), ...Object.keys(attMap)]);
   const ordered = [];
   NOTICE_CLASS_ORDER.forEach(c => {
     if (allKeys.has(c.toLowerCase())) ordered.push(c);
@@ -128,10 +149,37 @@ async function refreshNoticeClassStrengths() {
   renderNoticeClassControls();
 }
 
+function getNoticeCountSource() {
+  return document.getElementById('noticeCountSourceSelect')?.value || 'strength';
+}
+
 function getNoticeClassStrength(clsName) {
   const low = String(clsName || '').trim().toLowerCase();
+  const source = getNoticeCountSource();
+  if (source === 'attendance') {
+    const att = noticeTodayAttendanceMap[low];
+    return att && att.marked ? att.present : 0;
+  }
   const arr = noticeClassStudentsMap[low];
-  return Array.isArray(arr) ? arr.length : 0;
+  if (Array.isArray(arr) && arr.length > 0) return arr.length;
+  const att = noticeTodayAttendanceMap[low];
+  return att ? (att.totalStrength || 0) : 0;
+}
+
+function getNoticeClassCountLabel(clsName) {
+  const low = String(clsName || '').trim().toLowerCase();
+  const source = getNoticeCountSource();
+  const cnt = getNoticeClassStrength(clsName);
+  if (source === 'attendance') {
+    const att = noticeTodayAttendanceMap[low];
+    if (!att || !att.marked) return `${cnt} (not marked)`;
+    return `${cnt} present`;
+  }
+  return `${cnt} students`;
+}
+
+function onNoticeCountSourceChange() {
+  renderNoticeClassControls();
 }
 
 function renderNoticeClassControls() {
@@ -139,8 +187,7 @@ function renderNoticeClassControls() {
   if (singleSel) {
     const prev = singleSel.value;
     singleSel.innerHTML = noticeClassDisplayNames.map(c => {
-      const cnt = getNoticeClassStrength(c);
-      return `<option value="${escapeNoticeHtml(c)}">${escapeNoticeHtml(c)} (${cnt} students)</option>`;
+      return `<option value="${escapeNoticeHtml(c)}">${escapeNoticeHtml(c)} (${escapeNoticeHtml(getNoticeClassCountLabel(c))})</option>`;
     }).join('');
     if (prev && noticeClassDisplayNames.includes(prev)) singleSel.value = prev;
   }
