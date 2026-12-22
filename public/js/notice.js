@@ -248,45 +248,40 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '') {
   const regards = document.getElementById('noticeRegards')?.value || 'Regards : -/HM, Success School, Indi';
   const showClassOnSlip = Boolean(document.getElementById('noticeShowClassOnSlipChk')?.checked);
 
-  const logoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
+  const logoEl = document.getElementById('photoLogoAdminImg') || document.getElementById('lcBannerLogo') || document.getElementById('appLogoAdminImg');
   const logoSrc = (logoEl && logoEl.src) || '';
 
   // Auto-scale typography by perSheet density & message length
   const msgLen = bodyRaw.trim().length;
   let bodyFont = 11;
   let titleFont = 12;
-  let schoolFont = 16;
+  let bannerMaxH = 44;
   if (perSheet === 8) {
     bodyFont = msgLen > 140 ? 8.8 : 9.5;
     titleFont = 10.5;
-    schoolFont = 13.5;
+    bannerMaxH = 34;
   } else if (perSheet === 6) {
     bodyFont = msgLen > 320 ? 9.5 : 10.5;
     titleFont = 11.5;
-    schoolFont = 15;
+    bannerMaxH = 42;
   } else if (perSheet === 4) {
     bodyFont = msgLen > 520 ? 10.5 : 11.5;
     titleFont = 12.5;
-    schoolFont = 16.5;
+    bannerMaxH = 52;
   } else {
     bodyFont = msgLen > 850 ? 11.5 : 13;
     titleFont = 14;
-    schoolFont = 18;
+    bannerMaxH = 62;
   }
 
   const bodyHtml = escapeNoticeHtml(bodyRaw).replace(/\n/g, '<br>');
 
   return `
     <div class="n-slip" style="display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#000;font-family:'Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
-      <div class="n-hdr" style="display:flex;align-items:center;gap:8px;">
-        ${logoSrc ? `<img class="n-logo" src="${escapeNoticeHtml(logoSrc)}" alt="Logo" style="width:44px;height:36px;object-fit:contain;flex-shrink:0;">` : ''}
-        <div class="n-hdr-text" style="flex:1;text-align:center;line-height:1.15;">
-          ${tagline ? `<div class="n-tagline" style="font-size:8.5px;font-weight:700;">${escapeNoticeHtml(tagline)}</div>` : ''}
-          <div class="n-school" style="font-size:${schoolFont}px;font-weight:900;letter-spacing:0.4px;">${escapeNoticeHtml(schoolName)}</div>
-          ${address ? `<div class="n-addr" style="font-size:8.5px;font-weight:700;">${escapeNoticeHtml(address)}</div>` : ''}
-        </div>
+      <div class="n-hdr" style="display:flex;align-items:center;justify-content:center;padding:1px 0;">
+        ${logoSrc ? `<img class="n-logo" src="${escapeNoticeHtml(logoSrc)}" alt="School Branding Logo" style="max-width:100%;max-height:${bannerMaxH}px;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;">` : `<div style="font-weight:900;font-size:15px;">${escapeNoticeHtml(schoolName)}</div>`}
       </div>
-      <div class="n-contact" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:8.5px;border-bottom:1.2px solid #000;padding:3px 0;margin-top:3px;">
+      <div class="n-contact" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:8.5px;border-bottom:1.2px solid #000;padding:3px 0;margin-top:2px;">
         <span>${email ? `E-Mail ID - <u>${escapeNoticeHtml(email)}</u>` : ''}</span>
         <span>${phone ? `Mob. No.: <u>${escapeNoticeHtml(phone)}</u>` : ''}</span>
       </div>
