@@ -2799,7 +2799,7 @@
                   <i class="fas fa-th" style="color:#0284c7;"></i> Sheet Layout &amp; Class Strength
                 </h2>
 
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px;">
                   <div>
                     <label for="noticePerSheetSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Notices Per A4 Sheet</label>
                     <select id="noticePerSheetSelect" onchange="renderNoticeLivePreview()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:700;background:#ffffff;">
@@ -2811,10 +2811,17 @@
                     </select>
                   </div>
                   <div>
+                    <label for="noticeCountSourceSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Count Basis</label>
+                    <select id="noticeCountSourceSelect" onchange="onNoticeCountSourceChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:700;background:#ffffff;">
+                      <option value="attendance">Today&#39;s Present (Attendance)</option>
+                      <option value="strength">Total Class Strength</option>
+                    </select>
+                  </div>
+                  <div>
                     <label for="noticeQtyModeSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Print Quantity Mode</label>
                     <select id="noticeQtyModeSelect" onchange="onNoticeQtyModeChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:700;background:#ffffff;">
-                      <option value="particular">Particular Class (Student Strength)</option>
-                      <option value="multi">Selected / All Classes (Strength)</option>
+                      <option value="particular">Particular Class</option>
+                      <option value="multi">Selected / All Classes</option>
                       <option value="custom">Custom Number of Copies</option>
                     </select>
                   </div>
@@ -3912,13 +3919,13 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=500"></script>
-  <script src="/js/homework.js?v=500"></script>
-  <script src="/js/liveClasses.js?v=500"></script>
-  <script src="/js/examination.js?v=500"></script>
-  <script src="/js/questionGenerator.js?v=500"></script>
-  <script src="/js/competitions.js?v=500"></script>
-  <script src="/js/deviceSync.js?v=500"></script>
-  <script src="/js/notice.js?v=500"></script>
+  <script src="/js/app.js?v=501"></script>
+  <script src="/js/homework.js?v=501"></script>
+  <script src="/js/liveClasses.js?v=501"></script>
+  <script src="/js/examination.js?v=501"></script>
+  <script src="/js/questionGenerator.js?v=501"></script>
+  <script src="/js/competitions.js?v=501"></script>
+  <script src="/js/deviceSync.js?v=501"></script>
+  <script src="/js/notice.js?v=501"></script>
 </body>
 </html>
