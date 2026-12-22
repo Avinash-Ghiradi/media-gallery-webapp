@@ -12,6 +12,7 @@ let noticeFeeStudents = []; // [{ studentName, className, rollNo, remainingFees,
 let noticeSavedList = [];
 let noticeEditingId = '';
 let noticeClassDisplayNames = []; // ordered list of class names
+let noticePerClassDetailsMap = {}; // lowerClassName -> custom competition/details text
 let noticeInitialized = false;
 
 const NOTICE_CLASS_ORDER = [
@@ -294,6 +295,61 @@ async function refreshNoticeClassStrengths() {
   Object.keys(map).sort().forEach(k => addCls(origNameByLow[k] || k));
   noticeClassDisplayNames = ordered;
   renderNoticeClassControls();
+  renderNoticePerClassInputs();
+}
+
+function toggleNoticePerClassBox() {
+  const chk = document.getElementById('noticePerClassModeChk');
+  const box = document.getElementById('noticePerClassBox');
+  if (box) box.style.display = chk && chk.checked ? 'block' : 'none';
+  if (chk && chk.checked) renderNoticePerClassInputs();
+  renderNoticeLivePreview();
+}
+
+function renderNoticePerClassInputs() {
+  const grid = document.getElementById('noticePerClassGrid');
+  if (!grid) return;
+  grid.innerHTML = noticeClassDisplayNames.map(c => {
+    const low = String(c || '').trim().toLowerCase();
+    const val = noticePerClassDetailsMap[low] || '';
+    return `
+      <div style="display:flex;align-items:center;gap:6px;background:#fff;border:1px solid #e2e8f0;border-radius:7px;padding:4px 7px;">
+        <span style="font-size:0.72rem;font-weight:700;color:#1e293b;min-width:92px;white-space:nowrap;">${escapeNoticeHtml(c)}</span>
+        <input type="text" data-notice-cls="${escapeNoticeHtml(low)}" value="${escapeNoticeHtml(val)}" oninput="onNoticePerClassDetailInput(this)" placeholder="Competition / details..." style="flex:1;min-width:0;height:28px;padding:0 7px;border:1px solid #cbd5e1;border-radius:5px;font-size:0.74rem;box-sizing:border-box;">
+      </div>
+    `;
+  }).join('');
+}
+
+function onNoticePerClassDetailInput(input) {
+  const low = String(input?.getAttribute('data-notice-cls') || '').trim().toLowerCase();
+  if (!low) return;
+  noticePerClassDetailsMap[low] = String(input.value || '');
+  renderNoticeLivePreview();
+}
+
+function clearNoticePerClassDetails() {
+  noticePerClassDetailsMap = {};
+  renderNoticePerClassInputs();
+  renderNoticeLivePreview();
+}
+
+function getNoticeClassCustomDetail(clsName) {
+  const chk = document.getElementById('noticePerClassModeChk');
+  if (!chk || !chk.checked) return '';
+  const low = String(clsName || '').trim().toLowerCase();
+  return String(noticePerClassDetailsMap[low] || '').trim();
+}
+
+function toggleNoticeBothSidesBox() {
+  const chk = document.getElementById('noticeBothSidesChk');
+  const box = document.getElementById('noticeSide2Box');
+  const prev2 = document.getElementById('noticeLivePreviewSide2Container');
+  const on = Boolean(chk && chk.checked);
+  if (box) box.style.display = on ? 'block' : 'none';
+  if (prev2) prev2.style.display = on ? 'block' : 'none';
+  updateNoticeStrengthSummary();
+  renderNoticeLivePreview();
 }
 
 function getNoticeType() {
@@ -532,8 +588,10 @@ function updateNoticeStrengthSummary() {
   const el = document.getElementById('noticeStrengthSummary');
   if (!el) return;
   const plan = getNoticePrintPlan();
+  const bothSides = Boolean(document.getElementById('noticeBothSidesChk')?.checked);
   const autoTag = (document.getElementById('noticePerSheetSelect')?.value || 'auto') === 'auto' ? ` (Auto: ${plan.perSheet}/sheet)` : '';
-  el.innerHTML = `Total Notices: <strong>${plan.totalCopies}</strong> &bull; Per Sheet: <strong>${plan.perSheet}${escapeNoticeHtml(autoTag)}</strong> &bull; A4 Sheets Needed: <strong>${plan.totalSheets}</strong>`;
+  const duplexTag = bothSides ? ` &bull; Both-Side: <strong>${plan.totalSheets * 2}</strong> A4 sides` : '';
+  el.innerHTML = `Total Notices: <strong>${plan.totalCopies}</strong> &bull; Per Sheet: <strong>${plan.perSheet}${escapeNoticeHtml(autoTag)}</strong> &bull; A4 Sheets Needed: <strong>${plan.totalSheets}</strong>${duplexTag}`;
 }
 
 function setNoticeSalutationPreset(val) {
@@ -545,11 +603,13 @@ function setNoticeSalutationPreset(val) {
 }
 
 async function generateNoticeWithAi() {
+  const subjEl = document.getElementById('noticeAiSubjectsInput');
   const titleEl = document.getElementById('noticeTitleInput');
+  const subjects = String(subjEl?.value || '').trim();
   const title = String(titleEl?.value || '').trim();
-  if (!title) {
-    if (typeof showStatus === 'function') showStatus('Please enter Notice Name / Subject first (e.g. Deepavali Holiday Notice).', 'warning');
-    if (titleEl) titleEl.focus();
+  if (!subjects && !title) {
+    if (typeof showStatus === 'function') showStatus('Please enter Subjects / Topic first (e.g. Drawing & Quiz Competition).', 'warning');
+    if (subjEl) subjEl.focus();
     return;
   }
   const btn = document.getElementById('noticeAiGenerateBtn');
@@ -563,6 +623,7 @@ async function generateNoticeWithAi() {
   }
   try {
     const res = await apiCall('/api/notice/ai-generate', 'POST', {
+      subjects,
       noticeTitle: title,
       language: lang,
       dateStr,
@@ -572,11 +633,12 @@ async function generateNoticeWithAi() {
       const salEl = document.getElementById('noticeSalutationInput');
       const bodyEl = document.getElementById('noticeBodyInput');
       const wishEl = document.getElementById('noticeWishInput');
+      if (titleEl && res.title) titleEl.value = res.title;
       if (salEl && res.salutation) salEl.value = res.salutation;
       if (bodyEl && res.body) bodyEl.value = res.body;
       if (wishEl) wishEl.value = res.wishLine || '';
       renderNoticeLivePreview();
-      if (typeof showStatus === 'function') showStatus('AI generated notice message!', 'success');
+      if (typeof showStatus === 'function') showStatus('AI created Notice Name & Message!', 'success');
     } else {
       if (typeof showStatus === 'function') showStatus((res && res.message) || 'Could not generate notice.', 'error');
     }
@@ -590,7 +652,55 @@ async function generateNoticeWithAi() {
   }
 }
 
-function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = null) {
+async function generateNoticeSide2WithAi() {
+  const subjEl = document.getElementById('noticeSide2AiSubjectsInput');
+  const titleEl = document.getElementById('noticeSide2TitleInput');
+  const subjects = String(subjEl?.value || '').trim();
+  const title = String(titleEl?.value || '').trim();
+  if (!subjects && !title) {
+    if (typeof showStatus === 'function') showStatus('Enter Side 2 Subject / Topic first.', 'warning');
+    if (subjEl) subjEl.focus();
+    return;
+  }
+  const btn = document.getElementById('noticeSide2AiBtn');
+  const lang = document.getElementById('noticeAiLangSelect')?.value || 'Kannada';
+  const dateStr = document.getElementById('noticeDateInput')?.value || getNoticeTodayDdMmYyyy();
+  const schoolName = document.getElementById('noticeSchoolName')?.value || 'Success School, Indi';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Writing...';
+  }
+  try {
+    const res = await apiCall('/api/notice/ai-generate', 'POST', {
+      subjects,
+      noticeTitle: title,
+      language: lang,
+      dateStr,
+      schoolName
+    });
+    if (res && res.status === 'success') {
+      const bodyEl = document.getElementById('noticeSide2BodyInput');
+      const wishEl = document.getElementById('noticeSide2WishInput');
+      if (titleEl && res.title) titleEl.value = res.title;
+      if (bodyEl && res.body) bodyEl.value = res.body;
+      if (wishEl) wishEl.value = res.wishLine || '';
+      renderNoticeLivePreview();
+      if (typeof showStatus === 'function') showStatus('AI created Side 2 Notice Name & Message!', 'success');
+    } else {
+      if (typeof showStatus === 'function') showStatus((res && res.message) || 'Could not generate Side 2 notice.', 'error');
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('AI Side 2 error: ' + err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = '<i class="fas fa-magic"></i> AI Write Side 2';
+    }
+  }
+}
+
+function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = null, side2Override = null) {
+  const isSide2 = Boolean(side2Override);
   const tagline = document.getElementById('noticeTagline')?.value || 'Success Eduventures';
   const schoolName = document.getElementById('noticeSchoolName')?.value || 'SUCCESS SCHOOL, INDI';
   const address = document.getElementById('noticeSchoolAddress')?.value || 'Pin Code - 586 209, Dist || Vijayapur, Karnataka';
@@ -598,11 +708,11 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
   const phone = document.getElementById('noticeSchoolPhone')?.value || '9900944375, 9964882070';
   const refNo = document.getElementById('noticeRefInput')?.value || '';
   const dateStr = document.getElementById('noticeDateInput')?.value || getNoticeTodayDdMmYyyy();
-  const title = document.getElementById('noticeTitleInput')?.value || 'Notice';
+  const title = isSide2 ? (side2Override.title || 'Notice (Side 2)') : (document.getElementById('noticeTitleInput')?.value || 'Notice');
   const salutation = document.getElementById('noticeSalutationInput')?.value || '';
-  const bodyRaw = document.getElementById('noticeBodyInput')?.value || '';
-  const wishLine = document.getElementById('noticeWishInput')?.value || '';
-  const regards = document.getElementById('noticeRegards')?.value || 'Regards : -/HM, Success School, Indi';
+  const bodyRaw = isSide2 ? (side2Override.body || '') : (document.getElementById('noticeBodyInput')?.value || '');
+  const wishLine = isSide2 ? (side2Override.wishLine || '') : (document.getElementById('noticeWishInput')?.value || '');
+  const regards = (isSide2 && side2Override.regards) ? side2Override.regards : (document.getElementById('noticeRegards')?.value || 'Regards : -/HM, Success School, Indi');
   const showClassOnSlip = Boolean(document.getElementById('noticeShowClassOnSlipChk')?.checked);
 
   const logoEl = document.getElementById('photoLogoAdminImg') || document.getElementById('lcBannerLogo') || document.getElementById('appLogoAdminImg');
@@ -639,6 +749,12 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
     </div>
   ` : '';
   const slipClassText = (feeStudent && feeStudent.className) ? feeStudent.className : classBadgeText;
+  const classCustomDetail = !isSide2 ? getNoticeClassCustomDetail(slipClassText) : '';
+  const classDetailHtml = classCustomDetail ? `
+    <div style="margin:3px 0;padding:3px 6px;background:#f1f5f9;border-left:3px solid #0284c7;border-radius:3px;font-size:${Math.max(8.5, bodyFont - 0.5)}px;font-weight:700;color:#0f172a;">
+      ${escapeNoticeHtml(slipClassText || 'Class')}: ${escapeNoticeHtml(classCustomDetail)}
+    </div>
+  ` : '';
 
   return `
     <div class="n-slip" style="display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#000;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
@@ -655,6 +771,7 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
       </div>
       ${title ? `<div class="n-title" style="font-size:${titleFont}px;text-align:center;font-weight:800;margin:2px 0;"><u>${escapeNoticeHtml(title)}</u></div>` : ''}
       ${feeBoxHtml}
+      ${classDetailHtml}
       <div class="n-body" style="font-size:${bodyFont}px;flex:1;line-height:1.35;margin:3px 0;">
         ${salutation ? `<div class="n-sal" style="font-weight:600;margin-bottom:2px;">${escapeNoticeHtml(salutation)}</div>` : ''}
         <div class="n-msg" style="text-align:justify;text-indent:18px;">${bodyHtml || '<span style="color:#94a3b8;">Enter notice message...</span>'}</div>
@@ -663,6 +780,16 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
       <div class="n-regards" style="font-size:${Math.max(8.5, bodyFont - 0.5)}px;font-weight:600;margin-top:4px;">${escapeNoticeHtml(regards)}</div>
     </div>
   `;
+}
+
+function getNoticeSide2Data() {
+  if (!document.getElementById('noticeBothSidesChk')?.checked) return null;
+  return {
+    title: document.getElementById('noticeSide2TitleInput')?.value || '',
+    body: document.getElementById('noticeSide2BodyInput')?.value || '',
+    wishLine: document.getElementById('noticeSide2WishInput')?.value || '',
+    regards: document.getElementById('noticeSide2Regards')?.value || ''
+  };
 }
 
 function renderNoticeLivePreview() {
@@ -676,7 +803,22 @@ function renderNoticeLivePreview() {
     const due = getActiveNoticeFeeStudentsForClass('');
     sampleFeeStudent = due[0] || { studentName: 'Sample Student', className: 'Nursery', rollNo: '01', remainingFees: 5000 };
   }
-  wrap.innerHTML = buildSingleNoticeSlipHtml(perSheet, 'Sample Class', sampleFeeStudent);
+  let previewClass = 'Sample Class';
+  if (document.getElementById('noticePerClassModeChk')?.checked) {
+    const firstEntered = noticeClassDisplayNames.find(c => getNoticeClassCustomDetail(c));
+    if (firstEntered) previewClass = firstEntered;
+  }
+  wrap.innerHTML = buildSingleNoticeSlipHtml(perSheet, previewClass, sampleFeeStudent, null);
+
+  const side2Wrap = document.getElementById('noticeLivePreviewWrapSide2');
+  const side2Cont = document.getElementById('noticeLivePreviewSide2Container');
+  const side2Data = getNoticeSide2Data();
+  if (side2Cont && side2Wrap) {
+    side2Cont.style.display = side2Data ? 'block' : 'none';
+    if (side2Data) {
+      side2Wrap.innerHTML = buildSingleNoticeSlipHtml(perSheet, previewClass, sampleFeeStudent, side2Data);
+    }
+  }
 }
 
 function printSchoolNotices() {
@@ -702,37 +844,48 @@ function printSchoolNotices() {
   let sheetsHtml = '';
   let sheetCounter = 0;
 
+  const side2Data = getNoticeSide2Data();
+  const buildSheetHtml = (bundle, startIdx, countOnThisSheet, isBackSide, addPageBreak) => {
+    let slips = '';
+    for (let gridPos = 0; gridPos < perSheet; gridPos++) {
+      const colIdx = gridPos % cols;
+      const rowIdx = Math.floor(gridPos / cols);
+      // Mirror columns horizontally on Back Side so Front+Back align on duplex flip for the same student
+      const slotIdx = isBackSide && cols > 1 ? (rowIdx * cols + (cols - 1 - colIdx)) : gridPos;
+      const isNotLastCol = cols > 1 && colIdx < cols - 1;
+      const isNotLastRow = rows > 1 && rowIdx < rows - 1;
+      const cutClasses = [
+        'n-cut-cell',
+        isNotLastCol ? 'n-cut-right' : '',
+        isNotLastRow ? 'n-cut-bottom' : ''
+      ].filter(Boolean).join(' ');
+      let slipInner = '<div class="n-slip n-slip-empty"></div>';
+      if (slotIdx < countOnThisSheet) {
+        const feeStu = Array.isArray(bundle.feeList) && bundle.feeList.length > 0 ? bundle.feeList[startIdx + slotIdx] : null;
+        slipInner = buildSingleNoticeSlipHtml(perSheet, bundle.className, feeStu, isBackSide ? side2Data : null);
+      }
+      const scissorRight = isNotLastCol && rowIdx === 0 ? '<span class="n-scissor-v">✂</span>' : '';
+      const scissorBottom = isNotLastRow && colIdx === 0 ? '<span class="n-scissor-h">✂</span>' : '';
+      slips += `<div class="${cutClasses}">${scissorRight}${scissorBottom}${slipInner}</div>`;
+    }
+    return `
+      <div class="n-sheet" style="${addPageBreak ? 'page-break-before: always;' : ''}grid-template-columns:repeat(${cols}, 1fr);grid-template-rows:repeat(${rows}, ${slipHeightMm}mm);">
+        ${slips}
+      </div>
+    `;
+  };
+
   plan.bundles.forEach(bundle => {
     const numSheets = Math.ceil(bundle.copies / perSheet);
     for (let s = 0; s < numSheets; s++) {
       const startIdx = s * perSheet;
       const countOnThisSheet = Math.min(perSheet, bundle.copies - startIdx);
-      let slips = '';
-      for (let k = 0; k < perSheet; k++) {
-        const colIdx = k % cols;
-        const rowIdx = Math.floor(k / cols);
-        const isNotLastCol = cols > 1 && colIdx < cols - 1;
-        const isNotLastRow = rows > 1 && rowIdx < rows - 1;
-        const cutClasses = [
-          'n-cut-cell',
-          isNotLastCol ? 'n-cut-right' : '',
-          isNotLastRow ? 'n-cut-bottom' : ''
-        ].filter(Boolean).join(' ');
-        let slipInner = '<div class="n-slip n-slip-empty"></div>';
-        if (k < countOnThisSheet) {
-          const feeStu = Array.isArray(bundle.feeList) && bundle.feeList.length > 0 ? bundle.feeList[startIdx + k] : null;
-          slipInner = buildSingleNoticeSlipHtml(perSheet, bundle.className, feeStu);
-        }
-        const scissorRight = isNotLastCol && rowIdx === 0 ? '<span class="n-scissor-v">✂</span>' : '';
-        const scissorBottom = isNotLastRow && colIdx === 0 ? '<span class="n-scissor-h">✂</span>' : '';
-        slips += `<div class="${cutClasses}">${scissorRight}${scissorBottom}${slipInner}</div>`;
-      }
-      sheetsHtml += `
-        <div class="n-sheet" style="${sheetCounter > 0 ? 'page-break-before: always;' : ''}grid-template-columns:repeat(${cols}, 1fr);grid-template-rows:repeat(${rows}, ${slipHeightMm}mm);">
-          ${slips}
-        </div>
-      `;
+      sheetsHtml += buildSheetHtml(bundle, startIdx, countOnThisSheet, false, sheetCounter > 0);
       sheetCounter++;
+      if (side2Data) {
+        sheetsHtml += buildSheetHtml(bundle, startIdx, countOnThisSheet, true, true);
+        sheetCounter++;
+      }
     }
   });
 
