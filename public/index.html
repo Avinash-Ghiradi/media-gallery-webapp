@@ -265,6 +265,22 @@
       </button>
     </nav>
 
+    <!-- Notice Sub-Navigation -->
+    <nav id="noticeSubNav" class="tabs-navigation" style="display: none;" aria-label="Notice Navigation">
+      <button type="button" class="tab-button notice-tab-button active" data-notice-tab="write" onclick="switchNoticeSubTab('write')">
+        <i class="fas fa-edit"></i>
+        <span>Write</span>
+      </button>
+      <button type="button" class="tab-button notice-tab-button" data-notice-tab="preview" onclick="switchNoticeSubTab('preview')">
+        <i class="fas fa-print"></i>
+        <span>Preview &amp; Print</span>
+      </button>
+      <button type="button" class="tab-button notice-tab-button" data-notice-tab="saved" onclick="switchNoticeSubTab('saved')">
+        <i class="fas fa-history"></i>
+        <span>Saved Notices</span>
+      </button>
+    </nav>
+
     <!-- Live Classes Sub-Navigation (Same Laptop & Mobile Layout as Gallery & Homework) -->
     <nav id="liveClassesSubNav" class="tabs-navigation" style="display: none;" aria-label="Live Classes Navigation">
       <button type="button" class="tab-button lc-tab-button active" id="lcBtnLive" data-lc-tab="live" onclick="switchLiveClassesView('live')">
@@ -2724,8 +2740,8 @@
             </details>
           </div>
 
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px;">
-            <!-- Left: Notice Content -->
+          <!-- Subtab 1: Write Notice -->
+          <div id="noticeWritePanel" style="margin-bottom:14px;">
             <div class="card" style="margin-bottom:0;">
               <h2 style="font-size:0.98rem;font-weight:800;color:#0f172a;margin:0 0 12px 0;display:flex;align-items:center;gap:8px;">
                 <i class="fas fa-edit" style="color:#4f46e5;"></i> Notice Message &amp; Details
@@ -2879,8 +2895,10 @@
                 </button>
               </div>
             </div>
+          </div>
 
-            <!-- Right: Sheet Layout & Class Strength Print Settings -->
+          <!-- Subtab 2: Preview & Print -->
+          <div id="noticePreviewPrintPanel" style="display:none;margin-bottom:14px;">
             <div class="card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:flex-start;gap:12px;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(15,23,42,0.04);">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:10px;border-bottom:1px solid #f1f5f9;">
                 <h2 style="font-size:0.98rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;">
@@ -2977,8 +2995,8 @@
             </div>
           </div>
 
-          <!-- Saved Notices History Card -->
-          <div class="card">
+          <!-- Subtab 3: Saved Notices History -->
+          <div id="noticeSavedPanel" class="card" style="display:none;">
             <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
               <h2 style="font-size:0.98rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;">
                 <i class="fas fa-history" style="color:#0f766e;"></i> Saved Notices History
@@ -4039,13 +4057,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=533"></script>
-  <script src="/js/homework.js?v=533"></script>
-  <script src="/js/liveClasses.js?v=533"></script>
-  <script src="/js/examination.js?v=533"></script>
-  <script src="/js/questionGenerator.js?v=533"></script>
-  <script src="/js/competitions.js?v=533"></script>
-  <script src="/js/deviceSync.js?v=533"></script>
-  <script src="/js/notice.js?v=533"></script>
+  <script src="/js/app.js?v=534"></script>
+  <script src="/js/homework.js?v=534"></script>
+  <script src="/js/liveClasses.js?v=534"></script>
+  <script src="/js/examination.js?v=534"></script>
+  <script src="/js/questionGenerator.js?v=534"></script>
+  <script src="/js/competitions.js?v=534"></script>
+  <script src="/js/deviceSync.js?v=534"></script>
+  <script src="/js/notice.js?v=534"></script>
 </body>
 </html>
