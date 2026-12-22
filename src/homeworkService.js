@@ -3016,14 +3016,19 @@ async function ensureNoticesSheetTab() {
         requestBody: { requests: [{ addSheet: { properties: { title: 'Notices' } } }] }
       });
     }
-    const ex = await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: 'Notices!A1:M2' });
-    if (!ex.data.values || ex.data.values.length === 0) {
+    const ex = await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: 'Notices!A1:U2' });
+    if (!ex.data.values || ex.data.values.length === 0 || (ex.data.values[0] && ex.data.values[0].length < 21)) {
       await sheets.spreadsheets.values.update({
         spreadsheetId: sheetId,
         range: 'Notices!A1',
         valueInputOption: 'USER_ENTERED',
         requestBody: {
-          values: [['ID', 'NoticeType', 'RefNo', 'DateStr', 'Title', 'Salutation', 'Body', 'WishLine', 'Regards', 'PerSheet', 'TotalCopies', 'CreatedBy', 'UpdatedAtIST']]
+          values: [[
+            'ID', 'NoticeType', 'RefNo', 'DateStr', 'Title', 'Salutation', 'Body', 'WishLine', 'Regards',
+            'PerSheet', 'TotalCopies', 'CreatedBy', 'UpdatedAtIST',
+            'BothSides', 'Side2Title', 'Side2Body', 'Side2WishLine', 'Side2Regards',
+            'PerClassMode', 'PerClassTargetSide', 'PerClassDetailsJson'
+          ]]
         }
       });
     }
@@ -3045,25 +3050,37 @@ async function readNoticesFromSheet() {
     try {
       const res = await sheets.spreadsheets.values.get({
         spreadsheetId: sheetId,
-        range: 'Notices!A2:M'
+        range: 'Notices!A2:U'
       });
       const rows = res.data.values || [];
       lastNoticeSheetError = '';
-      return rows.filter(r => r && r[0]).map(r => ({
-        id: String(r[0] || ''),
-        noticeType: String(r[1] || 'general'),
-        refNo: String(r[2] || ''),
-        dateStr: String(r[3] || ''),
-        title: String(r[4] || ''),
-        salutation: String(r[5] || ''),
-        body: String(r[6] || ''),
-        wishLine: String(r[7] || ''),
-        regards: String(r[8] || ''),
-        perSheet: String(r[9] || '6'),
-        totalCopies: Number(r[10]) || 0,
-        createdBy: String(r[11] || ''),
-        updatedAtIst: String(r[12] || '')
-      }));
+      return rows.filter(r => r && r[0]).map(r => {
+        let perClassDetails = {};
+        try { if (r[20]) perClassDetails = JSON.parse(String(r[20])); } catch (_) {}
+        return {
+          id: String(r[0] || ''),
+          noticeType: String(r[1] || 'general'),
+          refNo: String(r[2] || ''),
+          dateStr: String(r[3] || ''),
+          title: String(r[4] || ''),
+          salutation: String(r[5] || ''),
+          body: String(r[6] || ''),
+          wishLine: String(r[7] || ''),
+          regards: String(r[8] || ''),
+          perSheet: String(r[9] || '6'),
+          totalCopies: Number(r[10]) || 0,
+          createdBy: String(r[11] || ''),
+          updatedAtIst: String(r[12] || ''),
+          bothSides: String(r[13] || '').toLowerCase() === 'true',
+          side2Title: String(r[14] || ''),
+          side2Body: String(r[15] || ''),
+          side2WishLine: String(r[16] || ''),
+          side2Regards: String(r[17] || ''),
+          perClassMode: String(r[18] || '').toLowerCase() === 'true',
+          perClassTargetSide: String(r[19] || 'auto'),
+          perClassDetails: (perClassDetails && typeof perClassDetails === 'object') ? perClassDetails : {}
+        };
+      });
     } catch (e) {
       lastNoticeSheetError = e.message || 'readNoticesFromSheet failed';
       console.warn('[Sheets] readNoticesFromSheet failed:', lastNoticeSheetError);
@@ -3088,7 +3105,7 @@ async function writeNoticesToSheet(noticesList = []) {
     try {
       await sheets.spreadsheets.values.clear({
         spreadsheetId: sheetId,
-        range: 'Notices!A2:M'
+        range: 'Notices!A2:U'
       });
       if (noticesList.length > 0) {
         const values = noticesList.map(n => [
@@ -3104,7 +3121,15 @@ async function writeNoticesToSheet(noticesList = []) {
           String(n.perSheet || '6'),
           Number(n.totalCopies) || 0,
           n.createdBy || '',
-          n.updatedAtIst || ''
+          n.updatedAtIst || '',
+          n.bothSides ? 'true' : 'false',
+          n.side2Title || '',
+          n.side2Body || '',
+          n.side2WishLine || '',
+          n.side2Regards || '',
+          n.perClassMode ? 'true' : 'false',
+          n.perClassTargetSide || 'auto',
+          n.perClassDetails ? JSON.stringify(n.perClassDetails) : '{}'
         ]);
         await sheets.spreadsheets.values.update({
           spreadsheetId: sheetId,
