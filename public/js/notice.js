@@ -358,8 +358,8 @@ async function refreshNoticeClassStrengths() {
     attOrderedNames.forEach(addCls);
   } else {
     NOTICE_CLASS_ORDER.forEach(addCls);
+    Object.keys(map).sort().forEach(k => addCls(origNameByLow[k] || k));
   }
-  Object.keys(map).sort().forEach(k => addCls(origNameByLow[k] || k));
   noticeClassDisplayNames = ordered;
   renderNoticeClassControls();
   renderNoticePerClassInputs();
