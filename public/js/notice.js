@@ -620,10 +620,12 @@ function renderNoticeClassControls() {
     multiWrap.innerHTML = noticeClassDisplayNames.map(c => {
       const cnt = getNoticeClassStrength(c);
       return `
-        <label style="display:inline-flex;align-items:center;gap:5px;padding:5px 10px;background:#ffffff;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;font-weight:700;cursor:pointer;">
-          <input type="checkbox" class="notice-cls-chk" value="${escapeNoticeHtml(c)}" ${cnt > 0 ? 'checked' : ''} onchange="updateNoticeStrengthSummary()">
-          <span>${escapeNoticeHtml(c)}</span>
-          <span style="background:#eff6ff;color:#1d4ed8;padding:1px 6px;border-radius:999px;font-size:0.7rem;">${cnt}</span>
+        <label style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 7px;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;font-size:0.71rem;font-weight:700;cursor:pointer;min-width:0;box-sizing:border-box;">
+          <span style="display:inline-flex;align-items:center;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+            <input type="checkbox" class="notice-cls-chk" value="${escapeNoticeHtml(c)}" ${cnt > 0 ? 'checked' : ''} onchange="updateNoticeStrengthSummary()" style="margin:0;width:13px;height:13px;flex-shrink:0;">
+            <span style="overflow:hidden;text-overflow:ellipsis;">${escapeNoticeHtml(c)}</span>
+          </span>
+          <span style="background:#eff6ff;color:#1d4ed8;padding:1px 5px;border-radius:999px;font-size:0.65rem;flex-shrink:0;">${cnt}</span>
         </label>
       `;
     }).join('');
