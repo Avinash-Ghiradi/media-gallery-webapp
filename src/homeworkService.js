@@ -2993,24 +2993,33 @@ async function saveExamTimetable(sessionUser, payload = {}) {
 
 let compSheetsEnsured = false;
 let noticeSheetEnsured = false;
+let lastNoticeSheetError = '';
+
+function getLastNoticeSheetError() {
+  return lastNoticeSheetError;
+}
 
 async function ensureNoticesSheetTab() {
   if (noticeSheetEnsured) return true;
+  const sheetId = config.homeworkSheetId || config.usersSheetId;
   const sheets = getSheetsClient();
-  if (!sheets || !config.homeworkSheetId) return false;
+  if (!sheets || !sheetId) {
+    lastNoticeSheetError = !sheetId ? 'Sheet ID missing' : 'Google Sheets Service Account not configured';
+    return false;
+  }
   try {
-    const ss = await sheets.spreadsheets.get({ spreadsheetId: config.homeworkSheetId });
+    const ss = await sheets.spreadsheets.get({ spreadsheetId: sheetId });
     const existingTitles = new Set((ss.data.sheets || []).map(s => s.properties.title));
     if (!existingTitles.has('Notices')) {
       await sheets.spreadsheets.batchUpdate({
-        spreadsheetId: config.homeworkSheetId,
+        spreadsheetId: sheetId,
         requestBody: { requests: [{ addSheet: { properties: { title: 'Notices' } } }] }
       });
     }
-    const ex = await sheets.spreadsheets.values.get({ spreadsheetId: config.homeworkSheetId, range: 'Notices!A1:M2' });
+    const ex = await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: 'Notices!A1:M2' });
     if (!ex.data.values || ex.data.values.length === 0) {
       await sheets.spreadsheets.values.update({
-        spreadsheetId: config.homeworkSheetId,
+        spreadsheetId: sheetId,
         range: 'Notices!A1',
         valueInputOption: 'USER_ENTERED',
         requestBody: {
@@ -3019,81 +3028,107 @@ async function ensureNoticesSheetTab() {
       });
     }
     noticeSheetEnsured = true;
+    lastNoticeSheetError = '';
     return true;
   } catch (e) {
-    console.warn('[Sheets] ensureNoticesSheetTab failed:', e.message);
+    lastNoticeSheetError = e.message || 'ensureNoticesSheetTab failed';
+    console.warn('[Sheets] ensureNoticesSheetTab failed:', lastNoticeSheetError);
     return false;
   }
 }
 
 async function readNoticesFromSheet() {
+  const sheetId = config.homeworkSheetId || config.usersSheetId;
   const ok = await ensureNoticesSheetTab();
-  if (!ok) return null;
-  const sheets = getSheetsClient();
-  try {
-    const res = await sheets.spreadsheets.values.get({
-      spreadsheetId: config.homeworkSheetId,
-      range: 'Notices!A2:M'
-    });
-    const rows = res.data.values || [];
-    return rows.filter(r => r && r[0]).map(r => ({
-      id: String(r[0] || ''),
-      noticeType: String(r[1] || 'general'),
-      refNo: String(r[2] || ''),
-      dateStr: String(r[3] || ''),
-      title: String(r[4] || ''),
-      salutation: String(r[5] || ''),
-      body: String(r[6] || ''),
-      wishLine: String(r[7] || ''),
-      regards: String(r[8] || ''),
-      perSheet: String(r[9] || '6'),
-      totalCopies: Number(r[10]) || 0,
-      createdBy: String(r[11] || ''),
-      updatedAtIst: String(r[12] || '')
-    }));
-  } catch (e) {
-    console.warn('[Sheets] readNoticesFromSheet failed:', e.message);
-    return null;
+  if (ok) {
+    const sheets = getSheetsClient();
+    try {
+      const res = await sheets.spreadsheets.values.get({
+        spreadsheetId: sheetId,
+        range: 'Notices!A2:M'
+      });
+      const rows = res.data.values || [];
+      lastNoticeSheetError = '';
+      return rows.filter(r => r && r[0]).map(r => ({
+        id: String(r[0] || ''),
+        noticeType: String(r[1] || 'general'),
+        refNo: String(r[2] || ''),
+        dateStr: String(r[3] || ''),
+        title: String(r[4] || ''),
+        salutation: String(r[5] || ''),
+        body: String(r[6] || ''),
+        wishLine: String(r[7] || ''),
+        regards: String(r[8] || ''),
+        perSheet: String(r[9] || '6'),
+        totalCopies: Number(r[10]) || 0,
+        createdBy: String(r[11] || ''),
+        updatedAtIst: String(r[12] || '')
+      }));
+    } catch (e) {
+      lastNoticeSheetError = e.message || 'readNoticesFromSheet failed';
+      console.warn('[Sheets] readNoticesFromSheet failed:', lastNoticeSheetError);
+    }
   }
+  if (config.gasWebAppUrl) {
+    const gasRes = await callGasBridge('getNoticesFromSheet').catch(() => null);
+    if (gasRes && gasRes.status === 'success' && Array.isArray(gasRes.notices)) {
+      lastNoticeSheetError = '';
+      return gasRes.notices;
+    }
+    if (gasRes && gasRes.message) lastNoticeSheetError = gasRes.message;
+  }
+  return null;
 }
 
 async function writeNoticesToSheet(noticesList = []) {
+  const sheetId = config.homeworkSheetId || config.usersSheetId;
   const ok = await ensureNoticesSheetTab();
-  if (!ok) return false;
-  const sheets = getSheetsClient();
-  try {
-    await sheets.spreadsheets.values.clear({
-      spreadsheetId: config.homeworkSheetId,
-      range: 'Notices!A2:M'
-    });
-    if (noticesList.length > 0) {
-      const values = noticesList.map(n => [
-        n.id || '',
-        n.noticeType || 'general',
-        n.refNo || '',
-        n.dateStr || '',
-        n.title || '',
-        n.salutation || '',
-        n.body || '',
-        n.wishLine || '',
-        n.regards || '',
-        String(n.perSheet || '6'),
-        Number(n.totalCopies) || 0,
-        n.createdBy || '',
-        n.updatedAtIst || ''
-      ]);
-      await sheets.spreadsheets.values.update({
-        spreadsheetId: config.homeworkSheetId,
-        range: 'Notices!A2',
-        valueInputOption: 'USER_ENTERED',
-        requestBody: { values }
+  if (ok) {
+    const sheets = getSheetsClient();
+    try {
+      await sheets.spreadsheets.values.clear({
+        spreadsheetId: sheetId,
+        range: 'Notices!A2:M'
       });
+      if (noticesList.length > 0) {
+        const values = noticesList.map(n => [
+          n.id || '',
+          n.noticeType || 'general',
+          n.refNo || '',
+          n.dateStr || '',
+          n.title || '',
+          n.salutation || '',
+          n.body || '',
+          n.wishLine || '',
+          n.regards || '',
+          String(n.perSheet || '6'),
+          Number(n.totalCopies) || 0,
+          n.createdBy || '',
+          n.updatedAtIst || ''
+        ]);
+        await sheets.spreadsheets.values.update({
+          spreadsheetId: sheetId,
+          range: 'Notices!A2',
+          valueInputOption: 'USER_ENTERED',
+          requestBody: { values }
+        });
+      }
+      lastNoticeSheetError = '';
+      return true;
+    } catch (e) {
+      lastNoticeSheetError = e.message || 'writeNoticesToSheet failed';
+      console.warn('[Sheets] writeNoticesToSheet failed:', lastNoticeSheetError);
     }
-    return true;
-  } catch (e) {
-    console.warn('[Sheets] writeNoticesToSheet failed:', e.message);
-    return false;
   }
+  if (config.gasWebAppUrl) {
+    const gasRes = await callGasBridge('saveNoticesToSheet', { notices: noticesList }).catch(() => null);
+    if (gasRes && gasRes.status === 'success') {
+      lastNoticeSheetError = '';
+      return true;
+    }
+    if (gasRes && gasRes.message) lastNoticeSheetError = gasRes.message;
+  }
+  return false;
 }
 
 async function ensureExtraSheetTabs() {
@@ -5316,6 +5351,7 @@ module.exports = {
   deleteGeneratedQuestionPaper,
   readNoticesFromSheet,
   writeNoticesToSheet,
+  getLastNoticeSheetError,
   saveClassStudents,
   addSingleStudentToSupabase,
   saveExamTimetable,
