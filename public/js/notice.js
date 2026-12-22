@@ -1076,3 +1076,123 @@ async function printSchoolNotices() {
     setTimeout(triggerPrint, 450);
   }
 }
+
+async function renderNoticeSlipToCanvas(className) {
+  const perSheet = getEffectiveNoticePerSheet();
+  const side2Data = getNoticeSide2Data();
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-99999px;top:0;width:540px;background:#ffffff;padding:12px;font-family:"Anek Kannada","Nirmala UI","Noto Sans Kannada","Segoe UI",Arial,sans-serif;color:#000;z-index:-1;';
+  const slip1 = buildSingleNoticeSlipHtml(perSheet, className, null, null);
+  let inner = `<div style="border:1.5px solid #000;border-radius:6px;padding:8px;background:#fff;">${slip1}</div>`;
+  if (side2Data) {
+    const slip2 = buildSingleNoticeSlipHtml(perSheet, className, null, side2Data);
+    inner += `<div style="margin-top:10px;border:1.5px solid #166534;border-radius:6px;padding:8px;background:#fff;">${slip2}</div>`;
+  }
+  host.innerHTML = inner;
+  document.body.appendChild(host);
+  try {
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    return await window.html2canvas(host, {
+      scale: 2,
+      backgroundColor: '#ffffff',
+      useCORS: true,
+      allowTaint: true
+    });
+  } finally {
+    host.remove();
+  }
+}
+
+async function shareNoticeJpgToWhatsApp() {
+  if (typeof window.html2canvas !== 'function') {
+    if (typeof showStatus === 'function') showStatus('Image generator is still loading, please try again in a second.', 'warning');
+    return;
+  }
+  const btn = document.getElementById('noticeWhatsAppJpgBtn');
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Creating JPG...';
+  }
+  try {
+    await saveCurrentNotice(true);
+    const plan = getNoticePrintPlan();
+    const perClassOn = Boolean(document.getElementById('noticePerClassModeChk')?.checked);
+    const mode = plan.mode;
+    const title = String(document.getElementById('noticeTitleInput')?.value || 'School Notice').trim();
+    const dateStr = String(document.getElementById('noticeDateInput')?.value || getNoticeTodayDdMmYyyy()).replace(/\//g, '-');
+
+    if (mode === 'multi' && perClassOn && plan.bundles.length > 1) {
+      for (const b of plan.bundles) {
+        const canvas = await renderNoticeSlipToCanvas(b.className);
+        const jpgUrl = canvas.toDataURL('image/jpeg', 0.95);
+        const a = document.createElement('a');
+        a.href = jpgUrl;
+        a.download = `Notice_${String(b.className || 'Class').replace(/[^a-z0-9]+/gi, '_')}_${dateStr}.jpg`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        await new Promise(r => setTimeout(r, 220));
+      }
+      if (typeof showStatus === 'function') {
+        showStatus(`Downloaded ${plan.bundles.length} class-wise Notice JPGs! Attach each class JPG in its WhatsApp group.`, 'success');
+      }
+      window.open('https://wa.me/', '_blank', 'noopener,noreferrer');
+      return;
+    }
+
+    const singleCls = mode === 'particular'
+      ? (document.getElementById('noticeSingleClassSelect')?.value || '')
+      : (mode === 'multi' && plan.bundles[0] ? plan.bundles[0].className : '');
+    const canvas = await renderNoticeSlipToCanvas(singleCls);
+    const jpgBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+    const pngBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+    const safeName = `Notice_${(singleCls || 'School').replace(/[^a-z0-9]+/gi, '_')}_${dateStr}.jpg`;
+    const file = new File([jpgBlob], safeName, { type: 'image/jpeg' });
+
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        title,
+        text: `${title}${singleCls ? ` (${singleCls})` : ''}`,
+        files: [file]
+      });
+      if (typeof showStatus === 'function') showStatus('Notice JPG shared!', 'success');
+      return;
+    }
+
+    const dlUrl = URL.createObjectURL(jpgBlob);
+    const a = document.createElement('a');
+    a.href = dlUrl;
+    a.download = safeName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+
+    let copied = false;
+    if (pngBlob && navigator.clipboard && typeof ClipboardItem !== 'undefined') {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': pngBlob })]);
+        copied = true;
+      } catch (_) {}
+    }
+
+    if (typeof showStatus === 'function') {
+      showStatus(
+        copied
+          ? 'Notice JPG downloaded & copied! Open your WhatsApp class group and press Ctrl+V to send.'
+          : 'Notice JPG downloaded! Attach or drag the JPG into your WhatsApp class group.',
+        'success'
+      );
+    }
+    window.open('https://wa.me/', '_blank', 'noopener,noreferrer');
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    if (typeof showStatus === 'function') showStatus('Could not create Notice JPG: ' + err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml || '<i class="fab fa-whatsapp"></i> WhatsApp / JPG';
+    }
+  }
+}
