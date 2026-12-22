@@ -2705,22 +2705,23 @@
       <!-- Full-Page School Notice Generator View -->
       <div id="noticeTab" class="tab-content">
         <div class="content">
-          <div class="page-heading" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div class="page-heading" style="display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:12px;">
             <div>
               <h1><i class="fas fa-bullhorn"></i> School Notice &amp; Circular Print</h1>
               <p class="page-subtitle">Create English / Kannada notices &bull; 2, 4, 6, or 8 per A4 sheet &bull; Print by Class Student Strength</p>
             </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
-              <button type="button" onclick="refreshNoticeClassStrengths()" class="btn-secondary lc-inline-btn" style="padding:7px 12px;font-size:0.78rem;">
-                <i class="fas fa-sync-alt"></i> Refresh Strength
-              </button>
-              <button type="button" onclick="saveCurrentNotice(false)" class="btn-secondary lc-inline-btn" style="padding:8px 14px;font-size:0.82rem;font-weight:700;color:#047857;border-color:#a7f3d0;background:#ecfdf5;">
-                <i class="fas fa-save"></i> Save Notice
-              </button>
-              <button type="button" onclick="printSchoolNotices()" class="btn-primary lc-inline-btn" style="padding:8px 16px;font-size:0.84rem;font-weight:700;">
-                <i class="fas fa-print"></i> Print / Save PDF
-              </button>
-            </div>
+            <details style="min-width:290px;max-width:440px;flex:0 1 400px;padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;box-shadow:0 1px 2px rgba(15,23,42,0.04);">
+              <summary style="font-size:0.78rem;font-weight:700;color:#1e293b;cursor:pointer;display:flex;align-items:center;gap:6px;list-style:none;">
+                <i class="fas fa-sliders-h" style="color:#4f46e5;"></i> School Header Settings <span style="font-weight:600;color:#64748b;font-size:0.72rem;">(Saved Automatically)</span>
+              </summary>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;">
+                <input type="text" id="noticeTagline" oninput="renderNoticeLivePreview()" placeholder="Tagline" style="height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;background:#fff;">
+                <input type="text" id="noticeSchoolName" oninput="renderNoticeLivePreview()" placeholder="School Name" style="height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;background:#fff;">
+                <input type="text" id="noticeSchoolAddress" oninput="renderNoticeLivePreview()" placeholder="Address" style="grid-column:span 2;height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;background:#fff;">
+                <input type="text" id="noticeSchoolEmail" oninput="renderNoticeLivePreview()" placeholder="Email" style="height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;background:#fff;">
+                <input type="text" id="noticeSchoolPhone" oninput="renderNoticeLivePreview()" placeholder="Mobile Numbers" style="height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;background:#fff;">
+              </div>
+            </details>
           </div>
 
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;margin-bottom:14px;">
@@ -2797,7 +2798,7 @@
                 <textarea id="noticeBodyInput" rows="4" oninput="renderNoticeLivePreview()" placeholder="Type or paste notice message here..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.86rem;font-family:'Anek Kannada','Nirmala UI','Segoe UI',sans-serif;line-height:1.45;box-sizing:border-box;resize:vertical;"></textarea>
               </div>
 
-              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
                 <div>
                   <label for="noticeWishInput" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Bold Highlight / Wish Line (Optional)</label>
                   <input type="text" id="noticeWishInput" oninput="renderNoticeLivePreview()" placeholder="e.g. ಹಾರ್ದಿಕ ಶುಭಾಶಯಗಳು" style="width:100%;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.8rem;box-sizing:border-box;">
@@ -2808,29 +2809,29 @@
                 </div>
               </div>
 
-              <details style="margin-top:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
-                <summary style="font-size:0.76rem;font-weight:700;color:#334155;cursor:pointer;">School Header Settings (Saved Automatically)</summary>
-                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px;">
-                  <input type="text" id="noticeTagline" oninput="renderNoticeLivePreview()" placeholder="Tagline" style="height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;">
-                  <input type="text" id="noticeSchoolName" oninput="renderNoticeLivePreview()" placeholder="School Name" style="height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;">
-                  <input type="text" id="noticeSchoolAddress" oninput="renderNoticeLivePreview()" placeholder="Address" style="grid-column:span 2;height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;">
-                  <input type="text" id="noticeSchoolEmail" oninput="renderNoticeLivePreview()" placeholder="Email" style="height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;">
-                  <input type="text" id="noticeSchoolPhone" oninput="renderNoticeLivePreview()" placeholder="Mobile Numbers" style="height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;">
-                </div>
-              </details>
+              <div style="display:flex;justify-content:flex-end;align-items:center;padding-top:4px;border-top:1px dashed #e2e8f0;">
+                <button type="button" onclick="saveCurrentNotice(false)" class="btn-secondary lc-inline-btn" style="padding:8px 16px;font-size:0.82rem;font-weight:700;color:#047857;border-color:#86efac;background:#ecfdf5;border-radius:8px;display:inline-flex;align-items:center;gap:6px;">
+                  <i class="fas fa-save"></i> Save Notice
+                </button>
+              </div>
             </div>
 
             <!-- Right: Sheet Layout & Class Strength Print Settings -->
-            <div class="card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;gap:12px;">
+            <div class="card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:space-between;gap:12px;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(15,23,42,0.04);">
               <div>
-                <h2 style="font-size:0.98rem;font-weight:800;color:#0f172a;margin:0 0 12px 0;display:flex;align-items:center;gap:8px;">
-                  <i class="fas fa-th" style="color:#0284c7;"></i> Sheet Layout &amp; Class Strength
-                </h2>
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid #f1f5f9;">
+                  <h2 style="font-size:0.98rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;">
+                    <i class="fas fa-th" style="color:#0284c7;"></i> Sheet Layout &amp; Class Strength
+                  </h2>
+                  <button type="button" onclick="refreshNoticeClassStrengths()" class="btn-secondary lc-inline-btn" style="padding:5px 11px;min-height:0;font-size:0.74rem;font-weight:700;border-radius:8px;display:inline-flex;align-items:center;gap:5px;">
+                    <i class="fas fa-sync-alt"></i> Refresh Strength
+                  </button>
+                </div>
 
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:10px;">
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:12px;">
                   <div>
-                    <label for="noticePerSheetSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Notices Per A4 Sheet</label>
-                    <select id="noticePerSheetSelect" onchange="renderNoticeLivePreview()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:700;background:#ffffff;">
+                    <label for="noticePerSheetSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:4px;">Notices Per A4 Sheet</label>
+                    <select id="noticePerSheetSelect" onchange="renderNoticeLivePreview()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:0.8rem;font-weight:700;background:#ffffff;color:#0f172a;">
                       <option value="auto">Auto (By Message Length)</option>
                       <option value="2">2 per sheet (Large)</option>
                       <option value="4">4 per sheet (Medium)</option>
@@ -2839,15 +2840,15 @@
                     </select>
                   </div>
                   <div>
-                    <label for="noticeCountSourceSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Count Basis</label>
-                    <select id="noticeCountSourceSelect" onchange="onNoticeCountSourceChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:700;background:#ffffff;">
+                    <label for="noticeCountSourceSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:4px;">Count Basis</label>
+                    <select id="noticeCountSourceSelect" onchange="onNoticeCountSourceChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:0.8rem;font-weight:700;background:#ffffff;color:#0f172a;">
                       <option value="attendance">Today&#39;s Present (Attendance)</option>
                       <option value="strength">Total Class Strength</option>
                     </select>
                   </div>
                   <div>
-                    <label for="noticeQtyModeSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Print Quantity Mode</label>
-                    <select id="noticeQtyModeSelect" onchange="onNoticeQtyModeChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:700;background:#ffffff;">
+                    <label for="noticeQtyModeSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:4px;">Print Quantity Mode</label>
+                    <select id="noticeQtyModeSelect" onchange="onNoticeQtyModeChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:0.8rem;font-weight:700;background:#ffffff;color:#0f172a;">
                       <option value="particular">Particular Class</option>
                       <option value="multi">Selected / All Classes</option>
                       <option value="custom">Custom Number of Copies</option>
@@ -2855,45 +2856,52 @@
                   </div>
                 </div>
 
-                <div id="noticeParticularClassBox" style="margin-bottom:10px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;">
+                <div id="noticeParticularClassBox" style="margin-bottom:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
                   <label for="noticeSingleClassSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:4px;">Select Class</label>
-                  <select id="noticeSingleClassSelect" onchange="updateNoticeStrengthSummary()" style="width:100%;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.82rem;font-weight:700;background:#ffffff;"></select>
+                  <select id="noticeSingleClassSelect" onchange="updateNoticeStrengthSummary()" style="width:100%;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;font-weight:700;background:#ffffff;"></select>
                 </div>
 
-                <div id="noticeAllClassesBox" style="display:none;margin-bottom:10px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;">
-                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                <div id="noticeAllClassesBox" style="display:none;margin-bottom:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
                     <span style="font-size:0.74rem;font-weight:700;color:#334155;">Select Classes (Counts = Student Strength)</span>
                     <div style="display:flex;gap:6px;">
-                      <button type="button" onclick="toggleAllNoticeClasses(true)" style="padding:3px 8px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:0.7rem;font-weight:700;cursor:pointer;">Select All</button>
-                      <button type="button" onclick="toggleAllNoticeClasses(false)" style="padding:3px 8px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:0.7rem;font-weight:700;cursor:pointer;">Clear</button>
+                      <button type="button" onclick="toggleAllNoticeClasses(true)" style="padding:3px 9px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:0.7rem;font-weight:700;cursor:pointer;color:#0f172a;">Select All</button>
+                      <button type="button" onclick="toggleAllNoticeClasses(false)" style="padding:3px 9px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:0.7rem;font-weight:700;cursor:pointer;color:#64748b;">Clear</button>
                     </div>
                   </div>
                   <div id="noticeMultiClassesWrap" style="display:flex;flex-wrap:wrap;gap:6px;max-height:140px;overflow-y:auto;"></div>
                 </div>
 
-                <div id="noticeCustomCountBox" style="display:none;margin-bottom:10px;padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;">
+                <div id="noticeCustomCountBox" style="display:none;margin-bottom:10px;padding:10px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
                   <label for="noticeCustomCountInput" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:4px;">Total Copies to Print</label>
-                  <input type="number" id="noticeCustomCountInput" value="6" min="1" max="2000" oninput="updateNoticeStrengthSummary()" style="width:100%;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.84rem;font-weight:700;box-sizing:border-box;">
+                  <input type="number" id="noticeCustomCountInput" value="6" min="1" max="2000" oninput="updateNoticeStrengthSummary()" style="width:100%;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;box-sizing:border-box;">
                 </div>
 
-                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px;padding:8px 12px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;">
                   <div style="display:flex;align-items:center;gap:6px;">
                     <label for="noticeExtraCopiesInput" style="font-size:0.74rem;font-weight:700;color:#334155;">Extra Buffer Copies:</label>
-                    <input type="number" id="noticeExtraCopiesInput" value="0" min="0" max="50" oninput="updateNoticeStrengthSummary()" style="width:68px;height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;font-weight:700;">
+                    <input type="number" id="noticeExtraCopiesInput" value="0" min="0" max="50" oninput="updateNoticeStrengthSummary()" style="width:64px;height:30px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.8rem;font-weight:700;background:#fff;">
                   </div>
-                  <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;font-weight:700;color:#334155;cursor:pointer;">
+                  <label style="display:flex;align-items:center;gap:6px;font-size:0.74rem;font-weight:700;color:#334155;cursor:pointer;">
                     <input type="checkbox" id="noticeShowClassOnSlipChk" checked onchange="renderNoticeLivePreview()">
                     <span>Show Class Name on Slip</span>
                   </label>
                 </div>
 
-                <div id="noticeStrengthSummary" style="padding:10px 12px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;font-size:0.82rem;color:#1e3a8a;margin-bottom:10px;">
-                  Total Notices: <strong>0</strong>
+                <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 12px;background:linear-gradient(135deg,#eff6ff,#f0f9ff);border:1px solid #bfdbfe;border-radius:10px;margin-bottom:12px;">
+                  <div id="noticeStrengthSummary" style="font-size:0.82rem;color:#1e3a8a;font-weight:600;">
+                    Total Notices: <strong>0</strong>
+                  </div>
+                  <button type="button" onclick="printSchoolNotices()" class="btn-primary lc-inline-btn" style="padding:8px 16px;min-height:0;font-size:0.82rem;font-weight:700;border-radius:8px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
+                    <i class="fas fa-print"></i> Print / Save PDF
+                  </button>
                 </div>
               </div>
 
-              <div>
-                <div style="font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:6px;">Live Single Notice Preview:</div>
+              <div style="padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+                <div style="font-size:0.72rem;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
+                  <i class="fas fa-eye" style="color:#0284c7;"></i> Live Single Notice Preview
+                </div>
                 <div id="noticeLivePreviewWrap" style="border:1.2px solid #000;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
               </div>
             </div>
@@ -3960,13 +3968,13 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=507"></script>
-  <script src="/js/homework.js?v=507"></script>
-  <script src="/js/liveClasses.js?v=507"></script>
-  <script src="/js/examination.js?v=507"></script>
-  <script src="/js/questionGenerator.js?v=507"></script>
-  <script src="/js/competitions.js?v=507"></script>
-  <script src="/js/deviceSync.js?v=507"></script>
-  <script src="/js/notice.js?v=507"></script>
+  <script src="/js/app.js?v=508"></script>
+  <script src="/js/homework.js?v=508"></script>
+  <script src="/js/liveClasses.js?v=508"></script>
+  <script src="/js/examination.js?v=508"></script>
+  <script src="/js/questionGenerator.js?v=508"></script>
+  <script src="/js/competitions.js?v=508"></script>
+  <script src="/js/deviceSync.js?v=508"></script>
+  <script src="/js/notice.js?v=508"></script>
 </body>
 </html>
