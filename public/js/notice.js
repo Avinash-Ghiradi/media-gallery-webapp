@@ -619,11 +619,9 @@ function toggleAllNoticeClasses(checked) {
 }
 
 function onNoticeQtyModeChange() {
-  const mode = document.getElementById('noticeQtyModeSelect')?.value || 'particular';
-  const singleBox = document.getElementById('noticeParticularClassBox');
+  const mode = document.getElementById('noticeQtyModeSelect')?.value || 'multi';
   const multiBox = document.getElementById('noticeAllClassesBox');
   const customBox = document.getElementById('noticeCustomCountBox');
-  if (singleBox) singleBox.style.display = mode === 'particular' ? 'block' : 'none';
   if (multiBox) multiBox.style.display = mode === 'multi' ? 'block' : 'none';
   if (customBox) customBox.style.display = mode === 'custom' ? 'block' : 'none';
   updateNoticeStrengthSummary();
@@ -640,7 +638,7 @@ function getEffectiveNoticePerSheet() {
 }
 
 function getNoticePrintPlan() {
-  const mode = document.getElementById('noticeQtyModeSelect')?.value || 'particular';
+  const mode = document.getElementById('noticeQtyModeSelect')?.value || 'multi';
   const extra = Math.max(0, parseInt(document.getElementById('noticeExtraCopiesInput')?.value || '0', 10) || 0);
   const perSheet = getEffectiveNoticePerSheet();
   const bundles = [];
