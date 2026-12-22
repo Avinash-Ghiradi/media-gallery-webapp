@@ -2736,7 +2736,53 @@
                 <select id="noticeTypeSelect" onchange="onNoticeTypeChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;color:#0f172a;background:#ffffff;box-sizing:border-box;">
                   <option value="general">General / Holiday / Event Notice</option>
                   <option value="fee">Fee Reminder Notice (Excel Remaining Fees)</option>
+                  <option value="festival">Festival Greeting Post (AI Image for Parents)</option>
                 </select>
+              </div>
+
+              <!-- Festival AI Image Post Box -->
+              <div id="noticeFestivalBox" style="display:none;margin-bottom:12px;padding:12px;background:linear-gradient(135deg,#fffbeb,#fef3c7);border:1px solid #fcd34d;border-radius:10px;">
+                <div style="font-size:0.8rem;font-weight:800;color:#92400e;margin-bottom:8px;display:flex;align-items:center;gap:6px;">
+                  <i class="fas fa-sparkles"></i> AI Festival Greeting Post (For Parents WhatsApp)
+                </div>
+                <div style="margin-bottom:8px;">
+                  <label for="noticeFestivalNameInput" style="display:block;font-size:0.72rem;font-weight:700;color:#78350f;margin-bottom:3px;">Festival / Occasion Name</label>
+                  <input type="text" id="noticeFestivalNameInput" placeholder="e.g. Deepavali, Ugadi, Independence Day, Eid..." style="width:100%;height:36px;padding:0 10px;border:1px solid #fbbf24;border-radius:8px;font-size:0.84rem;font-weight:700;background:#fff;box-sizing:border-box;">
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;">
+                  <button type="button" onclick="setNoticeFestivalPreset('Deepavali')" style="padding:3px 8px;min-height:0;border:1px solid #f59e0b;border-radius:999px;background:#fff;color:#92400e;font-size:0.7rem;font-weight:700;cursor:pointer;">🪔 Deepavali</button>
+                  <button type="button" onclick="setNoticeFestivalPreset('Ugadi')" style="padding:3px 8px;min-height:0;border:1px solid #f59e0b;border-radius:999px;background:#fff;color:#92400e;font-size:0.7rem;font-weight:700;cursor:pointer;">🌿 Ugadi</button>
+                  <button type="button" onclick="setNoticeFestivalPreset('Makar Sankranti')" style="padding:3px 8px;min-height:0;border:1px solid #f59e0b;border-radius:999px;background:#fff;color:#92400e;font-size:0.7rem;font-weight:700;cursor:pointer;">🪁 Sankranti</button>
+                  <button type="button" onclick="setNoticeFestivalPreset('Ganesh Chaturthi')" style="padding:3px 8px;min-height:0;border:1px solid #f59e0b;border-radius:999px;background:#fff;color:#92400e;font-size:0.7rem;font-weight:700;cursor:pointer;">🙏 Ganesh Chaturthi</button>
+                  <button type="button" onclick="setNoticeFestivalPreset('Independence Day')" style="padding:3px 8px;min-height:0;border:1px solid #f59e0b;border-radius:999px;background:#fff;color:#92400e;font-size:0.7rem;font-weight:700;cursor:pointer;">🇮🇳 Independence Day</button>
+                  <button type="button" onclick="setNoticeFestivalPreset('Eid Mubarak')" style="padding:3px 8px;min-height:0;border:1px solid #f59e0b;border-radius:999px;background:#fff;color:#92400e;font-size:0.7rem;font-weight:700;cursor:pointer;">🌙 Eid</button>
+                  <button type="button" onclick="setNoticeFestivalPreset('Christmas')" style="padding:3px 8px;min-height:0;border:1px solid #f59e0b;border-radius:999px;background:#fff;color:#92400e;font-size:0.7rem;font-weight:700;cursor:pointer;">🎄 Christmas</button>
+                </div>
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px;">
+                  <div>
+                    <label for="noticeFestivalLangSelect" style="display:block;font-size:0.7rem;font-weight:700;color:#78350f;margin-bottom:2px;">Wish Language</label>
+                    <select id="noticeFestivalLangSelect" style="width:100%;height:34px;padding:0 8px;border:1px solid #fbbf24;border-radius:7px;font-size:0.76rem;font-weight:700;background:#fff;">
+                      <option value="Both" selected>English + ಕನ್ನಡ</option>
+                      <option value="English">English</option>
+                      <option value="Kannada">ಕನ್ನಡ (Kannada)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="noticeFestivalStyleSelect" style="display:block;font-size:0.7rem;font-weight:700;color:#78350f;margin-bottom:2px;">Artwork Style</label>
+                    <select id="noticeFestivalStyleSelect" style="width:100%;height:34px;padding:0 8px;border:1px solid #fbbf24;border-radius:7px;font-size:0.76rem;font-weight:700;background:#fff;">
+                      <option value="Traditional Indian Festive">Traditional Festive</option>
+                      <option value="Vibrant Colorful Celebration">Vibrant &amp; Colorful</option>
+                      <option value="Elegant Royal Gold &amp; Flowers">Royal Gold &amp; Flowers</option>
+                      <option value="Warm School Kids Illustration">Kids Friendly Art</option>
+                    </select>
+                  </div>
+                </div>
+                <div style="margin-bottom:8px;">
+                  <input type="text" id="noticeFestivalWishInput" placeholder="Optional custom wish line (leave blank for AI wish)..." style="width:100%;height:34px;padding:0 9px;border:1px solid #fbbf24;border-radius:7px;font-size:0.78rem;background:#fff;box-sizing:border-box;">
+                </div>
+                <button type="button" id="noticeGenerateFestivalBtn" onclick="generateFestivalAiPost()" class="btn-primary lc-inline-btn" style="width:100%;height:38px;min-height:0;border-radius:8px;font-size:0.84rem;font-weight:800;background:linear-gradient(135deg,#d97706,#b45309);display:flex;align-items:center;justify-content:center;gap:7px;">
+                  <i class="fas fa-magic"></i> Generate AI Festival Post
+                </button>
               </div>
 
               <div id="noticeFeeExcelBox" style="display:none;margin-bottom:10px;padding:10px 12px;background:#fff7ed;border:1px solid #fdba74;border-radius:9px;">
@@ -2893,9 +2939,12 @@
 
               <div style="padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
                 <div style="font-size:0.72rem;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
-                  <i class="fas fa-eye" style="color:#0284c7;"></i> Live Single Notice Preview
+                  <i class="fas fa-eye" style="color:#0284c7;"></i> <span id="noticePreviewHeadingLabel">Live Single Notice Preview</span>
                 </div>
                 <div id="noticeLivePreviewWrap" style="border:1.2px solid #000;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
+                <div id="noticeFestivalPreviewWrap" style="display:none;text-align:center;">
+                  <canvas id="noticeFestivalCanvas" width="1080" height="1350" style="max-width:100%;max-height:460px;height:auto;border-radius:10px;box-shadow:0 6px 20px rgba(15,23,42,0.15);border:1px solid #e2e8f0;"></canvas>
+                </div>
                 <div id="noticeLivePreviewSide2Container" style="display:none;margin-top:8px;">
                   <div style="font-size:0.7rem;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">Back Side (Subject 2) Preview:</div>
                   <div id="noticeLivePreviewWrapSide2" style="border:1.2px solid #166534;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
@@ -4039,13 +4088,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=527"></script>
-  <script src="/js/homework.js?v=527"></script>
-  <script src="/js/liveClasses.js?v=527"></script>
-  <script src="/js/examination.js?v=527"></script>
-  <script src="/js/questionGenerator.js?v=527"></script>
-  <script src="/js/competitions.js?v=527"></script>
-  <script src="/js/deviceSync.js?v=527"></script>
-  <script src="/js/notice.js?v=527"></script>
+  <script src="/js/app.js?v=528"></script>
+  <script src="/js/homework.js?v=528"></script>
+  <script src="/js/liveClasses.js?v=528"></script>
+  <script src="/js/examination.js?v=528"></script>
+  <script src="/js/questionGenerator.js?v=528"></script>
+  <script src="/js/competitions.js?v=528"></script>
+  <script src="/js/deviceSync.js?v=528"></script>
+  <script src="/js/notice.js?v=528"></script>
 </body>
 </html>
