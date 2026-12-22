@@ -2899,28 +2899,31 @@
 
           <!-- Subtab 2: Preview & Print -->
           <div id="noticePreviewPrintPanel" style="display:none;margin-bottom:14px;">
-            <div class="card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:flex-start;gap:12px;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(15,23,42,0.04);">
+            <div class="card" style="margin-bottom:0;display:flex;flex-direction:column;justify-content:flex-start;gap:14px;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(15,23,42,0.04);">
               <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding-bottom:10px;border-bottom:1px solid #f1f5f9;">
                 <h2 style="font-size:0.98rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;">
-                  <i class="fas fa-th" style="color:#0284c7;"></i> Sheet Layout &amp; Class Strength
+                  <i class="fas fa-th" style="color:#0284c7;"></i> Preview &amp; Print Settings
                 </h2>
                 <button type="button" onclick="refreshNoticeClassStrengths()" class="btn-secondary lc-inline-btn" style="padding:5px 11px;min-height:0;font-size:0.74rem;font-weight:700;border-radius:8px;display:inline-flex;align-items:center;gap:5px;">
                   <i class="fas fa-sync-alt"></i> Refresh Strength
                 </button>
               </div>
 
-              <div style="padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
-                <div style="font-size:0.72rem;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
-                  <i class="fas fa-eye" style="color:#0284c7;"></i> Live Single Notice Preview
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(310px,1fr));gap:14px;align-items:start;">
+                <!-- Left Column: Live Single Notice Preview -->
+                <div style="padding:10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+                  <div style="font-size:0.72rem;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:6px;display:flex;align-items:center;gap:6px;">
+                    <i class="fas fa-eye" style="color:#0284c7;"></i> Live Single Notice Preview
+                  </div>
+                  <div id="noticeLivePreviewWrap" style="border:1.2px solid #000;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
+                  <div id="noticeLivePreviewSide2Container" style="display:none;margin-top:8px;">
+                    <div style="font-size:0.7rem;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">Back Side (Subject 2) Preview:</div>
+                    <div id="noticeLivePreviewWrapSide2" style="border:1.2px solid #166534;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
+                  </div>
                 </div>
-                <div id="noticeLivePreviewWrap" style="border:1.2px solid #000;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
-                <div id="noticeLivePreviewSide2Container" style="display:none;margin-top:8px;">
-                  <div style="font-size:0.7rem;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">Back Side (Subject 2) Preview:</div>
-                  <div id="noticeLivePreviewWrapSide2" style="border:1.2px solid #166534;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
-                </div>
-              </div>
 
-              <div>
+                <!-- Right Column: Sheet Layout, Class Strength & Print Actions -->
+                <div>
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin-bottom:12px;">
                   <div>
                     <label for="noticePerSheetSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:4px;">Notices Per A4 Sheet</label>
@@ -2990,6 +2993,7 @@
                       <i class="fas fa-print"></i> Print / Save PDF
                     </button>
                   </div>
+                </div>
                 </div>
               </div>
             </div>
@@ -4057,13 +4061,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=534"></script>
-  <script src="/js/homework.js?v=534"></script>
-  <script src="/js/liveClasses.js?v=534"></script>
-  <script src="/js/examination.js?v=534"></script>
-  <script src="/js/questionGenerator.js?v=534"></script>
-  <script src="/js/competitions.js?v=534"></script>
-  <script src="/js/deviceSync.js?v=534"></script>
-  <script src="/js/notice.js?v=534"></script>
+  <script src="/js/app.js?v=535"></script>
+  <script src="/js/homework.js?v=535"></script>
+  <script src="/js/liveClasses.js?v=535"></script>
+  <script src="/js/examination.js?v=535"></script>
+  <script src="/js/questionGenerator.js?v=535"></script>
+  <script src="/js/competitions.js?v=535"></script>
+  <script src="/js/deviceSync.js?v=535"></script>
+  <script src="/js/notice.js?v=535"></script>
 </body>
 </html>
