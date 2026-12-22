@@ -9,6 +9,8 @@ const NOTICE_SCHOOL_CFG_KEY = 'mysuccess_notice_school_cfg';
 let noticeClassStudentsMap = {}; // lowerClassName -> [students]
 let noticeTodayAttendanceMap = {}; // lowerClassName -> { marked, present, absent, totalStrength }
 let noticeFeeStudents = []; // [{ studentName, className, rollNo, remainingFees, totalFees, paidFees }]
+let noticeSavedList = [];
+let noticeEditingId = '';
 let noticeClassDisplayNames = []; // ordered list of class names
 let noticeInitialized = false;
 
@@ -79,11 +81,132 @@ async function initializeNoticeTab() {
   loadNoticeSchoolDefaults();
   if (!noticeInitialized) {
     noticeInitialized = true;
-    await refreshNoticeClassStrengths();
+    await Promise.all([refreshNoticeClassStrengths(), loadSavedNoticesList()]);
   } else {
     renderNoticeClassControls();
+    renderSavedNoticesList();
   }
   renderNoticeLivePreview();
+}
+
+async function loadSavedNoticesList() {
+  try {
+    const res = await apiCall('/api/notices', 'GET');
+    if (res && res.status === 'success') {
+      noticeSavedList = Array.isArray(res.notices) ? res.notices : [];
+      renderSavedNoticesList();
+    }
+  } catch (_) {}
+}
+
+async function saveCurrentNotice(silent = false) {
+  const title = String(document.getElementById('noticeTitleInput')?.value || '').trim();
+  const body = String(document.getElementById('noticeBodyInput')?.value || '').trim();
+  if (!title && !body) {
+    if (!silent && typeof showStatus === 'function') showStatus('Enter a notice title or message first.', 'warning');
+    return;
+  }
+  const plan = getNoticePrintPlan();
+  const payload = {
+    id: noticeEditingId || '',
+    noticeType: getNoticeType(),
+    refNo: document.getElementById('noticeRefInput')?.value || '',
+    dateStr: document.getElementById('noticeDateInput')?.value || getNoticeTodayDdMmYyyy(),
+    title,
+    salutation: document.getElementById('noticeSalutationInput')?.value || '',
+    body,
+    wishLine: document.getElementById('noticeWishInput')?.value || '',
+    regards: document.getElementById('noticeRegards')?.value || '',
+    perSheet: document.getElementById('noticePerSheetSelect')?.value || '6',
+    totalCopies: plan.totalCopies
+  };
+  try {
+    const res = await apiCall('/api/notices', 'POST', payload);
+    if (res && res.status === 'success') {
+      if (res.notice && res.notice.id) noticeEditingId = res.notice.id;
+      noticeSavedList = Array.isArray(res.notices) ? res.notices : noticeSavedList;
+      renderSavedNoticesList();
+      if (!silent && typeof showStatus === 'function') showStatus('Notice saved for future use!', 'success');
+    }
+  } catch (err) {
+    if (!silent && typeof showStatus === 'function') showStatus('Could not save notice: ' + err.message, 'error');
+  }
+}
+
+function loadSavedNoticeIntoEditor(id) {
+  const n = noticeSavedList.find(x => x.id === id);
+  if (!n) return;
+  noticeEditingId = n.id;
+  const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v || ''; };
+  setVal('noticeTypeSelect', n.noticeType || 'general');
+  onNoticeTypeChange();
+  setVal('noticeRefInput', n.refNo);
+  setVal('noticeDateInput', n.dateStr);
+  setVal('noticeTitleInput', n.title);
+  setVal('noticeSalutationInput', n.salutation);
+  setVal('noticeBodyInput', n.body);
+  setVal('noticeWishInput', n.wishLine);
+  setVal('noticeRegards', n.regards);
+  setVal('noticePerSheetSelect', n.perSheet || '6');
+  renderNoticeLivePreview();
+  if (typeof showStatus === 'function') showStatus(`Loaded "${n.title || 'Notice'}" into editor.`, 'success');
+}
+
+async function deleteSavedNotice(id) {
+  if (!id || !confirm('Delete this saved notice?')) return;
+  try {
+    const res = await apiCall(`/api/notices/${encodeURIComponent(id)}`, 'DELETE');
+    if (res && res.status === 'success') {
+      if (noticeEditingId === id) noticeEditingId = '';
+      noticeSavedList = Array.isArray(res.notices) ? res.notices : [];
+      renderSavedNoticesList();
+    }
+  } catch (_) {}
+}
+
+function renderSavedNoticesList() {
+  const wrap = document.getElementById('noticeSavedListWrap');
+  if (!wrap) return;
+  const q = String(document.getElementById('noticeSavedSearchInput')?.value || '').trim().toLowerCase();
+  const filtered = (noticeSavedList || []).filter(n => {
+    if (!q) return true;
+    return `${n.title || ''} ${n.refNo || ''} ${n.body || ''} ${n.dateStr || ''}`.toLowerCase().includes(q);
+  });
+  if (filtered.length === 0) {
+    wrap.innerHTML = '<div style="padding:14px;text-align:center;color:#64748b;font-size:0.82rem;background:#f8fafc;border-radius:8px;">No saved notices found.</div>';
+    return;
+  }
+  wrap.innerHTML = filtered.map(n => {
+    const isFee = n.noticeType === 'fee';
+    const badge = isFee
+      ? '<span style="background:#ffedd5;color:#9a3412;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">Fee Notice</span>'
+      : '<span style="background:#eff6ff;color:#1d4ed8;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">General</span>';
+    return `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
+        <div style="flex:1 1 260px;min-width:0;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <strong style="font-size:0.88rem;color:#0f172a;">${escapeNoticeHtml(n.title || 'Untitled Notice')}</strong>
+            ${badge}
+            ${n.refNo ? `<span style="font-size:0.72rem;color:#64748b;">(${escapeNoticeHtml(n.refNo)})</span>` : ''}
+          </div>
+          <div style="font-size:0.76rem;color:#475569;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
+            ${escapeNoticeHtml(n.body || '')}
+          </div>
+          <div style="font-size:0.7rem;color:#94a3b8;margin-top:2px;">
+            Date: ${escapeNoticeHtml(n.dateStr || '')} &bull; Saved by ${escapeNoticeHtml(n.createdBy || 'Staff')} &bull; ${escapeNoticeHtml(n.updatedAtIst || '')}
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;flex-shrink:0;">
+          <button type="button" onclick="loadSavedNoticeIntoEditor('${escapeNoticeHtml(n.id)}')" style="padding:5px 11px;min-height:0;border:1px solid #bfdbfe;border-radius:7px;background:#eff6ff;color:#1d4ed8;font-size:0.74rem;font-weight:700;cursor:pointer;">
+            <i class="fas fa-folder-open"></i> Load
+          </button>
+          <button type="button" onclick="deleteSavedNotice('${escapeNoticeHtml(n.id)}')" style="padding:5px 9px;min-height:0;border:1px solid #fecaca;border-radius:7px;background:#fef2f2;color:#dc2626;font-size:0.74rem;font-weight:700;cursor:pointer;">
+            <i class="fas fa-trash"></i>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
 }
 
 async function refreshNoticeClassStrengths() {
@@ -535,6 +658,7 @@ function renderNoticeLivePreview() {
 
 function printSchoolNotices() {
   saveNoticeSchoolDefaults();
+  saveCurrentNotice(true);
   if (getNoticeType() === 'fee' && noticeFeeStudents.length === 0) {
     if (typeof showStatus === 'function') showStatus('Please upload the Fee Excel sheet (.xlsx) first.', 'warning');
     return;
