@@ -1159,6 +1159,80 @@ async function downloadNoticeJpg() {
   }
 }
 
+let noticePreparedShareFiles = [];
+
+async function triggerNoticeNativeShare(files, title, dateStr) {
+  if (!navigator.share) {
+    if (typeof showStatus === 'function') showStatus('Native Share is not supported on this browser. Downloading JPG instead.', 'info');
+    await downloadNoticeJpg();
+    return false;
+  }
+  try {
+    if (navigator.canShare && !navigator.canShare({ files })) {
+      // Some Android browsers reject multi-file share; try single first file
+      if (files.length > 1 && navigator.canShare({ files: [files[0]] })) {
+        await navigator.share({ title, text: `${title} (${dateStr})`, files: [files[0]] });
+        return true;
+      }
+      if (typeof showStatus === 'function') showStatus('This browser cannot share JPG files directly. Downloading JPG instead.', 'info');
+      await downloadNoticeJpg();
+      return false;
+    }
+    await navigator.share({ title, text: `${title} (${dateStr})`, files });
+    if (typeof showStatus === 'function') showStatus('Notice JPG shared!', 'success');
+    return true;
+  } catch (err) {
+    if (err && err.name === 'AbortError') return false;
+    if (err && err.name === 'NotAllowedError') {
+      // User gesture expired while html2canvas was rendering — show a 0ms tap button!
+      renderNoticeShareReadyBox(files, title, dateStr);
+      if (typeof showStatus === 'function') showStatus('JPG ready! Tap "Open WhatsApp Share" below to attach & send.', 'info');
+      return false;
+    }
+    throw err;
+  }
+}
+
+function renderNoticeShareReadyBox(files, title, dateStr) {
+  let box = document.getElementById('noticeMobileShareReadyBox');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'noticeMobileShareReadyBox';
+    box.style.cssText = 'margin-top:8px;padding:10px 12px;background:#f0fdf4;border:1px solid #86efac;border-radius:10px;';
+    const btn = document.getElementById('noticeShareMobileBtn');
+    const summaryRow = btn ? btn.closest('div')?.parentElement : null;
+    if (summaryRow && summaryRow.parentElement) {
+      summaryRow.parentElement.insertBefore(box, summaryRow.nextSibling);
+    }
+  }
+  noticePreparedShareFiles = files;
+  box.style.display = 'block';
+  box.innerHTML = `
+    <div style="font-size:0.78rem;font-weight:700;color:#166534;margin-bottom:6px;">
+      <i class="fab fa-whatsapp"></i> Notice JPG Ready (${files.length} file${files.length > 1 ? 's' : ''}) — Tap to Share:
+    </div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px;">
+      ${files.map((f, i) => `
+        <button type="button" onclick="sharePreparedNoticeFile(${i}, '${escapeNoticeHtml(title).replace(/'/g, '')}', '${escapeNoticeHtml(dateStr).replace(/'/g, '')}')" style="padding:7px 12px;min-height:0;border:none;border-radius:7px;background:#16a34a;color:#fff;font-size:0.76rem;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;gap:5px;">
+          <i class="fab fa-whatsapp"></i> Share ${escapeNoticeHtml(f.name.replace(/^Notice_/, '').replace(/\.jpg$/i, ''))}
+        </button>
+      `).join('')}
+    </div>
+  `;
+}
+
+async function sharePreparedNoticeFile(idx, title, dateStr) {
+  const f = noticePreparedShareFiles[idx];
+  if (!f) return;
+  try {
+    await navigator.share({ title: title || f.name, text: `${title || 'School Notice'} (${dateStr || ''})`, files: [f] });
+  } catch (err) {
+    if (err && err.name !== 'AbortError' && typeof showStatus === 'function') {
+      showStatus('Share failed: ' + err.message, 'error');
+    }
+  }
+}
+
 async function shareNoticeJpgMobile() {
   if (typeof window.html2canvas !== 'function') {
     if (typeof showStatus === 'function') showStatus('Image generator is still loading, please try again in a second.', 'warning');
@@ -1171,7 +1245,8 @@ async function shareNoticeJpgMobile() {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparing...';
   }
   try {
-    await saveCurrentNotice(true);
+    // Save in background so we don't expire the mobile tap gesture!
+    saveCurrentNotice(true).catch(() => {});
     const plan = getNoticePrintPlan();
     const perClassOn = Boolean(document.getElementById('noticePerClassModeChk')?.checked);
     const mode = plan.mode;
@@ -1192,16 +1267,11 @@ async function shareNoticeJpgMobile() {
       files.push(new File([jpgBlob], safeName, { type: 'image/jpeg' }));
     }
 
-    if (navigator.canShare && navigator.canShare({ files })) {
-      await navigator.share({
-        title,
-        text: `${title} (${dateStr})`,
-        files
-      });
-      if (typeof showStatus === 'function') showStatus('Notice JPG shared!', 'success');
+    if (files.length > 1) {
+      renderNoticeShareReadyBox(files, title, dateStr);
+      if (typeof showStatus === 'function') showStatus(`Prepared ${files.length} class JPGs! Tap each class button below to share to WhatsApp.`, 'success');
     } else {
-      if (typeof showStatus === 'function') showStatus('Direct file sharing is supported on Mobile browsers; downloading JPG instead.', 'info');
-      await downloadNoticeJpg();
+      await triggerNoticeNativeShare(files, title, dateStr);
     }
   } catch (err) {
     if (err && err.name === 'AbortError') return;
