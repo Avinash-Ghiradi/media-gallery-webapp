@@ -278,7 +278,7 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '') {
 
   return `
     <div class="n-slip" style="display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#000;font-family:'Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
-      <div class="n-hdr" style="display:flex;align-items:center;justify-content:center;padding:1px 0;">
+      <div class="n-hdr" style="display:flex;align-items:center;justify-content:center;padding:3px 6px;background:#d1d5db;border-radius:4px;">
         ${logoSrc ? `<img class="n-logo" src="${escapeNoticeHtml(logoSrc)}" alt="School Branding Logo" style="max-width:100%;max-height:${bannerMaxH}px;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;">` : `<div style="font-weight:900;font-size:15px;">${escapeNoticeHtml(schoolName)}</div>`}
       </div>
       <div class="n-contact" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:8.5px;border-bottom:1.2px solid #000;padding:3px 0;margin-top:2px;">
