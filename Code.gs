@@ -4126,10 +4126,12 @@ function ensureNoticesSheetGAS() {
   if (!sheet) {
     sheet = ss.insertSheet('Notices');
   }
-  if (sheet.getLastRow() === 0) {
-    sheet.getRange(1, 1, 1, 13).setValues([[
+  if (sheet.getLastRow() === 0 || sheet.getLastColumn() < 21) {
+    sheet.getRange(1, 1, 1, 21).setValues([[
       'ID', 'NoticeType', 'RefNo', 'DateStr', 'Title', 'Salutation',
-      'Body', 'WishLine', 'Regards', 'PerSheet', 'TotalCopies', 'CreatedBy', 'UpdatedAtIST'
+      'Body', 'WishLine', 'Regards', 'PerSheet', 'TotalCopies', 'CreatedBy', 'UpdatedAtIST',
+      'BothSides', 'Side2Title', 'Side2Body', 'Side2WishLine', 'Side2Regards',
+      'PerClassMode', 'PerClassTargetSide', 'PerClassDetailsJson'
     ]]);
   }
   return sheet;
@@ -4140,11 +4142,13 @@ function getNoticesFromSheet() {
     var sheet = ensureNoticesSheetGAS();
     var lastRow = sheet.getLastRow();
     if (lastRow < 2) return { status: 'success', notices: [] };
-    var rows = sheet.getRange(2, 1, lastRow - 1, 13).getValues();
+    var rows = sheet.getRange(2, 1, lastRow - 1, 21).getValues();
     var notices = [];
     for (var i = 0; i < rows.length; i++) {
       var r = rows[i];
       if (!r[0]) continue;
+      var perClassDetails = {};
+      try { if (r[20]) perClassDetails = JSON.parse(String(r[20])); } catch (e) {}
       notices.push({
         id: String(r[0] || ''),
         noticeType: String(r[1] || 'general'),
@@ -4158,7 +4162,15 @@ function getNoticesFromSheet() {
         perSheet: String(r[9] || '6'),
         totalCopies: Number(r[10]) || 0,
         createdBy: String(r[11] || ''),
-        updatedAtIst: String(r[12] || '')
+        updatedAtIst: String(r[12] || ''),
+        bothSides: String(r[13] || '').toLowerCase() === 'true',
+        side2Title: String(r[14] || ''),
+        side2Body: String(r[15] || ''),
+        side2WishLine: String(r[16] || ''),
+        side2Regards: String(r[17] || ''),
+        perClassMode: String(r[18] || '').toLowerCase() === 'true',
+        perClassTargetSide: String(r[19] || 'auto'),
+        perClassDetails: (perClassDetails && typeof perClassDetails === 'object') ? perClassDetails : {}
       });
     }
     return { status: 'success', notices: notices };
@@ -4172,7 +4184,7 @@ function saveNoticesToSheet(payload) {
     var sheet = ensureNoticesSheetGAS();
     var lastRow = sheet.getLastRow();
     if (lastRow >= 2) {
-      sheet.getRange(2, 1, lastRow - 1, 13).clearContent();
+      sheet.getRange(2, 1, lastRow - 1, 21).clearContent();
     }
     var list = Array.isArray(payload && payload.notices) ? payload.notices : [];
     if (list.length > 0) {
@@ -4192,10 +4204,18 @@ function saveNoticesToSheet(payload) {
           String(n.perSheet || '6'),
           Number(n.totalCopies) || 0,
           n.createdBy || '',
-          n.updatedAtIst || ''
+          n.updatedAtIst || '',
+          n.bothSides ? 'true' : 'false',
+          n.side2Title || '',
+          n.side2Body || '',
+          n.side2WishLine || '',
+          n.side2Regards || '',
+          n.perClassMode ? 'true' : 'false',
+          n.perClassTargetSide || 'auto',
+          n.perClassDetails ? JSON.stringify(n.perClassDetails) : '{}'
         ]);
       }
-      sheet.getRange(2, 1, values.length, 13).setValues(values);
+      sheet.getRange(2, 1, values.length, 21).setValues(values);
     }
     return { status: 'success', count: list.length };
   } catch (err) {
