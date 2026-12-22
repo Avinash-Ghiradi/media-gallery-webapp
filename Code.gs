@@ -44,6 +44,8 @@ function doGet(e) {
         res = getUsersListForAdmin();
       } else if (action === 'getHomeworkBundle') {
         res = getHomeworkBundle();
+      } else if (action === 'getNoticesFromSheet') {
+        res = getNoticesFromSheet();
       }
 
       if (res) {
@@ -153,6 +155,10 @@ function doPost(e) {
       res = saveCustomQuestionTypeInSheet(contents);
     } else if (action === 'saveGeneratedQuestionPaper') {
       res = saveGeneratedQuestionPaperInDrive(contents);
+    } else if (action === 'getNoticesFromSheet') {
+      res = getNoticesFromSheet();
+    } else if (action === 'saveNoticesToSheet') {
+      res = saveNoticesToSheet(contents);
     } else if (action === 'getGeneratedQuestionPaper') {
       res = getGeneratedQuestionPaperFromDrive(contents);
     } else if (action === 'deleteGeneratedQuestionPaper') {
@@ -4109,6 +4115,89 @@ function saveSecretChatAccessGAS(p) {
     }
     PropertiesService.getScriptProperties().setProperty('SECRET_CHAT_ALLOWED_USERS', JSON.stringify(clean));
     return { status: 'success', allowedUsers: clean };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function ensureNoticesSheetGAS() {
+  var ss = SpreadsheetApp.openById(USERS_SHEET_ID);
+  var sheet = ss.getSheetByName('Notices');
+  if (!sheet) {
+    sheet = ss.insertSheet('Notices');
+  }
+  if (sheet.getLastRow() === 0) {
+    sheet.getRange(1, 1, 1, 13).setValues([[
+      'ID', 'NoticeType', 'RefNo', 'DateStr', 'Title', 'Salutation',
+      'Body', 'WishLine', 'Regards', 'PerSheet', 'TotalCopies', 'CreatedBy', 'UpdatedAtIST'
+    ]]);
+  }
+  return sheet;
+}
+
+function getNoticesFromSheet() {
+  try {
+    var sheet = ensureNoticesSheetGAS();
+    var lastRow = sheet.getLastRow();
+    if (lastRow < 2) return { status: 'success', notices: [] };
+    var rows = sheet.getRange(2, 1, lastRow - 1, 13).getValues();
+    var notices = [];
+    for (var i = 0; i < rows.length; i++) {
+      var r = rows[i];
+      if (!r[0]) continue;
+      notices.push({
+        id: String(r[0] || ''),
+        noticeType: String(r[1] || 'general'),
+        refNo: String(r[2] || ''),
+        dateStr: String(r[3] || ''),
+        title: String(r[4] || ''),
+        salutation: String(r[5] || ''),
+        body: String(r[6] || ''),
+        wishLine: String(r[7] || ''),
+        regards: String(r[8] || ''),
+        perSheet: String(r[9] || '6'),
+        totalCopies: Number(r[10]) || 0,
+        createdBy: String(r[11] || ''),
+        updatedAtIst: String(r[12] || '')
+      });
+    }
+    return { status: 'success', notices: notices };
+  } catch (err) {
+    return { status: 'error', message: err.message };
+  }
+}
+
+function saveNoticesToSheet(payload) {
+  try {
+    var sheet = ensureNoticesSheetGAS();
+    var lastRow = sheet.getLastRow();
+    if (lastRow >= 2) {
+      sheet.getRange(2, 1, lastRow - 1, 13).clearContent();
+    }
+    var list = Array.isArray(payload && payload.notices) ? payload.notices : [];
+    if (list.length > 0) {
+      var values = [];
+      for (var i = 0; i < list.length; i++) {
+        var n = list[i] || {};
+        values.push([
+          n.id || '',
+          n.noticeType || 'general',
+          n.refNo || '',
+          n.dateStr || '',
+          n.title || '',
+          n.salutation || '',
+          n.body || '',
+          n.wishLine || '',
+          n.regards || '',
+          String(n.perSheet || '6'),
+          Number(n.totalCopies) || 0,
+          n.createdBy || '',
+          n.updatedAtIst || ''
+        ]);
+      }
+      sheet.getRange(2, 1, values.length, 13).setValues(values);
+    }
+    return { status: 'success', count: list.length };
   } catch (err) {
     return { status: 'error', message: err.message };
   }
