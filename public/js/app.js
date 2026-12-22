@@ -186,6 +186,7 @@ function switchAppSection(section) {
   const lcSubNav = document.getElementById('liveClassesSubNav');
   const exSubNav = document.getElementById('examinationSubNav');
   const compSubNav = document.getElementById('competitionsSubNav');
+  const noticeSubNav = document.getElementById('noticeSubNav');
 
   if (section === 'homework') {
     if (galBtn) galBtn.classList.remove('active');
@@ -198,6 +199,7 @@ function switchAppSection(section) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
     switchTab('homework');
   } else if (section === 'liveClasses') {
     if (galBtn) galBtn.classList.remove('active');
@@ -210,6 +212,7 @@ function switchAppSection(section) {
     if (lcSubNav) lcSubNav.style.display = '';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
     switchTab('liveClasses');
   } else if (section === 'examination') {
     if (galBtn) galBtn.classList.remove('active');
@@ -222,6 +225,7 @@ function switchAppSection(section) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = '';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
     switchTab('examination');
   } else if (section === 'competitions') {
     if (galBtn) galBtn.classList.remove('active');
@@ -234,6 +238,7 @@ function switchAppSection(section) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = '';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
     switchTab('competitions');
   } else if (section === 'deviceSync') {
     if (galBtn) galBtn.classList.remove('active');
@@ -247,6 +252,7 @@ function switchAppSection(section) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
     switchTab('deviceSync');
   } else if (section === 'notice') {
     if (galBtn) galBtn.classList.remove('active');
@@ -261,6 +267,7 @@ function switchAppSection(section) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = '';
     switchTab('notice');
   } else {
     if (hwBtn) hwBtn.classList.remove('active');
@@ -273,6 +280,7 @@ function switchAppSection(section) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
     switchTab(lastGalleryTab || 'upload');
   }
 }
@@ -292,6 +300,7 @@ function switchTab(tabName) {
   const lcSubNav = document.getElementById('liveClassesSubNav');
   const exSubNav = document.getElementById('examinationSubNav');
   const compSubNav = document.getElementById('competitionsSubNav');
+  const noticeSubNav = document.getElementById('noticeSubNav');
 
   if (tabName === 'homework') {
     if (galBtn) galBtn.classList.remove('active');
@@ -304,6 +313,7 @@ function switchTab(tabName) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
   } else if (tabName === 'liveClasses') {
     if (galBtn) galBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.remove('active');
@@ -315,6 +325,7 @@ function switchTab(tabName) {
     if (lcSubNav) lcSubNav.style.display = '';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
   } else if (tabName === 'examination') {
     if (galBtn) galBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.remove('active');
@@ -326,6 +337,7 @@ function switchTab(tabName) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = '';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
   } else if (tabName === 'competitions') {
     if (galBtn) galBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.remove('active');
@@ -337,6 +349,7 @@ function switchTab(tabName) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = '';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
   } else if (tabName === 'deviceSync') {
     if (galBtn) galBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.remove('active');
@@ -349,6 +362,7 @@ function switchTab(tabName) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
   } else if (tabName === 'notice') {
     if (galBtn) galBtn.classList.remove('active');
     if (hwBtn) hwBtn.classList.remove('active');
@@ -362,6 +376,7 @@ function switchTab(tabName) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = '';
   } else {
     lastGalleryTab = tabName;
     if (hwBtn) hwBtn.classList.remove('active');
@@ -374,6 +389,7 @@ function switchTab(tabName) {
     if (lcSubNav) lcSubNav.style.display = 'none';
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
+    if (noticeSubNav) noticeSubNav.style.display = 'none';
   }
 
   document.querySelectorAll('#gallerySubNav .tab-button').forEach(button => {
