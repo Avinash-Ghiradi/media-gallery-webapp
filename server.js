@@ -1584,25 +1584,22 @@ Return ONLY valid JSON with these exact keys:
 });
 
 async function callGeminiImageWithFallback(apiKey, promptText) {
-  const imageModels = [
-    'gemini-2.5-flash-image',
-    'gemini-3.1-flash-image-preview',
-    'gemini-3-pro-image-preview',
-    'gemini-2.0-flash-exp-image-generation'
+  const attempts = [
+    { model: 'gemini-2.5-flash-image', genCfg: { responseModalities: ['IMAGE', 'TEXT'], imageConfig: { aspectRatio: '3:4' } } },
+    { model: 'gemini-2.5-flash-image', genCfg: { responseModalities: ['IMAGE', 'TEXT'] } },
+    { model: 'gemini-3.1-flash-image-preview', genCfg: { responseModalities: ['IMAGE', 'TEXT'] } },
+    { model: 'gemini-2.0-flash-exp-image-generation', genCfg: { responseModalities: ['IMAGE', 'TEXT'] } }
   ];
   let lastErr = 'Image generation unavailable';
-  for (const model of imageModels) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  for (const att of attempts) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${att.model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     try {
       const resp = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          generationConfig: {
-            responseModalities: ['IMAGE', 'TEXT'],
-            imageConfig: { aspectRatio: '3:4' }
-          }
+          generationConfig: att.genCfg
         })
       });
       const json = await resp.json();
@@ -1611,7 +1608,7 @@ async function callGeminiImageWithFallback(apiKey, promptText) {
         const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
         if (imgPart) {
           const mime = imgPart.inlineData.mimeType || 'image/png';
-          return { ok: true, imageDataUrl: `data:${mime};base64,${imgPart.inlineData.data}`, model };
+          return { ok: true, imageDataUrl: `data:${mime};base64,${imgPart.inlineData.data}`, model: att.model };
         }
       }
       lastErr = (json && json.error && json.error.message) || `HTTP ${resp.status}`;
@@ -1638,6 +1635,26 @@ async function callGeminiImageWithFallback(apiKey, promptText) {
     if (json && json.error && json.error.message) lastErr = json.error.message;
   } catch (e) {
     lastErr = e.message || lastErr;
+  }
+  // Final fallback: real AI image generation via Pollinations Flux (no billing/quota block)
+  try {
+    const seed = Math.floor(Math.random() * 1000000);
+    const pollUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText)}?width=1080&height=1350&nologo=true&seed=${seed}&model=flux`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 25000);
+    const resp = await fetch(pollUrl, { signal: controller.signal });
+    clearTimeout(timer);
+    if (resp.ok) {
+      const ct = resp.headers.get('content-type') || 'image/jpeg';
+      if (ct.startsWith('image/')) {
+        const buf = Buffer.from(await resp.arrayBuffer());
+        if (buf.length > 5000) {
+          return { ok: true, imageDataUrl: `data:${ct};base64,${buf.toString('base64')}`, model: 'pollinations-flux' };
+        }
+      }
+    }
+  } catch (e) {
+    lastErr = `${lastErr}; fallback: ${e.message}`;
   }
   return { ok: false, error: lastErr };
 }
