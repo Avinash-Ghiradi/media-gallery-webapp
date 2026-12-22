@@ -277,30 +277,30 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '') {
   const bodyHtml = escapeNoticeHtml(bodyRaw).replace(/\n/g, '<br>');
 
   return `
-    <div class="n-slip">
-      <div class="n-hdr">
-        ${logoSrc ? `<img class="n-logo" src="${escapeNoticeHtml(logoSrc)}" alt="Logo">` : ''}
-        <div class="n-hdr-text">
-          ${tagline ? `<div class="n-tagline">${escapeNoticeHtml(tagline)}</div>` : ''}
-          <div class="n-school" style="font-size:${schoolFont}px;">${escapeNoticeHtml(schoolName)}</div>
-          ${address ? `<div class="n-addr">${escapeNoticeHtml(address)}</div>` : ''}
+    <div class="n-slip" style="display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#000;font-family:'Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
+      <div class="n-hdr" style="display:flex;align-items:center;gap:8px;">
+        ${logoSrc ? `<img class="n-logo" src="${escapeNoticeHtml(logoSrc)}" alt="Logo" style="width:44px;height:36px;object-fit:contain;flex-shrink:0;">` : ''}
+        <div class="n-hdr-text" style="flex:1;text-align:center;line-height:1.15;">
+          ${tagline ? `<div class="n-tagline" style="font-size:8.5px;font-weight:700;">${escapeNoticeHtml(tagline)}</div>` : ''}
+          <div class="n-school" style="font-size:${schoolFont}px;font-weight:900;letter-spacing:0.4px;">${escapeNoticeHtml(schoolName)}</div>
+          ${address ? `<div class="n-addr" style="font-size:8.5px;font-weight:700;">${escapeNoticeHtml(address)}</div>` : ''}
         </div>
       </div>
-      <div class="n-contact">
+      <div class="n-contact" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:8.5px;border-bottom:1.2px solid #000;padding:3px 0;margin-top:3px;">
         <span>${email ? `E-Mail ID - <u>${escapeNoticeHtml(email)}</u>` : ''}</span>
         <span>${phone ? `Mob. No.: <u>${escapeNoticeHtml(phone)}</u>` : ''}</span>
       </div>
-      <div class="n-ref-row">
+      <div class="n-ref-row" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:9px;font-weight:600;padding:3px 0;">
         <span>${refNo ? `Notice : ${escapeNoticeHtml(refNo)}` : ''}</span>
         <span>${showClassOnSlip && classBadgeText ? `<strong>[${escapeNoticeHtml(classBadgeText)}]</strong> &nbsp;` : ''}${dateStr ? `Date : ${escapeNoticeHtml(dateStr)}` : ''}</span>
       </div>
-      ${title ? `<div class="n-title" style="font-size:${titleFont}px;"><u>${escapeNoticeHtml(title)}</u></div>` : ''}
-      <div class="n-body" style="font-size:${bodyFont}px;">
-        ${salutation ? `<div class="n-sal">${escapeNoticeHtml(salutation)}</div>` : ''}
-        <div class="n-msg">${bodyHtml || '<span style="color:#94a3b8;">Enter notice message...</span>'}</div>
-        ${wishLine ? `<div class="n-wish">&ldquo;${escapeNoticeHtml(wishLine)}&rdquo;</div>` : ''}
+      ${title ? `<div class="n-title" style="font-size:${titleFont}px;text-align:center;font-weight:800;margin:2px 0;"><u>${escapeNoticeHtml(title)}</u></div>` : ''}
+      <div class="n-body" style="font-size:${bodyFont}px;flex:1;line-height:1.35;margin:3px 0;">
+        ${salutation ? `<div class="n-sal" style="font-weight:600;margin-bottom:2px;">${escapeNoticeHtml(salutation)}</div>` : ''}
+        <div class="n-msg" style="text-align:justify;text-indent:18px;">${bodyHtml || '<span style="color:#94a3b8;">Enter notice message...</span>'}</div>
+        ${wishLine ? `<div class="n-wish" style="text-align:center;font-weight:800;margin-top:4px;">&ldquo;${escapeNoticeHtml(wishLine)}&rdquo;</div>` : ''}
       </div>
-      <div class="n-regards" style="font-size:${Math.max(8.5, bodyFont - 0.5)}px;">${escapeNoticeHtml(regards)}</div>
+      <div class="n-regards" style="font-size:${Math.max(8.5, bodyFont - 0.5)}px;font-weight:600;margin-top:4px;">${escapeNoticeHtml(regards)}</div>
     </div>
   `;
 }
