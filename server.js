@@ -1584,7 +1584,12 @@ Return ONLY valid JSON with these exact keys:
 });
 
 async function callGeminiImageWithFallback(apiKey, promptText) {
-  const imageModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation', 'gemini-3.1-flash-image-preview'];
+  const imageModels = [
+    'gemini-2.5-flash-image',
+    'gemini-3.1-flash-image-preview',
+    'gemini-3-pro-image-preview',
+    'gemini-2.0-flash-exp-image-generation'
+  ];
   let lastErr = 'Image generation unavailable';
   for (const model of imageModels) {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -1594,7 +1599,10 @@ async function callGeminiImageWithFallback(apiKey, promptText) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: promptText }] }],
-          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+          generationConfig: {
+            responseModalities: ['IMAGE', 'TEXT'],
+            imageConfig: { aspectRatio: '3:4' }
+          }
         })
       });
       const json = await resp.json();
@@ -1611,6 +1619,26 @@ async function callGeminiImageWithFallback(apiKey, promptText) {
       lastErr = e.message || 'Network error';
     }
   }
+  // Fallback to Imagen 3 predict endpoint if available on the API key
+  try {
+    const imagenUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${encodeURIComponent(apiKey)}`;
+    const resp = await fetch(imagenUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        instances: [{ prompt: promptText }],
+        parameters: { sampleCount: 1, aspectRatio: '3:4' }
+      })
+    });
+    const json = await resp.json();
+    if (resp.ok && json?.predictions?.[0]?.bytesBase64Encoded) {
+      const mime = json.predictions[0].mimeType || 'image/png';
+      return { ok: true, imageDataUrl: `data:${mime};base64,${json.predictions[0].bytesBase64Encoded}`, model: 'imagen-3.0-generate-002' };
+    }
+    if (json && json.error && json.error.message) lastErr = json.error.message;
+  } catch (e) {
+    lastErr = e.message || lastErr;
+  }
   return { ok: false, error: lastErr };
 }
 
@@ -1621,17 +1649,20 @@ app.post('/api/notice/ai-festival-post', auth.requireAuth, async (req, res) => {
       language = 'Both',
       style = 'Traditional Indian Festive',
       customWish = '',
+      customImagePrompt = '',
       schoolName = 'Success School, Indi'
     } = req.body || {};
     const fest = String(festivalName || '').trim();
-    if (!fest) {
-      return res.status(400).json({ status: 'error', message: 'Please enter a Festival / Occasion name first.' });
+    if (!fest && !String(customImagePrompt || '').trim()) {
+      return res.status(400).json({ status: 'error', message: 'Please enter a Festival / Occasion name or Image Prompt first.' });
     }
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
-    let headline = `Happy ${fest}!`;
-    let wishMessage = customWish || `Wishing all our dear students, parents, and families a joyful, peaceful, and blessed ${fest}!`;
+    let headline = fest ? `Happy ${fest}!` : 'Warm Festive Greetings!';
+    let wishMessage = customWish || `Wishing all our dear students, parents, and families a joyful, peaceful, and blessed ${fest || 'celebration'}!`;
+    let usedPrompt = String(customImagePrompt || '').trim();
     let imageDataUrl = '';
     let usedAiImage = false;
+    let imageError = '';
 
     if (apiKey) {
       const langInstr = language === 'English'
@@ -1640,26 +1671,22 @@ app.post('/api/notice/ai-festival-post', auth.requireAuth, async (req, res) => {
           ? 'Write in warm, celebratory Kannada script.'
           : 'Write headline in English and a 2-line warm wish combining English and Kannada.');
       const textPrompt = `You are the Principal of "${schoolName}".
-Create a short, heartwarming ${fest} greeting for school parents & students.
+Create:
+1. A short, heartwarming ${fest || 'festival'} greeting headline and wish message for school parents & students.
+2. A vivid, detailed artistic image generation prompt (if not already provided) describing a stunning ${style} illustration for ${fest || 'the occasion'} with traditional cultural elements, warm cinematic lighting, rich colors, and clean breathing room at the top and bottom edges (NO text/letters in the image).
 ${customWish ? `Incorporate this wish idea: "${customWish}".` : ''}
 ${langInstr}
 Return ONLY valid JSON:
 {
   "headline": "Short festive greeting title (max 6 words)",
-  "wishMessage": "Warm 1 to 2 sentence wish for parents and students (max 35 words)"
+  "wishMessage": "Warm 1 to 2 sentence wish for parents and students (max 35 words)",
+  "imagePrompt": "Detailed artistic scene prompt with zero text in image"
 }`;
-      const imgPrompt = `Create a vibrant, rich, high-quality ${style} celebration artwork background for ${fest} in India.
-Warm glowing festive lights, traditional motifs, flowers, and joyful celebratory atmosphere.
-Leave clean, uncluttered breathing room at the top and bottom edges for school branding and greeting text.
-CRITICAL: Do NOT include any text, letters, words, watermarks, or logos in the image.`;
 
-      const [textOut, imgOut] = await Promise.all([
-        callGeminiWithFallback(apiKey, {
-          contents: [{ role: 'user', parts: [{ text: textPrompt }] }],
-          generationConfig: { temperature: 0.6, responseMimeType: 'application/json' }
-        }),
-        callGeminiImageWithFallback(apiKey, imgPrompt)
-      ]);
+      const textOut = await callGeminiWithFallback(apiKey, {
+        contents: [{ role: 'user', parts: [{ text: textPrompt }] }],
+        generationConfig: { temperature: 0.65, responseMimeType: 'application/json' }
+      });
 
       if (textOut && textOut.ok) {
         const raw = textOut.json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
@@ -1667,12 +1694,23 @@ CRITICAL: Do NOT include any text, letters, words, watermarks, or logos in the i
           const parsed = JSON.parse(raw.replace(/^```json\s*|\s*```$/g, '').trim());
           if (parsed.headline) headline = String(parsed.headline).trim();
           if (parsed.wishMessage) wishMessage = String(parsed.wishMessage).trim();
+          if (!usedPrompt && parsed.imagePrompt) usedPrompt = String(parsed.imagePrompt).trim();
         } catch (_) {}
       }
+
+      if (!usedPrompt) {
+        usedPrompt = `A breathtaking, ultra-detailed ${style} festive illustration celebrating ${fest || 'Indian school festival'}, featuring warm glowing diyas/lanterns, marigold flowers, vibrant festive colors, soft golden bokeh, joyful harmonious atmosphere, clean uncluttered space at top and bottom for school branding, strictly no text, no letters, no watermarks.`;
+      }
+
+      const imgOut = await callGeminiImageWithFallback(apiKey, usedPrompt);
       if (imgOut && imgOut.ok && imgOut.imageDataUrl) {
         imageDataUrl = imgOut.imageDataUrl;
         usedAiImage = true;
+      } else if (imgOut && imgOut.error) {
+        imageError = imgOut.error;
       }
+    } else {
+      imageError = 'GEMINI_API_KEY not configured on server';
     }
 
     res.json({
@@ -1680,8 +1718,10 @@ CRITICAL: Do NOT include any text, letters, words, watermarks, or logos in the i
       festivalName: fest,
       headline,
       wishMessage,
+      usedPrompt,
       imageDataUrl,
-      usedAiImage
+      usedAiImage,
+      imageError
     });
   } catch (err) {
     res.status(500).json({ status: 'error', message: err.message });
