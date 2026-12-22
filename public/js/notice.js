@@ -120,7 +120,15 @@ async function saveCurrentNotice(silent = false) {
     wishLine: document.getElementById('noticeWishInput')?.value || '',
     regards: document.getElementById('noticeRegards')?.value || '',
     perSheet: document.getElementById('noticePerSheetSelect')?.value || '6',
-    totalCopies: plan.totalCopies
+    totalCopies: plan.totalCopies,
+    bothSides: Boolean(document.getElementById('noticeBothSidesChk')?.checked),
+    side2Title: document.getElementById('noticeSide2TitleInput')?.value || '',
+    side2Body: document.getElementById('noticeSide2BodyInput')?.value || '',
+    side2WishLine: document.getElementById('noticeSide2WishInput')?.value || '',
+    side2Regards: document.getElementById('noticeSide2Regards')?.value || '',
+    perClassMode: Boolean(document.getElementById('noticePerClassModeChk')?.checked),
+    perClassTargetSide: document.getElementById('noticePerClassTargetSide')?.value || 'auto',
+    perClassDetails: { ...noticePerClassDetailsMap }
   };
   try {
     const res = await apiCall('/api/notices', 'POST', payload);
@@ -156,6 +164,21 @@ function loadSavedNoticeIntoEditor(id) {
   setVal('noticeWishInput', n.wishLine);
   setVal('noticeRegards', n.regards);
   setVal('noticePerSheetSelect', n.perSheet || '6');
+
+  const bothChk = document.getElementById('noticeBothSidesChk');
+  if (bothChk) bothChk.checked = Boolean(n.bothSides);
+  setVal('noticeSide2TitleInput', n.side2Title || '');
+  setVal('noticeSide2BodyInput', n.side2Body || '');
+  setVal('noticeSide2WishInput', n.side2WishLine || '');
+  setVal('noticeSide2Regards', n.side2Regards || '');
+  toggleNoticeBothSidesBox();
+
+  const perClsChk = document.getElementById('noticePerClassModeChk');
+  if (perClsChk) perClsChk.checked = Boolean(n.perClassMode);
+  setVal('noticePerClassTargetSide', n.perClassTargetSide || 'auto');
+  noticePerClassDetailsMap = (n.perClassDetails && typeof n.perClassDetails === 'object') ? { ...n.perClassDetails } : {};
+  toggleNoticePerClassBox();
+
   renderNoticeLivePreview();
   if (typeof showStatus === 'function') showStatus(`Loaded "${n.title || 'Notice'}" into editor.`, 'success');
 }
