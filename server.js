@@ -1498,20 +1498,27 @@ async function callGeminiWithFallback(apiKey, requestBody) {
 
 app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
   try {
-    const { noticeTitle, language = 'Kannada', dateStr = '', schoolName = 'Success School, Indi' } = req.body || {};
-    const title = String(noticeTitle || '').trim();
-    if (!title) {
-      return res.status(400).json({ status: 'error', message: 'Please enter a Notice Name / Subject first.' });
+    const {
+      subjects = '',
+      noticeTitle = '',
+      language = 'Kannada',
+      dateStr = '',
+      schoolName = 'Success School, Indi'
+    } = req.body || {};
+    const topic = String(subjects || noticeTitle || '').trim();
+    if (!topic) {
+      return res.status(400).json({ status: 'error', message: 'Please enter Subjects / Topic or Notice Name first.' });
     }
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
     if (!apiKey) {
       const isKn = /kannada/i.test(language);
       return res.json({
         status: 'success',
+        title: String(noticeTitle || '').trim() || (isKn ? `${topic} - ಪ್ರಕಟಣೆ` : `${topic} Notice`),
         salutation: isKn ? 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,' : 'Dear Parents,',
         body: isKn
-          ? `${title} ಕುರಿತು ಶಾಲೆಯಿಂದ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ಎಲ್ಲಾ ವಿದ್ಯಾರ್ಥಿಗಳು ಹಾಗೂ ಪಾಲಕರು ಸಹಕರಿಸಬೇಕಾಗಿ ವಿನಂತಿ.`
-          : `This is to inform all parents regarding ${title}. Kindly note the schedule on ${dateStr || 'the scheduled date'} and cooperate with the school.`,
+          ? `${topic} ಕುರಿತು ಶಾಲೆಯಿಂದ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ಎಲ್ಲಾ ವಿದ್ಯಾರ್ಥಿಗಳು ಹಾಗೂ ಪಾಲಕರು ಸಹಕರಿಸಬೇಕಾಗಿ ವಿನಂತಿ.`
+          : `This is to inform all parents regarding ${topic}. Kindly note the schedule on ${dateStr || 'the scheduled date'} and cooperate with the school.`,
         wishLine: ''
       });
     }
@@ -1523,12 +1530,13 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
         : 'Write strictly in natural, polite, formal Kannada script suitable for a school parent circular/notice slip.');
 
     const prompt = `You are a school Principal/Headmaster at "${schoolName}".
-Create a concise, ready-to-print school notice slip for the notice title: "${title}".
+Based on these subjects / topics: "${topic}"${noticeTitle && subjects ? ` (existing title hint: "${noticeTitle}")` : ''}, create a complete, ready-to-print school notice slip including a crisp Notice Title/Name and the notice message.
 Notice Date: "${dateStr || 'today'}".
 ${langRule}
 Keep the message compact (2 to 4 sentences) so it fits neatly on a small 6-per-sheet A4 notice slip.
 Return ONLY valid JSON with these exact keys:
 {
+  "title": "Short, clear Notice Name / Heading suitable for the notice title",
   "salutation": "e.g. ಆತ್ಮೀಯ ಪಾಲಕರೇ, or Dear Parents,",
   "body": "Main notice paragraph(s) without salutation or regards",
   "wishLine": "Short optional festive wish or closing highlight line (empty string if not applicable)"
@@ -1550,10 +1558,16 @@ Return ONLY valid JSON with these exact keys:
     try {
       parsed = JSON.parse(rawText.replace(/^```json\s*|\s*```$/g, '').trim());
     } catch (_) {
-      parsed = { salutation: language === 'English' ? 'Dear Parents,' : 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,', body: rawText, wishLine: '' };
+      parsed = {
+        title: String(noticeTitle || topic).trim(),
+        salutation: language === 'English' ? 'Dear Parents,' : 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,',
+        body: rawText,
+        wishLine: ''
+      };
     }
     res.json({
       status: 'success',
+      title: String(parsed.title || noticeTitle || topic).trim(),
       salutation: String(parsed.salutation || '').trim(),
       body: String(parsed.body || '').trim(),
       wishLine: String(parsed.wishLine || '').trim()
