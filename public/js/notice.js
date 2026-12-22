@@ -448,13 +448,22 @@ function getNoticeType() {
 function onNoticeTypeChange() {
   const type = getNoticeType();
   const feeBox = document.getElementById('noticeFeeExcelBox');
+  const festBox = document.getElementById('noticeFestivalBox');
+  const prevWrap = document.getElementById('noticeLivePreviewWrap');
+  const festPrevWrap = document.getElementById('noticeFestivalPreviewWrap');
+  const prevLabel = document.getElementById('noticePreviewHeadingLabel');
   if (feeBox) feeBox.style.display = type === 'fee' ? 'block' : 'none';
+  if (festBox) festBox.style.display = type === 'festival' ? 'block' : 'none';
+  if (prevWrap) prevWrap.style.display = type === 'festival' ? 'none' : 'block';
+  if (festPrevWrap) festPrevWrap.style.display = type === 'festival' ? 'block' : 'none';
+  if (prevLabel) prevLabel.textContent = type === 'festival' ? 'AI Festival Greeting Post Preview' : 'Live Single Notice Preview';
   if (type === 'fee') {
     const titleEl = document.getElementById('noticeTitleInput');
     if (titleEl && !titleEl.value.trim()) titleEl.value = 'Fee Reminder Notice';
     const refEl = document.getElementById('noticeRefInput');
     if (refEl && (!refEl.value.trim() || refEl.value === 'Notice/2026-27/01')) refEl.value = 'Fees/2026-27/01';
   }
+  if (type === 'festival') renderFestivalPosterCanvas();
   renderNoticeClassControls();
   renderNoticeLivePreview();
 }
@@ -1101,7 +1110,218 @@ async function renderNoticeSlipToCanvas(className) {
   }
 }
 
+let noticeFestivalPostState = {
+  festivalName: '',
+  headline: 'Warm Festive Greetings!',
+  wishMessage: 'Wishing all our dear students, parents, and families happiness, health, and prosperity!',
+  imageDataUrl: '',
+  usedAiImage: false
+};
+
+function setNoticeFestivalPreset(name) {
+  const el = document.getElementById('noticeFestivalNameInput');
+  if (el) {
+    el.value = name;
+    el.focus();
+  }
+}
+
+function wrapFestivalCanvasText(ctx, text, x, y, maxWidth, lineHeight) {
+  const words = String(text || '').split(/\s+/);
+  let line = '';
+  let curY = y;
+  for (let i = 0; i < words.length; i++) {
+    const test = line ? `${line} ${words[i]}` : words[i];
+    if (ctx.measureText(test).width > maxWidth && line) {
+      ctx.fillText(line, x, curY);
+      line = words[i];
+      curY += lineHeight;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, x, curY);
+  return curY + lineHeight;
+}
+
+async function renderFestivalPosterCanvas() {
+  const canvas = document.getElementById('noticeFestivalCanvas');
+  if (!canvas) return null;
+  const ctx = canvas.getContext('2d');
+  const W = 1080;
+  const H = 1350;
+  canvas.width = W;
+  canvas.height = H;
+
+  if (document.fonts && document.fonts.ready) {
+    try { await document.fonts.ready; } catch (_) {}
+  }
+
+  // 1. Background (AI Image or rich festive gradient fallback)
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, '#451a03');
+  bgGrad.addColorStop(0.5, '#92400e');
+  bgGrad.addColorStop(1, '#7c2d12');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  if (noticeFestivalPostState.imageDataUrl) {
+    try {
+      const bgImg = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = noticeFestivalPostState.imageDataUrl;
+      });
+      // Cover-fit AI image
+      const scale = Math.max(W / bgImg.width, H / bgImg.height);
+      const dw = bgImg.width * scale;
+      const dh = bgImg.height * scale;
+      ctx.drawImage(bgImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    } catch (_) {}
+  } else {
+    // Decorative bokeh circles for fallback
+    ctx.save();
+    for (let i = 0; i < 18; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(251,191,36,0.14)' : 'rgba(253,224,71,0.10)';
+      ctx.beginPath();
+      ctx.arc(((i * 173) % W), ((i * 227) % H), 45 + (i % 5) * 28, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 2. Top School Branding Header Card
+  ctx.save();
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+  ctx.fillRect(0, 0, W, 165);
+  ctx.fillStyle = '#d97706';
+  ctx.fillRect(0, 165, W, 6);
+
+  const logoEl = document.getElementById('photoLogoAdminImg') || document.getElementById('lcBannerLogo') || document.getElementById('appLogoAdminImg');
+  if (logoEl && logoEl.src) {
+    try {
+      const logoImg = await new Promise((resolve, reject) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = logoEl.src;
+      });
+      const maxLH = 132;
+      const maxLW = W - 80;
+      const sc = Math.min(maxLW / logoImg.width, maxLH / logoImg.height);
+      const lw = logoImg.width * sc;
+      const lh = logoImg.height * sc;
+      ctx.drawImage(logoImg, (W - lw) / 2, (165 - lh) / 2, lw, lh);
+    } catch (_) {}
+  } else {
+    const schoolName = document.getElementById('noticeSchoolName')?.value || 'SUCCESS SCHOOL, INDI';
+    ctx.fillStyle = '#0f172a';
+    ctx.font = 'bold 46px "Anek Kannada", "Segoe UI", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText(schoolName, W / 2, 100);
+  }
+  ctx.restore();
+
+  // 3. Bottom Festive Wish Card
+  ctx.save();
+  const cardTop = H - 395;
+  const gradOverlay = ctx.createLinearGradient(0, cardTop - 80, 0, H);
+  gradOverlay.addColorStop(0, 'rgba(15, 23, 42, 0)');
+  gradOverlay.addColorStop(0.25, 'rgba(15, 23, 42, 0.84)');
+  gradOverlay.addColorStop(1, 'rgba(15, 23, 42, 0.96)');
+  ctx.fillStyle = gradOverlay;
+  ctx.fillRect(0, cardTop - 80, W, H - (cardTop - 80));
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#fde047';
+  ctx.font = '800 54px "Anek Kannada", "Segoe UI", sans-serif';
+  const nextY = wrapFestivalCanvasText(ctx, noticeFestivalPostState.headline || 'Happy Festival!', W / 2, cardTop + 46, W - 100, 66);
+
+  ctx.fillStyle = '#ffffff';
+  ctx.font = '500 32px "Anek Kannada", "Segoe UI", sans-serif';
+  wrapFestivalCanvasText(ctx, noticeFestivalPostState.wishMessage || '', W / 2, nextY + 14, W - 120, 44);
+
+  const regards = document.getElementById('noticeRegards')?.value || 'Management, Principal & Staff - Success School, Indi';
+  const phone = document.getElementById('noticeSchoolPhone')?.value || '';
+  ctx.fillStyle = '#fcd34d';
+  ctx.font = '700 24px "Anek Kannada", "Segoe UI", sans-serif';
+  ctx.fillText(regards, W / 2, H - 70);
+  if (phone) {
+    ctx.fillStyle = '#cbd5e1';
+    ctx.font = '600 21px "Segoe UI", sans-serif';
+    ctx.fillText(`Contact: ${phone}`, W / 2, H - 34);
+  }
+  ctx.restore();
+  return canvas;
+}
+
+async function generateFestivalAiPost() {
+  const fest = String(document.getElementById('noticeFestivalNameInput')?.value || '').trim();
+  if (!fest) {
+    if (typeof showStatus === 'function') showStatus('Please enter a Festival / Occasion name first.', 'warning');
+    return;
+  }
+  const btn = document.getElementById('noticeGenerateFestivalBtn');
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Generating AI Festival Post...';
+  }
+  try {
+    const res = await apiCall('/api/notice/ai-festival-post', 'POST', {
+      festivalName: fest,
+      language: document.getElementById('noticeFestivalLangSelect')?.value || 'Both',
+      style: document.getElementById('noticeFestivalStyleSelect')?.value || 'Traditional Indian Festive',
+      customWish: document.getElementById('noticeFestivalWishInput')?.value || '',
+      schoolName: document.getElementById('noticeSchoolName')?.value || 'Success School, Indi'
+    });
+    if (res && res.status === 'success') {
+      noticeFestivalPostState = {
+        festivalName: fest,
+        headline: res.headline || `Happy ${fest}!`,
+        wishMessage: res.wishMessage || '',
+        imageDataUrl: res.imageDataUrl || '',
+        usedAiImage: Boolean(res.usedAiImage)
+      };
+      await renderFestivalPosterCanvas();
+      if (typeof showStatus === 'function') {
+        showStatus(
+          res.usedAiImage
+            ? `AI Festival Post generated for ${fest}! Click Download JPG or Share JPG (Mobile).`
+            : `Festival Post created for ${fest}! (Used festive theme background).`,
+          'success'
+        );
+      }
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Could not generate festival post: ' + err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml || '<i class="fas fa-magic"></i> Generate AI Festival Post';
+    }
+  }
+}
+
 async function downloadNoticeJpg() {
+  if (getNoticeType() === 'festival') {
+    const canvas = await renderFestivalPosterCanvas();
+    if (!canvas) return;
+    const jpgBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+    const dlUrl = URL.createObjectURL(jpgBlob);
+    const fest = String(noticeFestivalPostState.festivalName || document.getElementById('noticeFestivalNameInput')?.value || 'Festival').replace(/[^a-z0-9]+/gi, '_');
+    const a = document.createElement('a');
+    a.href = dlUrl;
+    a.download = `Festival_Post_${fest}.jpg`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+    if (typeof showStatus === 'function') showStatus('Festival Post JPG downloaded!', 'success');
+    return;
+  }
   if (typeof window.html2canvas !== 'function') {
     if (typeof showStatus === 'function') showStatus('Image generator is still loading, please try again in a second.', 'warning');
     return;
@@ -1243,6 +1463,16 @@ async function shareNoticeJpgMobile() {
     btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Preparing...';
   }
   try {
+    if (getNoticeType() === 'festival') {
+      const canvas = await renderFestivalPosterCanvas();
+      if (canvas) {
+        const jpgBlob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.95));
+        const fest = String(noticeFestivalPostState.festivalName || document.getElementById('noticeFestivalNameInput')?.value || 'Festival').replace(/[^a-z0-9]+/gi, '_');
+        const f = new File([jpgBlob], `Festival_Post_${fest}.jpg`, { type: 'image/jpeg' });
+        await triggerNoticeNativeShare([f], noticeFestivalPostState.headline || fest, '');
+      }
+      return;
+    }
     // Save in background so we don't expire the mobile tap gesture!
     saveCurrentNotice(true).catch(() => {});
     const plan = getNoticePrintPlan();
