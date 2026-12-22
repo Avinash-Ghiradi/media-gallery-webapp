@@ -78,6 +78,25 @@ function saveNoticeSchoolDefaults() {
   } catch (_) {}
 }
 
+function switchNoticeSubTab(tabKey = 'write') {
+  const key = (tabKey === 'preview' || tabKey === 'saved') ? tabKey : 'write';
+  document.querySelectorAll('#noticeSubNav .notice-tab-button').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-notice-tab') === key);
+  });
+  const writePanel = document.getElementById('noticeWritePanel');
+  const prevPanel = document.getElementById('noticePreviewPrintPanel');
+  const savedPanel = document.getElementById('noticeSavedPanel');
+  if (writePanel) writePanel.style.display = key === 'write' ? 'block' : 'none';
+  if (prevPanel) prevPanel.style.display = key === 'preview' ? 'block' : 'none';
+  if (savedPanel) savedPanel.style.display = key === 'saved' ? 'block' : 'none';
+  if (key === 'preview') {
+    renderNoticeLivePreview();
+    updateNoticeStrengthSummary();
+  } else if (key === 'saved') {
+    loadSavedNoticesList();
+  }
+}
+
 async function initializeNoticeTab() {
   loadNoticeSchoolDefaults();
   if (!noticeInitialized) {
@@ -221,6 +240,7 @@ function loadSavedNoticeIntoEditor(id) {
 
   updateNoticeSaveButtonUi();
   renderNoticeLivePreview();
+  switchNoticeSubTab('write');
   if (typeof showStatus === 'function') showStatus(`Loaded "${n.title || 'Notice'}" into editor. Click "Update Notice" to save changes.`, 'success');
 }
 
