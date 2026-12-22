@@ -101,12 +101,48 @@ async function loadSavedNoticesList() {
   } catch (_) {}
 }
 
+function updateNoticeSaveButtonUi() {
+  const saveBtn = document.getElementById('noticeSaveBtn');
+  const newBtn = document.getElementById('noticeNewBtn');
+  const isEditing = Boolean(noticeEditingId);
+  if (saveBtn) {
+    saveBtn.innerHTML = isEditing
+      ? '<i class="fas fa-sync-alt"></i> Update Notice'
+      : '<i class="fas fa-save"></i> Save Notice';
+    saveBtn.style.color = isEditing ? '#1d4ed8' : '#047857';
+    saveBtn.style.borderColor = isEditing ? '#93c5fd' : '#86efac';
+    saveBtn.style.background = isEditing ? '#eff6ff' : '#ecfdf5';
+  }
+  if (newBtn) {
+    newBtn.style.display = isEditing ? 'inline-flex' : 'none';
+  }
+}
+
+function startNewNotice() {
+  noticeEditingId = '';
+  const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v || ''; };
+  setVal('noticeAiSubjectsInput', '');
+  setVal('noticeTitleInput', '');
+  setVal('noticeBodyInput', '');
+  setVal('noticeWishInput', '');
+  setVal('noticeSide2AiSubjectsInput', '');
+  setVal('noticeSide2TitleInput', '');
+  setVal('noticeSide2BodyInput', '');
+  setVal('noticeSide2WishInput', '');
+  setVal('noticeSide2Regards', '');
+  noticePerClassDetailsMap = {};
+  renderNoticePerClassInputs();
+  updateNoticeSaveButtonUi();
+  renderNoticeLivePreview();
+}
+
 async function saveCurrentNotice(silent = false) {
+  const wasEditing = Boolean(noticeEditingId);
   const title = String(document.getElementById('noticeTitleInput')?.value || '').trim();
   const body = String(document.getElementById('noticeBodyInput')?.value || '').trim();
   if (!title && !body) {
     if (!silent && typeof showStatus === 'function') showStatus('Enter a notice title or message first.', 'warning');
-    return;
+    return false;
   }
   const plan = getNoticePrintPlan();
   const payload = {
@@ -134,18 +170,22 @@ async function saveCurrentNotice(silent = false) {
     const res = await apiCall('/api/notices', 'POST', payload);
     if (res && res.status === 'success') {
       if (res.notice && res.notice.id) noticeEditingId = res.notice.id;
+      updateNoticeSaveButtonUi();
       noticeSavedList = Array.isArray(res.notices) ? res.notices : noticeSavedList;
       renderSavedNoticesList();
       if (!silent && typeof showStatus === 'function') {
         if (res.sheetSynced === false) {
           showStatus(`Saved locally, but Google Sheet sync failed (${res.sheetError || 'check Sheet/GAS deploy'}).`, 'warning');
         } else {
-          showStatus('Notice saved to Google Sheet!', 'success');
+          showStatus(wasEditing ? 'Notice updated in Google Sheet!' : 'Notice saved to Google Sheet!', 'success');
         }
       }
+      return true;
     }
+    return false;
   } catch (err) {
     if (!silent && typeof showStatus === 'function') showStatus('Could not save notice: ' + err.message, 'error');
+    return false;
   }
 }
 
@@ -179,8 +219,9 @@ function loadSavedNoticeIntoEditor(id) {
   noticePerClassDetailsMap = (n.perClassDetails && typeof n.perClassDetails === 'object') ? { ...n.perClassDetails } : {};
   toggleNoticePerClassBox();
 
+  updateNoticeSaveButtonUi();
   renderNoticeLivePreview();
-  if (typeof showStatus === 'function') showStatus(`Loaded "${n.title || 'Notice'}" into editor.`, 'success');
+  if (typeof showStatus === 'function') showStatus(`Loaded "${n.title || 'Notice'}" into editor. Click "Update Notice" to save changes.`, 'success');
 }
 
 async function deleteSavedNotice(id) {
@@ -188,7 +229,10 @@ async function deleteSavedNotice(id) {
   try {
     const res = await apiCall(`/api/notices/${encodeURIComponent(id)}`, 'DELETE');
     if (res && res.status === 'success') {
-      if (noticeEditingId === id) noticeEditingId = '';
+      if (noticeEditingId === id) {
+        noticeEditingId = '';
+        updateNoticeSaveButtonUi();
+      }
       noticeSavedList = Array.isArray(res.notices) ? res.notices : [];
       renderSavedNoticesList();
     }
@@ -870,9 +914,8 @@ function renderNoticeLivePreview() {
   }
 }
 
-function printSchoolNotices() {
+async function printSchoolNotices() {
   saveNoticeSchoolDefaults();
-  saveCurrentNotice(true);
   if (getNoticeType() === 'fee' && noticeFeeStudents.length === 0) {
     if (typeof showStatus === 'function') showStatus('Please upload the Fee Excel sheet (.xlsx) first.', 'warning');
     return;
@@ -880,6 +923,11 @@ function printSchoolNotices() {
   const plan = getNoticePrintPlan();
   if (plan.totalCopies <= 0 || plan.bundles.length === 0) {
     if (typeof showStatus === 'function') showStatus('Select at least 1 class with students or enter custom copies.', 'warning');
+    return;
+  }
+  const savedOk = await saveCurrentNotice(true);
+  if (!savedOk) {
+    if (typeof showStatus === 'function') showStatus('Please enter Notice Title or Message so it can be saved before printing.', 'warning');
     return;
   }
 
