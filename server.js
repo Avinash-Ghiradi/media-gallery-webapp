@@ -1582,14 +1582,22 @@ function persistNoticesHistory() {
 }
 
 app.get('/api/notices', auth.requireAuth, async (req, res) => {
+  let sheetSynced = false;
   try {
     const sheetNotices = await homeworkService.readNoticesFromSheet();
     if (Array.isArray(sheetNotices)) {
       savedNoticesCache = sheetNotices;
       persistNoticesHistory();
+      sheetSynced = true;
     }
   } catch (_) {}
-  res.json({ status: 'success', notices: savedNoticesCache, storage: 'google_sheet' });
+  res.json({
+    status: 'success',
+    notices: savedNoticesCache,
+    sheetSynced,
+    sheetError: sheetSynced ? '' : (homeworkService.getLastNoticeSheetError ? homeworkService.getLastNoticeSheetError() : ''),
+    storage: sheetSynced ? 'google_sheet' : 'local_fallback'
+  });
 });
 
 app.post('/api/notices', auth.requireAuth, async (req, res) => {
@@ -1634,8 +1642,15 @@ app.post('/api/notices', auth.requireAuth, async (req, res) => {
   }
   if (savedNoticesCache.length > 500) savedNoticesCache = savedNoticesCache.slice(0, 500);
   persistNoticesHistory();
-  await homeworkService.writeNoticesToSheet(savedNoticesCache);
-  res.json({ status: 'success', notice: record, notices: savedNoticesCache, storage: 'google_sheet' });
+  const sheetSynced = await homeworkService.writeNoticesToSheet(savedNoticesCache);
+  res.json({
+    status: 'success',
+    notice: record,
+    notices: savedNoticesCache,
+    sheetSynced: Boolean(sheetSynced),
+    sheetError: sheetSynced ? '' : (homeworkService.getLastNoticeSheetError ? homeworkService.getLastNoticeSheetError() : ''),
+    storage: sheetSynced ? 'google_sheet' : 'local_fallback'
+  });
 });
 
 app.delete('/api/notices/:id', auth.requireAuth, async (req, res) => {
@@ -1646,8 +1661,14 @@ app.delete('/api/notices/:id', auth.requireAuth, async (req, res) => {
   } catch (_) {}
   savedNoticesCache = savedNoticesCache.filter(n => n.id !== id);
   persistNoticesHistory();
-  await homeworkService.writeNoticesToSheet(savedNoticesCache);
-  res.json({ status: 'success', notices: savedNoticesCache, storage: 'google_sheet' });
+  const sheetSynced = await homeworkService.writeNoticesToSheet(savedNoticesCache);
+  res.json({
+    status: 'success',
+    notices: savedNoticesCache,
+    sheetSynced: Boolean(sheetSynced),
+    sheetError: sheetSynced ? '' : (homeworkService.getLastNoticeSheetError ? homeworkService.getLastNoticeSheetError() : ''),
+    storage: sheetSynced ? 'google_sheet' : 'local_fallback'
+  });
 });
 
 app.post('/api/examination/generator/scan', auth.requireAuth, async (req, res) => {
