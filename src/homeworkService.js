@@ -5377,6 +5377,7 @@ module.exports = {
   readNoticesFromSheet,
   writeNoticesToSheet,
   getLastNoticeSheetError,
+  loadMetadata,
   saveClassStudents,
   addSingleStudentToSupabase,
   saveExamTimetable,
