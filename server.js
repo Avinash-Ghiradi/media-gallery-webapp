@@ -1583,6 +1583,111 @@ Return ONLY valid JSON with these exact keys:
   }
 });
 
+async function callGeminiImageWithFallback(apiKey, promptText) {
+  const imageModels = ['gemini-2.5-flash-image', 'gemini-2.0-flash-exp-image-generation', 'gemini-3.1-flash-image-preview'];
+  let lastErr = 'Image generation unavailable';
+  for (const model of imageModels) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: promptText }] }],
+          generationConfig: { responseModalities: ['IMAGE', 'TEXT'] }
+        })
+      });
+      const json = await resp.json();
+      if (resp.ok) {
+        const parts = json?.candidates?.[0]?.content?.parts || [];
+        const imgPart = parts.find(p => p.inlineData && p.inlineData.data);
+        if (imgPart) {
+          const mime = imgPart.inlineData.mimeType || 'image/png';
+          return { ok: true, imageDataUrl: `data:${mime};base64,${imgPart.inlineData.data}`, model };
+        }
+      }
+      lastErr = (json && json.error && json.error.message) || `HTTP ${resp.status}`;
+    } catch (e) {
+      lastErr = e.message || 'Network error';
+    }
+  }
+  return { ok: false, error: lastErr };
+}
+
+app.post('/api/notice/ai-festival-post', auth.requireAuth, async (req, res) => {
+  try {
+    const {
+      festivalName = '',
+      language = 'Both',
+      style = 'Traditional Indian Festive',
+      customWish = '',
+      schoolName = 'Success School, Indi'
+    } = req.body || {};
+    const fest = String(festivalName || '').trim();
+    if (!fest) {
+      return res.status(400).json({ status: 'error', message: 'Please enter a Festival / Occasion name first.' });
+    }
+    const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
+    let headline = `Happy ${fest}!`;
+    let wishMessage = customWish || `Wishing all our dear students, parents, and families a joyful, peaceful, and blessed ${fest}!`;
+    let imageDataUrl = '';
+    let usedAiImage = false;
+
+    if (apiKey) {
+      const langInstr = language === 'English'
+        ? 'Write in warm, celebratory English.'
+        : (language === 'Kannada'
+          ? 'Write in warm, celebratory Kannada script.'
+          : 'Write headline in English and a 2-line warm wish combining English and Kannada.');
+      const textPrompt = `You are the Principal of "${schoolName}".
+Create a short, heartwarming ${fest} greeting for school parents & students.
+${customWish ? `Incorporate this wish idea: "${customWish}".` : ''}
+${langInstr}
+Return ONLY valid JSON:
+{
+  "headline": "Short festive greeting title (max 6 words)",
+  "wishMessage": "Warm 1 to 2 sentence wish for parents and students (max 35 words)"
+}`;
+      const imgPrompt = `Create a vibrant, rich, high-quality ${style} celebration artwork background for ${fest} in India.
+Warm glowing festive lights, traditional motifs, flowers, and joyful celebratory atmosphere.
+Leave clean, uncluttered breathing room at the top and bottom edges for school branding and greeting text.
+CRITICAL: Do NOT include any text, letters, words, watermarks, or logos in the image.`;
+
+      const [textOut, imgOut] = await Promise.all([
+        callGeminiWithFallback(apiKey, {
+          contents: [{ role: 'user', parts: [{ text: textPrompt }] }],
+          generationConfig: { temperature: 0.6, responseMimeType: 'application/json' }
+        }),
+        callGeminiImageWithFallback(apiKey, imgPrompt)
+      ]);
+
+      if (textOut && textOut.ok) {
+        const raw = textOut.json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        try {
+          const parsed = JSON.parse(raw.replace(/^```json\s*|\s*```$/g, '').trim());
+          if (parsed.headline) headline = String(parsed.headline).trim();
+          if (parsed.wishMessage) wishMessage = String(parsed.wishMessage).trim();
+        } catch (_) {}
+      }
+      if (imgOut && imgOut.ok && imgOut.imageDataUrl) {
+        imageDataUrl = imgOut.imageDataUrl;
+        usedAiImage = true;
+      }
+    }
+
+    res.json({
+      status: 'success',
+      festivalName: fest,
+      headline,
+      wishMessage,
+      imageDataUrl,
+      usedAiImage
+    });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message });
+  }
+});
+
 // ============================================================================
 // SAVED NOTICES HISTORY (Persistent across sessions)
 // ============================================================================
