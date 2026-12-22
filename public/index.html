@@ -2967,9 +2967,14 @@
                   <div id="noticeStrengthSummary" style="font-size:0.82rem;color:#1e3a8a;font-weight:600;">
                     Total Notices: <strong>0</strong>
                   </div>
-                  <button type="button" onclick="printSchoolNotices()" class="btn-primary lc-inline-btn" style="padding:8px 16px;min-height:0;font-size:0.82rem;font-weight:700;border-radius:8px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
-                    <i class="fas fa-print"></i> Print / Save PDF
-                  </button>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                    <button type="button" id="noticeWhatsAppJpgBtn" onclick="shareNoticeJpgToWhatsApp()" class="btn-secondary lc-inline-btn" style="padding:8px 14px;min-height:0;font-size:0.82rem;font-weight:700;border-radius:8px;color:#15803d;border-color:#86efac;background:#f0fdf4;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
+                      <i class="fab fa-whatsapp"></i> WhatsApp / JPG
+                    </button>
+                    <button type="button" onclick="printSchoolNotices()" class="btn-primary lc-inline-btn" style="padding:8px 16px;min-height:0;font-size:0.82rem;font-weight:700;border-radius:8px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;">
+                      <i class="fas fa-print"></i> Print / Save PDF
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -4036,13 +4041,14 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=516"></script>
-  <script src="/js/homework.js?v=516"></script>
-  <script src="/js/liveClasses.js?v=516"></script>
-  <script src="/js/examination.js?v=516"></script>
-  <script src="/js/questionGenerator.js?v=516"></script>
-  <script src="/js/competitions.js?v=516"></script>
-  <script src="/js/deviceSync.js?v=516"></script>
-  <script src="/js/notice.js?v=516"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="/js/app.js?v=517"></script>
+  <script src="/js/homework.js?v=517"></script>
+  <script src="/js/liveClasses.js?v=517"></script>
+  <script src="/js/examination.js?v=517"></script>
+  <script src="/js/questionGenerator.js?v=517"></script>
+  <script src="/js/competitions.js?v=517"></script>
+  <script src="/js/deviceSync.js?v=517"></script>
+  <script src="/js/notice.js?v=517"></script>
 </body>
 </html>
