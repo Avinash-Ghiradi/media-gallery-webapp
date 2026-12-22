@@ -685,13 +685,24 @@ function printSchoolNotices() {
       const startIdx = s * perSheet;
       const countOnThisSheet = Math.min(perSheet, bundle.copies - startIdx);
       let slips = '';
-      for (let k = 0; k < countOnThisSheet; k++) {
-        const feeStu = Array.isArray(bundle.feeList) && bundle.feeList.length > 0 ? bundle.feeList[startIdx + k] : null;
-        slips += buildSingleNoticeSlipHtml(perSheet, bundle.className, feeStu);
-      }
-      // Fill remaining grid slots as empty dashed placeholders so cut lines stay aligned
-      for (let k = countOnThisSheet; k < perSheet; k++) {
-        slips += '<div class="n-slip n-slip-empty"></div>';
+      for (let k = 0; k < perSheet; k++) {
+        const colIdx = k % cols;
+        const rowIdx = Math.floor(k / cols);
+        const isNotLastCol = cols > 1 && colIdx < cols - 1;
+        const isNotLastRow = rows > 1 && rowIdx < rows - 1;
+        const cutClasses = [
+          'n-cut-cell',
+          isNotLastCol ? 'n-cut-right' : '',
+          isNotLastRow ? 'n-cut-bottom' : ''
+        ].filter(Boolean).join(' ');
+        let slipInner = '<div class="n-slip n-slip-empty"></div>';
+        if (k < countOnThisSheet) {
+          const feeStu = Array.isArray(bundle.feeList) && bundle.feeList.length > 0 ? bundle.feeList[startIdx + k] : null;
+          slipInner = buildSingleNoticeSlipHtml(perSheet, bundle.className, feeStu);
+        }
+        const scissorRight = isNotLastCol && rowIdx === 0 ? '<span class="n-scissor-v">✂</span>' : '';
+        const scissorBottom = isNotLastRow && colIdx === 0 ? '<span class="n-scissor-h">✂</span>' : '';
+        slips += `<div class="${cutClasses}">${scissorRight}${scissorBottom}${slipInner}</div>`;
       }
       sheetsHtml += `
         <div class="n-sheet" style="${sheetCounter > 0 ? 'page-break-before: always;' : ''}grid-template-columns:repeat(${cols}, 1fr);grid-template-rows:repeat(${rows}, ${slipHeightMm}mm);">
@@ -712,8 +723,13 @@ function printSchoolNotices() {
   @page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 6mm; }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: 'Anek Kannada', 'Nirmala UI', 'Noto Sans Kannada', 'Segoe UI', Arial, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .n-sheet { display: grid; width: 100%; border-collapse: collapse; }
-  .n-slip { border: 1.2px solid #000; padding: 5px 8px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: #fff; }
+  .n-sheet { display: grid; width: 100%; }
+  .n-cut-cell { position: relative; padding: 2.2mm; height: 100%; }
+  .n-cut-right { border-right: 1px dashed #64748b; }
+  .n-cut-bottom { border-bottom: 1px dashed #64748b; }
+  .n-scissor-v { position: absolute; right: -5.5px; top: 1px; font-size: 10px; line-height: 1; color: #475569; background: #fff; padding: 0 1px; z-index: 2; }
+  .n-scissor-h { position: absolute; left: 1px; bottom: -5.5px; font-size: 10px; line-height: 1; color: #475569; background: #fff; padding: 0 1px; z-index: 2; }
+  .n-slip { border: 1.2px solid #000; padding: 5px 8px; height: 100%; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: #fff; }
   .n-slip-empty { border: 1px dashed #cbd5e1; }
   .n-hdr { display: flex; align-items: center; gap: 8px; }
   .n-logo { width: 42px; height: 34px; object-fit: contain; flex-shrink: 0; }
