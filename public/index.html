@@ -2727,6 +2727,31 @@
                 <i class="fas fa-edit" style="color:#4f46e5;"></i> Notice Message &amp; Details
               </h2>
 
+              <div style="margin-bottom:10px;">
+                <label for="noticeTypeSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Type of Notice</label>
+                <select id="noticeTypeSelect" onchange="onNoticeTypeChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;color:#0f172a;background:#ffffff;box-sizing:border-box;">
+                  <option value="general">General / Holiday / Event Notice</option>
+                  <option value="fee">Fee Reminder Notice (Excel Remaining Fees)</option>
+                </select>
+              </div>
+
+              <div id="noticeFeeExcelBox" style="display:none;margin-bottom:10px;padding:10px 12px;background:#fff7ed;border:1px solid #fdba74;border-radius:9px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+                  <strong style="font-size:0.78rem;color:#9a3412;"><i class="fas fa-file-excel"></i> Upload Fee Excel (.xlsx / .csv)</strong>
+                  <button type="button" onclick="downloadNoticeFeeSampleExcel()" style="padding:3px 9px;min-height:0;border:1px solid #fdba74;border-radius:6px;background:#ffffff;color:#9a3412;font-size:0.7rem;font-weight:700;cursor:pointer;">
+                    Download Sample .xlsx
+                  </button>
+                </div>
+                <input type="file" id="noticeFeeExcelInput" accept=".xlsx,.xls,.csv" onchange="handleNoticeFeeExcelUpload(this.files[0]);" style="width:100%;font-size:0.76rem;margin-bottom:6px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+                  <label style="display:flex;align-items:center;gap:6px;font-size:0.73rem;font-weight:700;color:#7c2d12;cursor:pointer;">
+                    <input type="checkbox" id="noticeFeeOnlyDueChk" checked onchange="renderNoticeClassControls(); renderNoticeLivePreview();">
+                    <span>Only students with Remaining Fees &gt; 0</span>
+                  </label>
+                  <span id="noticeFeeStatusBadge" style="font-size:0.72rem;font-weight:700;color:#9a3412;">No Excel uploaded</span>
+                </div>
+              </div>
+
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
                 <div>
                   <label for="noticeRefInput" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Notice No.</label>
@@ -3919,13 +3944,13 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=501"></script>
-  <script src="/js/homework.js?v=501"></script>
-  <script src="/js/liveClasses.js?v=501"></script>
-  <script src="/js/examination.js?v=501"></script>
-  <script src="/js/questionGenerator.js?v=501"></script>
-  <script src="/js/competitions.js?v=501"></script>
-  <script src="/js/deviceSync.js?v=501"></script>
-  <script src="/js/notice.js?v=501"></script>
+  <script src="/js/app.js?v=502"></script>
+  <script src="/js/homework.js?v=502"></script>
+  <script src="/js/liveClasses.js?v=502"></script>
+  <script src="/js/examination.js?v=502"></script>
+  <script src="/js/questionGenerator.js?v=502"></script>
+  <script src="/js/competitions.js?v=502"></script>
+  <script src="/js/deviceSync.js?v=502"></script>
+  <script src="/js/notice.js?v=502"></script>
 </body>
 </html>
