@@ -2767,11 +2767,11 @@
                 </div>
               </div>
 
-              <div style="margin-bottom:10px;">
-                <label for="noticeTitleInput" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Notice Name / Subject</label>
+              <div style="margin-bottom:10px;padding:9px 11px;background:linear-gradient(135deg,#f5f3ff,#eef2ff);border:1px solid #c7d2fe;border-radius:9px;">
+                <label for="noticeAiSubjectsInput" style="display:block;font-size:0.72rem;font-weight:800;color:#4338ca;margin-bottom:4px;"><i class="fas fa-magic"></i> AI Subjects / Topics (Enter subjects only &mdash; AI creates Notice Name &amp; Message)</label>
                 <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                  <input type="text" id="noticeTitleInput" oninput="renderNoticeLivePreview()" placeholder="e.g. Deepavali Holiday Notice" style="flex:1 1 180px;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;box-sizing:border-box;">
-                  <select id="noticeAiLangSelect" style="width:auto;height:36px;padding:0 8px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.76rem;font-weight:700;background:#ffffff;">
+                  <input type="text" id="noticeAiSubjectsInput" placeholder="e.g. Drawing &amp; Quiz Competition, Deepavali Holiday" style="flex:1 1 190px;height:36px;padding:0 10px;border:1px solid #a5b4fc;border-radius:8px;font-size:0.82rem;background:#ffffff;box-sizing:border-box;">
+                  <select id="noticeAiLangSelect" style="width:auto;height:36px;padding:0 8px;border:1px solid #a5b4fc;border-radius:8px;font-size:0.76rem;font-weight:700;background:#ffffff;">
                     <option value="Kannada">ಕನ್ನಡ (Kannada)</option>
                     <option value="English">English</option>
                     <option value="Both">Both (Eng + ಕನ್ನಡ)</option>
@@ -2780,6 +2780,11 @@
                     <i class="fas fa-magic"></i> AI Write
                   </button>
                 </div>
+              </div>
+
+              <div style="margin-bottom:10px;">
+                <label for="noticeTitleInput" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Notice Name / Subject</label>
+                <input type="text" id="noticeTitleInput" oninput="renderNoticeLivePreview()" placeholder="Auto-filled by AI or type Notice Name..." style="width:100%;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;box-sizing:border-box;">
               </div>
 
               <div style="margin-bottom:10px;">
@@ -2796,6 +2801,43 @@
               <div style="margin-bottom:10px;">
                 <label for="noticeBodyInput" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Notice Message (English / ಕನ್ನಡ - Anek Kannada)</label>
                 <textarea id="noticeBodyInput" rows="4" oninput="renderNoticeLivePreview()" placeholder="Type or paste notice message here..." style="width:100%;padding:8px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.86rem;font-family:'Anek Kannada','Nirmala UI','Segoe UI',sans-serif;line-height:1.45;box-sizing:border-box;resize:vertical;"></textarea>
+              </div>
+
+              <!-- Optional Per-Class Competition / Custom Details -->
+              <div style="margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;">
+                <label style="display:flex;align-items:center;gap:7px;font-size:0.76rem;font-weight:700;color:#0f172a;cursor:pointer;">
+                  <input type="checkbox" id="noticePerClassModeChk" onchange="toggleNoticePerClassBox()">
+                  <span><i class="fas fa-trophy" style="color:#d97706;"></i> Different Competition / Details per Class</span>
+                </label>
+                <div id="noticePerClassBox" style="display:none;margin-top:8px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+                    <span style="font-size:0.7rem;color:#64748b;">Each class slip automatically shows its own competition/details.</span>
+                    <button type="button" onclick="clearNoticePerClassDetails()" style="padding:2px 8px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#fff;font-size:0.68rem;font-weight:700;cursor:pointer;color:#64748b;">Clear All</button>
+                  </div>
+                  <div id="noticePerClassGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:6px;max-height:175px;overflow-y:auto;"></div>
+                </div>
+              </div>
+
+              <!-- Optional Both-Side Printing (2 Subjects on Back of Same Student Slip) -->
+              <div style="margin-bottom:10px;padding:8px 10px;background:#f0fdf4;border:1px solid #bbf7d0;border-radius:9px;">
+                <label style="display:flex;align-items:center;gap:7px;font-size:0.76rem;font-weight:700;color:#166534;cursor:pointer;">
+                  <input type="checkbox" id="noticeBothSidesChk" onchange="toggleNoticeBothSidesBox()">
+                  <span><i class="fas fa-copy" style="color:#16a34a;"></i> Both-Side Printing (2nd Subject on Back of Same Student Slip)</span>
+                </label>
+                <div id="noticeSide2Box" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed #86efac;">
+                  <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px;">
+                    <input type="text" id="noticeSide2AiSubjectsInput" placeholder="Side 2 Subject / Topic for AI..." style="flex:1 1 160px;height:34px;padding:0 9px;border:1px solid #86efac;border-radius:7px;font-size:0.78rem;background:#fff;box-sizing:border-box;">
+                    <button type="button" id="noticeSide2AiBtn" onclick="generateNoticeSide2WithAi()" class="btn-primary lc-inline-btn" style="height:34px;min-height:0;padding:0 10px;font-size:0.72rem;border-radius:7px;background:linear-gradient(135deg,#059669,#0d9488);white-space:nowrap;">
+                      <i class="fas fa-magic"></i> AI Write Side 2
+                    </button>
+                  </div>
+                  <input type="text" id="noticeSide2TitleInput" oninput="renderNoticeLivePreview()" placeholder="Side 2 Notice Name / Heading" style="width:100%;height:34px;padding:0 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.8rem;font-weight:700;margin-bottom:6px;background:#fff;box-sizing:border-box;">
+                  <textarea id="noticeSide2BodyInput" rows="3" oninput="renderNoticeLivePreview()" placeholder="Side 2 Message (printed on back of each student's slip, mirrored for duplex alignment)..." style="width:100%;padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.82rem;font-family:'Anek Kannada','Nirmala UI','Segoe UI',sans-serif;line-height:1.4;margin-bottom:6px;background:#fff;box-sizing:border-box;resize:vertical;"></textarea>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                    <input type="text" id="noticeSide2WishInput" oninput="renderNoticeLivePreview()" placeholder="Side 2 Highlight / Wish (Optional)" style="width:100%;height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;background:#fff;box-sizing:border-box;">
+                    <input type="text" id="noticeSide2Regards" oninput="renderNoticeLivePreview()" placeholder="Side 2 Regards (blank = same)" style="width:100%;height:32px;padding:0 8px;border:1px solid #cbd5e1;border-radius:6px;font-size:0.76rem;background:#fff;box-sizing:border-box;">
+                  </div>
+                </div>
               </div>
 
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
@@ -2903,6 +2945,10 @@
                   <i class="fas fa-eye" style="color:#0284c7;"></i> Live Single Notice Preview
                 </div>
                 <div id="noticeLivePreviewWrap" style="border:1.2px solid #000;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
+                <div id="noticeLivePreviewSide2Container" style="display:none;margin-top:8px;">
+                  <div style="font-size:0.7rem;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">Back Side (Subject 2) Preview:</div>
+                  <div id="noticeLivePreviewWrapSide2" style="border:1.2px solid #166534;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
+                </div>
               </div>
             </div>
           </div>
@@ -3968,13 +4014,13 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=508"></script>
-  <script src="/js/homework.js?v=508"></script>
-  <script src="/js/liveClasses.js?v=508"></script>
-  <script src="/js/examination.js?v=508"></script>
-  <script src="/js/questionGenerator.js?v=508"></script>
-  <script src="/js/competitions.js?v=508"></script>
-  <script src="/js/deviceSync.js?v=508"></script>
-  <script src="/js/notice.js?v=508"></script>
+  <script src="/js/app.js?v=509"></script>
+  <script src="/js/homework.js?v=509"></script>
+  <script src="/js/liveClasses.js?v=509"></script>
+  <script src="/js/examination.js?v=509"></script>
+  <script src="/js/questionGenerator.js?v=509"></script>
+  <script src="/js/competitions.js?v=509"></script>
+  <script src="/js/deviceSync.js?v=509"></script>
+  <script src="/js/notice.js?v=509"></script>
 </body>
 </html>
