@@ -886,13 +886,13 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
       <div class="n-hdr" style="display:flex;align-items:center;justify-content:center;padding:3px 6px;background:#d1d5db;border-radius:4px;">
         ${logoSrc ? `<img class="n-logo" src="${escapeNoticeHtml(logoSrc)}" alt="School Branding Logo" style="max-width:100%;max-height:${bannerMaxH}px;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;">` : `<div style="font-weight:900;font-size:15px;">${escapeNoticeHtml(schoolName)}</div>`}
       </div>
-      <div class="n-contact" style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;font-size:8.5px;border-bottom:1.2px solid #000;padding:3px 0;margin-top:2px;">
+      <div class="n-contact" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;font-size:8.5px;border-bottom:1.2px solid #000;padding:3px 0;margin-top:2px;">
         <span>${email ? `E-Mail ID - <u>${escapeNoticeHtml(email)}</u>` : ''}</span>
+        ${showClassOnSlip && slipClassText ? `<span style="background:#0f172a;color:#ffffff;padding:1px 7px;border-radius:4px;font-weight:800;font-size:9px;letter-spacing:0.25px;">${escapeNoticeHtml(slipClassText)}</span>` : ''}
         <span>${phone ? `Mob. No.: <u>${escapeNoticeHtml(phone)}</u>` : ''}</span>
       </div>
       <div class="n-ref-row" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:9px;font-weight:600;padding:3px 0;">
         <span>${refNo ? `Notice : ${escapeNoticeHtml(refNo)}` : ''}</span>
-        ${showClassOnSlip && slipClassText ? `<span style="background:#0f172a;color:#ffffff;padding:1px 8px;border-radius:4px;font-weight:800;font-size:9.5px;letter-spacing:0.3px;">${escapeNoticeHtml(slipClassText)}</span>` : ''}
         <span>${dateStr ? `Date : ${escapeNoticeHtml(dateStr)}` : ''}</span>
       </div>
       ${title ? `<div class="n-title" style="font-size:${titleFont}px;text-align:center;font-weight:800;margin:2px 0;"><u>${escapeNoticeHtml(title)}</u></div>` : ''}
