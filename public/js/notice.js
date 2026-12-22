@@ -277,7 +277,7 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '') {
   const bodyHtml = escapeNoticeHtml(bodyRaw).replace(/\n/g, '<br>');
 
   return `
-    <div class="n-slip" style="display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#000;font-family:'Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
+    <div class="n-slip" style="display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#000;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
       <div class="n-hdr" style="display:flex;align-items:center;justify-content:center;padding:3px 6px;background:#d1d5db;border-radius:4px;">
         ${logoSrc ? `<img class="n-logo" src="${escapeNoticeHtml(logoSrc)}" alt="School Branding Logo" style="max-width:100%;max-height:${bannerMaxH}px;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;">` : `<div style="font-weight:900;font-size:15px;">${escapeNoticeHtml(schoolName)}</div>`}
       </div>
@@ -354,10 +354,11 @@ function printSchoolNotices() {
 <head>
 <meta charset="UTF-8">
 <title>School Notice Print</title>
+<link href="https://fonts.googleapis.com/css2?family=Anek+Kannada:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
   @page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 6mm; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: 'Nirmala UI', 'Noto Sans Kannada', 'Segoe UI', Arial, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0; font-family: 'Anek Kannada', 'Nirmala UI', 'Noto Sans Kannada', 'Segoe UI', Arial, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .n-sheet { display: grid; width: 100%; border-collapse: collapse; }
   .n-slip { border: 1.2px solid #000; padding: 5px 8px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; background: #fff; }
   .n-slip-empty { border: 1px dashed #cbd5e1; }
@@ -391,10 +392,19 @@ function printSchoolNotices() {
   doc.open();
   doc.write(html);
   doc.close();
-  setTimeout(() => {
+  const triggerPrint = () => {
     try {
       iframe.contentWindow.focus();
       iframe.contentWindow.print();
     } catch (_) {}
-  }, 350);
+  };
+  try {
+    if (doc.fonts && doc.fonts.ready) {
+      Promise.race([doc.fonts.ready, new Promise(r => setTimeout(r, 900))]).then(() => setTimeout(triggerPrint, 120));
+    } else {
+      setTimeout(triggerPrint, 450);
+    }
+  } catch (_) {
+    setTimeout(triggerPrint, 450);
+  }
 }
