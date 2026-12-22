@@ -1135,9 +1135,9 @@ async function shareNoticeJpgToWhatsApp() {
         await new Promise(r => setTimeout(r, 220));
       }
       if (typeof showStatus === 'function') {
-        showStatus(`Downloaded ${plan.bundles.length} class-wise Notice JPGs! Attach each class JPG in its WhatsApp group.`, 'success');
+        showStatus(`Downloaded ${plan.bundles.length} class-wise Notice JPGs! Drag & drop each class JPG into its WhatsApp group.`, 'success');
       }
-      window.open('https://wa.me/', '_blank', 'noopener,noreferrer');
+      window.open('https://web.whatsapp.com/', '_blank', 'noopener,noreferrer');
       return;
     }
 
@@ -1180,12 +1180,12 @@ async function shareNoticeJpgToWhatsApp() {
     if (typeof showStatus === 'function') {
       showStatus(
         copied
-          ? 'Notice JPG downloaded & copied! Open your WhatsApp class group and press Ctrl+V to send.'
-          : 'Notice JPG downloaded! Attach or drag the JPG into your WhatsApp class group.',
+          ? 'Notice image copied & JPG downloaded! Open your Class Group in WhatsApp Web and press Ctrl+V to send.'
+          : 'Notice JPG downloaded! Open your Class Group in WhatsApp Web and attach/drag the downloaded JPG.',
         'success'
       );
     }
-    window.open('https://wa.me/', '_blank', 'noopener,noreferrer');
+    window.open('https://web.whatsapp.com/', '_blank', 'noopener,noreferrer');
   } catch (err) {
     if (err && err.name === 'AbortError') return;
     if (typeof showStatus === 'function') showStatus('Could not create Notice JPG: ' + err.message, 'error');
