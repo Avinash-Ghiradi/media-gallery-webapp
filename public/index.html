@@ -2714,6 +2714,9 @@
               <button type="button" onclick="refreshNoticeClassStrengths()" class="btn-secondary lc-inline-btn" style="padding:7px 12px;font-size:0.78rem;">
                 <i class="fas fa-sync-alt"></i> Refresh Strength
               </button>
+              <button type="button" onclick="saveCurrentNotice(false)" class="btn-secondary lc-inline-btn" style="padding:8px 14px;font-size:0.82rem;font-weight:700;color:#047857;border-color:#a7f3d0;background:#ecfdf5;">
+                <i class="fas fa-save"></i> Save Notice
+              </button>
               <button type="button" onclick="printSchoolNotices()" class="btn-primary lc-inline-btn" style="padding:8px 16px;font-size:0.84rem;font-weight:700;">
                 <i class="fas fa-print"></i> Print / Save PDF
               </button>
@@ -2893,6 +2896,19 @@
                 <div style="font-size:0.74rem;font-weight:700;color:#475569;margin-bottom:6px;">Live Single Notice Preview:</div>
                 <div id="noticeLivePreviewWrap" style="border:1.2px solid #000;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
               </div>
+            </div>
+          </div>
+
+          <!-- Saved Notices History Card -->
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+              <h2 style="font-size:0.98rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:8px;">
+                <i class="fas fa-history" style="color:#0f766e;"></i> Saved Notices History
+              </h2>
+              <input type="text" id="noticeSavedSearchInput" oninput="renderSavedNoticesList()" placeholder="Search saved notices..." style="height:34px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.78rem;min-width:200px;">
+            </div>
+            <div id="noticeSavedListWrap" style="display:flex;flex-direction:column;gap:8px;max-height:320px;overflow-y:auto;">
+              <div style="padding:14px;text-align:center;color:#64748b;font-size:0.82rem;background:#f8fafc;border-radius:8px;">No saved notices yet.</div>
             </div>
           </div>
         </div>
@@ -3944,13 +3960,13 @@
   </div>
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <script src="/js/app.js?v=502"></script>
-  <script src="/js/homework.js?v=502"></script>
-  <script src="/js/liveClasses.js?v=502"></script>
-  <script src="/js/examination.js?v=502"></script>
-  <script src="/js/questionGenerator.js?v=502"></script>
-  <script src="/js/competitions.js?v=502"></script>
-  <script src="/js/deviceSync.js?v=502"></script>
-  <script src="/js/notice.js?v=502"></script>
+  <script src="/js/app.js?v=503"></script>
+  <script src="/js/homework.js?v=503"></script>
+  <script src="/js/liveClasses.js?v=503"></script>
+  <script src="/js/examination.js?v=503"></script>
+  <script src="/js/questionGenerator.js?v=503"></script>
+  <script src="/js/competitions.js?v=503"></script>
+  <script src="/js/deviceSync.js?v=503"></script>
+  <script src="/js/notice.js?v=503"></script>
 </body>
 </html>
