@@ -179,6 +179,8 @@ function switchAppSection(section) {
   const compBtn = document.getElementById('sectionBtnCompetitions');
   const dsBtn = document.getElementById('sectionBtnDeviceSync');
   if (dsBtn) dsBtn.classList.remove('active');
+  const noticeBtn = document.getElementById('sectionBtnNotice');
+  if (noticeBtn) noticeBtn.classList.remove('active');
   const subNav = document.getElementById('gallerySubNav');
   const hwSubNav = document.getElementById('homeworkSubNav');
   const lcSubNav = document.getElementById('liveClassesSubNav');
@@ -246,6 +248,20 @@ function switchAppSection(section) {
     if (exSubNav) exSubNav.style.display = 'none';
     if (compSubNav) compSubNav.style.display = 'none';
     switchTab('deviceSync');
+  } else if (section === 'notice') {
+    if (galBtn) galBtn.classList.remove('active');
+    if (hwBtn) hwBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.remove('active');
+    if (compBtn) compBtn.classList.remove('active');
+    if (dsBtn) dsBtn.classList.remove('active');
+    if (noticeBtn) noticeBtn.classList.add('active');
+    if (subNav) subNav.style.display = 'none';
+    if (hwSubNav) hwSubNav.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = 'none';
+    if (exSubNav) exSubNav.style.display = 'none';
+    if (compSubNav) compSubNav.style.display = 'none';
+    switchTab('notice');
   } else {
     if (hwBtn) hwBtn.classList.remove('active');
     if (lcBtn) lcBtn.classList.remove('active');
@@ -269,6 +285,8 @@ function switchTab(tabName) {
   const compBtn = document.getElementById('sectionBtnCompetitions');
   const dsBtn = document.getElementById('sectionBtnDeviceSync');
   if (dsBtn) dsBtn.classList.remove('active');
+  const noticeBtn = document.getElementById('sectionBtnNotice');
+  if (noticeBtn) noticeBtn.classList.remove('active');
   const subNav = document.getElementById('gallerySubNav');
   const hwSubNav = document.getElementById('homeworkSubNav');
   const lcSubNav = document.getElementById('liveClassesSubNav');
@@ -326,6 +344,19 @@ function switchTab(tabName) {
     if (exBtn) exBtn.classList.remove('active');
     if (compBtn) compBtn.classList.remove('active');
     if (dsBtn) dsBtn.classList.add('active');
+    if (subNav) subNav.style.display = 'none';
+    if (hwSubNav) hwSubNav.style.display = 'none';
+    if (lcSubNav) lcSubNav.style.display = 'none';
+    if (exSubNav) exSubNav.style.display = 'none';
+    if (compSubNav) compSubNav.style.display = 'none';
+  } else if (tabName === 'notice') {
+    if (galBtn) galBtn.classList.remove('active');
+    if (hwBtn) hwBtn.classList.remove('active');
+    if (lcBtn) lcBtn.classList.remove('active');
+    if (exBtn) exBtn.classList.remove('active');
+    if (compBtn) compBtn.classList.remove('active');
+    if (dsBtn) dsBtn.classList.remove('active');
+    if (noticeBtn) noticeBtn.classList.add('active');
     if (subNav) subNav.style.display = 'none';
     if (hwSubNav) hwSubNav.style.display = 'none';
     if (lcSubNav) lcSubNav.style.display = 'none';
@@ -402,6 +433,10 @@ function switchTab(tabName) {
   } else if (tabName === 'deviceSync') {
     if (typeof initializeDeviceSyncTab === 'function') {
       initializeDeviceSyncTab();
+    }
+  } else if (tabName === 'notice') {
+    if (typeof initializeNoticeTab === 'function') {
+      initializeNoticeTab();
     }
   } else if (tabName === 'delete') {
     loadEventsForDeletion();
