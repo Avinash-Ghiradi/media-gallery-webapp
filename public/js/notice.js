@@ -13,6 +13,7 @@ let noticeSavedList = [];
 let noticeEditingId = '';
 let noticeClassDisplayNames = []; // ordered list of class names
 let noticePerClassDetailsMap = {}; // lowerClassName -> custom competition/details text
+let noticeUserProfile = null; // { isAdmin, isClassTeacher, classTeacherOf }
 let noticeInitialized = false;
 
 const NOTICE_CLASS_ORDER = [
@@ -380,7 +381,38 @@ async function refreshNoticeClassStrengths() {
     NOTICE_CLASS_ORDER.forEach(addCls);
     Object.keys(map).sort().forEach(k => addCls(origNameByLow[k] || k));
   }
-  noticeClassDisplayNames = ordered;
+
+  // Scope classes to Class Teacher's assigned class(es) only (Admins see all classes)
+  if (!noticeUserProfile) {
+    try {
+      if (typeof compData !== 'undefined' && compData && compData.profile) {
+        noticeUserProfile = compData.profile;
+      } else {
+        const pRes = await apiCall('/api/homework/profile', 'GET');
+        if (pRes && (pRes.status === 'success' || typeof pRes.isAdmin === 'boolean')) {
+          noticeUserProfile = pRes;
+        }
+      }
+    } catch (_) {}
+  }
+  let finalOrdered = ordered;
+  if (noticeUserProfile && !noticeUserProfile.isAdmin) {
+    const allowedSet = new Set(
+      (Array.isArray(noticeUserProfile.classTeacherOf) ? noticeUserProfile.classTeacherOf : [])
+        .map(c => String(c || '').trim().toLowerCase())
+        .filter(Boolean)
+    );
+    if (allowedSet.size > 0) {
+      finalOrdered = ordered.filter(c => allowedSet.has(String(c || '').trim().toLowerCase()));
+      if (finalOrdered.length === 0) {
+        finalOrdered = noticeUserProfile.classTeacherOf.map(c => String(c || '').trim()).filter(Boolean);
+      }
+    } else {
+      finalOrdered = [];
+    }
+  }
+
+  noticeClassDisplayNames = finalOrdered;
   renderNoticeClassControls();
   renderNoticePerClassInputs();
 }
@@ -929,7 +961,9 @@ function renderNoticeLivePreview() {
     const due = getActiveNoticeFeeStudentsForClass('');
     sampleFeeStudent = due[0] || { studentName: 'Sample Student', className: 'Nursery', rollNo: '01', remainingFees: 5000 };
   }
-  let previewClass = 'Sample Class';
+  let previewClass = (noticeUserProfile && !noticeUserProfile.isAdmin && noticeClassDisplayNames[0])
+    ? noticeClassDisplayNames[0]
+    : 'Sample Class';
   if (document.getElementById('noticePerClassModeChk')?.checked) {
     const firstEntered = noticeClassDisplayNames.find(c => {
       const low = String(c || '').trim().toLowerCase();
