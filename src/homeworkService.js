@@ -3016,8 +3016,8 @@ async function ensureNoticesSheetTab() {
         requestBody: { requests: [{ addSheet: { properties: { title: 'Notices' } } }] }
       });
     }
-    const ex = await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: 'Notices!A1:U2' });
-    if (!ex.data.values || ex.data.values.length === 0 || (ex.data.values[0] && ex.data.values[0].length < 21)) {
+    const ex = await sheets.spreadsheets.values.get({ spreadsheetId: sheetId, range: 'Notices!A1:W2' });
+    if (!ex.data.values || ex.data.values.length === 0 || (ex.data.values[0] && ex.data.values[0].length < 23)) {
       await sheets.spreadsheets.values.update({
         spreadsheetId: sheetId,
         range: 'Notices!A1',
@@ -3027,7 +3027,8 @@ async function ensureNoticesSheetTab() {
             'ID', 'NoticeType', 'RefNo', 'DateStr', 'Title', 'Salutation', 'Body', 'WishLine', 'Regards',
             'PerSheet', 'TotalCopies', 'CreatedBy', 'UpdatedAtIST',
             'BothSides', 'Side2Title', 'Side2Body', 'Side2WishLine', 'Side2Regards',
-            'PerClassMode', 'PerClassTargetSide', 'PerClassDetailsJson'
+            'PerClassMode', 'PerClassTargetSide', 'PerClassDetailsJson',
+            'ApplyScope', 'SelectedClassesJson'
           ]]
         }
       });
@@ -3050,13 +3051,15 @@ async function readNoticesFromSheet() {
     try {
       const res = await sheets.spreadsheets.values.get({
         spreadsheetId: sheetId,
-        range: 'Notices!A2:U'
+        range: 'Notices!A2:W'
       });
       const rows = res.data.values || [];
       lastNoticeSheetError = '';
       return rows.filter(r => r && r[0]).map(r => {
         let perClassDetails = {};
+        let selectedClasses = [];
         try { if (r[20]) perClassDetails = JSON.parse(String(r[20])); } catch (_) {}
+        try { if (r[22]) selectedClasses = JSON.parse(String(r[22])); } catch (_) {}
         return {
           id: String(r[0] || ''),
           noticeType: String(r[1] || 'general'),
@@ -3078,7 +3081,9 @@ async function readNoticesFromSheet() {
           side2Regards: String(r[17] || ''),
           perClassMode: String(r[18] || '').toLowerCase() === 'true',
           perClassTargetSide: String(r[19] || 'auto'),
-          perClassDetails: (perClassDetails && typeof perClassDetails === 'object') ? perClassDetails : {}
+          perClassDetails: (perClassDetails && typeof perClassDetails === 'object') ? perClassDetails : {},
+          applyScope: String(r[21] || 'all'),
+          selectedClasses: Array.isArray(selectedClasses) ? selectedClasses : []
         };
       });
     } catch (e) {
@@ -3105,7 +3110,7 @@ async function writeNoticesToSheet(noticesList = []) {
     try {
       await sheets.spreadsheets.values.clear({
         spreadsheetId: sheetId,
-        range: 'Notices!A2:U'
+        range: 'Notices!A2:W'
       });
       if (noticesList.length > 0) {
         const values = noticesList.map(n => [
@@ -3129,7 +3134,9 @@ async function writeNoticesToSheet(noticesList = []) {
           n.side2Regards || '',
           n.perClassMode ? 'true' : 'false',
           n.perClassTargetSide || 'auto',
-          n.perClassDetails ? JSON.stringify(n.perClassDetails) : '{}'
+          n.perClassDetails ? JSON.stringify(n.perClassDetails) : '{}',
+          n.applyScope || 'all',
+          Array.isArray(n.selectedClasses) ? JSON.stringify(n.selectedClasses) : '[]'
         ]);
         await sheets.spreadsheets.values.update({
           spreadsheetId: sheetId,
