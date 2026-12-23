@@ -2822,14 +2822,14 @@ async function finalizeAndSubmitQuestionPaper() {
   await saveGeneratedQuestionPaper('submitted');
 }
 
-async function saveGeneratedQuestionPaper(targetStatus = 'draft') {
+async function saveGeneratedQuestionPaper(targetStatus = 'draft', silent = false) {
   readQpgMetaInputs();
   if (!qpgPaper.examName || !qpgPaper.className || !qpgPaper.subject) {
-    showStatus('Please select Exam Name, Class, and Subject first.', 'error');
+    if (!silent) showStatus('Please select Exam Name, Class, and Subject first.', 'error');
     return;
   }
   if (!qpgCanEditClassSubject(qpgPaper.className, qpgPaper.subject)) {
-    showStatus('Permission denied: You can only generate, edit, or update question papers for your assigned classes and subjects.', 'error');
+    if (!silent) showStatus('Permission denied: You can only generate, edit, or update question papers for your assigned classes and subjects.', 'error');
     return;
   }
   const finalStatus = targetStatus === 'submitted'
@@ -2837,7 +2837,7 @@ async function saveGeneratedQuestionPaper(targetStatus = 'draft') {
     : ((qpgEditingPaperMeta && qpgEditingPaperMeta.paperStatus === 'submitted') ? 'submitted' : 'draft');
   const isUpdate = Boolean(qpgEditingPaperMeta && (qpgEditingPaperMeta.paperId || qpgEditingPaperMeta.fileId));
   const btn = finalStatus === 'submitted' ? document.getElementById('qpgSubmitBtn') : document.getElementById('qpgSaveBtn');
-  if (btn) {
+  if (!silent && btn) {
     btn.disabled = true;
     btn.innerHTML = finalStatus === 'submitted'
       ? '<i class="fas fa-spinner fa-spin"></i> Submitting...'
@@ -2887,18 +2887,22 @@ async function saveGeneratedQuestionPaper(targetStatus = 'draft') {
       };
       renderQpgSavedList();
       updateQpgReadOnlyUI();
-      if (finalStatus === 'submitted') {
-        showStatus(`Submitted & finalized ${qpgPaper.className} ${qpgPaper.subject} — ready for Class Teacher & Admin printing!`, 'success');
-      } else {
-        showStatus(`${isUpdate ? 'Updated draft' : 'Saved draft'} for ${qpgPaper.className} ${qpgPaper.subject}. Type SUBMIT when ready to finalize.`, 'success');
+      if (!silent) {
+        if (finalStatus === 'submitted') {
+          showStatus(`Submitted & finalized ${qpgPaper.className} ${qpgPaper.subject} — ready for Class Teacher & Admin printing!`, 'success');
+        } else if (res.cloudSynced === false) {
+          showStatus(`Saved on server for ${qpgPaper.className} ${qpgPaper.subject} (${res.cloudError || 'redeploy Code.gs for Google Sheet sync'}).`, 'warning');
+        } else {
+          showStatus(`${isUpdate ? 'Updated draft' : 'Saved draft'} in Google Sheet for ${qpgPaper.className} ${qpgPaper.subject}.`, 'success');
+        }
       }
-    } else {
+    } else if (!silent) {
       showStatus((res && res.message) || 'Failed to save question paper.', 'error');
     }
   } catch (err) {
-    showStatus('Error saving question paper: ' + err.message, 'error');
+    if (!silent) showStatus('Error saving question paper: ' + err.message, 'error');
   } finally {
-    if (btn) {
+    if (!silent && btn) {
       btn.disabled = false;
     }
     updateQpgReadOnlyUI();
