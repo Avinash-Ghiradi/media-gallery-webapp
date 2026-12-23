@@ -2740,16 +2740,18 @@
             </details>
           </div>
 
-          <!-- Subtab 1: Write Notice -->
+          <!-- Subtab 1: Write Notice (Single Unified Card Container) -->
           <style>
-            .notice-write-grid { display: grid; grid-template-columns: 1fr; gap: 16px; align-items: start; margin-bottom: 14px; }
+            .notice-write-grid { display: grid; grid-template-columns: 1fr; gap: 18px; align-items: start; }
             @media (min-width: 960px) {
               .notice-write-grid { grid-template-columns: 0.92fr 1.08fr; }
               .notice-write-preview-sticky { position: sticky; top: 14px; }
             }
           </style>
-          <div id="noticeWritePanel" class="notice-write-grid">
-            <div class="card" style="margin-bottom:0;order:2;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(15,23,42,0.04);padding:16px 18px;">
+          <div id="noticeWritePanel" style="margin-bottom:14px;">
+            <div class="card" style="margin-bottom:0;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(15,23,42,0.04);padding:16px 18px;">
+              <div class="notice-write-grid">
+                <div style="order:2;min-width:0;">
               <h2 style="font-size:0.98rem;font-weight:800;color:#0f172a;margin:0 0 12px 0;display:flex;align-items:center;gap:8px;">
                 <i class="fas fa-edit" style="color:#4f46e5;"></i> Notice Message &amp; Details
               </h2>
@@ -2901,26 +2903,24 @@
                   <i class="fas fa-save"></i> Save Notice
                 </button>
               </div>
-            </div>
+                </div>
 
-            <!-- Live Single Notice Preview beside Write Form (Sticky on Desktop) -->
-            <div class="card notice-write-preview-sticky" style="margin-bottom:0;order:1;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(15,23,42,0.04);padding:14px 16px;background:linear-gradient(180deg,#ffffff,#f8fafc);">
-              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
-                <h2 style="font-size:0.94rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:7px;">
-                  <i class="fas fa-eye" style="color:#0284c7;"></i> Live Single Notice Preview
-                </h2>
-                <button type="button" onclick="switchNoticeSubTab('preview')" class="btn-primary lc-inline-btn" style="padding:5px 12px;min-height:0;font-size:0.74rem;font-weight:700;border-radius:8px;display:inline-flex;align-items:center;gap:5px;">
-                  <i class="fas fa-print"></i> Preview &amp; Print &rarr;
-                </button>
-              </div>
-              <div id="noticeWriteLivePreviewWrap" style="border:1.2px solid #000;background:#fff;padding:6px 8px;border-radius:6px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;box-shadow:0 2px 8px rgba(15,23,42,0.06);"></div>
-              <div id="noticeWriteLivePreviewSide2Container" style="display:none;margin-top:10px;">
-                <div style="font-size:0.7rem;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">Back Side (Subject 2) Preview:</div>
-                <div id="noticeWriteLivePreviewWrapSide2" style="border:1.2px solid #166534;background:#fff;padding:6px 8px;border-radius:6px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;box-shadow:0 2px 8px rgba(15,23,42,0.06);"></div>
-              </div>
-              <div style="margin-top:10px;padding:7px 10px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;font-size:0.72rem;color:#1e40af;display:flex;align-items:center;justify-content:space-between;gap:8px;">
-                <span><i class="fas fa-info-circle"></i> Updates live as you type.</span>
-                <span style="font-weight:700;">Font: Anek Kannada</span>
+                <!-- Live Single Notice Preview beside Write Form (Sticky on Desktop, inside same card) -->
+                <div class="notice-write-preview-sticky" style="order:1;min-width:0;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">
+                    <h2 style="font-size:0.94rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:7px;">
+                      <i class="fas fa-eye" style="color:#0284c7;"></i> Live Single Notice Preview
+                    </h2>
+                    <button type="button" onclick="switchNoticeSubTab('preview')" class="btn-primary lc-inline-btn" style="padding:5px 12px;min-height:0;font-size:0.74rem;font-weight:700;border-radius:8px;display:inline-flex;align-items:center;gap:5px;">
+                      <i class="fas fa-print"></i> Preview &amp; Print &rarr;
+                    </button>
+                  </div>
+                  <div id="noticeWriteLivePreviewWrap" style="border:1.2px solid #000;background:#fff;padding:6px 8px;border-radius:6px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;box-shadow:0 2px 8px rgba(15,23,42,0.06);"></div>
+                  <div id="noticeWriteLivePreviewSide2Container" style="display:none;margin-top:10px;">
+                    <div style="font-size:0.7rem;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">Back Side (Subject 2) Preview:</div>
+                    <div id="noticeWriteLivePreviewWrapSide2" style="border:1.2px solid #166534;background:#fff;padding:6px 8px;border-radius:6px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;box-shadow:0 2px 8px rgba(15,23,42,0.06);"></div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -4089,13 +4089,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=546"></script>
-  <script src="/js/homework.js?v=546"></script>
-  <script src="/js/liveClasses.js?v=546"></script>
-  <script src="/js/examination.js?v=546"></script>
-  <script src="/js/questionGenerator.js?v=546"></script>
-  <script src="/js/competitions.js?v=546"></script>
-  <script src="/js/deviceSync.js?v=546"></script>
-  <script src="/js/notice.js?v=546"></script>
+  <script src="/js/app.js?v=547"></script>
+  <script src="/js/homework.js?v=547"></script>
+  <script src="/js/liveClasses.js?v=547"></script>
+  <script src="/js/examination.js?v=547"></script>
+  <script src="/js/questionGenerator.js?v=547"></script>
+  <script src="/js/competitions.js?v=547"></script>
+  <script src="/js/deviceSync.js?v=547"></script>
+  <script src="/js/notice.js?v=547"></script>
 </body>
 </html>
