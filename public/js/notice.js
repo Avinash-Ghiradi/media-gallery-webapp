@@ -87,7 +87,7 @@ function switchNoticeSubTab(tabKey = 'write') {
   const writePanel = document.getElementById('noticeWritePanel');
   const prevPanel = document.getElementById('noticePreviewPrintPanel');
   const savedPanel = document.getElementById('noticeSavedPanel');
-  if (writePanel) writePanel.style.display = key === 'write' ? 'block' : 'none';
+  if (writePanel) writePanel.style.display = key === 'write' ? 'grid' : 'none';
   if (prevPanel) prevPanel.style.display = key === 'preview' ? 'block' : 'none';
   if (savedPanel) savedPanel.style.display = key === 'saved' ? 'block' : 'none';
   if (key === 'preview') {
@@ -951,7 +951,8 @@ function renderNoticeLivePreview() {
   saveNoticeSchoolDefaults();
   updateNoticeStrengthSummary();
   const wrap = document.getElementById('noticeLivePreviewWrap');
-  if (!wrap) return;
+  const writeWrap = document.getElementById('noticeWriteLivePreviewWrap');
+  if (!wrap && !writeWrap) return;
   const perSheet = getEffectiveNoticePerSheet();
   let sampleFeeStudent = null;
   if (getNoticeType() === 'fee') {
@@ -968,17 +969,23 @@ function renderNoticeLivePreview() {
     });
     if (firstEntered) previewClass = firstEntered;
   }
-  wrap.innerHTML = buildSingleNoticeSlipHtml(perSheet, previewClass, sampleFeeStudent, null);
+  const slip1Html = buildSingleNoticeSlipHtml(perSheet, previewClass, sampleFeeStudent, null);
+  if (wrap) wrap.innerHTML = slip1Html;
+  if (writeWrap) writeWrap.innerHTML = slip1Html;
 
-  const side2Wrap = document.getElementById('noticeLivePreviewWrapSide2');
-  const side2Cont = document.getElementById('noticeLivePreviewSide2Container');
   const side2Data = getNoticeSide2Data();
-  if (side2Cont && side2Wrap) {
-    side2Cont.style.display = side2Data ? 'block' : 'none';
-    if (side2Data) {
-      side2Wrap.innerHTML = buildSingleNoticeSlipHtml(perSheet, previewClass, sampleFeeStudent, side2Data);
+  const slip2Html = side2Data ? buildSingleNoticeSlipHtml(perSheet, previewClass, sampleFeeStudent, side2Data) : '';
+  [
+    ['noticeLivePreviewWrapSide2', 'noticeLivePreviewSide2Container'],
+    ['noticeWriteLivePreviewWrapSide2', 'noticeWriteLivePreviewSide2Container']
+  ].forEach(([wId, cId]) => {
+    const sWrap = document.getElementById(wId);
+    const sCont = document.getElementById(cId);
+    if (sCont && sWrap) {
+      sCont.style.display = side2Data ? 'block' : 'none';
+      if (side2Data) sWrap.innerHTML = slip2Html;
     }
-  }
+  });
 }
 
 async function printSchoolNotices() {
