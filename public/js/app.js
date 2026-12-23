@@ -6738,7 +6738,7 @@ async function enableDeviceLockOnThisDevice() {
     refreshLoginDeviceLockButton();
     showDeviceLockProfileMsg('Device lock unlock enabled on this device!', false);
   } catch (err) {
-    showDeviceLockProfileMsg(err.message || 'Could not enable device lock.', true);
+    showDeviceLockProfileMsg(formatFriendlyDeviceLockError(err, 'Could not enable device lock on this device.'), true);
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -6834,6 +6834,22 @@ async function performWebAuthnAssertion() {
   return verifyRes;
 }
 
+function formatFriendlyDeviceLockError(err, fallbackMsg) {
+  const name = err && err.name ? String(err.name) : '';
+  const msg = err && err.message ? String(err.message) : '';
+  if (name === 'NotAllowedError' || /timed out|not allowed|webauthn-2/i.test(msg)) {
+    return 'Verification was cancelled or timed out. Please tap again or use your password.';
+  }
+  if (name === 'InvalidStateError') {
+    return 'Device lock is already set up on this device.';
+  }
+  if (name === 'NotSupportedError' || name === 'SecurityError') {
+    return 'Device lock is not available here. Please use your password.';
+  }
+  const clean = msg.replace(/\s*See:\s*https?:\/\/\S+/gi, '').trim();
+  return clean || fallbackMsg || 'Verification failed. Please try again.';
+}
+
 async function loginWithDeviceLock() {
   const btn = document.getElementById('loginDeviceLockBtn');
   if (btn) btn.disabled = true;
@@ -6845,7 +6861,7 @@ async function loginWithDeviceLock() {
     showLoginStatus('Unlocked! Loading application...', 'success');
     setTimeout(() => checkAuthentication(), 400);
   } catch (err) {
-    showLoginStatus(err.message || 'Device lock failed. Please use your password.', 'error');
+    showLoginStatus(formatFriendlyDeviceLockError(err, 'Device lock failed. Please use your password.'), 'error');
   } finally {
     if (btn) btn.disabled = false;
   }
@@ -6886,7 +6902,7 @@ async function unlockAppWithDeviceLock() {
     if (overlay) overlay.style.display = 'none';
   } catch (err) {
     if (errEl) {
-      errEl.textContent = err.message || 'Verification failed. Try again.';
+      errEl.textContent = formatFriendlyDeviceLockError(err, 'Verification failed. Try again or use your password.');
       errEl.style.display = 'block';
     }
   } finally {
