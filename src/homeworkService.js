@@ -2315,6 +2315,30 @@ async function getExaminationData(sessionUser) {
     }
   }
   try {
+    const localPapers = readLocalSavedQuestionPapers();
+    if (localPapers.length > 0) {
+      const seen = new Set(savedQuestionPapers.map(s => `${String(s.examName || '').toLowerCase()}|${String(s.className || '').toLowerCase()}|${String(s.subject || '').toLowerCase()}`));
+      localPapers.forEach(lp => {
+        const k = `${String(lp.examName || '').toLowerCase()}|${String(lp.className || '').toLowerCase()}|${String(lp.subject || '').toLowerCase()}`;
+        if (!seen.has(k)) {
+          seen.add(k);
+          savedQuestionPapers.push({
+            paperId: lp.paperId,
+            examName: lp.examName,
+            className: normalizeExamClass(lp.className),
+            subject: lp.subject,
+            title: lp.title,
+            fileId: lp.fileId,
+            updatedBy: lp.updatedBy,
+            updatedAt: lp.updatedAt,
+            paperStatus: lp.paperStatus || 'draft'
+          });
+        }
+      });
+    }
+  } catch (_) {}
+
+  try {
     const supaStMap = await readClassStudentsFromSupabase();
     if (supaStMap && typeof supaStMap === 'object') {
       classStudentsMap = {};
@@ -2868,6 +2892,24 @@ async function canTeacherEditQuestionPaper(profile, className, subject) {
   return false;
 }
 
+const SAVED_QP_FALLBACK_FILE = path.join(__dirname, '..', 'saved_question_papers.json');
+
+function readLocalSavedQuestionPapers() {
+  try {
+    if (fs.existsSync(SAVED_QP_FALLBACK_FILE)) {
+      const arr = JSON.parse(fs.readFileSync(SAVED_QP_FALLBACK_FILE, 'utf8'));
+      return Array.isArray(arr) ? arr : [];
+    }
+  } catch (_) {}
+  return [];
+}
+
+function writeLocalSavedQuestionPapers(list) {
+  try {
+    fs.writeFileSync(SAVED_QP_FALLBACK_FILE, JSON.stringify(list, null, 2));
+  } catch (_) {}
+}
+
 async function saveGeneratedQuestionPaper(sessionUser, payload = {}) {
   const profile = await resolveTeacherProfile(sessionUser);
   const examName = String(payload.examName || '').trim();
@@ -2876,69 +2918,142 @@ async function saveGeneratedQuestionPaper(sessionUser, payload = {}) {
   if (!examName || !className || !subject) {
     return { status: 'error', message: 'Exam Name, Class, and Subject are required.' };
   }
-  if (!config.gasWebAppUrl) {
-    return { status: 'error', message: 'GAS WebApp URL is required.' };
-  }
   const allowed = await canTeacherEditQuestionPaper(profile, className, subject);
   if (!allowed) {
     return { status: 'error', message: 'Permission denied: You can only generate, edit, or update question papers for your assigned classes and subjects.' };
   }
   const paperStatus = String(payload.paperStatus || 'draft').trim().toLowerCase() === 'submitted' ? 'submitted' : 'draft';
-  const gasRes = await callGasBridge('saveGeneratedQuestionPaper', {
-    paperId: String(payload.paperId || '').trim(),
-    fileId: String(payload.fileId || '').trim(),
+  const title = String(payload.title || `${examName} - ${className} ${subject}`).trim();
+  const updatedBy = profile.teacherName || profile.username || '';
+  const nowIst = new Date().toLocaleString('en-IN', {
+    timeZone: 'Asia/Kolkata', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+  }) + ' IST';
+
+  let gasRes = null;
+  if (config.gasWebAppUrl) {
+    gasRes = await callGasBridge('saveGeneratedQuestionPaper', {
+      paperId: String(payload.paperId || '').trim(),
+      fileId: String(payload.fileId || '').trim(),
+      examName,
+      className,
+      subject,
+      title,
+      updatedBy,
+      paperStatus,
+      paperData: payload.paperData || {}
+    }).catch(() => null);
+  }
+
+  const paperId = (gasRes && gasRes.paperId) || String(payload.paperId || '').trim() || ('QPG-' + Date.now());
+  const fileId = (gasRes && gasRes.fileId) || String(payload.fileId || '').trim() || ('LOCAL-' + Date.now());
+  const updatedAt = (gasRes && gasRes.updatedAt) || nowIst;
+
+  // Always mirror in local JSON store so it works even if GAS/Drive is unreachable
+  const localList = readLocalSavedQuestionPapers();
+  const idx = localList.findIndex(s =>
+    (s.paperId && s.paperId === paperId) ||
+    (String(s.examName || '').toLowerCase() === examName.toLowerCase() &&
+     String(s.className || '').toLowerCase() === className.toLowerCase() &&
+     String(s.subject || '').toLowerCase() === subject.toLowerCase())
+  );
+  const entry = {
+    paperId,
     examName,
     className,
     subject,
-    title: String(payload.title || `${examName} - ${className} ${subject}`).trim(),
-    updatedBy: profile.teacherName || profile.username || '',
+    title,
+    fileId,
+    updatedBy,
+    updatedAt,
     paperStatus,
     paperData: payload.paperData || {}
-  });
+  };
+  if (idx >= 0) localList[idx] = entry;
+  else localList.unshift(entry);
+  writeLocalSavedQuestionPapers(localList);
+
+  examinationCacheData = null;
   if (gasRes && gasRes.status === 'success') {
-    examinationCacheData = null;
-    return { ...gasRes, paperStatus };
+    return { ...gasRes, paperStatus, cloudSynced: true };
   }
-  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to save question paper.' };
+  return {
+    status: 'success',
+    paperId,
+    fileId,
+    updatedAt,
+    paperStatus,
+    cloudSynced: false,
+    cloudError: (gasRes && gasRes.message) || 'Saved on server (redeploy Code.gs for Google Sheet/Drive sync).'
+  };
 }
 
 async function getGeneratedQuestionPaper(sessionUser, query = {}) {
   await resolveTeacherProfile(sessionUser);
-  if (!config.gasWebAppUrl) {
-    return { status: 'error', message: 'GAS WebApp URL is required.' };
+  const fileId = String(query.fileId || '').trim();
+  const examName = String(query.examName || '').trim();
+  const className = normalizeExamClass(query.className || '');
+  const subject = String(query.subject || '').trim();
+
+  if (config.gasWebAppUrl && !fileId.startsWith('LOCAL-')) {
+    const gasRes = await callGasBridge('getGeneratedQuestionPaper', {
+      fileId,
+      examName,
+      className,
+      subject
+    }).catch(() => null);
+    if (gasRes && gasRes.status === 'success' && gasRes.paperData) {
+      return gasRes;
+    }
   }
-  const gasRes = await callGasBridge('getGeneratedQuestionPaper', {
-    fileId: String(query.fileId || '').trim(),
-    examName: String(query.examName || '').trim(),
-    className: normalizeExamClass(query.className || ''),
-    subject: String(query.subject || '').trim()
-  });
-  return gasRes || { status: 'not_found' };
+
+  const localList = readLocalSavedQuestionPapers();
+  const found = localList.find(s =>
+    (fileId && s.fileId === fileId) ||
+    (examName && className && subject &&
+      String(s.examName || '').toLowerCase() === examName.toLowerCase() &&
+      String(s.className || '').toLowerCase() === className.toLowerCase() &&
+      String(s.subject || '').toLowerCase() === subject.toLowerCase())
+  );
+  if (found && found.paperData) {
+    return { status: 'success', fileId: found.fileId, paperData: found.paperData };
+  }
+  return { status: 'not_found', message: 'No saved question paper found.' };
 }
 
 async function deleteGeneratedQuestionPaper(sessionUser, payload = {}) {
   const profile = await resolveTeacherProfile(sessionUser);
-  if (!config.gasWebAppUrl) {
-    return { status: 'error', message: 'GAS WebApp URL is required.' };
-  }
   const className = normalizeExamClass(payload.className || '');
   const subject = String(payload.subject || '').trim();
   const allowed = await canTeacherEditQuestionPaper(profile, className, subject);
   if (!allowed) {
     return { status: 'error', message: 'Permission denied: You can only delete question papers for your assigned classes and subjects.' };
   }
-  const gasRes = await callGasBridge('deleteGeneratedQuestionPaper', {
-    paperId: String(payload.paperId || '').trim(),
-    fileId: String(payload.fileId || '').trim(),
-    examName: String(payload.examName || '').trim(),
-    className,
-    subject
-  });
-  if (gasRes && gasRes.status === 'success') {
-    examinationCacheData = null;
-    return gasRes;
+  const paperId = String(payload.paperId || '').trim();
+  const fileId = String(payload.fileId || '').trim();
+  const examName = String(payload.examName || '').trim();
+
+  const localList = readLocalSavedQuestionPapers().filter(s =>
+    !(paperId && s.paperId === paperId) &&
+    !(fileId && s.fileId === fileId) &&
+    !(examName && className && subject &&
+      String(s.examName || '').toLowerCase() === examName.toLowerCase() &&
+      String(s.className || '').toLowerCase() === className.toLowerCase() &&
+      String(s.subject || '').toLowerCase() === subject.toLowerCase())
+  );
+  writeLocalSavedQuestionPapers(localList);
+
+  let gasRes = null;
+  if (config.gasWebAppUrl) {
+    gasRes = await callGasBridge('deleteGeneratedQuestionPaper', {
+      paperId,
+      fileId,
+      examName,
+      className,
+      subject
+    }).catch(() => null);
   }
-  return { status: 'error', message: (gasRes && gasRes.message) || 'Failed to delete question paper.' };
+  examinationCacheData = null;
+  return (gasRes && gasRes.status === 'success') ? gasRes : { status: 'success' };
 }
 
 async function saveExamTimetable(sessionUser, payload = {}) {
