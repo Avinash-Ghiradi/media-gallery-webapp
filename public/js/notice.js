@@ -447,6 +447,11 @@ async function refreshNoticeClassStrengths() {
   }
 
   noticeClassDisplayNames = finalOrdered;
+  const scopeWrap = document.getElementById('noticeApplyScopeWrap');
+  if (scopeWrap) {
+    const isRestrictedTeacher = Boolean(noticeUserProfile && noticeUserProfile.isAdmin === false);
+    scopeWrap.style.display = isRestrictedTeacher ? 'none' : 'block';
+  }
   renderNoticeClassControls();
   renderNoticePerClassInputs();
 }
@@ -691,28 +696,68 @@ function renderNoticeClassControls() {
   }
 
   const multiWrap = document.getElementById('noticeMultiClassesWrap');
+  const writeGrid = document.getElementById('noticeWriteClassesGrid');
+  const buildChipHtml = (c, clsAttr) => {
+    const cnt = getNoticeClassStrength(c);
+    return `
+      <label style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 7px;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;font-size:0.71rem;font-weight:700;cursor:pointer;min-width:0;box-sizing:border-box;">
+        <span style="display:inline-flex;align-items:center;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          <input type="checkbox" class="${clsAttr}" value="${escapeNoticeHtml(c)}" ${cnt > 0 ? 'checked' : ''} onchange="syncNoticeClassSelection('${clsAttr}', this)" style="margin:0;width:13px;height:13px;flex-shrink:0;">
+          <span style="overflow:hidden;text-overflow:ellipsis;">${escapeNoticeHtml(c)}</span>
+        </span>
+        <span style="background:#eff6ff;color:#1d4ed8;padding:1px 5px;border-radius:999px;font-size:0.65rem;flex-shrink:0;">${cnt}</span>
+      </label>
+    `;
+  };
   if (multiWrap) {
-    multiWrap.innerHTML = noticeClassDisplayNames.map(c => {
-      const cnt = getNoticeClassStrength(c);
-      return `
-        <label style="display:flex;align-items:center;justify-content:space-between;gap:4px;padding:3px 7px;background:#ffffff;border:1px solid #cbd5e1;border-radius:6px;font-size:0.71rem;font-weight:700;cursor:pointer;min-width:0;box-sizing:border-box;">
-          <span style="display:inline-flex;align-items:center;gap:4px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
-            <input type="checkbox" class="notice-cls-chk" value="${escapeNoticeHtml(c)}" ${cnt > 0 ? 'checked' : ''} onchange="updateNoticeStrengthSummary()" style="margin:0;width:13px;height:13px;flex-shrink:0;">
-            <span style="overflow:hidden;text-overflow:ellipsis;">${escapeNoticeHtml(c)}</span>
-          </span>
-          <span style="background:#eff6ff;color:#1d4ed8;padding:1px 5px;border-radius:999px;font-size:0.65rem;flex-shrink:0;">${cnt}</span>
-        </label>
-      `;
-    }).join('');
+    multiWrap.innerHTML = noticeClassDisplayNames.map(c => buildChipHtml(c, 'notice-cls-chk')).join('');
+  }
+  if (writeGrid) {
+    writeGrid.innerHTML = noticeClassDisplayNames.map(c => buildChipHtml(c, 'notice-write-cls-chk')).join('');
   }
   onNoticeQtyModeChange();
 }
 
+function syncNoticeClassSelection(sourceClass, cb) {
+  const val = cb.value;
+  const checked = cb.checked;
+  const otherSelector = sourceClass === 'notice-write-cls-chk' ? '.notice-cls-chk' : '.notice-write-cls-chk';
+  document.querySelectorAll(otherSelector).forEach(other => {
+    if (other.value === val) other.checked = checked;
+  });
+  const allBoxes = Array.from(document.querySelectorAll('.notice-cls-chk'));
+  const allChecked = allBoxes.length > 0 && allBoxes.every(x => x.checked);
+  const scopeSel = document.getElementById('noticeApplyScopeSelect');
+  if (scopeSel && sourceClass === 'notice-cls-chk') {
+    scopeSel.value = allChecked ? 'all' : 'selected';
+    const box = document.getElementById('noticeWriteSelectedClassesBox');
+    if (box) box.style.display = scopeSel.value === 'selected' ? 'block' : 'none';
+  }
+  updateNoticeStrengthSummary();
+  renderNoticeLivePreview();
+}
+
+function onNoticeApplyScopeChange() {
+  const scope = document.getElementById('noticeApplyScopeSelect')?.value || 'all';
+  const box = document.getElementById('noticeWriteSelectedClassesBox');
+  if (box) box.style.display = scope === 'selected' ? 'block' : 'none';
+  if (scope === 'all') {
+    toggleAllNoticeClasses(true);
+  }
+  const qtySel = document.getElementById('noticeQtyModeSelect');
+  if (qtySel && qtySel.value !== 'multi') {
+    qtySel.value = 'multi';
+    onNoticeQtyModeChange();
+  }
+  renderNoticeLivePreview();
+}
+
 function toggleAllNoticeClasses(checked) {
-  document.querySelectorAll('.notice-cls-chk').forEach(cb => {
+  document.querySelectorAll('.notice-cls-chk, .notice-write-cls-chk').forEach(cb => {
     cb.checked = checked;
   });
   updateNoticeStrengthSummary();
+  renderNoticeLivePreview();
 }
 
 function onNoticeQtyModeChange() {
@@ -1008,6 +1053,14 @@ function renderNoticeLivePreview() {
   let previewClass = (noticeUserProfile && !noticeUserProfile.isAdmin && noticeClassDisplayNames[0])
     ? noticeClassDisplayNames[0]
     : 'Sample Class';
+  const applyScope = document.getElementById('noticeApplyScopeSelect')?.value || 'all';
+  if (applyScope === 'selected') {
+    const checkedCls = Array.from(document.querySelectorAll('.notice-cls-chk:checked')).map(c => c.value);
+    if (checkedCls.length === 1) previewClass = checkedCls[0];
+    else if (checkedCls.length > 1) previewClass = checkedCls[0];
+  } else if (!noticeUserProfile || noticeUserProfile.isAdmin) {
+    previewClass = 'All Classes';
+  }
   if (document.getElementById('noticePerClassModeChk')?.checked) {
     const firstEntered = noticeClassDisplayNames.find(c => {
       const low = String(c || '').trim().toLowerCase();
