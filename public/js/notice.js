@@ -87,7 +87,7 @@ function switchNoticeSubTab(tabKey = 'write') {
   const writePanel = document.getElementById('noticeWritePanel');
   const prevPanel = document.getElementById('noticePreviewPrintPanel');
   const savedPanel = document.getElementById('noticeSavedPanel');
-  if (writePanel) writePanel.style.display = key === 'write' ? 'grid' : 'none';
+  if (writePanel) writePanel.style.display = key === 'write' ? 'block' : 'none';
   if (prevPanel) prevPanel.style.display = key === 'preview' ? 'block' : 'none';
   if (savedPanel) savedPanel.style.display = key === 'saved' ? 'block' : 'none';
   if (key === 'preview') {
