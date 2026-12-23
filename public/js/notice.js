@@ -221,7 +221,9 @@ async function saveCurrentNotice(silent = false) {
     side2Regards: document.getElementById('noticeSide2Regards')?.value || '',
     perClassMode: Boolean(document.getElementById('noticePerClassModeChk')?.checked),
     perClassTargetSide: document.getElementById('noticePerClassTargetSide')?.value || 'auto',
-    perClassDetails: { ...noticePerClassDetailsMap }
+    perClassDetails: { ...noticePerClassDetailsMap },
+    applyScope: document.getElementById('noticeApplyScopeSelect')?.value || 'all',
+    selectedClasses: Array.from(document.querySelectorAll('.notice-cls-chk:checked')).map(cb => cb.value)
   };
   try {
     const res = await apiCall('/api/notices', 'POST', payload);
@@ -254,6 +256,8 @@ function loadSavedNoticeIntoEditor(id) {
   setVal('noticeTypeSelect', n.noticeType || 'general');
   onNoticeTypeChange();
   setVal('noticeRefInput', n.refNo);
+  const refEl = document.getElementById('noticeRefInput');
+  if (refEl) refEl.dataset.autoSet = 'false';
   setVal('noticeDateInput', n.dateStr);
   setVal('noticeTitleInput', n.title);
   setVal('noticeSalutationInput', n.salutation);
@@ -275,6 +279,20 @@ function loadSavedNoticeIntoEditor(id) {
   setVal('noticePerClassTargetSide', n.perClassTargetSide || 'auto');
   noticePerClassDetailsMap = (n.perClassDetails && typeof n.perClassDetails === 'object') ? { ...n.perClassDetails } : {};
   toggleNoticePerClassBox();
+
+  const scopeSel = document.getElementById('noticeApplyScopeSelect');
+  const savedScope = n.applyScope === 'selected' ? 'selected' : 'all';
+  if (scopeSel) scopeSel.value = savedScope;
+  const writeSelBox = document.getElementById('noticeWriteSelectedClassesBox');
+  if (writeSelBox) writeSelBox.style.display = savedScope === 'selected' ? 'block' : 'none';
+  if (savedScope === 'selected' && Array.isArray(n.selectedClasses)) {
+    const selSet = new Set(n.selectedClasses.map(c => String(c || '').trim().toLowerCase()));
+    document.querySelectorAll('.notice-cls-chk, .notice-write-cls-chk').forEach(cb => {
+      cb.checked = selSet.has(String(cb.value || '').trim().toLowerCase());
+    });
+  } else {
+    toggleAllNoticeClasses(true);
+  }
 
   updateNoticeSaveButtonUi();
   renderNoticeLivePreview();
