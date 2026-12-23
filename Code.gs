@@ -2535,7 +2535,7 @@ function getHomeworkBundle() {
     var savedQuestionPapers = [];
     for (var sq = 1; sq < savedQpData.length; sq++) {
       var sqr = savedQpData[sq];
-      if (!sqr[1] || !sqr[5]) continue;
+      if (!sqr[1]) continue;
       savedQuestionPapers.push({
         paperId: sqr[0] ? sqr[0].toString().trim() : '',
         examName: sqr[1] ? sqr[1].toString().trim() : '',
@@ -3793,7 +3793,7 @@ function saveGeneratedQuestionPaperInDrive(p) {
 
     var jsonStr = JSON.stringify(paperData);
     var fileId = existingFileId;
-    if (fileId) {
+    if (fileId && fileId.indexOf('SHEET-') !== 0) {
       try {
         var existingFile = DriveApp.getFileById(fileId);
         existingFile.setContent(jsonStr);
@@ -3802,17 +3802,22 @@ function saveGeneratedQuestionPaperInDrive(p) {
       }
     }
     if (!fileId) {
-      var folder = getSavedQpDriveFolder();
-      var safeName = (examName + '_' + className + '_' + subject).replace(/[^a-zA-Z0-9_-]/g, '_') + '.json';
-      var file = folder.createFile(safeName, jsonStr, MimeType.PLAIN_TEXT);
-      fileId = file.getId();
+      try {
+        var folder = getSavedQpDriveFolder();
+        var safeName = (examName + '_' + className + '_' + subject).replace(/[^a-zA-Z0-9_-]/g, '_') + '.json';
+        var file = folder.createFile(safeName, jsonStr, MimeType.PLAIN_TEXT);
+        fileId = file.getId();
+      } catch (driveErr) {
+        fileId = 'SHEET-' + new Date().getTime();
+      }
     }
 
     if (!paperId) paperId = 'QPG-' + new Date().getTime();
+    var sheetJson = jsonStr.length <= 48000 ? jsonStr : '';
     if (matchRow > 0) {
-      sheet.getRange(matchRow, 1, 1, 9).setValues([[paperId, examName, className, subject, title, fileId, updatedBy, updatedAt, paperStatus]]);
+      sheet.getRange(matchRow, 1, 1, 10).setValues([[paperId, examName, className, subject, title, fileId, updatedBy, updatedAt, paperStatus, sheetJson]]);
     } else {
-      sheet.appendRow([paperId, examName, className, subject, title, fileId, updatedBy, updatedAt, paperStatus]);
+      sheet.appendRow([paperId, examName, className, subject, title, fileId, updatedBy, updatedAt, paperStatus, sheetJson]);
     }
 
     return { status: 'success', paperId: paperId, fileId: fileId, updatedAt: updatedAt, paperStatus: paperStatus };
@@ -3827,21 +3832,30 @@ function getGeneratedQuestionPaperFromDrive(p) {
     var examName = (p.examName || '').toString().trim().toLowerCase();
     var className = (p.className || '').toString().trim().toLowerCase();
     var subject = (p.subject || '').toString().trim().toLowerCase();
+    var sheetJson = '';
 
-    if (!fileId && examName && className && subject) {
-      var sheetsObj = ensureHomeworkSheetsGAS();
-      var data = sheetsObj.savedQpSheet.getDataRange().getValues();
-      for (var i = 1; i < data.length; i++) {
-        var r = data[i];
-        if (String(r[1] || '').trim().toLowerCase() === examName &&
-            String(r[2] || '').trim().toLowerCase() === className &&
-            String(r[3] || '').trim().toLowerCase() === subject) {
-          fileId = String(r[5] || '').trim();
-          break;
-        }
+    var sheetsObj = ensureHomeworkSheetsGAS();
+    var data = sheetsObj.savedQpSheet.getDataRange().getValues();
+    for (var i = 1; i < data.length; i++) {
+      var r = data[i];
+      var matchById = fileId && String(r[5] || '').trim() === fileId;
+      var matchByMeta = examName && className && subject &&
+        String(r[1] || '').trim().toLowerCase() === examName &&
+        String(r[2] || '').trim().toLowerCase() === className &&
+        String(r[3] || '').trim().toLowerCase() === subject;
+      if (matchById || matchByMeta) {
+        if (!fileId) fileId = String(r[5] || '').trim();
+        sheetJson = String(r[9] || '').trim();
+        break;
       }
     }
-    if (!fileId) {
+
+    if (sheetJson) {
+      try {
+        return { status: 'success', fileId: fileId, paperData: JSON.parse(sheetJson) };
+      } catch (e) {}
+    }
+    if (!fileId || fileId.indexOf('SHEET-') === 0) {
       return { status: 'not_found', message: 'No saved question paper found.' };
     }
     var file = DriveApp.getFileById(fileId);
