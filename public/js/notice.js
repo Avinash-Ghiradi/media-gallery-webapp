@@ -79,7 +79,10 @@ function loadNoticeSchoolDefaults() {
     setIfEmpty('noticeSchoolAddress', saved.address || 'Pin Code - 586 209, Dist || Vijayapur, Karnataka');
     setIfEmpty('noticeSchoolEmail', saved.email || 'successschoolindi@gmail.com');
     setIfEmpty('noticeSchoolPhone', saved.phone || '9900944375, 9964882070');
-    setIfEmpty('noticeRegards', saved.regards || 'Regards : -/HM, Success School, Indi');
+    const savedRegards = (saved.regards && saved.regards !== 'Regards : -/HM, Success School, Indi')
+      ? saved.regards
+      : '-/Principal\nSuccess School, Indi';
+    setIfEmpty('noticeRegards', savedRegards);
   } catch (_) {}
 
   const dateEl = document.getElementById('noticeDateInput');
@@ -975,7 +978,7 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
   const salutation = document.getElementById('noticeSalutationInput')?.value || '';
   const bodyRaw = isSide2 ? (side2Override.body || '') : (document.getElementById('noticeBodyInput')?.value || '');
   const wishLine = isSide2 ? (side2Override.wishLine || '') : (document.getElementById('noticeWishInput')?.value || '');
-  const regards = (isSide2 && side2Override.regards) ? side2Override.regards : (document.getElementById('noticeRegards')?.value || 'Regards : -/HM, Success School, Indi');
+  const regards = (isSide2 && side2Override.regards) ? side2Override.regards : (document.getElementById('noticeRegards')?.value || '-/Principal\nSuccess School, Indi');
   const showClassOnSlip = Boolean(document.getElementById('noticeShowClassOnSlipChk')?.checked);
 
   const logoEl = document.getElementById('photoLogoAdminImg') || document.getElementById('lcBannerLogo') || document.getElementById('appLogoAdminImg');
@@ -1041,7 +1044,7 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
         <div class="n-msg" style="text-align:justify;text-indent:18px;">${bodyHtml || '<span style="color:#94a3b8;">Enter notice message...</span>'}</div>
         ${wishLine ? `<div class="n-wish" style="text-align:center;font-weight:800;margin-top:4px;">&ldquo;${escapeNoticeHtml(wishLine)}&rdquo;</div>` : ''}
       </div>
-      <div class="n-regards" style="font-size:${Math.max(8.5, bodyFont - 0.5)}px;font-weight:600;margin-top:4px;">${escapeNoticeHtml(regards)}</div>
+      <div class="n-regards" style="font-size:${Math.max(8.5, bodyFont - 0.5)}px;font-weight:700;line-height:1.25;margin-top:4px;">${escapeNoticeHtml(regards).replace(/\n/g, '<br>')}</div>
     </div>
   `;
 }
