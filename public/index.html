@@ -2781,6 +2781,26 @@
                 </div>
               </div>
 
+              <div id="noticeApplyScopeWrap" style="margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <label for="noticeApplyScopeSelect" style="font-size:0.72rem;font-weight:700;color:#334155;margin:0;"><i class="fas fa-users" style="color:#0284c7;"></i> Apply Notice To</label>
+                  <select id="noticeApplyScopeSelect" onchange="onNoticeApplyScopeChange()" style="height:32px;padding:0 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;background:#ffffff;color:#0f172a;">
+                    <option value="all" selected>All Classes</option>
+                    <option value="selected">Selected Classes Only</option>
+                  </select>
+                </div>
+                <div id="noticeWriteSelectedClassesBox" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                    <span style="font-size:0.7rem;font-weight:700;color:#475569;">Pick Classes for this Notice:</span>
+                    <div style="display:flex;gap:5px;">
+                      <button type="button" onclick="toggleAllNoticeClasses(true)" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:5px;background:#fff;font-size:0.68rem;font-weight:700;cursor:pointer;color:#0f172a;">All</button>
+                      <button type="button" onclick="toggleAllNoticeClasses(false)" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:5px;background:#fff;font-size:0.68rem;font-weight:700;cursor:pointer;color:#64748b;">Clear</button>
+                    </div>
+                  </div>
+                  <div id="noticeWriteClassesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:4px;max-height:140px;overflow-y:auto;"></div>
+                </div>
+              </div>
+
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px;">
                 <div>
                   <label for="noticeRefInput" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:3px;">Notice No.</label>
@@ -2881,6 +2901,26 @@
                   <div style="margin-top:6px;padding:5px 8px;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:6px;font-size:0.7rem;font-weight:700;color:#065f46;">
                     <i class="fas fa-info-circle"></i> Printer Tip: Choose <strong>Flip on Short Edge</strong> for 6/8 per sheet (Landscape), or <strong>Flip on Long Edge</strong> for 2/4 per sheet (Portrait).
                   </div>
+                </div>
+              </div>
+
+              <div id="noticeApplyScopeWrap" style="margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;">
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                  <label for="noticeApplyScopeSelect" style="font-size:0.72rem;font-weight:700;color:#334155;margin:0;"><i class="fas fa-users" style="color:#0284c7;"></i> Apply Notice To</label>
+                  <select id="noticeApplyScopeSelect" onchange="onNoticeApplyScopeChange()" style="height:32px;padding:0 10px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;background:#ffffff;color:#0f172a;">
+                    <option value="all" selected>All Classes</option>
+                    <option value="selected">Selected Classes Only</option>
+                  </select>
+                </div>
+                <div id="noticeWriteSelectedClassesBox" style="display:none;margin-top:8px;padding-top:8px;border-top:1px dashed #cbd5e1;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;">
+                    <span style="font-size:0.7rem;font-weight:700;color:#475569;">Pick Classes for this Notice:</span>
+                    <div style="display:flex;gap:5px;">
+                      <button type="button" onclick="toggleAllNoticeClasses(true)" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:5px;background:#fff;font-size:0.68rem;font-weight:700;cursor:pointer;color:#0f172a;">All</button>
+                      <button type="button" onclick="toggleAllNoticeClasses(false)" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:5px;background:#fff;font-size:0.68rem;font-weight:700;cursor:pointer;color:#64748b;">Clear</button>
+                    </div>
+                  </div>
+                  <div id="noticeWriteClassesGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(124px,1fr));gap:4px;max-height:140px;overflow-y:auto;"></div>
                 </div>
               </div>
 
@@ -4089,13 +4129,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=550"></script>
-  <script src="/js/homework.js?v=550"></script>
-  <script src="/js/liveClasses.js?v=550"></script>
-  <script src="/js/examination.js?v=550"></script>
-  <script src="/js/questionGenerator.js?v=550"></script>
-  <script src="/js/competitions.js?v=550"></script>
-  <script src="/js/deviceSync.js?v=550"></script>
-  <script src="/js/notice.js?v=550"></script>
+  <script src="/js/app.js?v=551"></script>
+  <script src="/js/homework.js?v=551"></script>
+  <script src="/js/liveClasses.js?v=551"></script>
+  <script src="/js/examination.js?v=551"></script>
+  <script src="/js/questionGenerator.js?v=551"></script>
+  <script src="/js/competitions.js?v=551"></script>
+  <script src="/js/deviceSync.js?v=551"></script>
+  <script src="/js/notice.js?v=551"></script>
 </body>
 </html>
