@@ -79,8 +79,11 @@ function loadNoticeSchoolDefaults() {
     setIfEmpty('noticeSchoolAddress', saved.address || 'Pin Code - 586 209, Dist || Vijayapur, Karnataka');
     setIfEmpty('noticeSchoolEmail', saved.email || 'successschoolindi@gmail.com');
     setIfEmpty('noticeSchoolPhone', saved.phone || '9900944375, 9964882070');
-    const defaultRegards = 'Regards,\n-/Principal\nSuccess School, Indi';
-    const isOldDefault = !saved.regards || saved.regards === 'Regards : -/HM, Success School, Indi' || saved.regards === '-/Principal\nSuccess School, Indi';
+    const defaultRegards = 'Regards, : -/Principal\nSuccess School, Indi';
+    const isOldDefault = !saved.regards
+      || saved.regards === 'Regards : -/HM, Success School, Indi'
+      || saved.regards === '-/Principal\nSuccess School, Indi'
+      || saved.regards === 'Regards,\n-/Principal\nSuccess School, Indi';
     setIfEmpty('noticeRegards', isOldDefault ? defaultRegards : saved.regards);
   } catch (_) {}
 
@@ -977,7 +980,7 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
   const salutation = document.getElementById('noticeSalutationInput')?.value || '';
   const bodyRaw = isSide2 ? (side2Override.body || '') : (document.getElementById('noticeBodyInput')?.value || '');
   const wishLine = isSide2 ? (side2Override.wishLine || '') : (document.getElementById('noticeWishInput')?.value || '');
-  const regards = (isSide2 && side2Override.regards) ? side2Override.regards : (document.getElementById('noticeRegards')?.value || 'Regards,\n-/Principal\nSuccess School, Indi');
+  const regards = (isSide2 && side2Override.regards) ? side2Override.regards : (document.getElementById('noticeRegards')?.value || 'Regards, : -/Principal\nSuccess School, Indi');
   const showClassOnSlip = Boolean(document.getElementById('noticeShowClassOnSlipChk')?.checked);
 
   const logoEl = document.getElementById('photoLogoAdminImg') || document.getElementById('lcBannerLogo') || document.getElementById('appLogoAdminImg');
