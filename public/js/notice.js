@@ -44,6 +44,29 @@ function getNoticeTodayDdMmYyyy() {
   return `${d}/${m}/${y}`;
 }
 
+function getCurrentAcademicYearStr() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth() + 1;
+  const startY = m >= 4 ? y : y - 1;
+  const endYShort = String((startY + 1) % 100).padStart(2, '0');
+  return `${startY}-${endYShort}`;
+}
+
+function getNextNoticeRefNo(prefix = 'Notice') {
+  const acad = getCurrentAcademicYearStr();
+  let maxNum = 0;
+  (noticeSavedList || []).forEach(n => {
+    const ref = String(n && n.refNo ? n.refNo : '').trim();
+    const match = ref.match(/\/(\d+)\s*$/);
+    if (match) {
+      const num = parseInt(match[1], 10);
+      if (Number.isFinite(num) && num > maxNum) maxNum = num;
+    }
+  });
+  return `${prefix}/${acad}/${String(maxNum + 1).padStart(2, '0')}`;
+}
+
 function loadNoticeSchoolDefaults() {
   try {
     const saved = JSON.parse(localStorage.getItem(NOTICE_SCHOOL_CFG_KEY) || '{}') || {};
@@ -62,7 +85,10 @@ function loadNoticeSchoolDefaults() {
   const dateEl = document.getElementById('noticeDateInput');
   if (dateEl && !dateEl.value) dateEl.value = getNoticeTodayDdMmYyyy();
   const refEl = document.getElementById('noticeRefInput');
-  if (refEl && !refEl.value) refEl.value = 'Notice/2026-27/01';
+  if (refEl && !refEl.value) {
+    refEl.value = getNextNoticeRefNo(getNoticeType() === 'fee' ? 'Fees' : 'Notice');
+    refEl.dataset.autoSet = 'true';
+  }
 }
 
 function saveNoticeSchoolDefaults() {
@@ -117,6 +143,12 @@ async function loadSavedNoticesList() {
     if (res && res.status === 'success') {
       noticeSavedList = Array.isArray(res.notices) ? res.notices : [];
       renderSavedNoticesList();
+      const refEl = document.getElementById('noticeRefInput');
+      if (refEl && !noticeEditingId && refEl.dataset.autoSet !== 'false') {
+        refEl.value = getNextNoticeRefNo(getNoticeType() === 'fee' ? 'Fees' : 'Notice');
+        refEl.dataset.autoSet = 'true';
+        renderNoticeLivePreview();
+      }
     }
   } catch (_) {}
 }
@@ -152,6 +184,11 @@ function startNewNotice() {
   setVal('noticeSide2Regards', '');
   noticePerClassDetailsMap = {};
   renderNoticePerClassInputs();
+  const refEl = document.getElementById('noticeRefInput');
+  if (refEl) {
+    refEl.value = getNextNoticeRefNo(getNoticeType() === 'fee' ? 'Fees' : 'Notice');
+    refEl.dataset.autoSet = 'true';
+  }
   updateNoticeSaveButtonUi();
   renderNoticeLivePreview();
 }
@@ -502,7 +539,16 @@ function onNoticeTypeChange() {
     const titleEl = document.getElementById('noticeTitleInput');
     if (titleEl && !titleEl.value.trim()) titleEl.value = 'Fee Reminder Notice';
     const refEl = document.getElementById('noticeRefInput');
-    if (refEl && (!refEl.value.trim() || refEl.value === 'Notice/2026-27/01')) refEl.value = 'Fees/2026-27/01';
+    if (refEl && (!refEl.value.trim() || refEl.dataset.autoSet === 'true')) {
+      refEl.value = getNextNoticeRefNo('Fees');
+      refEl.dataset.autoSet = 'true';
+    }
+  } else {
+    const refEl = document.getElementById('noticeRefInput');
+    if (refEl && (!refEl.value.trim() || refEl.dataset.autoSet === 'true')) {
+      refEl.value = getNextNoticeRefNo('Notice');
+      refEl.dataset.autoSet = 'true';
+    }
   }
   renderNoticeClassControls();
   renderNoticeLivePreview();
