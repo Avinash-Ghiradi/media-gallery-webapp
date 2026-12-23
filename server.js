@@ -1663,7 +1663,9 @@ app.post('/api/notices', auth.requireAuth, async (req, res) => {
     side2Regards: String(b.side2Regards || '').trim(),
     perClassMode: Boolean(b.perClassMode),
     perClassTargetSide: String(b.perClassTargetSide || 'auto').trim(),
-    perClassDetails: (b.perClassDetails && typeof b.perClassDetails === 'object') ? b.perClassDetails : {}
+    perClassDetails: (b.perClassDetails && typeof b.perClassDetails === 'object') ? b.perClassDetails : {},
+    applyScope: String(b.applyScope || 'all').trim(),
+    selectedClasses: Array.isArray(b.selectedClasses) ? b.selectedClasses : []
   };
 
   try {
