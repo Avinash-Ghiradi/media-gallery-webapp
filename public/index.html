@@ -2741,7 +2741,7 @@
           </div>
 
           <!-- Subtab 1: Write Notice -->
-          <div id="noticeWritePanel" style="margin-bottom:14px;">
+          <div id="noticeWritePanel" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px;align-items:start;margin-bottom:14px;">
             <div class="card" style="margin-bottom:0;">
               <h2 style="font-size:0.98rem;font-weight:800;color:#0f172a;margin:0 0 12px 0;display:flex;align-items:center;gap:8px;">
                 <i class="fas fa-edit" style="color:#4f46e5;"></i> Notice Message &amp; Details
@@ -2893,6 +2893,23 @@
                 <button type="button" id="noticeSaveBtn" onclick="saveCurrentNotice(false)" class="btn-secondary lc-inline-btn" style="padding:8px 16px;font-size:0.82rem;font-weight:700;color:#047857;border-color:#86efac;background:#ecfdf5;border-radius:8px;display:inline-flex;align-items:center;gap:6px;">
                   <i class="fas fa-save"></i> Save Notice
                 </button>
+              </div>
+            </div>
+
+            <!-- Live Single Notice Preview beside Write Form -->
+            <div class="card" style="margin-bottom:0;border:1px solid #e2e8f0;box-shadow:0 4px 16px rgba(15,23,42,0.04);">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #f1f5f9;">
+                <h2 style="font-size:0.94rem;font-weight:800;color:#0f172a;margin:0;display:flex;align-items:center;gap:7px;">
+                  <i class="fas fa-eye" style="color:#0284c7;"></i> Live Single Notice Preview
+                </h2>
+                <button type="button" onclick="switchNoticeSubTab('preview')" class="btn-primary lc-inline-btn" style="padding:5px 12px;min-height:0;font-size:0.74rem;font-weight:700;border-radius:8px;display:inline-flex;align-items:center;gap:5px;">
+                  <i class="fas fa-print"></i> Preview &amp; Print &rarr;
+                </button>
+              </div>
+              <div id="noticeWriteLivePreviewWrap" style="border:1.2px solid #000;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
+              <div id="noticeWriteLivePreviewSide2Container" style="display:none;margin-top:10px;">
+                <div style="font-size:0.7rem;font-weight:800;color:#166534;text-transform:uppercase;letter-spacing:0.04em;margin-bottom:4px;">Back Side (Subject 2) Preview:</div>
+                <div id="noticeWriteLivePreviewWrapSide2" style="border:1.2px solid #166534;background:#fff;padding:6px 8px;border-radius:4px;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;color:#000;"></div>
               </div>
             </div>
           </div>
@@ -4061,13 +4078,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=543"></script>
-  <script src="/js/homework.js?v=543"></script>
-  <script src="/js/liveClasses.js?v=543"></script>
-  <script src="/js/examination.js?v=543"></script>
-  <script src="/js/questionGenerator.js?v=543"></script>
-  <script src="/js/competitions.js?v=543"></script>
-  <script src="/js/deviceSync.js?v=543"></script>
-  <script src="/js/notice.js?v=543"></script>
+  <script src="/js/app.js?v=544"></script>
+  <script src="/js/homework.js?v=544"></script>
+  <script src="/js/liveClasses.js?v=544"></script>
+  <script src="/js/examination.js?v=544"></script>
+  <script src="/js/questionGenerator.js?v=544"></script>
+  <script src="/js/competitions.js?v=544"></script>
+  <script src="/js/deviceSync.js?v=544"></script>
+  <script src="/js/notice.js?v=544"></script>
 </body>
 </html>
