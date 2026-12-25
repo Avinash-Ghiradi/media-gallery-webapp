@@ -1574,10 +1574,82 @@ function setSubstitutionDateToday() {
 }
 
 let lcSubSelectedAbsent = new Set();
+let lcSubLeaveConfig = {}; // teacherName -> { mode: 'full'|'first'|'second'|'particular', periods: Set<number> }
 let lcSubPendingAssignments = {};
 
 function getSubEntryKey(absentTeacher, period, className) {
   return `${String(absentTeacher || '').trim()}__${Number(period)}__${String(className || '').trim()}`;
+}
+
+function getTeacherLeaveCfg(teacherName) {
+  const name = String(teacherName || '').trim();
+  if (!lcSubLeaveConfig[name]) {
+    lcSubLeaveConfig[name] = { mode: 'full', periods: new Set() };
+  }
+  return lcSubLeaveConfig[name];
+}
+
+function isPeriodCoveredByLeave(teacherName, periodObj) {
+  const name = String(teacherName || '').trim();
+  if (!lcSubSelectedAbsent.has(name)) return false;
+  const cfg = getTeacherLeaveCfg(name);
+  if (cfg.mode === 'first') return periodObj.sessionHalf !== 'second';
+  if (cfg.mode === 'second') return periodObj.sessionHalf === 'second';
+  if (cfg.mode === 'particular') return cfg.periods.has(Number(periodObj.period));
+  return true;
+}
+
+function isTeacherAbsentAtPeriod(teacherName, periodNum) {
+  const norm = String(teacherName || '').trim().toLowerCase();
+  const matched = Array.from(lcSubSelectedAbsent).find(t => t.toLowerCase() === norm);
+  if (!matched) return false;
+  const cfg = getTeacherLeaveCfg(matched);
+  if (cfg.mode === 'full') return true;
+  if (cfg.mode === 'particular') return cfg.periods.has(Number(periodNum));
+  const periods = (lcSubBoardData && lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[matched]) || [];
+  const pObj = periods.find(p => Number(p.period) === Number(periodNum));
+  if (pObj) {
+    return cfg.mode === 'first' ? pObj.sessionHalf !== 'second' : pObj.sessionHalf === 'second';
+  }
+  // Fallback if teacher has no scheduled class at periodNum: infer half from any period at periodNum or period number
+  const allPeriods = Object.values((lcSubBoardData && lcSubBoardData.teacherPeriods) || {}).flat();
+  const sample = allPeriods.find(p => Number(p.period) === Number(periodNum));
+  const half = sample ? sample.sessionHalf : (Number(periodNum) > 4 ? 'second' : 'first');
+  return cfg.mode === 'first' ? half !== 'second' : half === 'second';
+}
+
+function setAbsentTeacherLeaveMode(teacherName, mode) {
+  const name = String(teacherName || '').trim();
+  const cfg = getTeacherLeaveCfg(name);
+  cfg.mode = mode;
+  const periods = (lcSubBoardData && lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[name]) || [];
+  if (mode === 'particular' && cfg.periods.size === 0 && periods.length > 0) {
+    cfg.periods.add(Number(periods[0].period));
+  }
+  // Clear pending assignments for periods no longer covered by leave
+  periods.forEach(p => {
+    if (!isPeriodCoveredByLeave(name, p)) {
+      delete lcSubPendingAssignments[getSubEntryKey(name, p.period, p.className)];
+    }
+  });
+  renderSubstitutionAbsentPeriods();
+}
+
+function toggleAbsentTeacherPeriod(teacherName, periodNum) {
+  const name = String(teacherName || '').trim();
+  const cfg = getTeacherLeaveCfg(name);
+  cfg.mode = 'particular';
+  const pNum = Number(periodNum);
+  if (cfg.periods.has(pNum)) {
+    cfg.periods.delete(pNum);
+    const periods = (lcSubBoardData && lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[name]) || [];
+    periods.filter(p => Number(p.period) === pNum).forEach(p => {
+      delete lcSubPendingAssignments[getSubEntryKey(name, p.period, p.className)];
+    });
+  } else {
+    cfg.periods.add(pNum);
+  }
+  renderSubstitutionAbsentPeriods();
 }
 
 function toggleAbsentTeacher(teacherName) {
@@ -1585,15 +1657,20 @@ function toggleAbsentTeacher(teacherName) {
   if (!name) return;
   if (lcSubSelectedAbsent.has(name)) {
     lcSubSelectedAbsent.delete(name);
+    delete lcSubLeaveConfig[name];
     Object.keys(lcSubPendingAssignments).forEach(k => {
       if (k.startsWith(`${name}__`)) delete lcSubPendingAssignments[k];
     });
   } else {
     lcSubSelectedAbsent.add(name);
-    // Remove this teacher if they were tentatively assigned as a substitute elsewhere
+    lcSubLeaveConfig[name] = { mode: 'full', periods: new Set() };
+    // Remove this teacher if they were tentatively assigned as a substitute elsewhere during their absent periods
     Object.keys(lcSubPendingAssignments).forEach(k => {
       if (String(lcSubPendingAssignments[k] || '').toLowerCase() === name.toLowerCase()) {
-        delete lcSubPendingAssignments[k];
+        const pNum = Number(k.split('__')[1]);
+        if (isTeacherAbsentAtPeriod(name, pNum)) {
+          delete lcSubPendingAssignments[k];
+        }
       }
     });
   }
@@ -1603,6 +1680,7 @@ function toggleAbsentTeacher(teacherName) {
 
 function clearSelectedAbsentTeachers() {
   lcSubSelectedAbsent.clear();
+  lcSubLeaveConfig = {};
   lcSubPendingAssignments = {};
   renderAbsentTeachersPicker();
   renderSubstitutionAbsentPeriods();
@@ -1721,7 +1799,8 @@ function autoAssignAllSubstitutions() {
   let assignedCount = 0;
 
   Array.from(lcSubSelectedAbsent).forEach(absentTeacher => {
-    const periods = (lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[absentTeacher]) || [];
+    const periods = ((lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[absentTeacher]) || [])
+      .filter(p => isPeriodCoveredByLeave(absentTeacher, p));
     periods.forEach(p => {
       const key = getSubEntryKey(absentTeacher, p.period, p.className);
       const existing = savedSubs.find(s =>
@@ -1738,7 +1817,7 @@ function autoAssignAllSubstitutions() {
       const candidates = freeList
         .filter(t => {
           const low = t.toLowerCase();
-          if (absentLower.has(low)) return false;
+          if (isTeacherAbsentAtPeriod(t, p.period)) return false;
           if (busyByPeriod[p.period] && busyByPeriod[p.period][low]) return false;
           return true;
         })
@@ -1787,8 +1866,35 @@ function renderSubstitutionAbsentPeriods() {
   let assignedPeriods = 0;
 
   const sectionsHtml = absentList.map(absentTeacher => {
-    const periods = (lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[absentTeacher]) || [];
-    if (periods.length === 0) {
+    const allTeacherPeriods = (lcSubBoardData.teacherPeriods && lcSubBoardData.teacherPeriods[absentTeacher]) || [];
+    const cfg = getTeacherLeaveCfg(absentTeacher);
+    const escT = escapeLcHtml(absentTeacher).replace(/'/g, "\\'");
+    const lunchInfo = lcSubBoardData.lunchTime ? `Lunch: ${escapeLcHtml(lcSubBoardData.lunchTime)}` : '2 Sessions';
+
+    const modeBtn = (m, label) => {
+      const active = cfg.mode === m;
+      return `<button type="button" onclick="setAbsentTeacherLeaveMode('${escT}', '${m}')" style="width:auto!important;min-height:0!important;padding:3px 9px!important;border-radius:6px;font-size:0.71rem;font-weight:700;cursor:pointer;border:1px solid ${active ? '#dc2626' : '#cbd5e1'};background:${active ? '#dc2626' : '#ffffff'};color:${active ? '#ffffff' : '#334155'};">${label}</button>`;
+    };
+
+    const particularPickerHtml = cfg.mode === 'particular' && allTeacherPeriods.length > 0 ? `
+      <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;padding:6px 8px;background:#fff7ed;border:1px solid #fed7aa;border-radius:8px;align-items:center;">
+        <span style="font-size:0.71rem;font-weight:700;color:#9a3412;">Select Absent Period(s):</span>
+        ${allTeacherPeriods.map(p => {
+          const chk = cfg.periods.has(Number(p.period));
+          const halfTag = p.sessionHalf === 'second' ? 'After Lunch' : 'Before Lunch';
+          return `
+            <label style="display:inline-flex;align-items:center;gap:4px;padding:2px 8px;background:${chk ? '#fef2f2' : '#fff'};border:1px solid ${chk ? '#ef4444' : '#cbd5e1'};border-radius:6px;font-size:0.71rem;font-weight:700;cursor:pointer;color:${chk ? '#b91c1c' : '#334155'};">
+              <input type="checkbox" ${chk ? 'checked' : ''} onchange="toggleAbsentTeacherPeriod('${escT}', ${p.period})" style="margin:0;">
+              <span>P${p.period} (${escapeLcHtml(p.className)})</span>
+              <span style="font-size:0.62rem;opacity:0.7;">${halfTag}</span>
+            </label>
+          `;
+        }).join('')}
+      </div>
+    ` : '';
+
+    const periods = allTeacherPeriods.filter(p => isPeriodCoveredByLeave(absentTeacher, p));
+    if (allTeacherPeriods.length === 0) {
       return `
         <div style="border:1px solid #e2e8f0;border-radius:10px;padding:10px 12px;margin-bottom:10px;background:#f8fafc;">
           <strong style="color:#b91c1c;"><i class="fas fa-user-times"></i> ${escapeLcHtml(absentTeacher)}</strong>
@@ -1797,7 +1903,9 @@ function renderSubstitutionAbsentPeriods() {
       `;
     }
 
-    const rowsHtml = periods.map(p => {
+    const rowsHtml = periods.length === 0
+      ? `<div style="padding:8px 10px;font-size:0.78rem;color:#64748b;background:#f8fafc;border-radius:8px;">No periods in the selected leave session (${cfg.mode === 'first' ? '1st Half / Before Lunch' : (cfg.mode === 'second' ? '2nd Half / After Lunch' : 'Particular Periods')}).</div>`
+      : periods.map(p => {
       totalPeriods++;
       const key = getSubEntryKey(absentTeacher, p.period, p.className);
       const existing = savedSubs.find(s =>
@@ -1812,13 +1920,17 @@ function renderSubstitutionAbsentPeriods() {
 
       const freeList = (lcSubBoardData.freeTeachersByPeriod && lcSubBoardData.freeTeachersByPeriod[p.period]) || [];
       const availableList = freeList
-        .filter(t => !absentLower.has(t.toLowerCase()))
+        .filter(t => !isTeacherAbsentAtPeriod(t, p.period))
         .sort((a, b) => (countBySub[a.toLowerCase()] || 0) - (countBySub[b.toLowerCase()] || 0));
 
       const optionsList = [...availableList];
-      if (selectedSub && !optionsList.includes(selectedSub) && !absentLower.has(selectedSub.toLowerCase())) {
+      if (selectedSub && !optionsList.includes(selectedSub) && !isTeacherAbsentAtPeriod(selectedSub, p.period)) {
         optionsList.unshift(selectedSub);
       }
+
+      const halfBadge = p.sessionHalf === 'second'
+        ? '<span style="font-size:0.66rem;background:#fef3c7;color:#92400e;padding:1px 6px;border-radius:999px;font-weight:700;margin-left:6px;">2nd Half (After Lunch)</span>'
+        : '<span style="font-size:0.66rem;background:#e0f2fe;color:#0369a1;padding:1px 6px;border-radius:999px;font-weight:700;margin-left:6px;">1st Half (Before Lunch)</span>';
 
       return `
         <div style="border:1px solid ${selectedSub ? '#bbf7d0' : '#e2e8f0'};background:${selectedSub ? '#f0fdf4' : '#ffffff'};border-radius:9px;padding:9px 11px;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
@@ -1826,6 +1938,7 @@ function renderSubstitutionAbsentPeriods() {
             <span class="assigned-class-badge">Period ${p.period}</span>
             <strong style="margin-left:6px;color:#0f172a;">${escapeLcHtml(p.className)}</strong>
             <span style="margin-left:8px;color:#4338ca;font-weight:600;">${escapeLcHtml(p.subject || 'General')}</span>
+            ${halfBadge}
             <div style="font-size:0.76rem;color:#64748b;margin-top:2px;"><i class="fas fa-clock"></i> ${escapeLcHtml(p.time)} • ${availableList.length} free</div>
           </div>
           <div style="min-width:220px;flex:0 1 280px;">
@@ -1851,10 +1964,19 @@ function renderSubstitutionAbsentPeriods() {
 
     return `
       <div style="border:1px solid #fecaca;border-radius:12px;padding:10px 12px;margin-bottom:12px;background:#fffafa;">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <strong style="color:#b91c1c;font-size:0.92rem;"><i class="fas fa-user-times"></i> Absent: ${escapeLcHtml(absentTeacher)}</strong>
-          <span style="font-size:0.75rem;font-weight:700;color:#64748b;">${periods.length} period(s)</span>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <div>
+            <strong style="color:#b91c1c;font-size:0.92rem;"><i class="fas fa-user-times"></i> Absent: ${escapeLcHtml(absentTeacher)}</strong>
+            <span style="font-size:0.72rem;font-weight:700;color:#64748b;margin-left:8px;">${periods.length}/${allTeacherPeriods.length} period(s) &bull; ${lunchInfo}</span>
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;">
+            ${modeBtn('full', 'Full Day')}
+            ${modeBtn('first', '1st Half (Before Lunch)')}
+            ${modeBtn('second', '2nd Half (After Lunch)')}
+            ${modeBtn('particular', 'Particular Period(s)')}
+          </div>
         </div>
+        ${particularPickerHtml}
         ${rowsHtml}
       </div>
     `;
