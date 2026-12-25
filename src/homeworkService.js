@@ -1850,11 +1850,15 @@ function computeTimetableSubstitutionState(timetableRows, bellTimingsRows, subst
   const maxPeriod = isSaturday ? 6 : 8;
   for (let p = 1; p <= maxPeriod; p++) busyByPeriod[p] = new Set();
 
+  let lunchTime = '12:45 - 13:30';
   dayRows.forEach(row => {
     const customBell = bellTimingsRows.find(
       b => b.className.toLowerCase() === row.className.toLowerCase() && b.dayType.toLowerCase() === dayType.toLowerCase()
     );
     const sched = (customBell && Array.isArray(customBell.slots) && customBell.slots.length > 0) ? customBell.slots : defaultSchedule;
+    const lunchSlot = sched.find(s => s.type === 'break' && /lunch/i.test(String(s.label || '')));
+    const lunchStartMin = lunchSlot ? timeToMinutes(lunchSlot.start) : timeToMinutes('12:45');
+    if (lunchSlot) lunchTime = `${lunchSlot.start} - ${lunchSlot.end}`;
 
     (row.periods || []).forEach((p, idx) => {
       const periodNum = typeof p === 'object' ? Number(p.period || idx + 1) : (idx + 1);
@@ -1867,11 +1871,13 @@ function computeTimetableSubstitutionState(timetableRows, bellTimingsRows, subst
 
       if (!teacherPeriods[teacher]) teacherPeriods[teacher] = [];
       const bell = sched.find(s => s.type === 'period' && s.period === periodNum);
+      const isSecondHalf = bell ? (timeToMinutes(bell.start) >= lunchStartMin) : (periodNum > Math.ceil(maxPeriod / 2));
       teacherPeriods[teacher].push({
         className: row.className,
         period: periodNum,
         subject,
-        time: bell ? `${bell.start} - ${bell.end}` : `Period ${periodNum}`
+        time: bell ? `${bell.start} - ${bell.end}` : `Period ${periodNum}`,
+        sessionHalf: isSecondHalf ? 'second' : 'first'
       });
     });
   });
@@ -1903,6 +1909,7 @@ function computeTimetableSubstitutionState(timetableRows, bellTimingsRows, subst
 
   return {
     dayName,
+    lunchTime,
     teachers,
     teacherPeriods,
     freeTeachersByPeriod,
@@ -2147,6 +2154,7 @@ async function getSubstitutionBoard(sessionUser, dateStr, publicOrigin = '') {
     date: targetDate,
     friendlyDate: formatDateFriendly(targetDate),
     dayName: state.dayName,
+    lunchTime: state.lunchTime,
     teachers: state.teachers,
     teacherPeriods: state.teacherPeriods,
     freeTeachersByPeriod: state.freeTeachersByPeriod,
