@@ -228,7 +228,12 @@ async function saveCurrentNotice(silent = false) {
     perClassTargetSide: document.getElementById('noticePerClassTargetSide')?.value || 'auto',
     perClassDetails: { ...noticePerClassDetailsMap },
     applyScope: document.getElementById('noticeApplyScopeSelect')?.value || 'all',
-    selectedClasses: Array.from(document.querySelectorAll('.notice-cls-chk:checked')).map(cb => cb.value)
+    selectedClasses: Array.from(document.querySelectorAll('.notice-cls-chk:checked')).map(cb => cb.value),
+    staffRows: getNoticeType() === 'teacher' ? noticeTeacherStaffRows.map(r => ({
+      name: String(r.name || '').trim(),
+      designation: String(r.designation || '').trim(),
+      selected: Boolean(r.selected)
+    })) : []
   };
   try {
     const res = await apiCall('/api/notices', 'POST', payload);
@@ -258,6 +263,14 @@ function loadSavedNoticeIntoEditor(id) {
   if (!n) return;
   noticeEditingId = n.id;
   const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v || ''; };
+  if (n.noticeType === 'teacher' && Array.isArray(n.staffRows) && n.staffRows.length > 0) {
+    noticeTeacherStaffRows = n.staffRows.map(r => ({
+      name: String(r.name || '').trim(),
+      designation: String(r.designation || '').trim(),
+      selected: r.selected !== false
+    }));
+    noticeTeacherStaffLoaded = true;
+  }
   setVal('noticeTypeSelect', n.noticeType || 'general');
   onNoticeTypeChange();
   setVal('noticeRefInput', n.refNo);
@@ -334,9 +347,12 @@ function renderSavedNoticesList() {
   }
   wrap.innerHTML = filtered.map(n => {
     const isFee = n.noticeType === 'fee';
-    const badge = isFee
-      ? '<span style="background:#ffedd5;color:#9a3412;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">Fee Notice</span>'
-      : '<span style="background:#eff6ff;color:#1d4ed8;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">General</span>';
+    const isTeacher = n.noticeType === 'teacher';
+    const badge = isTeacher
+      ? '<span style="background:#eef2ff;color:#3730a3;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">Staff Circular</span>'
+      : (isFee
+        ? '<span style="background:#ffedd5;color:#9a3412;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">Fee Notice</span>'
+        : '<span style="background:#eff6ff;color:#1d4ed8;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">General</span>');
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
         <div style="flex:1 1 260px;min-width:0;">
@@ -555,27 +571,149 @@ function toggleNoticeBothSidesBox() {
   renderNoticeLivePreview();
 }
 
+let noticeTeacherStaffRows = [];
+let noticeTeacherStaffLoaded = false;
+
 function getNoticeType() {
   return document.getElementById('noticeTypeSelect')?.value || 'general';
 }
 
+async function loadNoticeTeacherStaff(forceRefresh = false) {
+  if (noticeTeacherStaffLoaded && !forceRefresh && noticeTeacherStaffRows.length > 0) {
+    renderNoticeTeacherStaffList();
+    return;
+  }
+  const listEl = document.getElementById('noticeTeacherStaffList');
+  if (listEl) {
+    listEl.innerHTML = '<div style="font-size:0.74rem;color:#4338ca;padding:6px;">Loading staff list...</div>';
+  }
+  try {
+    const res = await apiCall('/api/notice/staff-list');
+    const staff = Array.isArray(res && res.staff) ? res.staff : [];
+    noticeTeacherStaffRows = staff.map(s => ({
+      name: String(s.name || '').trim(),
+      designation: String(s.designation || 'Teacher').trim(),
+      selected: true
+    })).filter(s => s.name);
+    noticeTeacherStaffLoaded = true;
+  } catch (_) {
+    if (!noticeTeacherStaffRows.length) noticeTeacherStaffRows = [];
+  }
+  renderNoticeTeacherStaffList();
+  renderNoticeLivePreview();
+}
+
+function renderNoticeTeacherStaffList() {
+  const listEl = document.getElementById('noticeTeacherStaffList');
+  const cntEl = document.getElementById('noticeTeacherStaffCount');
+  const selectedCount = noticeTeacherStaffRows.filter(r => r.selected !== false && String(r.name || '').trim()).length;
+  if (cntEl) cntEl.textContent = String(selectedCount);
+  if (!listEl) return;
+  if (noticeTeacherStaffRows.length === 0) {
+    listEl.innerHTML = '<div style="font-size:0.74rem;color:#64748b;padding:6px;background:#fff;border-radius:6px;">No staff loaded. Click "+ Add Staff" to add rows manually.</div>';
+    return;
+  }
+  listEl.innerHTML = noticeTeacherStaffRows.map((row, idx) => `
+    <div style="display:flex;align-items:center;gap:5px;background:#ffffff;border:1px solid #c7d2fe;border-radius:6px;padding:3px 6px;">
+      <input type="checkbox" ${row.selected !== false ? 'checked' : ''} onchange="updateNoticeStaffRow(${idx}, 'selected', this.checked)" style="margin:0;width:13px;height:13px;flex-shrink:0;">
+      <span style="font-size:0.68rem;font-weight:700;color:#64748b;width:18px;flex-shrink:0;">${idx + 1}.</span>
+      <input type="text" value="${escapeNoticeHtml(row.name)}" oninput="updateNoticeStaffRow(${idx}, 'name', this.value)" placeholder="Staff Name" style="flex:1.2 1 110px;min-width:0;height:26px;padding:0 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.74rem;font-weight:700;box-sizing:border-box;">
+      <input type="text" value="${escapeNoticeHtml(row.designation)}" oninput="updateNoticeStaffRow(${idx}, 'designation', this.value)" placeholder="Designation" style="flex:1 1 90px;min-width:0;height:26px;padding:0 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.72rem;box-sizing:border-box;">
+      <button type="button" onclick="removeNoticeStaffRow(${idx})" title="Remove" style="padding:2px 6px;min-height:0;border:1px solid #fecaca;border-radius:5px;background:#fef2f2;color:#dc2626;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;">&times;</button>
+    </div>
+  `).join('');
+}
+
+function updateNoticeStaffRow(idx, field, val) {
+  if (!noticeTeacherStaffRows[idx]) return;
+  noticeTeacherStaffRows[idx][field] = val;
+  const cntEl = document.getElementById('noticeTeacherStaffCount');
+  if (cntEl) {
+    cntEl.textContent = String(noticeTeacherStaffRows.filter(r => r.selected !== false && String(r.name || '').trim()).length);
+  }
+  renderNoticeLivePreview();
+}
+
+function addNoticeStaffRow() {
+  noticeTeacherStaffRows.push({ name: '', designation: 'Teacher', selected: true });
+  noticeTeacherStaffLoaded = true;
+  renderNoticeTeacherStaffList();
+  renderNoticeLivePreview();
+}
+
+function removeNoticeStaffRow(idx) {
+  noticeTeacherStaffRows.splice(idx, 1);
+  renderNoticeTeacherStaffList();
+  renderNoticeLivePreview();
+}
+
+function toggleAllNoticeStaff(checked) {
+  noticeTeacherStaffRows.forEach(r => { r.selected = Boolean(checked); });
+  renderNoticeTeacherStaffList();
+  renderNoticeLivePreview();
+}
+
 function onNoticeTypeChange() {
   const type = getNoticeType();
+  const isFee = type === 'fee';
+  const isTeacher = type === 'teacher';
+
   const feeBox = document.getElementById('noticeFeeExcelBox');
-  if (feeBox) feeBox.style.display = type === 'fee' ? 'block' : 'none';
-  if (type === 'fee') {
-    const titleEl = document.getElementById('noticeTitleInput');
-    if (titleEl && !titleEl.value.trim()) titleEl.value = 'Fee Reminder Notice';
+  if (feeBox) feeBox.style.display = isFee ? 'block' : 'none';
+
+  const teacherBox = document.getElementById('noticeTeacherStaffBox');
+  if (teacherBox) teacherBox.style.display = isTeacher ? 'block' : 'none';
+
+  const applyScopeWrap = document.getElementById('noticeApplyScopeWrap');
+  if (applyScopeWrap) applyScopeWrap.style.display = isTeacher ? 'none' : 'block';
+
+  document.querySelectorAll('.notice-sal-parent-btn').forEach(b => { b.style.display = isTeacher ? 'none' : 'inline-block'; });
+  document.querySelectorAll('.notice-sal-teacher-btn').forEach(b => { b.style.display = isTeacher ? 'inline-block' : 'none'; });
+
+  const salEl = document.getElementById('noticeSalutationInput');
+  const perSheetEl = document.getElementById('noticePerSheetSelect');
+  const qtyModeEl = document.getElementById('noticeQtyModeSelect');
+  const customCntEl = document.getElementById('noticeCustomCountInput');
+
+  if (isTeacher) {
+    loadNoticeTeacherStaff(false);
+    if (salEl && (!salEl.value.trim() || salEl.value.trim() === 'ಆತ್ಮೀಯ ಪಾಲಕರೇ' || salEl.value.trim() === 'Dear Parents,')) {
+      salEl.value = 'Dear Teachers & Staff,';
+    }
+    if (perSheetEl) perSheetEl.value = '1';
+    if (qtyModeEl) {
+      qtyModeEl.value = 'custom';
+      if (customCntEl) customCntEl.value = '1';
+      onNoticeQtyModeChange();
+    }
     const refEl = document.getElementById('noticeRefInput');
     if (refEl && (!refEl.value.trim() || refEl.dataset.autoSet === 'true')) {
-      refEl.value = getNextNoticeRefNo('Fees');
+      refEl.value = getNextNoticeRefNo('StaffCircular');
       refEl.dataset.autoSet = 'true';
     }
   } else {
-    const refEl = document.getElementById('noticeRefInput');
-    if (refEl && (!refEl.value.trim() || refEl.dataset.autoSet === 'true')) {
-      refEl.value = getNextNoticeRefNo('Notice');
-      refEl.dataset.autoSet = 'true';
+    if (salEl && (salEl.value.trim() === 'Dear Teachers & Staff,' || salEl.value.trim() === 'ಆತ್ಮೀಯ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಯವರೇ,')) {
+      salEl.value = 'ಆತ್ಮೀಯ ಪಾಲಕರೇ';
+    }
+    if (perSheetEl && perSheetEl.value === '1') perSheetEl.value = '6';
+    if (qtyModeEl && qtyModeEl.value === 'custom' && customCntEl && customCntEl.value === '1') {
+      qtyModeEl.value = 'multi';
+      onNoticeQtyModeChange();
+    }
+    if (isFee) {
+      const titleEl = document.getElementById('noticeTitleInput');
+      if (titleEl && !titleEl.value.trim()) titleEl.value = 'Fee Reminder Notice';
+      const refEl = document.getElementById('noticeRefInput');
+      if (refEl && (!refEl.value.trim() || refEl.dataset.autoSet === 'true')) {
+        refEl.value = getNextNoticeRefNo('Fees');
+        refEl.dataset.autoSet = 'true';
+      }
+    } else {
+      const refEl = document.getElementById('noticeRefInput');
+      if (refEl && (!refEl.value.trim() || refEl.dataset.autoSet === 'true')) {
+        refEl.value = getNextNoticeRefNo('Notice');
+        refEl.dataset.autoSet = 'true';
+      }
     }
   }
   renderNoticeClassControls();
@@ -894,6 +1032,7 @@ async function generateNoticeWithAi() {
       language: lang,
       dateStr,
       schoolName,
+      noticeType: getNoticeType(),
       perClassCompetitions: getNoticePerClassAiSummary(false)
     });
     if (res && res.status === 'success') {
@@ -987,11 +1126,16 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
   const logoSrc = (logoEl && logoEl.src) || '';
 
   // Auto-scale typography by perSheet density & message length
+  const isTeacherCircular = !isSide2 && getNoticeType() === 'teacher';
   const msgLen = bodyRaw.trim().length;
   let bodyFont = 11;
   let titleFont = 12;
   let bannerMaxH = 44;
-  if (perSheet === 8) {
+  if (perSheet === 1) {
+    bodyFont = msgLen > 900 ? 11.5 : 12.5;
+    titleFont = 14.5;
+    bannerMaxH = 66;
+  } else if (perSheet === 8) {
     bodyFont = msgLen > 140 ? 8.8 : 9.5;
     titleFont = 10.5;
     bannerMaxH = 34;
@@ -1016,13 +1160,50 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
       <span><strong>Remaining Fees: ₹${Number(feeStudent.remainingFees || 0).toLocaleString('en-IN')}</strong></span>
     </div>
   ` : '';
-  const slipClassText = (feeStudent && feeStudent.className) ? feeStudent.className : classBadgeText;
-  const classCustomDetail = getNoticeClassCustomDetail(slipClassText, isSide2);
+  const slipClassText = isTeacherCircular
+    ? 'Staff Circular'
+    : ((feeStudent && feeStudent.className) ? feeStudent.className : classBadgeText);
+  const classCustomDetail = isTeacherCircular ? '' : getNoticeClassCustomDetail(slipClassText, isSide2);
   const classDetailHtml = classCustomDetail ? `
     <div style="margin:3px 0;padding:3px 6px;background:#f1f5f9;border-left:3px solid #0284c7;border-radius:3px;font-size:${Math.max(8.5, bodyFont - 0.5)}px;font-weight:700;color:#0f172a;">
       ${escapeNoticeHtml(slipClassText || 'Class')}: ${escapeNoticeHtml(classCustomDetail)}
     </div>
   ` : '';
+
+  let staffSignTableHtml = '';
+  if (isTeacherCircular) {
+    const activeStaff = noticeTeacherStaffRows.filter(r => r.selected !== false && String(r.name || '').trim());
+    const showDesig = Boolean(document.getElementById('noticeTeacherShowDesigChk')?.checked);
+    const rowPad = activeStaff.length > 18 ? '3px 5px' : '4.5px 6px';
+    const tblFont = activeStaff.length > 18 ? 9.5 : 10.5;
+    const rowsHtml = activeStaff.length > 0
+      ? activeStaff.map((s, i) => `
+          <tr>
+            <td style="border:1px solid #334155;padding:${rowPad};text-align:center;font-weight:600;">${i + 1}</td>
+            <td style="border:1px solid #334155;padding:${rowPad};font-weight:700;">${escapeNoticeHtml(s.name)}</td>
+            ${showDesig ? `<td style="border:1px solid #334155;padding:${rowPad};color:#1e293b;">${escapeNoticeHtml(s.designation || '')}</td>` : ''}
+            <td style="border:1px solid #334155;padding:${rowPad};min-width:110px;"></td>
+          </tr>
+        `).join('')
+      : `<tr><td colspan="${showDesig ? 4 : 3}" style="border:1px solid #334155;padding:8px;text-align:center;color:#64748b;">No staff selected. Add or select staff in Write Notices.</td></tr>`;
+
+    staffSignTableHtml = `
+      <div style="margin:8px 0 6px 0;">
+        <div style="font-size:${tblFont}px;font-weight:800;margin-bottom:3px;text-transform:uppercase;letter-spacing:0.3px;">Staff Acknowledgement &amp; Signature:</div>
+        <table style="width:100%;border-collapse:collapse;font-size:${tblFont}px;">
+          <thead>
+            <tr style="background:#e2e8f0;">
+              <th style="border:1px solid #334155;padding:${rowPad};width:38px;text-align:center;">Sl.No</th>
+              <th style="border:1px solid #334155;padding:${rowPad};text-align:left;">Teacher / Staff Name</th>
+              ${showDesig ? `<th style="border:1px solid #334155;padding:${rowPad};text-align:left;">Designation</th>` : ''}
+              <th style="border:1px solid #334155;padding:${rowPad};width:130px;text-align:center;">Signature</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+    `;
+  }
 
   return `
     <div class="n-slip" style="display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#000;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
@@ -1041,11 +1222,12 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
       ${title ? `<div class="n-title" style="font-size:${titleFont}px;text-align:center;font-weight:800;margin:2px 0;"><u>${escapeNoticeHtml(title)}</u></div>` : ''}
       ${feeBoxHtml}
       ${classDetailHtml}
-      <div class="n-body" style="font-size:${bodyFont}px;flex:1;line-height:1.35;margin:3px 0;">
+      <div class="n-body" style="font-size:${bodyFont}px;${isTeacherCircular ? '' : 'flex:1;'}line-height:1.35;margin:3px 0;">
         ${salutation ? `<div class="n-sal" style="font-weight:600;margin-bottom:2px;">${escapeNoticeHtml(salutation)}</div>` : ''}
         <div class="n-msg" style="text-align:justify;text-indent:18px;">${bodyHtml || '<span style="color:#94a3b8;">Enter notice message...</span>'}</div>
         ${wishLine ? `<div class="n-wish" style="text-align:center;font-weight:800;margin-top:4px;">&ldquo;${escapeNoticeHtml(wishLine)}&rdquo;</div>` : ''}
       </div>
+      ${staffSignTableHtml}
       <div class="n-regards" style="font-size:${Math.max(8.5, bodyFont - 0.5)}px;font-weight:700;line-height:1.25;margin-top:5px;text-align:right;">${escapeNoticeHtml(regards).replace(/\n/g, '<br>')}</div>
     </div>
   `;
@@ -1129,7 +1311,7 @@ async function printSchoolNotices() {
 
   const perSheet = plan.perSheet;
   const isLandscape = perSheet === 6 || perSheet === 8;
-  const cols = perSheet === 2 ? 1 : 2;
+  const cols = (perSheet === 1 || perSheet === 2) ? 1 : 2;
   const rows = Math.ceil(perSheet / cols);
   const pageHeightMm = isLandscape ? 196 : 283; // A4 minus margins
   const slipHeightMm = (pageHeightMm / rows).toFixed(2);
