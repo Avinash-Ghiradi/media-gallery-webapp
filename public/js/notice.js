@@ -684,12 +684,14 @@ function onNoticeTypeChange() {
   document.querySelectorAll('.notice-sal-teacher-btn').forEach(b => { b.style.display = isTeacher ? 'inline-block' : 'none'; });
 
   const salEl = document.getElementById('noticeSalutationInput');
+  const aiLangEl = document.getElementById('noticeAiLangSelect');
   const perSheetEl = document.getElementById('noticePerSheetSelect');
   const qtyModeEl = document.getElementById('noticeQtyModeSelect');
   const customCntEl = document.getElementById('noticeCustomCountInput');
 
   if (isTeacher) {
     loadNoticeTeacherStaff(false);
+    if (aiLangEl) aiLangEl.value = 'Both';
     if (salEl && (!salEl.value.trim() || salEl.value.trim() === 'ಆತ್ಮೀಯ ಪಾಲಕರೇ' || salEl.value.trim() === 'Dear Parents,' || salEl.value.trim() === 'Dear Teachers & Staff,')) {
       salEl.value = 'Respected Staff,';
     }
@@ -1187,11 +1189,12 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
   if (isTeacherCircular) {
     const activeStaff = noticeTeacherStaffRows.filter(r => r.selected !== false && String(r.name || '').trim());
     const showDesig = Boolean(document.getElementById('noticeTeacherShowDesigChk')?.checked);
-    const rowPad = activeStaff.length > 20 ? '2.5px 5px' : (activeStaff.length > 15 ? '3.5px 6px' : '4.5px 7px');
-    const tblFont = activeStaff.length > 20 ? 9.2 : (activeStaff.length > 15 ? 9.8 : 10.5);
+    const rowPad = activeStaff.length > 20 ? '4.5px 6px' : (activeStaff.length > 15 ? '6px 7px' : '7.5px 8px');
+    const rowHeight = activeStaff.length > 20 ? '24px' : (activeStaff.length > 15 ? '28px' : '32px');
+    const tblFont = activeStaff.length > 20 ? 9.5 : (activeStaff.length > 15 ? 10 : 10.5);
     const rowsHtml = activeStaff.length > 0
       ? activeStaff.map((s, i) => `
-          <tr style="${i % 2 === 1 ? 'background:#f8fafc;' : 'background:#ffffff;'}">
+          <tr style="height:${rowHeight};${i % 2 === 1 ? 'background:#f8fafc;' : 'background:#ffffff;'}">
             <td style="border:1px solid #475569;padding:${rowPad};text-align:center;font-weight:700;color:#334155;">${i + 1}</td>
             <td style="border:1px solid #475569;padding:${rowPad};font-weight:700;color:#0f172a;">${escapeNoticeHtml(s.name)}</td>
             ${showDesig ? `<td style="border:1px solid #475569;padding:${rowPad};color:#334155;">${escapeNoticeHtml(s.designation || 'Teacher')}</td><td style="border:1px solid #475569;padding:${rowPad};color:#0f172a;font-weight:600;">${escapeNoticeHtml(s.className || '-')}</td>` : ''}
@@ -1222,7 +1225,7 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
   }
 
   const teacherBodyStyle = isTeacherCircular
-    ? `font-size:${bodyFont}px;line-height:1.45;margin:6px 0 4px 0;padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #0f172a;border-radius:5px;`
+    ? `flex:0 0 auto !important;font-size:${bodyFont}px;line-height:1.45;margin:6px 0 4px 0;padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #0f172a;border-radius:5px;`
     : `font-size:${bodyFont}px;flex:1;line-height:1.35;margin:3px 0;`;
 
   const regardsBlock = `<div class="n-regards" style="font-size:${Math.max(9, bodyFont - 0.5)}px;font-weight:800;line-height:1.3;margin:${isTeacherCircular ? '6px 0 6px 0' : '5px 0 0 0'};text-align:right;color:#0f172a;">${escapeNoticeHtml(regards).replace(/\n/g, '<br>')}</div>`;
