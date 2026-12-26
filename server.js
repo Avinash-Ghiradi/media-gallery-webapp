@@ -1520,7 +1520,7 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
         status: 'success',
         title: String(noticeTitle || '').trim() || (isKn ? `${topic} - ಪ್ರಕಟಣೆ` : `${topic} ${isTeacherNotice ? 'Staff Circular' : 'Notice'}`),
         salutation: isTeacherNotice
-          ? (isKn ? 'ಆತ್ಮೀಯ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಯವರೇ,' : 'Dear Teachers & Staff,')
+          ? (isKn ? 'ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,' : 'Respected Staff,')
           : (isKn ? 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,' : 'Dear Parents,'),
         body: isTeacherNotice
           ? (isKn
@@ -1552,7 +1552,7 @@ Keep the message compact (${isTeacherNotice ? '3 to 5 clear sentences, mentionin
 Return ONLY valid JSON with these exact keys:
 {
   "title": "Short, clear Notice Name / Heading suitable for the notice title",
-  "salutation": "${isTeacherNotice ? 'e.g. Dear Teachers & Staff, or ಆತ್ಮೀಯ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಯವರೇ,' : 'e.g. ಆತ್ಮೀಯ ಪಾಲಕರೇ, or Dear Parents,'}",
+  "salutation": "${isTeacherNotice ? 'e.g. Respected Staff, or ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,' : 'e.g. ಆತ್ಮೀಯ ಪಾಲಕರೇ, or Dear Parents,'}",
   "body": "Main notice paragraph(s) without salutation or regards",
   "wishLine": "Short optional festive wish or closing highlight line (empty string if not applicable)"
 }`;
@@ -1613,15 +1613,18 @@ function persistNoticesHistory() {
 app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
   try {
     const staffMap = new Map();
-    const addStaff = (name, designation) => {
+    const addStaff = (name, designation, className) => {
       const cleanName = String(name || '').trim();
       if (!cleanName || cleanName.length < 2) return;
       const key = cleanName.toLowerCase().replace(/\s+/g, ' ');
       const cleanDesig = String(designation || '').trim();
+      const cleanCls = String(className || '').trim();
       if (!staffMap.has(key)) {
-        staffMap.set(key, { name: cleanName, designation: cleanDesig || 'Teacher' });
-      } else if (cleanDesig && staffMap.get(key).designation === 'Teacher') {
-        staffMap.get(key).designation = cleanDesig;
+        staffMap.set(key, { name: cleanName, designation: cleanDesig || 'Teacher', className: cleanCls || '-' });
+      } else {
+        const existing = staffMap.get(key);
+        if (cleanDesig && existing.designation === 'Teacher') existing.designation = cleanDesig;
+        if (cleanCls && cleanCls !== '-' && existing.className === '-') existing.className = cleanCls;
       }
     };
 
@@ -1634,19 +1637,26 @@ app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
         const cls = String(u.assignedClass || '').trim();
         const det = String(u.details || '').trim();
         let desig = 'Teacher';
+        let className = '-';
         if (cls && !/^(admin|super\s*admin|all)$/i.test(cls)) {
-          desig = `Class Teacher (${cls})`;
+          if (/^office$/i.test(cls)) {
+            desig = 'Office Staff';
+            className = 'Office';
+          } else {
+            desig = 'Class Teacher';
+            className = cls;
+          }
         } else if (det && !/^(admin|super\s*admin)$/i.test(det)) {
           desig = det;
         }
-        addStaff(displayName, desig);
+        addStaff(displayName, desig, className);
       });
     } catch (_) {}
 
     try {
       const subBoard = await homeworkService.getSubstitutionBoard(req.session.user, '', getRequestOrigin(req));
       const ttTeachers = Array.isArray(subBoard && subBoard.teachers) ? subBoard.teachers : [];
-      ttTeachers.forEach(t => addStaff(t, 'Teacher'));
+      ttTeachers.forEach(t => addStaff(t, 'Teacher', '-'));
     } catch (_) {}
 
     const staff = Array.from(staffMap.values()).sort((a, b) => a.name.localeCompare(b.name));
