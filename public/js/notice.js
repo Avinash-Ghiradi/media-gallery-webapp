@@ -591,10 +591,14 @@ function toggleNoticeBothSidesBox() {
 let noticeTeacherStaffRows = [];
 let noticeTeacherStaffLoaded = false;
 let noticeCallerDesignation = 'Principal';
+let noticeCallerName = '';
 
 function getStaffCircularRegardsText() {
   const desig = String(noticeCallerDesignation || 'Principal').trim() || 'Principal';
-  return `Regards, : -/${desig}\nSuccess School, Indi`;
+  const name = String(noticeCallerName || '').trim();
+  return name
+    ? `Regards, : ${name}\n${desig}, Success School, Indi`
+    : `Regards, : -/${desig}\nSuccess School, Indi`;
 }
 
 function getNoticeType() {
@@ -613,11 +617,12 @@ async function loadNoticeTeacherStaff(forceRefresh = false) {
   }
   try {
     const res = await apiCall('/api/notice/staff-list');
-    if (res && res.callerDesignation) {
-      noticeCallerDesignation = String(res.callerDesignation).trim() || 'Principal';
+    if (res) {
+      if (res.callerDesignation) noticeCallerDesignation = String(res.callerDesignation).trim() || 'Principal';
+      if (res.callerName !== undefined) noticeCallerName = String(res.callerName || '').trim();
       if (getNoticeType() === 'teacher') {
         const regEl = document.getElementById('noticeRegards');
-        if (regEl && (!regEl.value.trim() || /^Regards,\s*:\s*-\/(Principal|President|Administrator|Teacher)/i.test(regEl.value.trim()))) {
+        if (regEl && (!regEl.value.trim() || /^Regards,\s*:/i.test(regEl.value.trim()))) {
           regEl.value = getStaffCircularRegardsText();
         }
       }
@@ -984,7 +989,7 @@ function onNoticeQtyModeChange() {
       salEl.value = 'Respected Staff members,';
     }
     const regEl = document.getElementById('noticeRegards');
-    if (regEl && (!regEl.value.trim() || /^Regards,\s*:\s*-\/(Principal|President|Administrator|Teacher)/i.test(regEl.value.trim()))) {
+    if (regEl && (!regEl.value.trim() || /^Regards,\s*:/i.test(regEl.value.trim()))) {
       regEl.value = getStaffCircularRegardsText();
     }
   } else {
@@ -994,7 +999,7 @@ function onNoticeQtyModeChange() {
       salEl.value = 'ಆತ್ಮೀಯ ಪಾಲಕರೇ';
     }
     const regEl = document.getElementById('noticeRegards');
-    if (regEl && /^Regards,\s*:\s*-\/(President|Administrator)/i.test(regEl.value.trim())) {
+    if (regEl && (regEl.value.includes('President,') || regEl.value.includes('Administrator,') || (noticeCallerName && regEl.value.includes(noticeCallerName)))) {
       regEl.value = 'Regards, : -/Principal\nSuccess School, Indi';
     }
   }
