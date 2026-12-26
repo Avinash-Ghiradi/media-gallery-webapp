@@ -2761,6 +2761,7 @@
                 <select id="noticeTypeSelect" onchange="onNoticeTypeChange()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.84rem;font-weight:700;color:#0f172a;background:#ffffff;box-sizing:border-box;">
                   <option value="general">General / Holiday / Event Notice</option>
                   <option value="fee">Fee Reminder Notice (Excel Remaining Fees)</option>
+                  <option value="teacher">Teacher / Staff Circular (All Staff Sign Table)</option>
                 </select>
               </div>
 
@@ -2779,6 +2780,27 @@
                   </label>
                   <span id="noticeFeeStatusBadge" style="font-size:0.72rem;font-weight:700;color:#9a3412;">No Excel uploaded</span>
                 </div>
+              </div>
+
+              <div id="noticeTeacherStaffBox" style="display:none;margin-bottom:10px;padding:10px 12px;background:#eef2ff;border:1px solid #a5b4fc;border-radius:9px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
+                  <strong style="font-size:0.78rem;color:#3730a3;"><i class="fas fa-chalkboard-teacher"></i> All Staff Sign Table (<span id="noticeTeacherStaffCount">0</span> selected)</strong>
+                  <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                    <button type="button" onclick="loadNoticeTeacherStaff(true)" style="padding:2px 8px;min-height:0;border:1px solid #a5b4fc;border-radius:6px;background:#ffffff;color:#3730a3;font-size:0.69rem;font-weight:700;cursor:pointer;">
+                      <i class="fas fa-sync-alt"></i> Refresh Staff
+                    </button>
+                    <button type="button" onclick="addNoticeStaffRow()" style="padding:2px 8px;min-height:0;border:1px solid #818cf8;border-radius:6px;background:#4f46e5;color:#ffffff;font-size:0.69rem;font-weight:700;cursor:pointer;">
+                      + Add Staff
+                    </button>
+                    <button type="button" onclick="toggleAllNoticeStaff(true)" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#0f172a;font-size:0.69rem;font-weight:700;cursor:pointer;">All</button>
+                    <button type="button" onclick="toggleAllNoticeStaff(false)" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#ffffff;color:#64748b;font-size:0.69rem;font-weight:700;cursor:pointer;">Clear</button>
+                  </div>
+                </div>
+                <div id="noticeTeacherStaffList" style="display:flex;flex-direction:column;gap:4px;max-height:190px;overflow-y:auto;"></div>
+                <label style="display:flex;align-items:center;gap:6px;margin-top:6px;font-size:0.71rem;font-weight:700;color:#312e81;cursor:pointer;">
+                  <input type="checkbox" id="noticeTeacherShowDesigChk" checked onchange="renderNoticeLivePreview()">
+                  <span>Show Designation / Class column in Sign Table</span>
+                </label>
               </div>
 
               <div id="noticeApplyScopeWrap" style="margin-bottom:10px;padding:8px 10px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:9px;">
@@ -2835,9 +2857,11 @@
               <div style="margin-bottom:10px;">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px;flex-wrap:wrap;gap:4px;">
                   <label for="noticeSalutationInput" style="font-size:0.72rem;font-weight:700;color:#334155;">Salutation</label>
-                  <div style="display:flex;gap:4px;">
-                    <button type="button" onclick="setNoticeSalutationPreset('ಆತ್ಮೀಯ ಪಾಲಕರೇ')" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;font-size:0.7rem;cursor:pointer;">ಆತ್ಮೀಯ ಪಾಲಕರೇ</button>
-                    <button type="button" onclick="setNoticeSalutationPreset('Dear Parents,')" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;font-size:0.7rem;cursor:pointer;">Dear Parents,</button>
+                  <div id="noticeSalutationPresetsWrap" style="display:flex;gap:4px;flex-wrap:wrap;">
+                    <button type="button" class="notice-sal-parent-btn" onclick="setNoticeSalutationPreset('ಆತ್ಮೀಯ ಪಾಲಕರೇ')" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;font-size:0.7rem;cursor:pointer;">ಆತ್ಮೀಯ ಪಾಲಕರೇ</button>
+                    <button type="button" class="notice-sal-parent-btn" onclick="setNoticeSalutationPreset('Dear Parents,')" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;font-size:0.7rem;cursor:pointer;">Dear Parents,</button>
+                    <button type="button" class="notice-sal-teacher-btn" onclick="setNoticeSalutationPreset('Dear Teachers & Staff,')" style="display:none;padding:2px 7px;min-height:0;border:1px solid #a5b4fc;border-radius:6px;background:#eef2ff;color:#3730a3;font-size:0.7rem;font-weight:700;cursor:pointer;">Dear Teachers &amp; Staff,</button>
+                    <button type="button" class="notice-sal-teacher-btn" onclick="setNoticeSalutationPreset('ಆತ್ಮೀಯ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಯವರೇ,')" style="display:none;padding:2px 7px;min-height:0;border:1px solid #a5b4fc;border-radius:6px;background:#eef2ff;color:#3730a3;font-size:0.7rem;font-weight:700;cursor:pointer;">ಆತ್ಮೀಯ ಶಿಕ್ಷಕರೇ,</button>
                   </div>
                 </div>
                 <input type="text" id="noticeSalutationInput" value="ಆತ್ಮೀಯ ಪಾಲಕರೇ" oninput="renderNoticeLivePreview()" style="width:100%;height:36px;padding:0 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:0.82rem;box-sizing:border-box;">
@@ -2997,6 +3021,7 @@
                     <label for="noticePerSheetSelect" style="display:block;font-size:0.72rem;font-weight:700;color:#334155;margin-bottom:4px;">Notices Per A4 Sheet</label>
                     <select id="noticePerSheetSelect" onchange="renderNoticeLivePreview()" style="width:100%;height:38px;padding:0 10px;border:1px solid #cbd5e1;border-radius:9px;font-size:0.8rem;font-weight:700;background:#ffffff;color:#0f172a;">
                       <option value="auto">Auto (By Message Length)</option>
+                      <option value="1">1 per sheet (Full A4 &mdash; Staff Circular)</option>
                       <option value="2">2 per sheet (Large)</option>
                       <option value="4">4 per sheet (Medium)</option>
                       <option value="6" selected>6 per sheet (Standard)</option>
@@ -4129,13 +4154,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=558"></script>
-  <script src="/js/homework.js?v=558"></script>
-  <script src="/js/liveClasses.js?v=558"></script>
-  <script src="/js/examination.js?v=558"></script>
-  <script src="/js/questionGenerator.js?v=558"></script>
-  <script src="/js/competitions.js?v=558"></script>
-  <script src="/js/deviceSync.js?v=558"></script>
-  <script src="/js/notice.js?v=558"></script>
+  <script src="/js/app.js?v=559"></script>
+  <script src="/js/homework.js?v=559"></script>
+  <script src="/js/liveClasses.js?v=559"></script>
+  <script src="/js/examination.js?v=559"></script>
+  <script src="/js/questionGenerator.js?v=559"></script>
+  <script src="/js/competitions.js?v=559"></script>
+  <script src="/js/deviceSync.js?v=559"></script>
+  <script src="/js/notice.js?v=559"></script>
 </body>
 </html>
