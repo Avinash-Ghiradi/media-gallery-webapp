@@ -264,7 +264,8 @@ function loadSavedNoticeIntoEditor(id) {
   if (!n) return;
   noticeEditingId = n.id;
   const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v || ''; };
-  if (n.noticeType === 'teacher' && Array.isArray(n.staffRows) && n.staffRows.length > 0) {
+  const isSavedTeacher = n.noticeType === 'teacher';
+  if (isSavedTeacher && Array.isArray(n.staffRows) && n.staffRows.length > 0) {
     noticeTeacherStaffRows = n.staffRows.map(r => {
       let desig = String(r.designation || '').trim();
       let cls = String(r.className || '').trim();
@@ -282,8 +283,13 @@ function loadSavedNoticeIntoEditor(id) {
     });
     noticeTeacherStaffLoaded = true;
   }
-  setVal('noticeTypeSelect', n.noticeType || 'general');
+  setVal('noticeTypeSelect', isSavedTeacher ? 'general' : (n.noticeType || 'general'));
   onNoticeTypeChange();
+  const qtySel = document.getElementById('noticeQtyModeSelect');
+  if (qtySel) {
+    qtySel.value = isSavedTeacher ? 'teacher' : 'multi';
+    onNoticeQtyModeChange();
+  }
   setVal('noticeRefInput', n.refNo);
   const refEl = document.getElementById('noticeRefInput');
   if (refEl) refEl.dataset.autoSet = 'false';
@@ -586,6 +592,7 @@ let noticeTeacherStaffRows = [];
 let noticeTeacherStaffLoaded = false;
 
 function getNoticeType() {
+  if (document.getElementById('noticeQtyModeSelect')?.value === 'teacher') return 'teacher';
   return document.getElementById('noticeTypeSelect')?.value || 'general';
 }
 
@@ -938,11 +945,36 @@ function toggleAllNoticeClasses(checked) {
 
 function onNoticeQtyModeChange() {
   const mode = document.getElementById('noticeQtyModeSelect')?.value || 'multi';
+  const isTeacher = mode === 'teacher';
   const multiBox = document.getElementById('noticeAllClassesBox');
   const customBox = document.getElementById('noticeCustomCountBox');
+  const teacherBox = document.getElementById('noticeTeacherStaffBox');
+  const perSheetEl = document.getElementById('noticePerSheetSelect');
+  const salEl = document.getElementById('noticeSalutationInput');
+  const aiLangEl = document.getElementById('noticeAiLangSelect');
+
   if (multiBox) multiBox.style.display = mode === 'multi' ? 'block' : 'none';
   if (customBox) customBox.style.display = mode === 'custom' ? 'block' : 'none';
+  if (teacherBox) teacherBox.style.display = isTeacher ? 'block' : 'none';
+
+  document.querySelectorAll('.notice-sal-parent-btn').forEach(b => { b.style.display = isTeacher ? 'none' : 'inline-block'; });
+  document.querySelectorAll('.notice-sal-teacher-btn').forEach(b => { b.style.display = isTeacher ? 'inline-block' : 'none'; });
+
+  if (isTeacher) {
+    loadNoticeTeacherStaff(false);
+    if (perSheetEl) perSheetEl.value = '1';
+    if (aiLangEl) aiLangEl.value = 'Both';
+    if (salEl && (!salEl.value.trim() || salEl.value.trim() === 'ಆತ್ಮೀಯ ಪಾಲಕರೇ' || salEl.value.trim() === 'Dear Parents,')) {
+      salEl.value = 'Respected Staff,';
+    }
+  } else {
+    if (perSheetEl && perSheetEl.value === '1') perSheetEl.value = '6';
+    if (salEl && (salEl.value.trim() === 'Respected Staff,' || salEl.value.trim() === 'ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,')) {
+      salEl.value = 'ಆತ್ಮೀಯ ಪಾಲಕರೇ';
+    }
+  }
   updateNoticeStrengthSummary();
+  renderNoticeLivePreview();
 }
 
 function getEffectiveNoticePerSheet() {
@@ -971,7 +1003,9 @@ function getNoticePrintPlan() {
     return !String(noticePerClassDetailsMap[low] || '').trim();
   };
 
-  if (mode === 'particular') {
+  if (mode === 'teacher') {
+    bundles.push({ className: 'Staff Circular', copies: Math.max(1, 1 + extra), strength: 1, feeList: [] });
+  } else if (mode === 'particular') {
     const cls = document.getElementById('noticeSingleClassSelect')?.value || '';
     const strength = getNoticeClassStrength(cls);
     const feeList = isFeeMode ? getActiveNoticeFeeStudentsForClass(cls) : [];
