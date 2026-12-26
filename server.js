@@ -1630,6 +1630,7 @@ app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
   try {
     const sessUser = req.session.user || {};
     const sessDet = String(sessUser.details || '').trim();
+    const callerName = String(sessUser.fullName || '').trim();
     let callerDesignation = 'Principal';
     if (auth.isSuperAdminUser(sessUser)) {
       callerDesignation = 'President';
@@ -1641,13 +1642,14 @@ app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
       callerDesignation = sessDet;
     }
 
-    const superAdminNames = new Set();
+    const hiddenNames = new Set();
+    if (callerName) hiddenNames.add(callerName.toLowerCase().replace(/\s+/g, ' '));
     const staffMap = new Map();
     const addStaff = (name, designation, className) => {
       const cleanName = String(name || '').trim();
       if (!cleanName || cleanName.length < 2) return;
       const key = cleanName.toLowerCase().replace(/\s+/g, ' ');
-      if (superAdminNames.has(key)) return;
+      if (hiddenNames.has(key)) return;
       const cleanDesig = String(designation || '').trim();
       const cleanCls = String(className || '').trim();
       if (!staffMap.has(key)) {
@@ -1665,7 +1667,11 @@ app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
       usersList.forEach(u => {
         const displayName = String(u.fullName || '').trim();
         if (auth.isSuperAdminUser(u)) {
-          if (displayName) superAdminNames.add(displayName.toLowerCase().replace(/\s+/g, ' '));
+          if (displayName) hiddenNames.add(displayName.toLowerCase().replace(/\s+/g, ' '));
+          return;
+        }
+        if (sessUser.username && String(u.username || '').trim() === String(sessUser.username || '').trim()) {
+          if (displayName) hiddenNames.add(displayName.toLowerCase().replace(/\s+/g, ' '));
           return;
         }
         if (!displayName) return;
@@ -1696,9 +1702,9 @@ app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
 
     const getDesigRank = (d) => {
       const low = String(d || '').toLowerCase();
-      if (/\bprincipal\b/.test(low) && !/vice/.test(low)) return 1;
-      if (/vice\s*principal|head\s*master|\bhm\b/.test(low)) return 2;
-      if (/administrator/.test(low)) return 3;
+      if (/administrator/.test(low)) return 1;
+      if (/\bprincipal\b/.test(low) && !/vice/.test(low)) return 2;
+      if (/vice\s*principal|head\s*master|\bhm\b/.test(low)) return 3;
       if (/coordinator|incharge/.test(low)) return 4;
       if (/class\s*teacher/.test(low)) return 5;
       if (/teacher/.test(low)) return 6;
@@ -1727,9 +1733,9 @@ app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
       }
       return a.name.localeCompare(b.name);
     });
-    res.json({ status: 'success', staff, callerDesignation });
+    res.json({ status: 'success', staff, callerDesignation, callerName });
   } catch (err) {
-    res.status(500).json({ status: 'error', message: err.message, staff: [], callerDesignation: 'Principal' });
+    res.status(500).json({ status: 'error', message: err.message, staff: [], callerDesignation: 'Principal', callerName: '' });
   }
 });
 
