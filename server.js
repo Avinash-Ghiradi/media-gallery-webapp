@@ -1628,11 +1628,26 @@ function persistNoticesHistory() {
 
 app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
   try {
+    const sessUser = req.session.user || {};
+    const sessDet = String(sessUser.details || '').trim();
+    let callerDesignation = 'Principal';
+    if (auth.isSuperAdminUser(sessUser)) {
+      callerDesignation = 'President';
+    } else if (/administrator/i.test(sessDet)) {
+      callerDesignation = 'Administrator';
+    } else if (/principal/i.test(sessDet)) {
+      callerDesignation = 'Principal';
+    } else if (sessDet) {
+      callerDesignation = sessDet;
+    }
+
+    const superAdminNames = new Set();
     const staffMap = new Map();
     const addStaff = (name, designation, className) => {
       const cleanName = String(name || '').trim();
       if (!cleanName || cleanName.length < 2) return;
       const key = cleanName.toLowerCase().replace(/\s+/g, ' ');
+      if (superAdminNames.has(key)) return;
       const cleanDesig = String(designation || '').trim();
       const cleanCls = String(className || '').trim();
       if (!staffMap.has(key)) {
@@ -1649,6 +1664,10 @@ app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
       const usersList = Array.isArray(usersRes && usersRes.data) ? usersRes.data : [];
       usersList.forEach(u => {
         const displayName = String(u.fullName || '').trim();
+        if (auth.isSuperAdminUser(u)) {
+          if (displayName) superAdminNames.add(displayName.toLowerCase().replace(/\s+/g, ' '));
+          return;
+        }
         if (!displayName) return;
         const cls = String(u.assignedClass || '').trim();
         const det = String(u.details || '').trim();
@@ -1675,10 +1694,42 @@ app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
       ttTeachers.forEach(t => addStaff(t, 'Teacher', '-'));
     } catch (_) {}
 
-    const staff = Array.from(staffMap.values()).sort((a, b) => a.name.localeCompare(b.name));
-    res.json({ status: 'success', staff });
+    const getDesigRank = (d) => {
+      const low = String(d || '').toLowerCase();
+      if (/\bprincipal\b/.test(low) && !/vice/.test(low)) return 1;
+      if (/vice\s*principal|head\s*master|\bhm\b/.test(low)) return 2;
+      if (/administrator/.test(low)) return 3;
+      if (/coordinator|incharge/.test(low)) return 4;
+      if (/class\s*teacher/.test(low)) return 5;
+      if (/teacher/.test(low)) return 6;
+      if (/office|clerk|accountant/.test(low)) return 7;
+      return 8;
+    };
+    const classOrder = [
+      'nursery', 'lkg a', 'lkg b', 'lkg', 'ukg a', 'ukg b', 'ukg',
+      '1st standard', '2nd standard', '3rd standard a', '3rd standard b', '3rd standard',
+      '4th standard', '5th standard', '6th standard', '7th standard', '8th standard', '9th standard', '10th standard'
+    ];
+    const getClassRank = (c) => {
+      const low = String(c || '').trim().toLowerCase();
+      const idx = classOrder.indexOf(low);
+      return idx >= 0 ? idx : 999;
+    };
+
+    const staff = Array.from(staffMap.values()).sort((a, b) => {
+      const ra = getDesigRank(a.designation);
+      const rb = getDesigRank(b.designation);
+      if (ra !== rb) return ra - rb;
+      if (ra === 5) {
+        const ca = getClassRank(a.className);
+        const cb = getClassRank(b.className);
+        if (ca !== cb) return ca - cb;
+      }
+      return a.name.localeCompare(b.name);
+    });
+    res.json({ status: 'success', staff, callerDesignation });
   } catch (err) {
-    res.status(500).json({ status: 'error', message: err.message, staff: [] });
+    res.status(500).json({ status: 'error', message: err.message, staff: [], callerDesignation: 'Principal' });
   }
 });
 
