@@ -1504,46 +1504,55 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
       language = 'Kannada',
       dateStr = '',
       schoolName = 'Success School, Indi',
-      perClassCompetitions = ''
+      perClassCompetitions = '',
+      noticeType = 'general'
     } = req.body || {};
     const topic = String(subjects || noticeTitle || '').trim();
     if (!topic) {
       return res.status(400).json({ status: 'error', message: 'Please enter Subjects / Topic or Notice Name first.' });
     }
+    const isTeacherNotice = String(noticeType) === 'teacher';
     const classCompNote = String(perClassCompetitions || '').trim();
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
     if (!apiKey) {
       const isKn = /kannada/i.test(language);
       return res.json({
         status: 'success',
-        title: String(noticeTitle || '').trim() || (isKn ? `${topic} - ಪ್ರಕಟಣೆ` : `${topic} Notice`),
-        salutation: isKn ? 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,' : 'Dear Parents,',
-        body: isKn
-          ? `${topic} ಕುರಿತು ಶಾಲೆಯಿಂದ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ನಡೆಯಲಿರುವ ಈ ಕಾರ್ಯಕ್ರಮ/ಸ್ಪರ್ಧೆಯಲ್ಲಿ ನಿಮ್ಮ ಮಗುವಿನ ತರಗತಿಗೆ ನೀಡಲಾದ ವಿಷಯದಂತೆ ಸಿದ್ಧತೆಯೊಂದಿಗೆ ಭಾಗವಹಿಸಲು ಪ್ರೋತ್ಸಾಹಿಸಬೇಕಾಗಿ ವಿನಂತಿ.`
-          : `This is to inform all parents regarding ${topic} on ${dateStr || 'the scheduled date'}. Kindly encourage your child to prepare well according to their class topic/competition details shown on this slip and participate enthusiastically.`,
+        title: String(noticeTitle || '').trim() || (isKn ? `${topic} - ಪ್ರಕಟಣೆ` : `${topic} ${isTeacherNotice ? 'Staff Circular' : 'Notice'}`),
+        salutation: isTeacherNotice
+          ? (isKn ? 'ಆತ್ಮೀಯ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಯವರೇ,' : 'Dear Teachers & Staff,')
+          : (isKn ? 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,' : 'Dear Parents,'),
+        body: isTeacherNotice
+          ? (isKn
+            ? `${topic} ಕುರಿತು ಶಾಲೆಯ ಎಲ್ಲಾ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಗೆ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ನಿಗದಿತ ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ಹಾಜರಿದ್ದು, ಕೆಳಗೆ ಸಹಿ ಮಾಡಲು ವಿನಂತಿಸಲಾಗಿದೆ.`
+            : `All teachers and staff members are hereby informed regarding ${topic} scheduled on ${dateStr || 'the scheduled date'}. Kindly take note of the instructions, ensure timely compliance, and sign below in acknowledgement.`)
+          : (isKn
+            ? `${topic} ಕುರಿತು ಶಾಲೆಯಿಂದ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ನಡೆಯಲಿರುವ ಈ ಕಾರ್ಯಕ್ರಮ/ಸ್ಪರ್ಧೆಯಲ್ಲಿ ನಿಮ್ಮ ಮಗುವಿನ ತರಗತಿಗೆ ನೀಡಲಾದ ವಿಷಯದಂತೆ ಸಿದ್ಧತೆಯೊಂದಿಗೆ ಭಾಗವಹಿಸಲು ಪ್ರೋತ್ಸಾಹಿಸಬೇಕಾಗಿ ವಿನಂತಿ.`
+            : `This is to inform all parents regarding ${topic} on ${dateStr || 'the scheduled date'}. Kindly encourage your child to prepare well according to their class topic/competition details shown on this slip and participate enthusiastically.`),
         wishLine: ''
       });
     }
 
+    const audienceLabel = isTeacherNotice ? 'school teachers and staff circular' : 'school parent notice slip';
     const langRule = language === 'English'
-      ? 'Write strictly in clear, formal, polite English suitable for an Indian school parent notice slip.'
+      ? `Write strictly in clear, formal, polite English suitable for an Indian ${audienceLabel}.`
       : (language === 'Both'
         ? 'Write a short paragraph in clear English followed by its natural Kannada translation.'
-        : 'Write strictly in natural, polite, formal Kannada script suitable for a school parent circular/notice slip.');
+        : `Write strictly in natural, polite, formal Kannada script suitable for a ${audienceLabel}.`);
 
-    const compHint = classCompNote
+    const compHint = (!isTeacherNotice && classCompNote)
       ? `\nNote: Each student's slip also displays their class-specific competition/topic (examples: ${classCompNote}). Write a clear, encouraging message that mentions the competition/topic shown for their class on the slip and asks parents to help their child prepare.`
       : '';
 
     const prompt = `You are a school Principal/Headmaster at "${schoolName}".
-Based on these subjects / topics: "${topic}"${noticeTitle && subjects ? ` (existing title hint: "${noticeTitle}")` : ''}, create a complete, ready-to-print school notice slip including a crisp Notice Title/Name and a clear, specific notice message.
+Based on these subjects / topics: "${topic}"${noticeTitle && subjects ? ` (existing title hint: "${noticeTitle}")` : ''}, create a complete, ready-to-print ${isTeacherNotice ? 'teacher & staff circular (which has an All Staff Sign Table below it)' : 'school notice slip'} including a crisp Notice Title/Name and a clear, specific notice message.
 Notice Date: "${dateStr || 'today'}".${compHint}
 ${langRule}
-Keep the message compact (2 to 4 sentences) so it fits neatly on a small 6-per-sheet A4 notice slip.
+Keep the message compact (${isTeacherNotice ? '3 to 5 clear sentences, mentioning staff acknowledgement/signature below' : '2 to 4 sentences'}) so it fits neatly on ${isTeacherNotice ? 'an A4 staff circular above the signature table' : 'a small 6-per-sheet A4 notice slip'}.
 Return ONLY valid JSON with these exact keys:
 {
   "title": "Short, clear Notice Name / Heading suitable for the notice title",
-  "salutation": "e.g. ಆತ್ಮೀಯ ಪಾಲಕರೇ, or Dear Parents,",
+  "salutation": "${isTeacherNotice ? 'e.g. Dear Teachers & Staff, or ಆತ್ಮೀಯ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಯವರೇ,' : 'e.g. ಆತ್ಮೀಯ ಪಾಲಕರೇ, or Dear Parents,'}",
   "body": "Main notice paragraph(s) without salutation or regards",
   "wishLine": "Short optional festive wish or closing highlight line (empty string if not applicable)"
 }`;
@@ -1600,6 +1609,52 @@ function persistNoticesHistory() {
     fs.writeFileSync(NOTICES_HISTORY_FILE, JSON.stringify(savedNoticesCache, null, 2));
   } catch (_) {}
 }
+
+app.get('/api/notice/staff-list', auth.requireAuth, async (req, res) => {
+  try {
+    const staffMap = new Map();
+    const addStaff = (name, designation) => {
+      const cleanName = String(name || '').trim();
+      if (!cleanName || cleanName.length < 2) return;
+      const key = cleanName.toLowerCase().replace(/\s+/g, ' ');
+      const cleanDesig = String(designation || '').trim();
+      if (!staffMap.has(key)) {
+        staffMap.set(key, { name: cleanName, designation: cleanDesig || 'Teacher' });
+      } else if (cleanDesig && staffMap.get(key).designation === 'Teacher') {
+        staffMap.get(key).designation = cleanDesig;
+      }
+    };
+
+    try {
+      const usersRes = await googleService.getUsersListForAdmin();
+      const usersList = Array.isArray(usersRes && usersRes.data) ? usersRes.data : [];
+      usersList.forEach(u => {
+        const displayName = String(u.fullName || '').trim();
+        if (!displayName) return;
+        const cls = String(u.assignedClass || '').trim();
+        const det = String(u.details || '').trim();
+        let desig = 'Teacher';
+        if (cls && !/^(admin|super\s*admin|all)$/i.test(cls)) {
+          desig = `Class Teacher (${cls})`;
+        } else if (det && !/^(admin|super\s*admin)$/i.test(det)) {
+          desig = det;
+        }
+        addStaff(displayName, desig);
+      });
+    } catch (_) {}
+
+    try {
+      const subBoard = await homeworkService.getSubstitutionBoard(req.session.user, '', getRequestOrigin(req));
+      const ttTeachers = Array.isArray(subBoard && subBoard.teachers) ? subBoard.teachers : [];
+      ttTeachers.forEach(t => addStaff(t, 'Teacher'));
+    } catch (_) {}
+
+    const staff = Array.from(staffMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+    res.json({ status: 'success', staff });
+  } catch (err) {
+    res.status(500).json({ status: 'error', message: err.message, staff: [] });
+  }
+});
 
 app.get('/api/notice/whatsapp-groups', auth.requireAuth, async (req, res) => {
   try {
@@ -1665,7 +1720,8 @@ app.post('/api/notices', auth.requireAuth, async (req, res) => {
     perClassTargetSide: String(b.perClassTargetSide || 'auto').trim(),
     perClassDetails: (b.perClassDetails && typeof b.perClassDetails === 'object') ? b.perClassDetails : {},
     applyScope: String(b.applyScope || 'all').trim(),
-    selectedClasses: Array.isArray(b.selectedClasses) ? b.selectedClasses : []
+    selectedClasses: Array.isArray(b.selectedClasses) ? b.selectedClasses : [],
+    staffRows: Array.isArray(b.staffRows) ? b.staffRows : []
   };
 
   try {
