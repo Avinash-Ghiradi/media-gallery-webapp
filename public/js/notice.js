@@ -964,12 +964,14 @@ function onNoticeQtyModeChange() {
     loadNoticeTeacherStaff(false);
     if (perSheetEl) perSheetEl.value = '1';
     if (aiLangEl) aiLangEl.value = 'Both';
-    if (salEl && (!salEl.value.trim() || salEl.value.trim() === 'ಆತ್ಮೀಯ ಪಾಲಕರೇ' || salEl.value.trim() === 'Dear Parents,')) {
-      salEl.value = 'Respected Staff,';
+    const curSal = salEl ? salEl.value.trim() : '';
+    if (salEl && (!curSal || /ಪಾಲಕರೇ|parents|^respected staff,?$/i.test(curSal))) {
+      salEl.value = 'Respected Staff members,';
     }
   } else {
     if (perSheetEl && perSheetEl.value === '1') perSheetEl.value = '6';
-    if (salEl && (salEl.value.trim() === 'Respected Staff,' || salEl.value.trim() === 'ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,')) {
+    const curSal = salEl ? salEl.value.trim() : '';
+    if (salEl && /respected staff|ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ/i.test(curSal)) {
       salEl.value = 'ಆತ್ಮೀಯ ಪಾಲಕರೇ';
     }
   }
@@ -1155,6 +1157,51 @@ async function generateNoticeSide2WithAi() {
   }
 }
 
+async function convertNoticeToBilingualStaff() {
+  const titleEl = document.getElementById('noticeTitleInput');
+  const bodyEl = document.getElementById('noticeBodyInput');
+  const salEl = document.getElementById('noticeSalutationInput');
+  const existingBody = String(bodyEl?.value || '').trim();
+  const noticeTitle = String(titleEl?.value || '').trim();
+  if (!existingBody && !noticeTitle) {
+    if (typeof showStatus === 'function') showStatus('Enter a notice title or message first.', 'warning');
+    return;
+  }
+  const btn = document.getElementById('noticeTeacherBilingualBtn');
+  const origHtml = btn ? btn.innerHTML : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Formatting...';
+  }
+  try {
+    const res = await apiCall('/api/notice/ai-generate', 'POST', {
+      subjects: noticeTitle || existingBody,
+      noticeTitle,
+      existingBody,
+      language: 'Both',
+      dateStr: document.getElementById('noticeDateInput')?.value || getNoticeTodayDdMmYyyy(),
+      schoolName: document.getElementById('noticeSchoolName')?.value || 'Success School, Indi',
+      noticeType: 'teacher'
+    });
+    if (res && res.status === 'success') {
+      if (titleEl && res.title) titleEl.value = res.title;
+      if (salEl) salEl.value = res.salutation || 'Respected Staff members,';
+      if (bodyEl && res.body) bodyEl.value = res.body;
+      renderNoticeLivePreview();
+      if (typeof showStatus === 'function') showStatus('Formatted notice in Kannada + English!', 'success');
+    } else {
+      if (typeof showStatus === 'function') showStatus((res && res.message) || 'Could not convert message.', 'error');
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Bilingual format error: ' + err.message, 'error');
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = origHtml;
+    }
+  }
+}
+
 function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = null, side2Override = null) {
   const isSide2 = Boolean(side2Override);
   const tagline = document.getElementById('noticeTagline')?.value || 'Success Eduventures';
@@ -1262,7 +1309,10 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
     ? `flex:0 0 auto !important;font-size:${bodyFont}px;line-height:1.45;margin:6px 0 4px 0;padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #0f172a;border-radius:5px;`
     : `font-size:${bodyFont}px;flex:1;line-height:1.35;margin:3px 0;`;
 
-  const regardsBlock = `<div class="n-regards" style="font-size:${Math.max(9, bodyFont - 0.5)}px;font-weight:800;line-height:1.3;margin:${isTeacherCircular ? '6px 0 6px 0' : '5px 0 0 0'};text-align:right;color:#0f172a;">${escapeNoticeHtml(regards).replace(/\n/g, '<br>')}</div>`;
+  const regardsBlock = `<div class="n-regards" style="font-size:${Math.max(9, bodyFont - 0.5)}px;font-weight:800;line-height:1.3;margin:${isTeacherCircular ? '28px 0 6px 0' : '5px 0 0 0'};text-align:right;color:#0f172a;">${escapeNoticeHtml(regards).replace(/\n/g, '<br>')}</div>`;
+  const effectiveSalutation = (isTeacherCircular && (!salutation.trim() || /ಪಾಲಕರೇ|parents/i.test(salutation.trim())))
+    ? 'Respected Staff members,'
+    : salutation;
 
   return `
     <div class="n-slip" style="display:flex;flex-direction:column;justify-content:${isTeacherCircular ? 'flex-start' : 'space-between'};background:#fff;color:#000;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
@@ -1282,7 +1332,7 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
       ${feeBoxHtml}
       ${classDetailHtml}
       <div class="n-body" style="${teacherBodyStyle}">
-        ${salutation ? `<div class="n-sal" style="font-weight:700;margin-bottom:3px;color:#0f172a;">${escapeNoticeHtml(salutation)}</div>` : ''}
+        ${effectiveSalutation ? `<div class="n-sal" style="font-weight:700;margin-bottom:3px;color:#0f172a;">${escapeNoticeHtml(effectiveSalutation)}</div>` : ''}
         <div class="n-msg" style="text-align:justify;text-indent:18px;">${bodyHtml || '<span style="color:#94a3b8;">Enter notice message...</span>'}</div>
         ${wishLine ? `<div class="n-wish" style="text-align:center;font-weight:800;margin-top:5px;">&ldquo;${escapeNoticeHtml(wishLine)}&rdquo;</div>` : ''}
       </div>
