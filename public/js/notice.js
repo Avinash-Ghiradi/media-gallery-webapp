@@ -590,6 +590,12 @@ function toggleNoticeBothSidesBox() {
 
 let noticeTeacherStaffRows = [];
 let noticeTeacherStaffLoaded = false;
+let noticeCallerDesignation = 'Principal';
+
+function getStaffCircularRegardsText() {
+  const desig = String(noticeCallerDesignation || 'Principal').trim() || 'Principal';
+  return `Regards, : -/${desig}\nSuccess School, Indi`;
+}
 
 function getNoticeType() {
   if (document.getElementById('noticeQtyModeSelect')?.value === 'teacher') return 'teacher';
@@ -607,6 +613,15 @@ async function loadNoticeTeacherStaff(forceRefresh = false) {
   }
   try {
     const res = await apiCall('/api/notice/staff-list');
+    if (res && res.callerDesignation) {
+      noticeCallerDesignation = String(res.callerDesignation).trim() || 'Principal';
+      if (getNoticeType() === 'teacher') {
+        const regEl = document.getElementById('noticeRegards');
+        if (regEl && (!regEl.value.trim() || /^Regards,\s*:\s*-\/(Principal|President|Administrator|Teacher)/i.test(regEl.value.trim()))) {
+          regEl.value = getStaffCircularRegardsText();
+        }
+      }
+    }
     const staff = Array.isArray(res && res.staff) ? res.staff : [];
     noticeTeacherStaffRows = staff.map(s => ({
       name: String(s.name || '').trim(),
@@ -968,11 +983,19 @@ function onNoticeQtyModeChange() {
     if (salEl && (!curSal || /ಪಾಲಕರೇ|parents|^respected staff,?$/i.test(curSal))) {
       salEl.value = 'Respected Staff members,';
     }
+    const regEl = document.getElementById('noticeRegards');
+    if (regEl && (!regEl.value.trim() || /^Regards,\s*:\s*-\/(Principal|President|Administrator|Teacher)/i.test(regEl.value.trim()))) {
+      regEl.value = getStaffCircularRegardsText();
+    }
   } else {
     if (perSheetEl && perSheetEl.value === '1') perSheetEl.value = '6';
     const curSal = salEl ? salEl.value.trim() : '';
     if (salEl && /respected staff|ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ/i.test(curSal)) {
       salEl.value = 'ಆತ್ಮೀಯ ಪಾಲಕರೇ';
+    }
+    const regEl = document.getElementById('noticeRegards');
+    if (regEl && /^Regards,\s*:\s*-\/(President|Administrator)/i.test(regEl.value.trim())) {
+      regEl.value = 'Regards, : -/Principal\nSuccess School, Indi';
     }
   }
   updateNoticeStrengthSummary();
@@ -1309,7 +1332,10 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
     ? `flex:0 0 auto !important;font-size:${bodyFont}px;line-height:1.45;margin:6px 0 4px 0;padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #0f172a;border-radius:5px;`
     : `font-size:${bodyFont}px;flex:1;line-height:1.35;margin:3px 0;`;
 
-  const regardsBlock = `<div class="n-regards" style="font-size:${Math.max(9, bodyFont - 0.5)}px;font-weight:800;line-height:1.3;margin:${isTeacherCircular ? '28px 0 6px 0' : '5px 0 0 0'};text-align:right;color:#0f172a;">${escapeNoticeHtml(regards).replace(/\n/g, '<br>')}</div>`;
+  const effectiveRegards = (isTeacherCircular && (!regards.trim() || /^Regards,\s*:\s*-\/(Principal|President|Administrator)/i.test(regards.trim())))
+    ? getStaffCircularRegardsText()
+    : regards;
+  const regardsBlock = `<div class="n-regards" style="font-size:${Math.max(9, bodyFont - 0.5)}px;font-weight:800;line-height:1.3;margin:${isTeacherCircular ? '28px 0 6px 0' : '5px 0 0 0'};text-align:right;color:#0f172a;">${escapeNoticeHtml(effectiveRegards).replace(/\n/g, '<br>')}</div>`;
   const effectiveSalutation = (isTeacherCircular && (!salutation.trim() || /ಪಾಲಕರೇ|parents/i.test(salutation.trim())))
     ? 'Respected Staff members,'
     : salutation;
