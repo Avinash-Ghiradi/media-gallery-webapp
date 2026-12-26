@@ -1501,13 +1501,14 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
     const {
       subjects = '',
       noticeTitle = '',
+      existingBody = '',
       language = 'Kannada',
       dateStr = '',
       schoolName = 'Success School, Indi',
       perClassCompetitions = '',
       noticeType = 'general'
     } = req.body || {};
-    const topic = String(subjects || noticeTitle || '').trim();
+    const topic = String(subjects || noticeTitle || existingBody || '').trim();
     if (!topic) {
       return res.status(400).json({ status: 'error', message: 'Please enter Subjects / Topic or Notice Name first.' });
     }
@@ -1523,7 +1524,7 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
         status: 'success',
         title: String(noticeTitle || '').trim() || (isKn ? `${topic} - ಪ್ರಕಟಣೆ` : `${topic} ${isTeacherNotice ? 'Staff Circular' : 'Notice'}`),
         salutation: isTeacherNotice
-          ? (isKn ? 'ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,' : 'Respected Staff,')
+          ? (isKn ? 'ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,' : 'Respected Staff members,')
           : (isKn ? 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,' : 'Dear Parents,'),
         body: isTeacherNotice
           ? (isBoth ? `${knTeacherBody}\n\n${enTeacherBody}` : (isKn ? knTeacherBody : enTeacherBody))
@@ -1545,7 +1546,21 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
       ? `\nNote: Each student's slip also displays their class-specific competition/topic (examples: ${classCompNote}). Write a clear, encouraging message that mentions the competition/topic shown for their class on the slip and asks parents to help their child prepare.`
       : '';
 
-    const prompt = `You are a school Principal/Headmaster at "${schoolName}".
+    const existingText = String(existingBody || '').trim();
+    const prompt = existingText
+      ? `You are a school Principal/Headmaster at "${schoolName}".
+Convert and format this existing school notice into a clean, formal ${isTeacherNotice ? 'Staff Circular' : 'school notice'} in BOTH Kannada and English (first a clear, natural Kannada paragraph, then a blank line, then its clear English translation), keeping all dates and facts accurate.
+Existing Title: "${noticeTitle || ''}"
+Existing Message: "${existingText}"
+Notice Date: "${dateStr || 'today'}".
+Return ONLY valid JSON with these exact keys:
+{
+  "title": "Bilingual or clear Notice Title",
+  "salutation": "${isTeacherNotice ? 'Respected Staff members,' : 'Dear Parents,'}",
+  "body": "Kannada paragraph followed by blank line and English paragraph",
+  "wishLine": ""
+}`
+      : `You are a school Principal/Headmaster at "${schoolName}".
 Based on these subjects / topics: "${topic}"${noticeTitle && subjects ? ` (existing title hint: "${noticeTitle}")` : ''}, create a complete, ready-to-print ${isTeacherNotice ? 'teacher & staff circular (which has an All Staff Sign Table below it)' : 'school notice slip'} including a crisp Notice Title/Name and a clear, specific notice message.
 Notice Date: "${dateStr || 'today'}".${compHint}
 ${langRule}
@@ -1553,7 +1568,7 @@ Keep the message compact (${isTeacherNotice ? '3 to 5 clear sentences, mentionin
 Return ONLY valid JSON with these exact keys:
 {
   "title": "Short, clear Notice Name / Heading suitable for the notice title",
-  "salutation": "${isTeacherNotice ? 'e.g. Respected Staff, or ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,' : 'e.g. ಆತ್ಮೀಯ ಪಾಲಕರೇ, or Dear Parents,'}",
+  "salutation": "${isTeacherNotice ? 'Respected Staff members,' : 'e.g. ಆತ್ಮೀಯ ಪಾಲಕರೇ, or Dear Parents,'}",
   "body": "Main notice paragraph(s) without salutation or regards",
   "wishLine": "Short optional festive wish or closing highlight line (empty string if not applicable)"
 }`;
