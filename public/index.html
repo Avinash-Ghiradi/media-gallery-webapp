@@ -2838,7 +2838,7 @@
                   <div id="noticeSalutationPresetsWrap" style="display:flex;gap:4px;flex-wrap:wrap;">
                     <button type="button" class="notice-sal-parent-btn" onclick="setNoticeSalutationPreset('ಆತ್ಮೀಯ ಪಾಲಕರೇ')" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;font-size:0.7rem;cursor:pointer;">ಆತ್ಮೀಯ ಪಾಲಕರೇ</button>
                     <button type="button" class="notice-sal-parent-btn" onclick="setNoticeSalutationPreset('Dear Parents,')" style="padding:2px 7px;min-height:0;border:1px solid #cbd5e1;border-radius:6px;background:#f8fafc;font-size:0.7rem;cursor:pointer;">Dear Parents,</button>
-                    <button type="button" class="notice-sal-teacher-btn" onclick="setNoticeSalutationPreset('Respected Staff,')" style="display:none;padding:2px 7px;min-height:0;border:1px solid #a5b4fc;border-radius:6px;background:#eef2ff;color:#3730a3;font-size:0.7rem;font-weight:700;cursor:pointer;">Respected Staff,</button>
+                    <button type="button" class="notice-sal-teacher-btn" onclick="setNoticeSalutationPreset('Respected Staff members,')" style="display:none;padding:2px 7px;min-height:0;border:1px solid #a5b4fc;border-radius:6px;background:#eef2ff;color:#3730a3;font-size:0.7rem;font-weight:700;cursor:pointer;">Respected Staff members,</button>
                     <button type="button" class="notice-sal-teacher-btn" onclick="setNoticeSalutationPreset('ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,')" style="display:none;padding:2px 7px;min-height:0;border:1px solid #a5b4fc;border-radius:6px;background:#eef2ff;color:#3730a3;font-size:0.7rem;font-weight:700;cursor:pointer;">ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,</button>
                   </div>
                 </div>
@@ -3043,6 +3043,9 @@
                   <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:6px;">
                     <strong style="font-size:0.78rem;color:#3730a3;"><i class="fas fa-chalkboard-teacher"></i> All Staff Sign Table (<span id="noticeTeacherStaffCount">0</span> selected)</strong>
                     <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                      <button type="button" id="noticeTeacherBilingualBtn" onclick="convertNoticeToBilingualStaff()" style="padding:2px 8px;min-height:0;border:1px solid #7c3aed;border-radius:6px;background:#6d28d9;color:#ffffff;font-size:0.69rem;font-weight:700;cursor:pointer;">
+                        <i class="fas fa-language"></i> Kannada + English
+                      </button>
                       <button type="button" onclick="loadNoticeTeacherStaff(true)" style="padding:2px 8px;min-height:0;border:1px solid #a5b4fc;border-radius:6px;background:#ffffff;color:#3730a3;font-size:0.69rem;font-weight:700;cursor:pointer;">
                         <i class="fas fa-sync-alt"></i> Refresh Staff
                       </button>
@@ -4154,13 +4157,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=563"></script>
-  <script src="/js/homework.js?v=563"></script>
-  <script src="/js/liveClasses.js?v=563"></script>
-  <script src="/js/examination.js?v=563"></script>
-  <script src="/js/questionGenerator.js?v=563"></script>
-  <script src="/js/competitions.js?v=563"></script>
-  <script src="/js/deviceSync.js?v=563"></script>
-  <script src="/js/notice.js?v=563"></script>
+  <script src="/js/app.js?v=564"></script>
+  <script src="/js/homework.js?v=564"></script>
+  <script src="/js/liveClasses.js?v=564"></script>
+  <script src="/js/examination.js?v=564"></script>
+  <script src="/js/questionGenerator.js?v=564"></script>
+  <script src="/js/competitions.js?v=564"></script>
+  <script src="/js/deviceSync.js?v=564"></script>
+  <script src="/js/notice.js?v=564"></script>
 </body>
 </html>
