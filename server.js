@@ -1516,6 +1516,9 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
     const apiKey = (process.env.GEMINI_API_KEY || process.env['Gemini API Key'] || '').trim();
     if (!apiKey) {
       const isKn = /kannada/i.test(language);
+      const isBoth = /both/i.test(language);
+      const enTeacherBody = `All teachers and staff members are hereby informed regarding ${topic} scheduled on ${dateStr || 'the scheduled date'}. Kindly take note of the instructions, ensure timely compliance, and sign below in acknowledgement.`;
+      const knTeacherBody = `${topic} ಕುರಿತು ಶಾಲೆಯ ಎಲ್ಲಾ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಗೆ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ನಿಗದಿತ ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ಹಾಜರಿದ್ದು, ಕೆಳಗೆ ಸಹಿ ಮಾಡಲು ವಿನಂತಿಸಲಾಗಿದೆ.`;
       return res.json({
         status: 'success',
         title: String(noticeTitle || '').trim() || (isKn ? `${topic} - ಪ್ರಕಟಣೆ` : `${topic} ${isTeacherNotice ? 'Staff Circular' : 'Notice'}`),
@@ -1523,9 +1526,7 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
           ? (isKn ? 'ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,' : 'Respected Staff,')
           : (isKn ? 'ಆತ್ಮೀಯ ಪಾಲಕರೇ,' : 'Dear Parents,'),
         body: isTeacherNotice
-          ? (isKn
-            ? `${topic} ಕುರಿತು ಶಾಲೆಯ ಎಲ್ಲಾ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಗೆ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ನಿಗದಿತ ಸಮಯಕ್ಕೆ ಸರಿಯಾಗಿ ಹಾಜರಿದ್ದು, ಕೆಳಗೆ ಸಹಿ ಮಾಡಲು ವಿನಂತಿಸಲಾಗಿದೆ.`
-            : `All teachers and staff members are hereby informed regarding ${topic} scheduled on ${dateStr || 'the scheduled date'}. Kindly take note of the instructions, ensure timely compliance, and sign below in acknowledgement.`)
+          ? (isBoth ? `${knTeacherBody}\n\n${enTeacherBody}` : (isKn ? knTeacherBody : enTeacherBody))
           : (isKn
             ? `${topic} ಕುರಿತು ಶಾಲೆಯಿಂದ ಪ್ರಮುಖ ಸೂಚನೆ. ದಿನಾಂಕ ${dateStr || 'ನಿಗದಿತ ದಿನಾಂಕ'} ರಂದು ನಡೆಯಲಿರುವ ಈ ಕಾರ್ಯಕ್ರಮ/ಸ್ಪರ್ಧೆಯಲ್ಲಿ ನಿಮ್ಮ ಮಗುವಿನ ತರಗತಿಗೆ ನೀಡಲಾದ ವಿಷಯದಂತೆ ಸಿದ್ಧತೆಯೊಂದಿಗೆ ಭಾಗವಹಿಸಲು ಪ್ರೋತ್ಸಾಹಿಸಬೇಕಾಗಿ ವಿನಂತಿ.`
             : `This is to inform all parents regarding ${topic} on ${dateStr || 'the scheduled date'}. Kindly encourage your child to prepare well according to their class topic/competition details shown on this slip and participate enthusiastically.`),
@@ -1537,7 +1538,7 @@ app.post('/api/notice/ai-generate', auth.requireAuth, async (req, res) => {
     const langRule = language === 'English'
       ? `Write strictly in clear, formal, polite English suitable for an Indian ${audienceLabel}.`
       : (language === 'Both'
-        ? 'Write a short paragraph in clear English followed by its natural Kannada translation.'
+        ? 'Write the message in BOTH Kannada and English (first a clear, natural Kannada paragraph, then a blank line, then its clear English translation) so all staff can read in both languages.'
         : `Write strictly in natural, polite, formal Kannada script suitable for a ${audienceLabel}.`);
 
     const compHint = (!isTeacherNotice && classCompNote)
