@@ -232,6 +232,7 @@ async function saveCurrentNotice(silent = false) {
     staffRows: getNoticeType() === 'teacher' ? noticeTeacherStaffRows.map(r => ({
       name: String(r.name || '').trim(),
       designation: String(r.designation || '').trim(),
+      className: String(r.className || '').trim(),
       selected: Boolean(r.selected)
     })) : []
   };
@@ -264,11 +265,21 @@ function loadSavedNoticeIntoEditor(id) {
   noticeEditingId = n.id;
   const setVal = (elId, v) => { const el = document.getElementById(elId); if (el) el.value = v || ''; };
   if (n.noticeType === 'teacher' && Array.isArray(n.staffRows) && n.staffRows.length > 0) {
-    noticeTeacherStaffRows = n.staffRows.map(r => ({
-      name: String(r.name || '').trim(),
-      designation: String(r.designation || '').trim(),
-      selected: r.selected !== false
-    }));
+    noticeTeacherStaffRows = n.staffRows.map(r => {
+      let desig = String(r.designation || '').trim();
+      let cls = String(r.className || '').trim();
+      const match = !cls && desig.match(/^Class Teacher\s*\(([^)]+)\)$/i);
+      if (match) {
+        desig = 'Class Teacher';
+        cls = match[1].trim();
+      }
+      return {
+        name: String(r.name || '').trim(),
+        designation: desig || 'Teacher',
+        className: cls || '-',
+        selected: r.selected !== false
+      };
+    });
     noticeTeacherStaffLoaded = true;
   }
   setVal('noticeTypeSelect', n.noticeType || 'general');
@@ -593,6 +604,7 @@ async function loadNoticeTeacherStaff(forceRefresh = false) {
     noticeTeacherStaffRows = staff.map(s => ({
       name: String(s.name || '').trim(),
       designation: String(s.designation || 'Teacher').trim(),
+      className: String(s.className || '-').trim(),
       selected: true
     })).filter(s => s.name);
     noticeTeacherStaffLoaded = true;
@@ -614,11 +626,12 @@ function renderNoticeTeacherStaffList() {
     return;
   }
   listEl.innerHTML = noticeTeacherStaffRows.map((row, idx) => `
-    <div style="display:flex;align-items:center;gap:5px;background:#ffffff;border:1px solid #c7d2fe;border-radius:6px;padding:3px 6px;">
+    <div style="display:flex;align-items:center;gap:4px;background:#ffffff;border:1px solid #c7d2fe;border-radius:6px;padding:3px 6px;">
       <input type="checkbox" ${row.selected !== false ? 'checked' : ''} onchange="updateNoticeStaffRow(${idx}, 'selected', this.checked)" style="margin:0;width:13px;height:13px;flex-shrink:0;">
       <span style="font-size:0.68rem;font-weight:700;color:#64748b;width:18px;flex-shrink:0;">${idx + 1}.</span>
-      <input type="text" value="${escapeNoticeHtml(row.name)}" oninput="updateNoticeStaffRow(${idx}, 'name', this.value)" placeholder="Staff Name" style="flex:1.2 1 110px;min-width:0;height:26px;padding:0 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.74rem;font-weight:700;box-sizing:border-box;">
-      <input type="text" value="${escapeNoticeHtml(row.designation)}" oninput="updateNoticeStaffRow(${idx}, 'designation', this.value)" placeholder="Designation" style="flex:1 1 90px;min-width:0;height:26px;padding:0 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.72rem;box-sizing:border-box;">
+      <input type="text" value="${escapeNoticeHtml(row.name)}" oninput="updateNoticeStaffRow(${idx}, 'name', this.value)" placeholder="Staff Name" style="flex:1.3 1 100px;min-width:0;height:26px;padding:0 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.73rem;font-weight:700;box-sizing:border-box;">
+      <input type="text" value="${escapeNoticeHtml(row.designation)}" oninput="updateNoticeStaffRow(${idx}, 'designation', this.value)" placeholder="Designation" style="flex:0.9 1 75px;min-width:0;height:26px;padding:0 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.71rem;box-sizing:border-box;">
+      <input type="text" value="${escapeNoticeHtml(row.className || '-')}" oninput="updateNoticeStaffRow(${idx}, 'className', this.value)" placeholder="Class" style="flex:0.8 1 68px;min-width:0;height:26px;padding:0 6px;border:1px solid #e2e8f0;border-radius:5px;font-size:0.71rem;box-sizing:border-box;">
       <button type="button" onclick="removeNoticeStaffRow(${idx})" title="Remove" style="padding:2px 6px;min-height:0;border:1px solid #fecaca;border-radius:5px;background:#fef2f2;color:#dc2626;font-size:0.7rem;font-weight:700;cursor:pointer;flex-shrink:0;">&times;</button>
     </div>
   `).join('');
@@ -635,7 +648,7 @@ function updateNoticeStaffRow(idx, field, val) {
 }
 
 function addNoticeStaffRow() {
-  noticeTeacherStaffRows.push({ name: '', designation: 'Teacher', selected: true });
+  noticeTeacherStaffRows.push({ name: '', designation: 'Teacher', className: '-', selected: true });
   noticeTeacherStaffLoaded = true;
   renderNoticeTeacherStaffList();
   renderNoticeLivePreview();
@@ -677,8 +690,8 @@ function onNoticeTypeChange() {
 
   if (isTeacher) {
     loadNoticeTeacherStaff(false);
-    if (salEl && (!salEl.value.trim() || salEl.value.trim() === 'ಆತ್ಮೀಯ ಪಾಲಕರೇ' || salEl.value.trim() === 'Dear Parents,')) {
-      salEl.value = 'Dear Teachers & Staff,';
+    if (salEl && (!salEl.value.trim() || salEl.value.trim() === 'ಆತ್ಮೀಯ ಪಾಲಕರೇ' || salEl.value.trim() === 'Dear Parents,' || salEl.value.trim() === 'Dear Teachers & Staff,')) {
+      salEl.value = 'Respected Staff,';
     }
     if (perSheetEl) perSheetEl.value = '1';
     if (qtyModeEl) {
@@ -692,7 +705,7 @@ function onNoticeTypeChange() {
       refEl.dataset.autoSet = 'true';
     }
   } else {
-    if (salEl && (salEl.value.trim() === 'Dear Teachers & Staff,' || salEl.value.trim() === 'ಆತ್ಮೀಯ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಯವರೇ,')) {
+    if (salEl && (salEl.value.trim() === 'Respected Staff,' || salEl.value.trim() === 'Dear Teachers & Staff,' || salEl.value.trim() === 'ಆತ್ಮೀಯ ಸಿಬ್ಬಂದಿ ವರ್ಗದವರೇ,' || salEl.value.trim() === 'ಆತ್ಮೀಯ ಶಿಕ್ಷಕರು ಮತ್ತು ಸಿಬ್ಬಂದಿಯವರೇ,')) {
       salEl.value = 'ಆತ್ಮೀಯ ಪಾಲಕರೇ';
     }
     if (perSheetEl && perSheetEl.value === '1') perSheetEl.value = '6';
@@ -1174,29 +1187,32 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
   if (isTeacherCircular) {
     const activeStaff = noticeTeacherStaffRows.filter(r => r.selected !== false && String(r.name || '').trim());
     const showDesig = Boolean(document.getElementById('noticeTeacherShowDesigChk')?.checked);
-    const rowPad = activeStaff.length > 18 ? '3px 5px' : '4.5px 6px';
-    const tblFont = activeStaff.length > 18 ? 9.5 : 10.5;
+    const rowPad = activeStaff.length > 20 ? '2.5px 5px' : (activeStaff.length > 15 ? '3.5px 6px' : '4.5px 7px');
+    const tblFont = activeStaff.length > 20 ? 9.2 : (activeStaff.length > 15 ? 9.8 : 10.5);
     const rowsHtml = activeStaff.length > 0
       ? activeStaff.map((s, i) => `
-          <tr>
-            <td style="border:1px solid #334155;padding:${rowPad};text-align:center;font-weight:600;">${i + 1}</td>
-            <td style="border:1px solid #334155;padding:${rowPad};font-weight:700;">${escapeNoticeHtml(s.name)}</td>
-            ${showDesig ? `<td style="border:1px solid #334155;padding:${rowPad};color:#1e293b;">${escapeNoticeHtml(s.designation || '')}</td>` : ''}
-            <td style="border:1px solid #334155;padding:${rowPad};min-width:110px;"></td>
+          <tr style="${i % 2 === 1 ? 'background:#f8fafc;' : 'background:#ffffff;'}">
+            <td style="border:1px solid #475569;padding:${rowPad};text-align:center;font-weight:700;color:#334155;">${i + 1}</td>
+            <td style="border:1px solid #475569;padding:${rowPad};font-weight:700;color:#0f172a;">${escapeNoticeHtml(s.name)}</td>
+            ${showDesig ? `<td style="border:1px solid #475569;padding:${rowPad};color:#334155;">${escapeNoticeHtml(s.designation || 'Teacher')}</td><td style="border:1px solid #475569;padding:${rowPad};color:#0f172a;font-weight:600;">${escapeNoticeHtml(s.className || '-')}</td>` : ''}
+            <td style="border:1px solid #475569;padding:${rowPad};min-width:115px;"></td>
           </tr>
         `).join('')
-      : `<tr><td colspan="${showDesig ? 4 : 3}" style="border:1px solid #334155;padding:8px;text-align:center;color:#64748b;">No staff selected. Add or select staff in Write Notices.</td></tr>`;
+      : `<tr><td colspan="${showDesig ? 5 : 3}" style="border:1px solid #475569;padding:8px;text-align:center;color:#64748b;">No staff selected. Add or select staff in Write Notices.</td></tr>`;
 
     staffSignTableHtml = `
-      <div style="margin:8px 0 6px 0;">
-        <div style="font-size:${tblFont}px;font-weight:800;margin-bottom:3px;text-transform:uppercase;letter-spacing:0.3px;">Staff Acknowledgement &amp; Signature:</div>
+      <div style="margin-top:4px;padding-top:8px;border-top:1.5px solid #0f172a;">
+        <div style="font-size:${tblFont}px;font-weight:800;margin-bottom:4px;color:#0f172a;text-transform:uppercase;letter-spacing:0.4px;display:flex;justify-content:space-between;align-items:center;">
+          <span>Staff Acknowledgement &amp; Signature</span>
+          <span style="font-size:${Math.max(8, tblFont - 1.2)}px;font-weight:600;color:#475569;text-transform:none;">Total Staff: ${activeStaff.length}</span>
+        </div>
         <table style="width:100%;border-collapse:collapse;font-size:${tblFont}px;">
           <thead>
-            <tr style="background:#e2e8f0;">
-              <th style="border:1px solid #334155;padding:${rowPad};width:38px;text-align:center;">Sl.No</th>
-              <th style="border:1px solid #334155;padding:${rowPad};text-align:left;">Teacher / Staff Name</th>
-              ${showDesig ? `<th style="border:1px solid #334155;padding:${rowPad};text-align:left;">Designation</th>` : ''}
-              <th style="border:1px solid #334155;padding:${rowPad};width:130px;text-align:center;">Signature</th>
+            <tr style="background:#e2e8f0;color:#0f172a;">
+              <th style="border:1px solid #334155;padding:${rowPad};width:34px;text-align:center;font-weight:800;">Sl.No</th>
+              <th style="border:1px solid #334155;padding:${rowPad};text-align:left;font-weight:800;">Teacher / Staff Name</th>
+              ${showDesig ? `<th style="border:1px solid #334155;padding:${rowPad};text-align:left;font-weight:800;">Designation</th><th style="border:1px solid #334155;padding:${rowPad};text-align:left;font-weight:800;">Class</th>` : ''}
+              <th style="border:1px solid #334155;padding:${rowPad};width:125px;text-align:center;font-weight:800;">Signature</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
@@ -1205,30 +1221,37 @@ function buildSingleNoticeSlipHtml(perSheet, classBadgeText = '', feeStudent = n
     `;
   }
 
+  const teacherBodyStyle = isTeacherCircular
+    ? `font-size:${bodyFont}px;line-height:1.45;margin:6px 0 4px 0;padding:8px 12px;background:#f8fafc;border:1px solid #cbd5e1;border-left:4px solid #0f172a;border-radius:5px;`
+    : `font-size:${bodyFont}px;flex:1;line-height:1.35;margin:3px 0;`;
+
+  const regardsBlock = `<div class="n-regards" style="font-size:${Math.max(9, bodyFont - 0.5)}px;font-weight:800;line-height:1.3;margin:${isTeacherCircular ? '6px 0 6px 0' : '5px 0 0 0'};text-align:right;color:#0f172a;">${escapeNoticeHtml(regards).replace(/\n/g, '<br>')}</div>`;
+
   return `
-    <div class="n-slip" style="display:flex;flex-direction:column;justify-content:space-between;background:#fff;color:#000;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
+    <div class="n-slip" style="display:flex;flex-direction:column;justify-content:${isTeacherCircular ? 'flex-start' : 'space-between'};background:#fff;color:#000;font-family:'Anek Kannada','Nirmala UI','Noto Sans Kannada','Segoe UI',Arial,sans-serif;">
       <div class="n-hdr" style="display:flex;align-items:center;justify-content:center;padding:3px 6px;background:#d1d5db;border-radius:4px;">
         ${logoSrc ? `<img class="n-logo" src="${escapeNoticeHtml(logoSrc)}" alt="School Branding Logo" style="max-width:100%;max-height:${bannerMaxH}px;width:auto;height:auto;object-fit:contain;display:block;margin:0 auto;">` : `<div style="font-weight:900;font-size:15px;">${escapeNoticeHtml(schoolName)}</div>`}
       </div>
       <div class="n-contact" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px;font-size:8.5px;border-bottom:1.2px solid #000;padding:3px 0;margin-top:2px;">
         <span>${email ? `Visit us : <u>${escapeNoticeHtml(email)}</u>` : ''}</span>
-        ${showClassOnSlip && slipClassText ? `<span style="background:#0f172a;color:#ffffff;padding:1px 7px;border-radius:4px;font-weight:800;font-size:9px;letter-spacing:0.25px;">${escapeNoticeHtml(slipClassText)}</span>` : ''}
+        ${showClassOnSlip && slipClassText ? `<span style="background:#0f172a;color:#ffffff;padding:1px 8px;border-radius:4px;font-weight:800;font-size:9px;letter-spacing:0.3px;">${escapeNoticeHtml(slipClassText)}</span>` : ''}
         <span>${phone ? `Contact us : <u>${escapeNoticeHtml(phone)}</u>` : ''}</span>
       </div>
       <div class="n-ref-row" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;font-size:9px;font-weight:600;padding:3px 0;">
         <span>${refNo ? `Notice : ${escapeNoticeHtml(refNo)}` : ''}</span>
         <span>${dateStr ? `Date : ${escapeNoticeHtml(dateStr)}` : ''}</span>
       </div>
-      ${title ? `<div class="n-title" style="font-size:${titleFont}px;text-align:center;font-weight:800;margin:2px 0;"><u>${escapeNoticeHtml(title)}</u></div>` : ''}
+      ${title ? `<div class="n-title" style="font-size:${titleFont}px;text-align:center;font-weight:800;margin:${isTeacherCircular ? '4px 0' : '2px 0'};"><u>${escapeNoticeHtml(title)}</u></div>` : ''}
       ${feeBoxHtml}
       ${classDetailHtml}
-      <div class="n-body" style="font-size:${bodyFont}px;${isTeacherCircular ? '' : 'flex:1;'}line-height:1.35;margin:3px 0;">
-        ${salutation ? `<div class="n-sal" style="font-weight:600;margin-bottom:2px;">${escapeNoticeHtml(salutation)}</div>` : ''}
+      <div class="n-body" style="${teacherBodyStyle}">
+        ${salutation ? `<div class="n-sal" style="font-weight:700;margin-bottom:3px;color:#0f172a;">${escapeNoticeHtml(salutation)}</div>` : ''}
         <div class="n-msg" style="text-align:justify;text-indent:18px;">${bodyHtml || '<span style="color:#94a3b8;">Enter notice message...</span>'}</div>
-        ${wishLine ? `<div class="n-wish" style="text-align:center;font-weight:800;margin-top:4px;">&ldquo;${escapeNoticeHtml(wishLine)}&rdquo;</div>` : ''}
+        ${wishLine ? `<div class="n-wish" style="text-align:center;font-weight:800;margin-top:5px;">&ldquo;${escapeNoticeHtml(wishLine)}&rdquo;</div>` : ''}
       </div>
+      ${isTeacherCircular ? regardsBlock : ''}
       ${staffSignTableHtml}
-      <div class="n-regards" style="font-size:${Math.max(8.5, bodyFont - 0.5)}px;font-weight:700;line-height:1.25;margin-top:5px;text-align:right;">${escapeNoticeHtml(regards).replace(/\n/g, '<br>')}</div>
+      ${isTeacherCircular ? '' : regardsBlock}
     </div>
   `;
 }
