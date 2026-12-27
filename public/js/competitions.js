@@ -1331,12 +1331,13 @@ function exportCompetitionsExcel() {
   if (typeof showStatus === 'function') showStatus(`Downloaded ${list.length} record(s) to Excel (.xlsx)!`, 'success');
 }
 
-function printCompetitionsRecords() {
+function printCompetitionsRecords(modeOverride) {
   const list = getFilteredCompetitionRecords();
   if (list.length === 0) {
     if (typeof showStatus === 'function') showStatus('No competition records to print.', 'warning');
     return;
   }
+  const printMode = modeOverride || document.getElementById('compPrintModeSelect')?.value || 'classwise';
   const catF = document.getElementById('compFilterCategory')?.value || 'All Categories';
   const rawClsFilter = document.getElementById('compFilterClass')?.value || '';
   const clsF = rawClsFilter || 'All Classes';
@@ -1346,7 +1347,7 @@ function printCompetitionsRecords() {
     timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
   });
 
-  const buildSectionHtml = (sectionList, sectionClassLabel, isFirstClass) => {
+  const buildSectionHtml = (sectionList, sectionClassLabel, isFirstClass, isCombinedAll = false) => {
     const totalPts = sectionList.reduce((s, a) => s + (Number(a.points) || 0), 0);
     const gold = sectionList.filter(a => a.prize === 'Gold').length;
     const silver = sectionList.filter(a => a.prize === 'Silver').length;
@@ -1373,7 +1374,7 @@ function printCompetitionsRecords() {
     }
 
     const contentPages = pageChunks.length;
-    const needsDuplexPad = contentPages >= 3 && contentPages % 2 === 1;
+    const needsDuplexPad = !isCombinedAll && contentPages >= 3 && contentPages % 2 === 1;
     const totalOutputPages = needsDuplexPad ? contentPages + 1 : contentPages;
     let runningIdx = 0;
 
@@ -1430,10 +1431,10 @@ function printCompetitionsRecords() {
         </div>
         <div class="medal-totals-line">Total Medals: <strong>${sectionList.length}</strong> &nbsp;&bull;&nbsp; Total Points: <strong>${totalPts}</strong></div>
         <div class="sig-row">
-          <div class="sig-box">
+          ${isCombinedAll ? '' : `<div class="sig-box">
             <div class="sig-line"></div>
             <div class="sig-lbl">Class Teacher Signature</div>
-          </div>
+          </div>`}
           <div class="sig-box">
             <div class="sig-line"></div>
             <div class="sig-lbl">Principal Signature</div>
@@ -1481,7 +1482,7 @@ function printCompetitionsRecords() {
 
   let sectionsHtml = '';
   const distinctClasses = new Set(list.map(a => a.className || 'Unassigned'));
-  if (distinctClasses.size > 1) {
+  if (printMode === 'classwise' && distinctClasses.size > 1) {
     // Separate each class with its own header and duplex-friendly page count
     const byClass = new Map();
     list.forEach(a => {
@@ -1555,7 +1556,7 @@ function printCompetitionsRecords() {
     `;
     sectionsHtml = classSections + overallTallyHtml;
   } else {
-    sectionsHtml = buildSectionHtml(list, clsF, true);
+    sectionsHtml = buildSectionHtml(list, clsF, true, printMode === 'combined' && distinctClasses.size > 1);
   }
 
   const html = `<!DOCTYPE html>
