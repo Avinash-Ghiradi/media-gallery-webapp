@@ -1347,7 +1347,7 @@ function printCompetitionsRecords(modeOverride) {
     timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true
   });
 
-  const buildSectionHtml = (sectionList, sectionClassLabel, isFirstClass, isCombinedAll = false) => {
+  const buildSectionHtml = (sectionList, sectionClassLabel, isFirstClass, hideClassTeacherSig = false, stampPrefix = 'Class') => {
     const totalPts = sectionList.reduce((s, a) => s + (Number(a.points) || 0), 0);
     const gold = sectionList.filter(a => a.prize === 'Gold').length;
     const silver = sectionList.filter(a => a.prize === 'Silver').length;
@@ -1374,7 +1374,7 @@ function printCompetitionsRecords(modeOverride) {
     }
 
     const contentPages = pageChunks.length;
-    const needsDuplexPad = !isCombinedAll && contentPages >= 3 && contentPages % 2 === 1;
+    const needsDuplexPad = !hideClassTeacherSig && contentPages >= 3 && contentPages % 2 === 1;
     const totalOutputPages = needsDuplexPad ? contentPages + 1 : contentPages;
     let runningIdx = 0;
 
@@ -1431,7 +1431,7 @@ function printCompetitionsRecords(modeOverride) {
         </div>
         <div class="medal-totals-line">Total Medals: <strong>${sectionList.length}</strong> &nbsp;&bull;&nbsp; Total Points: <strong>${totalPts}</strong></div>
         <div class="sig-row">
-          ${isCombinedAll ? '' : `<div class="sig-box">
+          ${hideClassTeacherSig ? '' : `<div class="sig-box">
             <div class="sig-line"></div>
             <div class="sig-lbl">Class Teacher Signature</div>
           </div>`}
@@ -1461,7 +1461,7 @@ function printCompetitionsRecords(modeOverride) {
             <tbody>${rowsHtml}</tbody>
           </table>
           ${medalSummaryBox}
-          <div class="stamp">Class: ${escapeCompHtml(sectionClassLabel)} &bull; Page ${pIdx + 1} of ${totalOutputPages} &bull; Generated on ${escapeCompHtml(generatedIst)} IST</div>
+          <div class="stamp">${escapeCompHtml(stampPrefix)}: ${escapeCompHtml(sectionClassLabel)} &bull; Page ${pIdx + 1} of ${totalOutputPages} &bull; Generated on ${escapeCompHtml(generatedIst)} IST</div>
         </div>
       `;
     });
@@ -1482,7 +1482,80 @@ function printCompetitionsRecords(modeOverride) {
 
   let sectionsHtml = '';
   const distinctClasses = new Set(list.map(a => a.className || 'Unassigned'));
-  if (printMode === 'classwise' && distinctClasses.size > 1) {
+  if (printMode === 'competitionwise') {
+    const byComp = new Map();
+    list.forEach(a => {
+      const compName = String(a.competitionName || a.subCategory || 'General').trim() || 'General';
+      if (!byComp.has(compName)) byComp.set(compName, []);
+      byComp.get(compName).push(a);
+    });
+    const sortedComps = Array.from(byComp.keys()).sort((a, b) => a.localeCompare(b));
+    if (sortedComps.length > 1) {
+      const compSections = sortedComps.map((compName, i) => buildSectionHtml(byComp.get(compName), compName, i === 0, true, 'Competition')).join('');
+      const tallyRows = sortedComps.map((compName, idx) => {
+        const items = byComp.get(compName) || [];
+        const g = items.filter(x => x.prize === 'Gold').length;
+        const s = items.filter(x => x.prize === 'Silver').length;
+        const b = items.filter(x => x.prize === 'Bronze').length;
+        const pts = items.reduce((acc, x) => acc + (Number(x.points) || 0), 0);
+        return `
+          <tr>
+            <td style="text-align:center;">${idx + 1}</td>
+            <td style="font-weight:700;">${escapeCompHtml(compName)}</td>
+            <td style="text-align:center;">${g}</td>
+            <td style="text-align:center;">${s}</td>
+            <td style="text-align:center;">${b}</td>
+            <td style="text-align:center;font-weight:700;">${items.length}</td>
+            <td style="text-align:center;font-weight:800;">${pts}</td>
+          </tr>
+        `;
+      }).join('');
+      const grandG = list.filter(x => x.prize === 'Gold').length;
+      const grandS = list.filter(x => x.prize === 'Silver').length;
+      const grandB = list.filter(x => x.prize === 'Bronze').length;
+      const grandPts = list.reduce((acc, x) => acc + (Number(x.points) || 0), 0);
+      const compTallyHtml = `
+        <div class="print-page" style="page-break-before: always;">
+          <div class="hdr">
+            ${logoSrc ? `<img src="${escapeCompHtml(logoSrc)}" alt="Logo">` : ''}
+            <div style="flex:1;">
+              <h1>SUCCESS SCHOOL INDI — COMPETITION-WISE MEDAL TALLY SUMMARY</h1>
+              <p>Filter: ${escapeCompHtml(catF)} | All Competitions Summary</p>
+            </div>
+            <div class="cls-pill">Medal Tally</div>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="text-align:center;width:36px;">No.</th>
+                <th>Competition</th>
+                <th style="text-align:center;">🥇 Gold</th>
+                <th style="text-align:center;">🥈 Silver</th>
+                <th style="text-align:center;">🥉 Bronze</th>
+                <th style="text-align:center;">Total Medals</th>
+                <th style="text-align:center;">Total Points</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${tallyRows}
+              <tr style="background:#eff6ff;font-weight:800;">
+                <td colspan="2" style="text-align:right;">GRAND TOTAL</td>
+                <td style="text-align:center;">${grandG}</td>
+                <td style="text-align:center;">${grandS}</td>
+                <td style="text-align:center;">${grandB}</td>
+                <td style="text-align:center;">${list.length}</td>
+                <td style="text-align:center;">${grandPts}</td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="stamp">Generated on ${escapeCompHtml(generatedIst)} IST</div>
+        </div>
+      `;
+      sectionsHtml = compSections + compTallyHtml;
+    } else {
+      sectionsHtml = buildSectionHtml(list, sortedComps[0] || clsF, true, true, 'Competition');
+    }
+  } else if (printMode === 'classwise' && distinctClasses.size > 1) {
     // Separate each class with its own header and duplex-friendly page count
     const byClass = new Map();
     list.forEach(a => {
