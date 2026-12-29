@@ -1804,7 +1804,9 @@ app.post('/api/notices', auth.requireAuth, async (req, res) => {
     perClassDetails: (b.perClassDetails && typeof b.perClassDetails === 'object') ? b.perClassDetails : {},
     applyScope: String(b.applyScope || 'all').trim(),
     selectedClasses: Array.isArray(b.selectedClasses) ? b.selectedClasses : [],
-    staffRows: Array.isArray(b.staffRows) ? b.staffRows : []
+    staffRows: Array.isArray(b.staffRows) ? b.staffRows : [],
+    isActive: b.isActive === undefined ? true : Boolean(b.isActive),
+    pinnedActive: Boolean(b.pinnedActive)
   };
 
   try {
@@ -1828,6 +1830,76 @@ app.post('/api/notices', auth.requireAuth, async (req, res) => {
     sheetSynced: Boolean(sheetSynced),
     sheetError: sheetSynced ? '' : (homeworkService.getLastNoticeSheetError ? homeworkService.getLastNoticeSheetError() : ''),
     storage: sheetSynced ? 'google_sheet' : 'local_fallback'
+  });
+});
+
+app.get('/api/notices/active', auth.requireAuth, async (req, res) => {
+  try {
+    const sheetNotices = await homeworkService.readNoticesFromSheet();
+    if (Array.isArray(sheetNotices)) {
+      savedNoticesCache = sheetNotices;
+      persistNoticesHistory();
+    }
+  } catch (_) {}
+
+  const todayYmd = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date());
+
+  const parseNoticeYmd = (raw) => {
+    const s = String(raw || '').trim();
+    const dmy = s.match(/^(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})$/);
+    if (dmy) return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+    const ymd = s.match(/^(\d{4})[\/\-](\d{1,2})[\/\-](\d{1,2})$/);
+    if (ymd) return `${ymd[1]}-${ymd[2].padStart(2, '0')}-${ymd[3].padStart(2, '0')}`;
+    return '';
+  };
+
+  const sessUser = req.session.user || {};
+  const userCls = String(sessUser.assignedClass || '').trim();
+  const isAdminUser = auth.isSuperAdminUser(sessUser) || !userCls || /^(admin|super\s*admin|all|office)$/i.test(userCls);
+  const userClsLow = userCls.toLowerCase();
+
+  const activeNotices = (savedNoticesCache || []).filter(n => {
+    if (!n || n.isActive === false) return false;
+    const nYmd = parseNoticeYmd(n.dateStr);
+    const dateOk = n.pinnedActive === true || !nYmd || nYmd >= todayYmd;
+    if (!dateOk) return false;
+    if (isAdminUser) return true;
+    if (n.noticeType === 'teacher') return true;
+    if (n.applyScope !== 'selected') return true;
+    const sel = Array.isArray(n.selectedClasses) ? n.selectedClasses : [];
+    return sel.some(c => String(c || '').trim().toLowerCase() === userClsLow);
+  });
+
+  res.json({ status: 'success', notices: activeNotices });
+});
+
+app.post('/api/notices/:id/toggle-active', auth.requireAuth, async (req, res) => {
+  const id = String(req.params.id || '').trim();
+  try {
+    const sheetNotices = await homeworkService.readNoticesFromSheet();
+    if (Array.isArray(sheetNotices)) savedNoticesCache = sheetNotices;
+  } catch (_) {}
+
+  const idx = savedNoticesCache.findIndex(n => n.id === id);
+  if (idx < 0) {
+    return res.status(404).json({ status: 'error', message: 'Notice not found.' });
+  }
+  const current = savedNoticesCache[idx];
+  const nextActive = current.isActive === false ? true : !(Boolean(req.body && req.body.isActive !== undefined ? !req.body.isActive : true));
+  savedNoticesCache[idx] = {
+    ...current,
+    isActive: nextActive,
+    pinnedActive: nextActive
+  };
+  persistNoticesHistory();
+  const sheetSynced = await homeworkService.writeNoticesToSheet(savedNoticesCache);
+  res.json({
+    status: 'success',
+    isActive: nextActive,
+    notices: savedNoticesCache,
+    sheetSynced: Boolean(sheetSynced)
   });
 });
 
