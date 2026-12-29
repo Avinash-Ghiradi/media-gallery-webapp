@@ -335,20 +335,6 @@ function loadSavedNoticeIntoEditor(id) {
   if (typeof showStatus === 'function') showStatus(`Loaded "${n.title || 'Notice'}" into editor. Click "Update Notice" to save changes.`, 'success');
 }
 
-async function toggleSavedNoticeActive(id) {
-  if (!id) return;
-  try {
-    const res = await apiCall(`/api/notices/${encodeURIComponent(id)}/toggle-active`, 'POST', {});
-    if (res && res.status === 'success') {
-      noticeSavedList = Array.isArray(res.notices) ? res.notices : noticeSavedList;
-      renderSavedNoticesList();
-      if (typeof showStatus === 'function') {
-        showStatus(res.isActive ? 'Notice marked Active (will show after Welcome Back).' : 'Notice marked Inactive.', 'success');
-      }
-    }
-  } catch (_) {}
-}
-
 async function deleteSavedNotice(id) {
   if (!id || !confirm('Delete this saved notice?')) return;
   try {
@@ -379,13 +365,11 @@ function renderSavedNoticesList() {
   wrap.innerHTML = filtered.map(n => {
     const isFee = n.noticeType === 'fee';
     const isTeacher = n.noticeType === 'teacher';
-    const isActive = n.isActive !== false;
     const badge = isTeacher
       ? '<span style="background:#eef2ff;color:#3730a3;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">Staff Circular</span>'
       : (isFee
         ? '<span style="background:#ffedd5;color:#9a3412;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">Fee Notice</span>'
         : '<span style="background:#eff6ff;color:#1d4ed8;padding:2px 7px;border-radius:999px;font-size:0.68rem;font-weight:800;">General</span>');
-    const activeBtn = `<button type="button" onclick="toggleSavedNoticeActive('${escapeNoticeHtml(n.id)}')" title="Toggle Active Notice popup on login" style="padding:5px 10px;min-height:0;border:1px solid ${isActive ? '#86efac' : '#cbd5e1'};border-radius:7px;background:${isActive ? '#ecfdf5' : '#f8fafc'};color:${isActive ? '#047857' : '#64748b'};font-size:0.72rem;font-weight:700;cursor:pointer;">${isActive ? '&#9679; Active' : '&#9675; Inactive'}</button>`;
     return `
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 12px;border:1px solid #e2e8f0;border-radius:10px;background:#ffffff;">
         <div style="flex:1 1 260px;min-width:0;">
@@ -401,8 +385,7 @@ function renderSavedNoticesList() {
             Date: ${escapeNoticeHtml(n.dateStr || '')} &bull; Saved by ${escapeNoticeHtml(n.createdBy || 'Staff')} &bull; ${escapeNoticeHtml(n.updatedAtIst || '')}
           </div>
         </div>
-        <div style="display:flex;gap:6px;flex-shrink:0;align-items:center;">
-          ${activeBtn}
+        <div style="display:flex;gap:6px;flex-shrink:0;">
           <button type="button" onclick="loadSavedNoticeIntoEditor('${escapeNoticeHtml(n.id)}')" style="padding:5px 11px;min-height:0;border:1px solid #bfdbfe;border-radius:7px;background:#eff6ff;color:#1d4ed8;font-size:0.74rem;font-weight:700;cursor:pointer;">
             <i class="fas fa-folder-open"></i> Load
           </button>
