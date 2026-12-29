@@ -736,8 +736,6 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
   overlay.appendChild(card);
   document.body.appendChild(overlay);
 
-  const activeNoticesPromise = apiCall('/api/notices/active').catch(() => null);
-
   let dismissed = false;
   const dismiss = () => {
     if (dismissed) return;
@@ -745,11 +743,6 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
     overlay.classList.add('hide');
     setTimeout(() => {
       if (overlay.parentNode) overlay.remove();
-      activeNoticesPromise.then((res) => {
-        if (res && res.status === 'success' && Array.isArray(res.notices) && res.notices.length > 0) {
-          showActiveNoticesAfterWelcomeModal(res.notices);
-        }
-      }).catch(() => {});
     }, 360);
   };
 
@@ -762,100 +755,6 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
   };
 
   setTimeout(dismiss, 5500);
-}
-
-function showActiveNoticesAfterWelcomeModal(notices) {
-  if (!Array.isArray(notices) || notices.length === 0) return;
-  const existing = document.getElementById('activeNoticeWelcomeModal');
-  if (existing) existing.remove();
-
-  let currentIdx = 0;
-  const modal = document.createElement('div');
-  modal.id = 'activeNoticeWelcomeModal';
-  modal.setAttribute('role', 'dialog');
-  modal.setAttribute('aria-modal', 'true');
-  modal.style.cssText = 'position:fixed;inset:0;z-index:10050;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;font-family:"Anek Kannada","Nirmala UI","Segoe UI",sans-serif;';
-
-  const box = document.createElement('div');
-  box.style.cssText = 'width:100%;max-width:560px;max-height:88vh;display:flex;flex-direction:column;background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.32);border:1px solid #cbd5e1;overflow:hidden;';
-  modal.appendChild(box);
-  document.body.appendChild(modal);
-
-  const escHtml = (v) => String(v || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-
-  const closeModal = () => {
-    if (modal.parentNode) modal.remove();
-  };
-
-  const renderCard = () => {
-    const n = notices[currentIdx] || notices[0];
-    const isTeacher = n.noticeType === 'teacher';
-    const isFee = n.noticeType === 'fee';
-    const badgeLabel = isTeacher ? 'Staff Circular' : (isFee ? 'Fee Notice' : 'School Notice');
-    const badgeBg = isTeacher ? '#eef2ff' : (isFee ? '#ffedd5' : '#eff6ff');
-    const badgeColor = isTeacher ? '#3730a3' : (isFee ? '#9a3412' : '#1d4ed8');
-    const canOpenNoticeTab = Boolean(document.getElementById('sectionBtnNotice') && document.getElementById('sectionBtnNotice').style.display !== 'none');
-
-    box.innerHTML = `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;background:linear-gradient(135deg,#1e3a8a,#4f46e5);color:#ffffff;">
-        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
-          <i class="fas fa-bullhorn"></i>
-          <strong style="font-size:0.96rem;letter-spacing:0.2px;">Active School Notice</strong>
-          ${notices.length > 1 ? `<span style="background:rgba(255,255,255,0.2);padding:2px 8px;border-radius:999px;font-size:0.72rem;font-weight:700;">${currentIdx + 1} / ${notices.length}</span>` : ''}
-        </div>
-        <button type="button" id="activeNoticeCloseTopBtn" aria-label="Close" style="background:rgba(255,255,255,0.16);border:none;color:#ffffff;width:28px;height:28px;border-radius:999px;font-size:1rem;cursor:pointer;display:flex;align-items:center;justify-content:center;">&times;</button>
-      </div>
-      <div style="padding:16px 18px;overflow-y:auto;flex:1;background:#ffffff;color:#0f172a;">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;font-size:0.76rem;color:#475569;font-weight:700;">
-          <span>${n.refNo ? `Notice: ${escHtml(n.refNo)}` : ''}</span>
-          <span style="background:${badgeBg};color:${badgeColor};padding:2px 9px;border-radius:999px;font-weight:800;">${badgeLabel}</span>
-          <span>${n.dateStr ? `Date: ${escHtml(n.dateStr)}` : ''}</span>
-        </div>
-        ${n.title ? `<h3 style="margin:4px 0 10px 0;text-align:center;font-size:1.06rem;font-weight:800;color:#0f172a;text-decoration:underline;">${escHtml(n.title)}</h3>` : ''}
-        <div style="padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-left:4px solid #4f46e5;border-radius:8px;font-size:0.9rem;line-height:1.55;">
-          ${n.salutation ? `<div style="font-weight:700;margin-bottom:5px;color:#0f172a;">${escHtml(n.salutation)}</div>` : ''}
-          <div style="white-space:pre-line;color:#1e293b;">${escHtml(n.body || '')}</div>
-          ${n.wishLine ? `<div style="text-align:center;font-weight:800;margin-top:8px;color:#0f172a;">&ldquo;${escHtml(n.wishLine)}&rdquo;</div>` : ''}
-        </div>
-        ${n.regards ? `<div style="margin-top:10px;text-align:right;font-size:0.8rem;font-weight:800;color:#0f172a;white-space:pre-line;">${escHtml(n.regards)}</div>` : ''}
-      </div>
-      <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 18px;background:#f8fafc;border-top:1px solid #e2e8f0;">
-        <div style="display:flex;gap:6px;">
-          ${notices.length > 1 ? `
-            <button type="button" id="activeNoticePrevBtn" ${currentIdx === 0 ? 'disabled' : ''} style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;font-size:0.78rem;font-weight:700;cursor:pointer;opacity:${currentIdx === 0 ? '0.45' : '1'};">&larr; Prev</button>
-            <button type="button" id="activeNoticeNextBtn" ${currentIdx >= notices.length - 1 ? 'disabled' : ''} style="padding:6px 12px;border:1px solid #cbd5e1;border-radius:8px;background:#ffffff;color:#0f172a;font-size:0.78rem;font-weight:700;cursor:pointer;opacity:${currentIdx >= notices.length - 1 ? '0.45' : '1'};">Next &rarr;</button>
-          ` : ''}
-        </div>
-        <div style="display:flex;gap:8px;">
-          ${canOpenNoticeTab ? `<button type="button" id="activeNoticeOpenTabBtn" style="padding:7px 14px;border:1px solid #a5b4fc;border-radius:8px;background:#eef2ff;color:#3730a3;font-size:0.8rem;font-weight:700;cursor:pointer;"><i class="fas fa-bullhorn"></i> Open Notice</button>` : ''}
-          <button type="button" id="activeNoticeOkBtn" style="padding:7px 18px;border:none;border-radius:8px;background:linear-gradient(135deg,#2563eb,#4f46e5);color:#ffffff;font-size:0.82rem;font-weight:800;cursor:pointer;">Got It</button>
-        </div>
-      </div>
-    `;
-
-    const closeBtn = document.getElementById('activeNoticeCloseTopBtn');
-    const okBtn = document.getElementById('activeNoticeOkBtn');
-    const prevBtn = document.getElementById('activeNoticePrevBtn');
-    const nextBtn = document.getElementById('activeNoticeNextBtn');
-    const openBtn = document.getElementById('activeNoticeOpenTabBtn');
-    if (closeBtn) closeBtn.onclick = closeModal;
-    if (okBtn) okBtn.onclick = closeModal;
-    if (prevBtn) prevBtn.onclick = () => { if (currentIdx > 0) { currentIdx--; renderCard(); } };
-    if (nextBtn) nextBtn.onclick = () => { if (currentIdx < notices.length - 1) { currentIdx++; renderCard(); } };
-    if (openBtn) openBtn.onclick = () => {
-      closeModal();
-      if (typeof switchAppSection === 'function') switchAppSection('notice');
-    };
-  };
-
-  modal.onclick = (e) => {
-    if (e.target === modal) closeModal();
-  };
-  renderCard();
 }
 
 function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = '', fullName = '', mustChangePassword = false, details = '', secretChatAllowed = false) {
