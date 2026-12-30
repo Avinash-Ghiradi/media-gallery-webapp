@@ -2790,24 +2790,38 @@ function calculateAgePlacement() {
   const cutoffFmt = `${s.cutoffMonthName} ${s.cutoffDay}, ${s.cutoffYear}`;
 
   if (resBox) {
+    resBox.classList.remove('age-calc-result-anim');
+    void resBox.offsetWidth;
+    resBox.classList.add('age-calc-result-anim');
     resBox.style.display = 'block';
     if (matchedGrade) {
       resBox.style.background = 'linear-gradient(135deg, #ecfdf5, #eff6ff)';
       resBox.style.borderColor = '#86efac';
       resBox.innerHTML = `
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
           <span style="font-size:0.74rem;font-weight:700;color:#475569;">DOB: <strong>${escapeLcHtml(dobFmt)}</strong></span>
           <span style="font-size:0.74rem;font-weight:700;color:#475569;">As on ${escapeLcHtml(cutoffFmt)}</span>
         </div>
-        <div style="font-size:0.95rem;font-weight:800;color:#0f172a;margin-bottom:6px;">
-          Exact Age: <span style="color:#4338ca;">${years} Years, ${months} Months, ${days} Days</span>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
+          <div style="background:#ffffff;border:1px solid #c7d2fe;border-radius:11px;padding:7px 6px;text-align:center;">
+            <div style="font-size:1.18rem;font-weight:900;color:#4338ca;line-height:1.1;">${years}</div>
+            <div style="font-size:0.66rem;font-weight:700;color:#64748b;text-transform:uppercase;">Years</div>
+          </div>
+          <div style="background:#ffffff;border:1px solid #c7d2fe;border-radius:11px;padding:7px 6px;text-align:center;">
+            <div style="font-size:1.18rem;font-weight:900;color:#4338ca;line-height:1.1;">${months}</div>
+            <div style="font-size:0.66rem;font-weight:700;color:#64748b;text-transform:uppercase;">Months</div>
+          </div>
+          <div style="background:#ffffff;border:1px solid #c7d2fe;border-radius:11px;padding:7px 6px;text-align:center;">
+            <div style="font-size:1.18rem;font-weight:900;color:#4338ca;line-height:1.1;">${days}</div>
+            <div style="font-size:0.66rem;font-weight:700;color:#64748b;text-transform:uppercase;">Days</div>
+          </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#ffffff;border:1px solid #bbf7d0;border-radius:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:11px 13px;background:#ffffff;border:1.5px solid #86efac;border-radius:12px;box-shadow:0 4px 14px rgba(22,163,74,0.1);">
           <div>
             <div style="font-size:0.7rem;font-weight:700;color:#64748b;text-transform:uppercase;">Eligible Grade Placement</div>
-            <div style="font-size:1.25rem;font-weight:900;color:#15803d;">${escapeLcHtml(matchedGrade.grade)}</div>
+            <div style="font-size:1.3rem;font-weight:900;color:#15803d;">${escapeLcHtml(matchedGrade.grade)}</div>
           </div>
-          <span style="background:#dcfce7;color:#166534;padding:4px 10px;border-radius:999px;font-size:0.72rem;font-weight:800;">Min: ${matchedGrade.minYears}y ${matchedGrade.minMonths}m</span>
+          <span style="background:#dcfce7;color:#166534;padding:5px 11px;border-radius:999px;font-size:0.74rem;font-weight:800;">Min: ${matchedGrade.minYears}y ${matchedGrade.minMonths}m</span>
         </div>
       `;
     } else {
