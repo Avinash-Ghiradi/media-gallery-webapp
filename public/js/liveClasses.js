@@ -2709,11 +2709,10 @@ function renderAgeCalculatorHeaderAndMeta() {
   const footerEl = document.getElementById('lcAgeFooterLegend');
   if (footerEl) {
     const grades = Array.isArray(lcAgeCalcSettings.grades) ? lcAgeCalcSettings.grades : [];
-    const pick = grades.filter((_, idx) => idx < 4 || idx === 8 || idx === grades.length - 1);
-    const mapStr = pick.map(g => `${escapeLcHtml(g.grade)} &ge; ${g.minYears}y${g.minMonths}m`).join(' &bull; ');
+    const chipsHtml = grades.map(g => `<span class="age-chip">${escapeLcHtml(g.grade)}: <strong>&ge; ${g.minYears}y ${g.minMonths}m</strong></span>`).join('');
     footerEl.innerHTML = `
-      <div>&#127979; Fixed Cutoff: <strong>${escapeLcHtml(s.cutoffMonthName)} ${getAgeOrdinalSuffix(s.cutoffDay)} Every Year</strong> | Academic Year: ${escapeLcHtml(s.startMonthName)} ${s.startDay} &ndash; ${escapeLcHtml(s.endMonthName)} ${s.endDay}</div>
-      <div style="margin-top:3px;">&#128208; Grade mapping: ${mapStr}</div>
+      <div style="font-weight:700;color:#0f172a;margin-bottom:8px;"><i class="fas fa-layer-group" style="color:#4f46e5;"></i> Grade Age Mapping (Cutoff: ${escapeLcHtml(s.cutoffMonthName)} ${getAgeOrdinalSuffix(s.cutoffDay)} Every Year)</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">${chipsHtml}</div>
     `;
   }
 }
@@ -2773,7 +2772,9 @@ function onAgeDobPartInput(el, nextId, maxLen) {
   } else {
     clearAgeAutoResetTimers();
     const resBox = document.getElementById('lcAgeResultBox');
+    const emptyBox = document.getElementById('lcAgeEmptyState');
     if (resBox) resBox.style.display = 'none';
+    if (emptyBox) emptyBox.style.display = 'block';
   }
 }
 
@@ -2788,7 +2789,9 @@ function calculateAgePlacement() {
   const s = getCurrentAcademicSessionDates(lcAgeCalcSettings);
   const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
   const resBox = document.getElementById('lcAgeResultBox');
+  const emptyBox = document.getElementById('lcAgeEmptyState');
   const showErr = (msg) => {
+    if (emptyBox) emptyBox.style.display = 'none';
     if (resBox) {
       resBox.style.display = 'block';
       resBox.style.background = '#fef2f2';
@@ -2841,6 +2844,7 @@ function calculateAgePlacement() {
   const cutoffFmt = `${s.cutoffMonthName} ${s.cutoffDay}, ${s.cutoffYear}`;
 
   if (resBox) {
+    if (emptyBox) emptyBox.style.display = 'none';
     resBox.classList.remove('age-calc-result-anim');
     void resBox.offsetWidth;
     resBox.classList.add('age-calc-result-anim');
@@ -2899,7 +2903,9 @@ function resetAgeCalculator() {
     if (el) el.value = '';
   });
   const resBox = document.getElementById('lcAgeResultBox');
+  const emptyBox = document.getElementById('lcAgeEmptyState');
   if (resBox) resBox.style.display = 'none';
+  if (emptyBox) emptyBox.style.display = 'block';
   const dEl = document.getElementById('lcAgeDobDay');
   if (dEl) dEl.focus();
 }
