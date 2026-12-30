@@ -964,6 +964,91 @@ app.get('/api/public/substitution-pdf', async (req, res) => {
   }
 });
 
+const AGE_CALC_SETTINGS_FILE = path.join(__dirname, 'age_calculator_settings.json');
+const DEFAULT_AGE_CALC_SETTINGS = {
+  cutoffMonth: 6,
+  cutoffDay: 1,
+  academicStartMonth: 4,
+  academicStartDay: 11,
+  minBirthYear: 2010,
+  locked: true,
+  grades: [
+    { grade: 'Nursery', minYears: 2, minMonths: 10 },
+    { grade: 'LKG', minYears: 3, minMonths: 10 },
+    { grade: 'UKG', minYears: 4, minMonths: 10 },
+    { grade: '1st Standard', minYears: 5, minMonths: 10 },
+    { grade: '2nd Standard', minYears: 6, minMonths: 10 },
+    { grade: '3rd Standard', minYears: 7, minMonths: 10 },
+    { grade: '4th Standard', minYears: 8, minMonths: 10 },
+    { grade: '5th Standard', minYears: 9, minMonths: 10 },
+    { grade: '6th Standard', minYears: 10, minMonths: 10 },
+    { grade: '7th Standard', minYears: 11, minMonths: 10 },
+    { grade: '8th Standard', minYears: 12, minMonths: 10 },
+    { grade: '9th Standard', minYears: 13, minMonths: 10 },
+    { grade: '10th Standard', minYears: 14, minMonths: 10 },
+    { grade: '11th Standard', minYears: 16, minMonths: 10 },
+    { grade: '12th Standard', minYears: 17, minMonths: 10 }
+  ]
+};
+
+function loadAgeCalcSettings() {
+  try {
+    if (fs.existsSync(AGE_CALC_SETTINGS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(AGE_CALC_SETTINGS_FILE, 'utf8'));
+      if (parsed && typeof parsed === 'object') {
+        return {
+          cutoffMonth: Math.min(12, Math.max(1, Number(parsed.cutoffMonth) || 6)),
+          cutoffDay: Math.min(31, Math.max(1, Number(parsed.cutoffDay) || 1)),
+          academicStartMonth: Math.min(12, Math.max(1, Number(parsed.academicStartMonth) || 4)),
+          academicStartDay: Math.min(31, Math.max(1, Number(parsed.academicStartDay) || 11)),
+          minBirthYear: Math.max(1990, Number(parsed.minBirthYear) || 2010),
+          locked: parsed.locked !== false,
+          grades: Array.isArray(parsed.grades) && parsed.grades.length > 0 ? parsed.grades : DEFAULT_AGE_CALC_SETTINGS.grades
+        };
+      }
+    }
+  } catch (_) {}
+  return { ...DEFAULT_AGE_CALC_SETTINGS, grades: DEFAULT_AGE_CALC_SETTINGS.grades.map(g => ({ ...g })) };
+}
+
+app.get('/api/live-classes/age-calculator-settings', auth.requireAuth, (req, res) => {
+  res.json({ status: 'success', settings: loadAgeCalcSettings() });
+});
+
+app.post('/api/live-classes/age-calculator-settings', auth.requireAuth, (req, res) => {
+  const user = req.session.user || {};
+  const cls = String(user.assignedClass || '').trim();
+  const isAdmin = auth.isSuperAdminUser(user) || !cls || /^(admin|super\s*admin|all|office)$/i.test(cls);
+  if (!isAdmin) {
+    return res.status(403).json({ status: 'error', message: 'Only Admin or Principal can update Age Calculator settings.' });
+  }
+  const b = req.body || {};
+  const cleanGrades = Array.isArray(b.grades)
+    ? b.grades
+      .map(g => ({
+        grade: String(g && g.grade ? g.grade : '').trim(),
+        minYears: Math.max(0, Math.min(30, parseInt(g && g.minYears, 10) || 0)),
+        minMonths: Math.max(0, Math.min(11, parseInt(g && g.minMonths, 10) || 0))
+      }))
+      .filter(g => g.grade)
+    : DEFAULT_AGE_CALC_SETTINGS.grades;
+  const next = {
+    cutoffMonth: Math.min(12, Math.max(1, parseInt(b.cutoffMonth, 10) || 6)),
+    cutoffDay: Math.min(31, Math.max(1, parseInt(b.cutoffDay, 10) || 1)),
+    academicStartMonth: Math.min(12, Math.max(1, parseInt(b.academicStartMonth, 10) || 4)),
+    academicStartDay: Math.min(31, Math.max(1, parseInt(b.academicStartDay, 10) || 11)),
+    minBirthYear: Math.max(1990, Math.min(2035, parseInt(b.minBirthYear, 10) || 2010)),
+    locked: Boolean(b.locked),
+    grades: cleanGrades.length > 0 ? cleanGrades : DEFAULT_AGE_CALC_SETTINGS.grades
+  };
+  try {
+    fs.writeFileSync(AGE_CALC_SETTINGS_FILE, JSON.stringify(next, null, 2));
+  } catch (err) {
+    return res.status(500).json({ status: 'error', message: 'Failed to save settings: ' + err.message });
+  }
+  res.json({ status: 'success', settings: next });
+});
+
 app.get('/api/live-classes/substitutions', auth.requireAuth, async (req, res) => {
   try {
     const result = await homeworkService.getSubstitutionBoard(req.session.user, req.query.date || '', getRequestOrigin(req));
