@@ -2758,6 +2758,32 @@ function scheduleAgeAutoReset() {
   }, 15000);
 }
 
+function getAgeCartoonMascotSvg(size = 56) {
+  return `
+    <svg class="age-cartoon-svg" width="${size}" height="${size}" viewBox="0 0 110 110" style="flex-shrink:0;" aria-hidden="true">
+      <polygon class="age-cartoon-star" points="16,24 19,30 25,31 20,35 21,41 16,38 11,41 12,35 7,31 13,30" fill="#fbbf24"/>
+      <polygon class="age-cartoon-star" style="animation-delay:0.8s" points="92,18 94,23 99,24 95,27 96,32 92,29 88,32 89,27 85,24 90,23" fill="#34d399"/>
+      <polygon points="55,10 85,22 55,34 25,22" fill="#1e293b"/>
+      <rect x="40" y="26" width="30" height="8" rx="3" fill="#334155"/>
+      <line x1="82" y1="23" x2="82" y2="39" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="82" cy="40" r="3" fill="#f59e0b"/>
+      <circle cx="55" cy="50" r="21" fill="#fde68a" stroke="#f59e0b" stroke-width="2"/>
+      <circle cx="42" cy="54" r="3.5" fill="#fca5a5" opacity="0.7"/>
+      <circle cx="68" cy="54" r="3.5" fill="#fca5a5" opacity="0.7"/>
+      <circle class="age-cartoon-eye" cx="47" cy="48" r="3.2" fill="#0f172a"/>
+      <circle class="age-cartoon-eye" cx="63" cy="48" r="3.2" fill="#0f172a"/>
+      <path d="M47 56 Q55 63 63 56" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+      <rect x="38" y="71" width="34" height="26" rx="12" fill="#16a34a"/>
+      <rect x="49" y="71" width="12" height="14" rx="4" fill="#ffffff"/>
+      <path d="M38 78 Q25 84 28 94" fill="none" stroke="#fde68a" stroke-width="6" stroke-linecap="round"/>
+      <g class="age-cartoon-arm">
+        <path d="M72 78 Q88 68 92 54" fill="none" stroke="#fde68a" stroke-width="6" stroke-linecap="round"/>
+        <circle cx="92" cy="53" r="4.5" fill="#fde68a"/>
+      </g>
+    </svg>
+  `;
+}
+
 function onAgeDobPartInput(el, nextId, maxLen) {
   el.value = String(el.value || '').replace(/\D/g, '').slice(0, maxLen);
   if (el.value.length >= maxLen && nextId) {
@@ -2871,10 +2897,13 @@ function calculateAgePlacement() {
             <div style="font-size:0.66rem;font-weight:700;color:#64748b;text-transform:uppercase;">Days</div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:11px 13px;background:#ffffff;border:1.5px solid #86efac;border-radius:12px;box-shadow:0 4px 14px rgba(22,163,74,0.1);">
-          <div>
-            <div style="font-size:0.7rem;font-weight:700;color:#64748b;text-transform:uppercase;">Eligible Grade Placement</div>
-            <div style="font-size:1.3rem;font-weight:900;color:#15803d;">${escapeLcHtml(matchedGrade.grade)}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#ffffff;border:1.5px solid #86efac;border-radius:12px;box-shadow:0 4px 14px rgba(22,163,74,0.1);">
+          <div style="display:flex;align-items:center;gap:10px;">
+            ${getAgeCartoonMascotSvg(54)}
+            <div>
+              <div style="font-size:0.7rem;font-weight:700;color:#64748b;text-transform:uppercase;">Eligible Grade Placement</div>
+              <div style="font-size:1.3rem;font-weight:900;color:#15803d;">${escapeLcHtml(matchedGrade.grade)}</div>
+            </div>
           </div>
           <span style="background:#dcfce7;color:#166534;padding:5px 11px;border-radius:999px;font-size:0.74rem;font-weight:800;">Min: ${matchedGrade.minYears}y ${matchedGrade.minMonths}m</span>
         </div>
@@ -3159,10 +3188,13 @@ function calculateLoginAgePlacement() {
             <div style="font-size:0.64rem;font-weight:700;color:#64748b;text-transform:uppercase;">Days</div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#ffffff;border:1.5px solid #86efac;border-radius:10px;">
-          <div>
-            <div style="font-size:0.68rem;font-weight:700;color:#64748b;text-transform:uppercase;">Eligible Grade Placement</div>
-            <div style="font-size:1.22rem;font-weight:900;color:#15803d;">${escapeLcHtml(matchedGrade.grade)}</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:9px 11px;background:#ffffff;border:1.5px solid #86efac;border-radius:10px;">
+          <div style="display:flex;align-items:center;gap:8px;">
+            ${getAgeCartoonMascotSvg(48)}
+            <div>
+              <div style="font-size:0.68rem;font-weight:700;color:#64748b;text-transform:uppercase;">Eligible Grade Placement</div>
+              <div style="font-size:1.22rem;font-weight:900;color:#15803d;">${escapeLcHtml(matchedGrade.grade)}</div>
+            </div>
           </div>
           <span style="background:#dcfce7;color:#166534;padding:4px 10px;border-radius:999px;font-size:0.72rem;font-weight:800;">Min: ${matchedGrade.minYears}y ${matchedGrade.minMonths}m</span>
         </div>
