@@ -123,14 +123,16 @@ function switchLiveClassesView(view) {
   const myEl = document.getElementById('lcViewMyPeriods');
   const bellEl = document.getElementById('lcViewBell');
   const subEl = document.getElementById('lcViewSubstitution');
+  const ageEl = document.getElementById('lcViewAgeCalculator');
 
   if (liveEl) liveEl.style.display = lcActiveView === 'live' ? 'block' : 'none';
   if (attEl) attEl.style.display = lcActiveView === 'attendance' ? 'block' : 'none';
   if (myEl) myEl.style.display = lcActiveView === 'myPeriods' ? 'block' : 'none';
   if (bellEl) bellEl.style.display = lcActiveView === 'bell' ? 'block' : 'none';
   if (subEl) subEl.style.display = lcActiveView === 'substitution' ? 'block' : 'none';
+  if (ageEl) ageEl.style.display = lcActiveView === 'ageCalculator' ? 'block' : 'none';
 
-  ['lcBtnLive', 'lcBtnAttendance', 'lcBtnMyPeriods', 'lcBtnBell', 'lcBtnSubstitution'].forEach(id => {
+  ['lcBtnLive', 'lcBtnAttendance', 'lcBtnMyPeriods', 'lcBtnBell', 'lcBtnSubstitution', 'lcBtnAgeCalc'].forEach(id => {
     const b = document.getElementById(id);
     if (b) b.classList.remove('active');
   });
@@ -139,7 +141,8 @@ function switchLiveClassesView(view) {
     attendance: 'lcBtnAttendance',
     myPeriods: 'lcBtnMyPeriods',
     bell: 'lcBtnBell',
-    substitution: 'lcBtnSubstitution'
+    substitution: 'lcBtnSubstitution',
+    ageCalculator: 'lcBtnAgeCalc'
   };
   const activeBtn = document.getElementById(activeMap[lcActiveView]);
   if (activeBtn) activeBtn.classList.add('active');
@@ -148,6 +151,8 @@ function switchLiveClassesView(view) {
     loadAttendanceSummary();
   } else if (lcActiveView === 'substitution') {
     loadSubstitutionBoard();
+  } else if (lcActiveView === 'ageCalculator') {
+    initAgeCalculatorView();
   }
 }
 
@@ -2544,4 +2549,382 @@ async function checkMySubstitutionNotifications() {
   } catch (err) {
     console.warn('checkMySubstitutionNotifications error:', err);
   }
+}
+
+/* ==========================================================================
+   AGE CALCULATOR (GRADE PLACEMENT + CUTOFF SETTINGS)
+   ========================================================================== */
+const LC_AGE_CALC_STORAGE_KEY = 'mysuccess_age_calc_settings_v1';
+const LC_AGE_MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+const LC_AGE_MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+const LC_AGE_DEFAULT_SETTINGS = {
+  cutoffMonth: 6,
+  cutoffDay: 1,
+  academicStartMonth: 4,
+  academicStartDay: 11,
+  minBirthYear: 2010,
+  locked: true,
+  grades: [
+    { grade: 'Nursery', minYears: 2, minMonths: 10 },
+    { grade: 'LKG', minYears: 3, minMonths: 10 },
+    { grade: 'UKG', minYears: 4, minMonths: 10 },
+    { grade: '1st Standard', minYears: 5, minMonths: 10 },
+    { grade: '2nd Standard', minYears: 6, minMonths: 10 },
+    { grade: '3rd Standard', minYears: 7, minMonths: 10 },
+    { grade: '4th Standard', minYears: 8, minMonths: 10 },
+    { grade: '5th Standard', minYears: 9, minMonths: 10 },
+    { grade: '6th Standard', minYears: 10, minMonths: 10 },
+    { grade: '7th Standard', minYears: 11, minMonths: 10 },
+    { grade: '8th Standard', minYears: 12, minMonths: 10 },
+    { grade: '9th Standard', minYears: 13, minMonths: 10 },
+    { grade: '10th Standard', minYears: 14, minMonths: 10 },
+    { grade: '11th Standard', minYears: 16, minMonths: 10 },
+    { grade: '12th Standard', minYears: 17, minMonths: 10 }
+  ]
+};
+
+let lcAgeCalcSettings = { ...LC_AGE_DEFAULT_SETTINGS, grades: LC_AGE_DEFAULT_SETTINGS.grades.map(g => ({ ...g })) };
+let lcAgeCalcLoaded = false;
+
+function getAgeOrdinalSuffix(day) {
+  const d = Number(day) || 1;
+  if (d >= 11 && d <= 13) return `${d}th`;
+  const r = d % 10;
+  if (r === 1) return `${d}st`;
+  if (r === 2) return `${d}nd`;
+  if (r === 3) return `${d}rd`;
+  return `${d}th`;
+}
+
+function getCurrentAcademicSessionDates(cfg) {
+  const nowParts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+  }).format(new Date()).split('-').map(Number);
+  const curY = nowParts[0];
+  const curM = nowParts[1];
+  const curD = nowParts[2];
+  const startM = Number(cfg.academicStartMonth) || 4;
+  const startD = Number(cfg.academicStartDay) || 11;
+  const startYear = (curM > startM || (curM === startM && curD >= startD)) ? curY : (curY - 1);
+  const endYear = startYear + 1;
+  const acadLabel = `${startYear}-${String(endYear % 100).padStart(2, '0')}`;
+
+  const endDateObj = new Date(startYear + 1, startM - 1, startD - 1);
+  const endMonthName = LC_AGE_MONTH_NAMES[endDateObj.getMonth()];
+  const endDayNum = endDateObj.getDate();
+  const endActualYear = endDateObj.getFullYear();
+
+  const cutM = Number(cfg.cutoffMonth) || 6;
+  const cutD = Number(cfg.cutoffDay) || 1;
+  const cutoffYear = cutM < startM ? endYear : startYear;
+
+  return {
+    startYear,
+    endYear,
+    acadLabel,
+    startMonthName: LC_AGE_MONTH_NAMES[startM - 1],
+    startMonthShort: LC_AGE_MONTH_SHORT[startM - 1],
+    startDay: startD,
+    endMonthName,
+    endDay: endDayNum,
+    endActualYear,
+    cutoffYear,
+    cutoffMonth: cutM,
+    cutoffDay: cutD,
+    cutoffMonthName: LC_AGE_MONTH_NAMES[cutM - 1]
+  };
+}
+
+async function initAgeCalculatorView() {
+  try {
+    const cached = localStorage.getItem(LC_AGE_CALC_STORAGE_KEY);
+    if (cached) {
+      const parsed = JSON.parse(cached);
+      if (parsed && typeof parsed === 'object') lcAgeCalcSettings = parsed;
+    }
+  } catch (_) {}
+
+  renderAgeCalculatorHeaderAndMeta();
+  populateAgeCalcSettingsForm();
+
+  if (!lcAgeCalcLoaded) {
+    try {
+      const res = await apiCall('/api/live-classes/age-calculator-settings');
+      if (res && res.status === 'success' && res.settings) {
+        lcAgeCalcSettings = res.settings;
+        lcAgeCalcLoaded = true;
+        try { localStorage.setItem(LC_AGE_CALC_STORAGE_KEY, JSON.stringify(lcAgeCalcSettings)); } catch (_) {}
+        renderAgeCalculatorHeaderAndMeta();
+        populateAgeCalcSettingsForm();
+      }
+    } catch (_) {}
+  }
+
+  const settingsWrap = document.getElementById('lcAgeSettingsWrap');
+  if (settingsWrap && typeof currentUserProfile !== 'undefined' && currentUserProfile) {
+    const cls = String(currentUserProfile.assignedClass || '').trim();
+    const isAdmin = !cls || /^(admin|super\s*admin|all|office)$/i.test(cls);
+    settingsWrap.style.display = isAdmin ? 'block' : 'none';
+  }
+}
+
+function renderAgeCalculatorHeaderAndMeta() {
+  const s = getCurrentAcademicSessionDates(lcAgeCalcSettings);
+  const logoEl = document.getElementById('appLogoAdminImg') || document.getElementById('school-logo');
+  const calcLogo = document.getElementById('lcAgeCalcLogo');
+  if (calcLogo && logoEl && logoEl.src) calcLogo.src = logoEl.src;
+
+  const acadBadge = document.getElementById('lcAgeAcadBadge');
+  if (acadBadge) {
+    acadBadge.textContent = `Academic Year ${s.acadLabel} (Starts ${s.startMonthShort} ${s.startDay})`;
+  }
+  const subBanner = document.getElementById('lcAgeSubBanner');
+  if (subBanner) {
+    subBanner.textContent = `Age-on-cutoff based grade placement | Fixed Cutoff: ${s.cutoffMonthName} ${getAgeOrdinalSuffix(s.cutoffDay)} | Academic year starts ${s.startMonthName} ${getAgeOrdinalSuffix(s.startDay)}`;
+  }
+  const cutoffLine = document.getElementById('lcAgeCutoffLine');
+  if (cutoffLine) {
+    const lockPrefix = lcAgeCalcSettings.locked ? '&#128274; Cutoff (fixed):' : '&#128275; Cutoff (editable):';
+    cutoffLine.innerHTML = `${lockPrefix} ${escapeLcHtml(s.cutoffMonthName)} ${s.cutoffDay}, ${s.cutoffYear}`;
+  }
+  const sessionLine = document.getElementById('lcAgeSessionLine');
+  if (sessionLine) {
+    sessionLine.innerHTML = `&#128197; Session: ${escapeLcHtml(s.startMonthName)} ${s.startDay}, ${s.startYear} &ndash; ${escapeLcHtml(s.endMonthName)} ${s.endDay}, ${s.endActualYear}`;
+  }
+  const lockPill = document.getElementById('lcAgeLockPill');
+  if (lockPill) {
+    lockPill.textContent = lcAgeCalcSettings.locked ? 'LOCKED' : 'UNLOCKED (CUSTOM SETTINGS)';
+    lockPill.style.background = lcAgeCalcSettings.locked ? '#155e75' : '#b45309';
+  }
+  const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
+  const h1 = document.getElementById('lcAgeRangeHint1');
+  if (h1) h1.innerHTML = `&#128197; Day: 1-31 | Month: 1-12 | Year: ${minY} to cutoff year (auto updates)`;
+  const h2 = document.getElementById('lcAgeRangeHint2');
+  if (h2) h2.innerHTML = `&#128197; Valid year range: ${minY} to ${s.cutoffYear} (auto advances)`;
+
+  const footerEl = document.getElementById('lcAgeFooterLegend');
+  if (footerEl) {
+    const grades = Array.isArray(lcAgeCalcSettings.grades) ? lcAgeCalcSettings.grades : [];
+    const pick = grades.filter((_, idx) => idx < 4 || idx === 8 || idx === grades.length - 1);
+    const mapStr = pick.map(g => `${escapeLcHtml(g.grade)} &ge; ${g.minYears}y${g.minMonths}m`).join(' &bull; ');
+    footerEl.innerHTML = `
+      <div>&#127979; Fixed Cutoff: <strong>${escapeLcHtml(s.cutoffMonthName)} ${getAgeOrdinalSuffix(s.cutoffDay)} Every Year</strong> | Academic Year: ${escapeLcHtml(s.startMonthName)} ${s.startDay} &ndash; ${escapeLcHtml(s.endMonthName)} ${s.endDay}</div>
+      <div style="margin-top:3px;">&#128208; Grade mapping: ${mapStr}</div>
+    `;
+  }
+}
+
+function onAgeDobPartInput(el, nextId, maxLen) {
+  el.value = String(el.value || '').replace(/\D/g, '').slice(0, maxLen);
+  if (el.value.length >= maxLen && nextId) {
+    const nextEl = document.getElementById(nextId);
+    if (nextEl) nextEl.focus();
+  }
+}
+
+function calculateAgePlacement() {
+  const dStr = document.getElementById('lcAgeDobDay')?.value || '';
+  const mStr = document.getElementById('lcAgeDobMonth')?.value || '';
+  const yStr = document.getElementById('lcAgeDobYear')?.value || '';
+  const d = parseInt(dStr, 10);
+  const m = parseInt(mStr, 10);
+  const y = parseInt(yStr, 10);
+
+  const s = getCurrentAcademicSessionDates(lcAgeCalcSettings);
+  const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
+  const resBox = document.getElementById('lcAgeResultBox');
+  const showErr = (msg) => {
+    if (resBox) {
+      resBox.style.display = 'block';
+      resBox.style.background = '#fef2f2';
+      resBox.style.borderColor = '#fca5a5';
+      resBox.innerHTML = `<div style="font-size:0.85rem;font-weight:700;color:#b91c1c;"><i class="fas fa-exclamation-circle"></i> ${escapeLcHtml(msg)}</div>`;
+    }
+  };
+
+  if (!d || !m || !y || yStr.length < 4) return showErr('Please enter complete Date of Birth (DD / MM / YYYY).');
+  if (m < 1 || m > 12) return showErr('Month must be between 1 and 12.');
+  if (d < 1 || d > 31) return showErr('Day must be between 1 and 31.');
+  if (y < minY || y > s.cutoffYear) return showErr(`Year must be between ${minY} and ${s.cutoffYear}.`);
+
+  const dob = new Date(y, m - 1, d);
+  if (dob.getFullYear() !== y || dob.getMonth() !== (m - 1) || dob.getDate() !== d) {
+    return showErr('Invalid calendar date. Please check Day and Month.');
+  }
+
+  const cutoffDate = new Date(s.cutoffYear, s.cutoffMonth - 1, s.cutoffDay);
+  if (dob > cutoffDate) {
+    return showErr(`Date of Birth cannot be after cutoff date (${s.cutoffMonthName} ${s.cutoffDay}, ${s.cutoffYear}).`);
+  }
+
+  let years = cutoffDate.getFullYear() - dob.getFullYear();
+  let months = cutoffDate.getMonth() - dob.getMonth();
+  let days = cutoffDate.getDate() - dob.getDate();
+
+  if (days < 0) {
+    months -= 1;
+    const prevMonthDays = new Date(cutoffDate.getFullYear(), cutoffDate.getMonth(), 0).getDate();
+    days += prevMonthDays;
+  }
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+
+  const totalMonths = years * 12 + months;
+  const sortedGrades = [...(lcAgeCalcSettings.grades || [])].sort(
+    (a, b) => (a.minYears * 12 + a.minMonths) - (b.minYears * 12 + b.minMonths)
+  );
+  let matchedGrade = null;
+  for (const g of sortedGrades) {
+    if (totalMonths >= (Number(g.minYears) * 12 + Number(g.minMonths))) {
+      matchedGrade = g;
+    }
+  }
+
+  const dobFmt = `${String(d).padStart(2, '0')} ${LC_AGE_MONTH_SHORT[m - 1]} ${y}`;
+  const cutoffFmt = `${s.cutoffMonthName} ${s.cutoffDay}, ${s.cutoffYear}`;
+
+  if (resBox) {
+    resBox.style.display = 'block';
+    if (matchedGrade) {
+      resBox.style.background = 'linear-gradient(135deg, #ecfdf5, #eff6ff)';
+      resBox.style.borderColor = '#86efac';
+      resBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+          <span style="font-size:0.74rem;font-weight:700;color:#475569;">DOB: <strong>${escapeLcHtml(dobFmt)}</strong></span>
+          <span style="font-size:0.74rem;font-weight:700;color:#475569;">As on ${escapeLcHtml(cutoffFmt)}</span>
+        </div>
+        <div style="font-size:0.95rem;font-weight:800;color:#0f172a;margin-bottom:6px;">
+          Exact Age: <span style="color:#4338ca;">${years} Years, ${months} Months, ${days} Days</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#ffffff;border:1px solid #bbf7d0;border-radius:10px;">
+          <div>
+            <div style="font-size:0.7rem;font-weight:700;color:#64748b;text-transform:uppercase;">Eligible Grade Placement</div>
+            <div style="font-size:1.25rem;font-weight:900;color:#15803d;">${escapeLcHtml(matchedGrade.grade)}</div>
+          </div>
+          <span style="background:#dcfce7;color:#166534;padding:4px 10px;border-radius:999px;font-size:0.72rem;font-weight:800;">Min: ${matchedGrade.minYears}y ${matchedGrade.minMonths}m</span>
+        </div>
+      `;
+    } else {
+      const firstG = sortedGrades[0];
+      resBox.style.background = '#fff7ed';
+      resBox.style.borderColor = '#fdba74';
+      resBox.innerHTML = `
+        <div style="font-size:0.92rem;font-weight:800;color:#0f172a;margin-bottom:4px;">
+          Exact Age: <span style="color:#c2410c;">${years} Years, ${months} Months, ${days} Days</span>
+        </div>
+        <div style="font-size:0.82rem;font-weight:700;color:#9a3412;">
+          Below minimum age for ${escapeLcHtml(firstG ? firstG.grade : 'Nursery')} (${firstG ? `${firstG.minYears}y ${firstG.minMonths}m` : '2y 10m'}).
+        </div>
+      `;
+    }
+  }
+}
+
+function resetAgeCalculator() {
+  ['lcAgeDobDay', 'lcAgeDobMonth', 'lcAgeDobYear'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const resBox = document.getElementById('lcAgeResultBox');
+  if (resBox) resBox.style.display = 'none';
+  const dEl = document.getElementById('lcAgeDobDay');
+  if (dEl) dEl.focus();
+}
+
+function toggleAgeCalcSettingsPanel() {
+  const panel = document.getElementById('lcAgeSettingsPanel');
+  if (!panel) return;
+  const open = panel.style.display === 'none';
+  panel.style.display = open ? 'block' : 'none';
+  if (open) populateAgeCalcSettingsForm();
+}
+
+function populateAgeCalcSettingsForm() {
+  const monthOpts = LC_AGE_MONTH_NAMES.map((m, i) => `<option value="${i + 1}">${m}</option>`).join('');
+  const cutMSel = document.getElementById('lcAgeSetCutoffMonth');
+  const acadMSel = document.getElementById('lcAgeSetAcadMonth');
+  if (cutMSel) {
+    cutMSel.innerHTML = monthOpts;
+    cutMSel.value = String(lcAgeCalcSettings.cutoffMonth || 6);
+  }
+  if (acadMSel) {
+    acadMSel.innerHTML = monthOpts;
+    acadMSel.value = String(lcAgeCalcSettings.academicStartMonth || 4);
+  }
+  const cutD = document.getElementById('lcAgeSetCutoffDay');
+  const acadD = document.getElementById('lcAgeSetAcadDay');
+  const minY = document.getElementById('lcAgeSetMinYear');
+  const lockChk = document.getElementById('lcAgeSetLockedChk');
+  if (cutD) cutD.value = String(lcAgeCalcSettings.cutoffDay || 1);
+  if (acadD) acadD.value = String(lcAgeCalcSettings.academicStartDay || 11);
+  if (minY) minY.value = String(lcAgeCalcSettings.minBirthYear || 2010);
+  if (lockChk) lockChk.checked = Boolean(lcAgeCalcSettings.locked);
+
+  renderAgeCalcSettingsGrades();
+}
+
+function renderAgeCalcSettingsGrades() {
+  const listEl = document.getElementById('lcAgeSetGradesList');
+  if (!listEl) return;
+  const grades = Array.isArray(lcAgeCalcSettings.grades) ? lcAgeCalcSettings.grades : [];
+  listEl.innerHTML = grades.map((g, idx) => `
+    <div style="display:flex;align-items:center;gap:6px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:7px;padding:4px 7px;">
+      <input type="text" value="${escapeLcHtml(g.grade)}" oninput="lcAgeCalcSettings.grades[${idx}].grade=this.value" placeholder="Grade" style="flex:1.4 1 110px;min-width:0;height:28px;padding:0 7px;border:1px solid #cbd5e1;border-radius:5px;font-size:0.76rem;font-weight:700;background:#fff;">
+      <input type="number" min="0" max="25" value="${Number(g.minYears) || 0}" oninput="lcAgeCalcSettings.grades[${idx}].minYears=parseInt(this.value,10)||0" title="Min Years" style="width:54px;height:28px;padding:0 5px;border:1px solid #cbd5e1;border-radius:5px;font-size:0.76rem;font-weight:700;text-align:center;background:#fff;">
+      <span style="font-size:0.7rem;font-weight:700;color:#64748b;">y</span>
+      <input type="number" min="0" max="11" value="${Number(g.minMonths) || 0}" oninput="lcAgeCalcSettings.grades[${idx}].minMonths=parseInt(this.value,10)||0" title="Min Months" style="width:50px;height:28px;padding:0 5px;border:1px solid #cbd5e1;border-radius:5px;font-size:0.76rem;font-weight:700;text-align:center;background:#fff;">
+      <span style="font-size:0.7rem;font-weight:700;color:#64748b;">m</span>
+      <button type="button" onclick="removeAgeCalcGradeRow(${idx})" style="padding:2px 7px;min-height:0;border:1px solid #fecaca;border-radius:5px;background:#fef2f2;color:#dc2626;font-size:0.72rem;font-weight:700;cursor:pointer;">&times;</button>
+    </div>
+  `).join('');
+}
+
+function addAgeCalcGradeRow() {
+  if (!Array.isArray(lcAgeCalcSettings.grades)) lcAgeCalcSettings.grades = [];
+  lcAgeCalcSettings.grades.push({ grade: '', minYears: 0, minMonths: 0 });
+  renderAgeCalcSettingsGrades();
+}
+
+function removeAgeCalcGradeRow(idx) {
+  if (!Array.isArray(lcAgeCalcSettings.grades)) return;
+  lcAgeCalcSettings.grades.splice(idx, 1);
+  renderAgeCalcSettingsGrades();
+}
+
+async function saveAgeCalcSettings() {
+  const payload = {
+    cutoffMonth: parseInt(document.getElementById('lcAgeSetCutoffMonth')?.value || '6', 10) || 6,
+    cutoffDay: parseInt(document.getElementById('lcAgeSetCutoffDay')?.value || '1', 10) || 1,
+    academicStartMonth: parseInt(document.getElementById('lcAgeSetAcadMonth')?.value || '4', 10) || 4,
+    academicStartDay: parseInt(document.getElementById('lcAgeSetAcadDay')?.value || '11', 10) || 11,
+    minBirthYear: parseInt(document.getElementById('lcAgeSetMinYear')?.value || '2010', 10) || 2010,
+    locked: Boolean(document.getElementById('lcAgeSetLockedChk')?.checked),
+    grades: (lcAgeCalcSettings.grades || []).filter(g => String(g.grade || '').trim())
+  };
+  try {
+    const res = await apiCall('/api/live-classes/age-calculator-settings', 'POST', payload);
+    if (res && res.status === 'success' && res.settings) {
+      lcAgeCalcSettings = res.settings;
+      try { localStorage.setItem(LC_AGE_CALC_STORAGE_KEY, JSON.stringify(lcAgeCalcSettings)); } catch (_) {}
+      renderAgeCalculatorHeaderAndMeta();
+      populateAgeCalcSettingsForm();
+      if (typeof showStatus === 'function') showStatus('Age Calculator settings saved!', 'success');
+    } else {
+      if (typeof showStatus === 'function') showStatus((res && res.message) || 'Could not save settings.', 'error');
+    }
+  } catch (err) {
+    if (typeof showStatus === 'function') showStatus('Save error: ' + err.message, 'error');
+  }
+}
+
+async function resetAgeCalcSettingsDefaults() {
+  lcAgeCalcSettings = { ...LC_AGE_DEFAULT_SETTINGS, grades: LC_AGE_DEFAULT_SETTINGS.grades.map(g => ({ ...g })) };
+  populateAgeCalcSettingsForm();
+  await saveAgeCalcSettings();
 }
