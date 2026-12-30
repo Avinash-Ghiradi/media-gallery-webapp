@@ -3209,7 +3209,7 @@ async function openLoginAgeCalculatorModal() {
   modal.id = 'loginAgeCalcModal';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
-  modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;';
+  modal.style.cssText = 'position:fixed;inset:0;z-index:10500;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;';
 
   modal.innerHTML = `
     <div style="width:100%;max-width:460px;margin:auto 0;max-height:calc(100dvh - 24px);display:flex;flex-direction:column;background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.32);border:1px solid #cbd5e1;overflow:hidden;animation:fadeIn 0.25s ease;">
