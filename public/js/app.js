@@ -459,6 +459,33 @@ function switchTab(tabName) {
   } else if (tabName === 'users') {
     loadUsersForAdmin();
     if (typeof initAgeCalculatorView === 'function') initAgeCalculatorView();
+    if (typeof switchUsersSubTab === 'function') switchUsersSubTab('users');
+  }
+}
+
+function switchUsersSubTab(sub) {
+  const mode = sub || 'users';
+  const uPanel = document.getElementById('usersSubUsers');
+  const bPanel = document.getElementById('usersSubBranding');
+  const aPanel = document.getElementById('usersSubAgeSettings');
+  if (uPanel) uPanel.style.display = mode === 'users' ? 'block' : 'none';
+  if (bPanel) bPanel.style.display = mode === 'branding' ? 'block' : 'none';
+  if (aPanel) aPanel.style.display = mode === 'ageSettings' ? 'block' : 'none';
+
+  const btnMap = {
+    users: 'usersSubBtnUsers',
+    branding: 'usersSubBtnBranding',
+    ageSettings: 'usersSubBtnAgeSettings'
+  };
+  Object.values(btnMap).forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+  const activeBtn = document.getElementById(btnMap[mode]);
+  if (activeBtn) activeBtn.classList.add('active');
+
+  if (mode === 'ageSettings' && typeof initAgeCalculatorView === 'function') {
+    initAgeCalculatorView();
   }
 }
 
