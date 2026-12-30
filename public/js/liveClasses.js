@@ -2718,11 +2718,56 @@ function renderAgeCalculatorHeaderAndMeta() {
   }
 }
 
+let lcAgeAutoResetTimer = null;
+let lcAgeAutoResetTick = null;
+
+function clearAgeAutoResetTimers() {
+  if (lcAgeAutoResetTimer) {
+    clearTimeout(lcAgeAutoResetTimer);
+    lcAgeAutoResetTimer = null;
+  }
+  if (lcAgeAutoResetTick) {
+    clearInterval(lcAgeAutoResetTick);
+    lcAgeAutoResetTick = null;
+  }
+  const lbl = document.getElementById('lcAgeResetLabel');
+  if (lbl) lbl.textContent = 'Reset';
+}
+
+function scheduleAgeAutoReset() {
+  clearAgeAutoResetTimers();
+  let remaining = 15;
+  const lbl = document.getElementById('lcAgeResetLabel');
+  if (lbl) lbl.textContent = `Reset (${remaining}s)`;
+  lcAgeAutoResetTick = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearAgeAutoResetTimers();
+      return;
+    }
+    const el = document.getElementById('lcAgeResetLabel');
+    if (el) el.textContent = `Reset (${remaining}s)`;
+  }, 1000);
+  lcAgeAutoResetTimer = setTimeout(() => {
+    resetAgeCalculator();
+  }, 15000);
+}
+
 function onAgeDobPartInput(el, nextId, maxLen) {
   el.value = String(el.value || '').replace(/\D/g, '').slice(0, maxLen);
   if (el.value.length >= maxLen && nextId) {
     const nextEl = document.getElementById(nextId);
     if (nextEl) nextEl.focus();
+  }
+  const dStr = document.getElementById('lcAgeDobDay')?.value || '';
+  const mStr = document.getElementById('lcAgeDobMonth')?.value || '';
+  const yStr = document.getElementById('lcAgeDobYear')?.value || '';
+  if (dStr.length >= 1 && mStr.length >= 1 && yStr.length === 4) {
+    calculateAgePlacement();
+  } else {
+    clearAgeAutoResetTimers();
+    const resBox = document.getElementById('lcAgeResultBox');
+    if (resBox) resBox.style.display = 'none';
   }
 }
 
@@ -2837,10 +2882,12 @@ function calculateAgePlacement() {
         </div>
       `;
     }
+    scheduleAgeAutoReset();
   }
 }
 
 function resetAgeCalculator() {
+  clearAgeAutoResetTimers();
   ['lcAgeDobDay', 'lcAgeDobMonth', 'lcAgeDobYear'].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = '';
