@@ -2784,8 +2784,51 @@ function getAgeCartoonMascotSvg(size = 56) {
   `;
 }
 
-function onAgeDobPartInput(el, nextId, maxLen) {
+function sanitizeAgeDobPart(el, maxLen, resBoxId, emptyBoxId) {
   el.value = String(el.value || '').replace(/\D/g, '').slice(0, maxLen);
+  const val = el.value;
+  if (!val) return true;
+
+  const num = parseInt(val, 10);
+  const showQuickErr = (msg) => {
+    const emptyBox = document.getElementById(emptyBoxId);
+    const resBox = document.getElementById(resBoxId);
+    if (emptyBox) emptyBox.style.display = 'none';
+    if (resBox) {
+      resBox.style.display = 'block';
+      resBox.style.background = '#fef2f2';
+      resBox.style.borderColor = '#fca5a5';
+      resBox.innerHTML = `<div style="font-size:0.84rem;font-weight:700;color:#b91c1c;"><i class="fas fa-exclamation-circle"></i> ${escapeLcHtml(msg)}</div>`;
+    }
+  };
+
+  if (el.id.includes('Day')) {
+    if (num > 31 || (val.length === 2 && num < 1)) {
+      el.value = '';
+      showQuickErr('Day must be between 01 and 31 — cleared.');
+      return false;
+    }
+  } else if (el.id.includes('Month')) {
+    if (num > 12 || (val.length === 2 && num < 1)) {
+      el.value = '';
+      showQuickErr('Month must be between 01 and 12 — cleared.');
+      return false;
+    }
+  } else if (el.id.includes('Year') && val.length === 4) {
+    const s = getCurrentAcademicSessionDates(lcAgeCalcSettings);
+    const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
+    if (num < minY || num > s.cutoffYear) {
+      el.value = '';
+      showQuickErr(`Year must be between ${minY} and ${s.cutoffYear} — cleared.`);
+      return false;
+    }
+  }
+  return true;
+}
+
+function onAgeDobPartInput(el, nextId, maxLen) {
+  const ok = sanitizeAgeDobPart(el, maxLen, 'lcAgeResultBox', 'lcAgeEmptyState');
+  if (!ok) return;
   if (el.value.length >= maxLen && nextId) {
     const nextEl = document.getElementById(nextId);
     if (nextEl) nextEl.focus();
@@ -3086,7 +3129,8 @@ function scheduleLoginAgeAutoReset() {
 }
 
 function onLoginAgeDobPartInput(el, nextId, maxLen) {
-  el.value = String(el.value || '').replace(/\D/g, '').slice(0, maxLen);
+  const ok = sanitizeAgeDobPart(el, maxLen, 'loginAgeResultBox', 'loginAgeEmptyState');
+  if (!ok) return;
   if (el.value.length >= maxLen && nextId) {
     const nextEl = document.getElementById(nextId);
     if (nextEl) nextEl.focus();
