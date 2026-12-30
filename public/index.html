@@ -932,6 +932,57 @@
               </div>
             </div>
           </div>
+
+          <!-- Age Calculator Cutoff & Grade Mapping Settings (Moved to Users) -->
+          <div id="lcAgeSettingsWrap" style="margin-top: 14px;">
+            <div class="card" id="lcAgeSettingsPanel" style="padding: 14px 16px; border: 1px solid #cbd5e1;">
+              <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0;">
+                <strong style="font-size: 0.92rem; color: #0f172a;"><i class="fas fa-sliders-h" style="color:#4f46e5;"></i> Age Calculator: Cutoff &amp; Grade Mapping Settings</strong>
+                <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 800; color: #0f172a; cursor: pointer;">
+                  <input type="checkbox" id="lcAgeSetLockedChk" checked>
+                  <span>Lock Cutoff Display</span>
+                </label>
+              </div>
+
+              <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px;">
+                <div>
+                  <label style="display:block;font-size:0.7rem;font-weight:700;color:#334155;margin-bottom:3px;">Cutoff Month</label>
+                  <select id="lcAgeSetCutoffMonth" style="width:100%;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;"></select>
+                </div>
+                <div>
+                  <label style="display:block;font-size:0.7rem;font-weight:700;color:#334155;margin-bottom:3px;">Cutoff Day</label>
+                  <input type="number" id="lcAgeSetCutoffDay" min="1" max="31" value="1" style="width:100%;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;box-sizing:border-box;">
+                </div>
+                <div>
+                  <label style="display:block;font-size:0.7rem;font-weight:700;color:#334155;margin-bottom:3px;">Acad. Start Month</label>
+                  <select id="lcAgeSetAcadMonth" style="width:100%;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;"></select>
+                </div>
+                <div>
+                  <label style="display:block;font-size:0.7rem;font-weight:700;color:#334155;margin-bottom:3px;">Acad. Start Day</label>
+                  <input type="number" id="lcAgeSetAcadDay" min="1" max="31" value="11" style="width:100%;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;box-sizing:border-box;">
+                </div>
+                <div>
+                  <label style="display:block;font-size:0.7rem;font-weight:700;color:#334155;margin-bottom:3px;">Min Birth Year</label>
+                  <input type="number" id="lcAgeSetMinYear" min="1990" max="2030" value="2010" style="width:100%;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;box-sizing:border-box;">
+                </div>
+              </div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                <span style="font-size: 0.74rem; font-weight: 800; color: #334155;">Grade Mapping (Minimum Age on Cutoff)</span>
+                <button type="button" onclick="addAgeCalcGradeRow()" style="padding: 3px 9px; min-height: 0; border: 1px solid #a5b4fc; border-radius: 6px; background: #eef2ff; color: #3730a3; font-size: 0.7rem; font-weight: 700; cursor: pointer;">+ Add Grade</button>
+              </div>
+              <div id="lcAgeSetGradesList" style="display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; margin-bottom: 12px;"></div>
+
+              <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <button type="button" onclick="resetAgeCalcSettingsDefaults()" class="btn-secondary lc-inline-btn" style="padding: 7px 12px; font-size: 0.76rem; font-weight: 700;">
+                  Reset Defaults
+                </button>
+                <button type="button" onclick="saveAgeCalcSettings()" class="btn-primary lc-inline-btn" style="padding: 7px 16px; font-size: 0.8rem; font-weight: 800; background: linear-gradient(135deg,#4f46e5,#2563eb);">
+                  <i class="fas fa-save"></i> Save Settings
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1594,62 +1645,6 @@
 
                   <!-- Footer Legend -->
                   <div id="lcAgeFooterLegend" style="text-align: center; font-size: 0.7rem; color: #475569; line-height: 1.45; border-top: 1px solid #e2e8f0; padding-top: 10px;"></div>
-                </div>
-              </div>
-
-              <!-- Settings Panel (Admin / Principal) -->
-              <div id="lcAgeSettingsWrap" style="margin-top: 14px;">
-                <div style="display: flex; justify-content: flex-end; margin-bottom: 8px;">
-                  <button type="button" id="lcAgeSettingsToggleBtn" onclick="toggleAgeCalcSettingsPanel()" class="btn-secondary lc-inline-btn" style="padding: 6px 12px; font-size: 0.78rem; font-weight: 700; border-radius: 9px;">
-                    <i class="fas fa-cog"></i> Cutoff &amp; Grade Mapping Settings
-                  </button>
-                </div>
-                <div id="lcAgeSettingsPanel" class="card" style="display: none; padding: 14px 16px; border: 1px solid #cbd5e1;">
-                  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0;">
-                    <strong style="font-size: 0.9rem; color: #0f172a;"><i class="fas fa-sliders-h" style="color:#4f46e5;"></i> Age Calculator Settings</strong>
-                    <label style="display: inline-flex; align-items: center; gap: 6px; font-size: 0.78rem; font-weight: 800; color: #0f172a; cursor: pointer;">
-                      <input type="checkbox" id="lcAgeSetLockedChk" checked>
-                      <span>Lock Cutoff Display</span>
-                    </label>
-                  </div>
-
-                  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px;">
-                    <div>
-                      <label style="display:block;font-size:0.7rem;font-weight:700;color:#334155;margin-bottom:3px;">Cutoff Month</label>
-                      <select id="lcAgeSetCutoffMonth" style="width:100%;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;"></select>
-                    </div>
-                    <div>
-                      <label style="display:block;font-size:0.7rem;font-weight:700;color:#334155;margin-bottom:3px;">Cutoff Day</label>
-                      <input type="number" id="lcAgeSetCutoffDay" min="1" max="31" value="1" style="width:100%;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;box-sizing:border-box;">
-                    </div>
-                    <div>
-                      <label style="display:block;font-size:0.7rem;font-weight:700;color:#334155;margin-bottom:3px;">Acad. Start Month</label>
-                      <select id="lcAgeSetAcadMonth" style="width:100%;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;"></select>
-                    </div>
-                    <div>
-                      <label style="display:block;font-size:0.7rem;font-weight:700;color:#334155;margin-bottom:3px;">Acad. Start Day</label>
-                      <input type="number" id="lcAgeSetAcadDay" min="1" max="31" value="11" style="width:100%;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;box-sizing:border-box;">
-                    </div>
-                    <div>
-                      <label style="display:block;font-size:0.7rem;font-weight:700;color:#334155;margin-bottom:3px;">Min Birth Year</label>
-                      <input type="number" id="lcAgeSetMinYear" min="1990" max="2030" value="2010" style="width:100%;height:34px;padding:0 8px;border:1px solid #cbd5e1;border-radius:7px;font-size:0.78rem;font-weight:700;box-sizing:border-box;">
-                    </div>
-                  </div>
-
-                  <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                    <span style="font-size: 0.74rem; font-weight: 800; color: #334155;">Grade Mapping (Minimum Age on Cutoff)</span>
-                    <button type="button" onclick="addAgeCalcGradeRow()" style="padding: 3px 9px; min-height: 0; border: 1px solid #a5b4fc; border-radius: 6px; background: #eef2ff; color: #3730a3; font-size: 0.7rem; font-weight: 700; cursor: pointer;">+ Add Grade</button>
-                  </div>
-                  <div id="lcAgeSetGradesList" style="display: flex; flex-direction: column; gap: 5px; max-height: 220px; overflow-y: auto; margin-bottom: 12px;"></div>
-
-                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
-                    <button type="button" onclick="resetAgeCalcSettingsDefaults()" class="btn-secondary lc-inline-btn" style="padding: 7px 12px; font-size: 0.76rem; font-weight: 700;">
-                      Reset Defaults
-                    </button>
-                    <button type="button" onclick="saveAgeCalcSettings()" class="btn-primary lc-inline-btn" style="padding: 7px 16px; font-size: 0.8rem; font-weight: 800; background: linear-gradient(135deg,#4f46e5,#2563eb);">
-                      <i class="fas fa-save"></i> Save Settings
-                    </button>
-                  </div>
                 </div>
               </div>
             </div>
@@ -4302,13 +4297,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=573"></script>
-  <script src="/js/homework.js?v=573"></script>
-  <script src="/js/liveClasses.js?v=573"></script>
-  <script src="/js/examination.js?v=573"></script>
-  <script src="/js/questionGenerator.js?v=573"></script>
-  <script src="/js/competitions.js?v=573"></script>
-  <script src="/js/deviceSync.js?v=573"></script>
-  <script src="/js/notice.js?v=573"></script>
+  <script src="/js/app.js?v=574"></script>
+  <script src="/js/homework.js?v=574"></script>
+  <script src="/js/liveClasses.js?v=574"></script>
+  <script src="/js/examination.js?v=574"></script>
+  <script src="/js/questionGenerator.js?v=574"></script>
+  <script src="/js/competitions.js?v=574"></script>
+  <script src="/js/deviceSync.js?v=574"></script>
+  <script src="/js/notice.js?v=574"></script>
 </body>
 </html>
