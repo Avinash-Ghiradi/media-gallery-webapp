@@ -2730,23 +2730,29 @@ function clearAgeAutoResetTimers() {
     clearInterval(lcAgeAutoResetTick);
     lcAgeAutoResetTick = null;
   }
-  const lbl = document.getElementById('lcAgeResetLabel');
-  if (lbl) lbl.textContent = 'Reset';
+  const hint = document.getElementById('lcAgeAutoResetHint');
+  if (hint) {
+    hint.style.display = 'none';
+    hint.textContent = '';
+  }
 }
 
 function scheduleAgeAutoReset() {
   clearAgeAutoResetTimers();
   let remaining = 15;
-  const lbl = document.getElementById('lcAgeResetLabel');
-  if (lbl) lbl.textContent = `Reset (${remaining}s)`;
+  const hint = document.getElementById('lcAgeAutoResetHint');
+  if (hint) {
+    hint.style.display = 'block';
+    hint.textContent = `Auto-resetting in ${remaining}s...`;
+  }
   lcAgeAutoResetTick = setInterval(() => {
     remaining -= 1;
     if (remaining <= 0) {
       clearAgeAutoResetTimers();
       return;
     }
-    const el = document.getElementById('lcAgeResetLabel');
-    if (el) el.textContent = `Reset (${remaining}s)`;
+    const el = document.getElementById('lcAgeAutoResetHint');
+    if (el) el.textContent = `Auto-resetting in ${remaining}s...`;
   }, 1000);
   lcAgeAutoResetTimer = setTimeout(() => {
     resetAgeCalculator();
