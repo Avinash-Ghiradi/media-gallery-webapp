@@ -2635,7 +2635,8 @@ function getCurrentAcademicSessionDates(cfg) {
     cutoffYear,
     cutoffMonth: cutM,
     cutoffDay: cutD,
-    cutoffMonthName: LC_AGE_MONTH_NAMES[cutM - 1]
+    cutoffMonthName: LC_AGE_MONTH_NAMES[cutM - 1],
+    effectiveMinYear: (Number(cfg.minBirthYear) || 2010) + Math.max(0, cutoffYear - 2026)
   };
 }
 
@@ -2700,7 +2701,7 @@ function renderAgeCalculatorHeaderAndMeta() {
     lockPill.textContent = lcAgeCalcSettings.locked ? 'LOCKED' : 'UNLOCKED (CUSTOM SETTINGS)';
     lockPill.style.background = lcAgeCalcSettings.locked ? '#155e75' : '#b45309';
   }
-  const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
+  const minY = s.effectiveMinYear;
   const h1 = document.getElementById('lcAgeRangeHint1');
   if (h1) h1.innerHTML = `&#128197; Day: 1-31 | Month: 1-12 | Year: ${minY} to cutoff year (auto updates)`;
   const h2 = document.getElementById('lcAgeRangeHint2');
@@ -2816,7 +2817,7 @@ function sanitizeAgeDobPart(el, maxLen, resBoxId, emptyBoxId) {
     }
   } else if (el.id.includes('Year') && val.length === 4) {
     const s = getCurrentAcademicSessionDates(lcAgeCalcSettings);
-    const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
+    const minY = s.effectiveMinYear;
     if (num < minY || num > s.cutoffYear) {
       el.value = '';
       showQuickErr(`Year must be between ${minY} and ${s.cutoffYear} — cleared.`);
@@ -2856,7 +2857,7 @@ function calculateAgePlacement() {
   const y = parseInt(yStr, 10);
 
   const s = getCurrentAcademicSessionDates(lcAgeCalcSettings);
-  const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
+  const minY = s.effectiveMinYear;
   const resBox = document.getElementById('lcAgeResultBox');
   const emptyBox = document.getElementById('lcAgeEmptyState');
   const showErr = (msg) => {
@@ -3155,7 +3156,7 @@ function calculateLoginAgePlacement() {
   const yStr = document.getElementById('loginAgeDobYear')?.value || '';
   const y = parseInt(yStr, 10);
   const s = getCurrentAcademicSessionDates(lcAgeCalcSettings);
-  const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
+  const minY = s.effectiveMinYear;
   const resBox = document.getElementById('loginAgeResultBox');
   const emptyBox = document.getElementById('loginAgeEmptyState');
 
@@ -3277,7 +3278,7 @@ async function openLoginAgeCalculatorModal() {
   if (existing) existing.remove();
 
   const s = getCurrentAcademicSessionDates(lcAgeCalcSettings);
-  const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
+  const minY = s.effectiveMinYear;
 
   const modal = document.createElement('div');
   modal.id = 'loginAgeCalcModal';
