@@ -2892,7 +2892,6 @@ function calculateAgePlacement() {
         </div>
       `;
     }
-    scheduleAgeAutoReset();
   }
 }
 
@@ -3181,7 +3180,6 @@ function calculateLoginAgePlacement() {
         </div>
       `;
     }
-    scheduleLoginAgeAutoReset();
     try {
       const yEl = document.getElementById('loginAgeDobYear');
       if (yEl && document.activeElement === yEl) yEl.blur();
