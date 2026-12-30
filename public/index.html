@@ -1615,6 +1615,39 @@
                 0%, 100% { box-shadow: 0 0 0 0 rgba(79, 70, 229, 0.22); }
                 50% { box-shadow: 0 0 0 8px rgba(79, 70, 229, 0); }
               }
+              @keyframes cartoonBounce {
+                0%, 100% { transform: translateY(0) rotate(0deg); }
+                50% { transform: translateY(-7px) rotate(1.5deg); }
+              }
+              @keyframes cartoonWave {
+                0%, 100% { transform: rotate(0deg); }
+                25% { transform: rotate(-18deg); }
+                75% { transform: rotate(14deg); }
+              }
+              @keyframes cartoonBlink {
+                0%, 92%, 100% { transform: scaleY(1); }
+                96% { transform: scaleY(0.1); }
+              }
+              @keyframes cartoonSparkle {
+                0%, 100% { opacity: 0.35; transform: scale(0.85) rotate(0deg); }
+                50% { opacity: 1; transform: scale(1.2) rotate(18deg); }
+              }
+              .age-cartoon-svg {
+                animation: cartoonBounce 2.8s ease-in-out infinite;
+                transform-origin: center bottom;
+              }
+              .age-cartoon-arm {
+                transform-origin: 72px 66px;
+                animation: cartoonWave 1.6s ease-in-out infinite;
+              }
+              .age-cartoon-eye {
+                transform-origin: center 48px;
+                animation: cartoonBlink 4.2s ease-in-out infinite;
+              }
+              .age-cartoon-star {
+                transform-origin: center;
+                animation: cartoonSparkle 2s ease-in-out infinite;
+              }
               #lcViewAgeCalculator .age-tab-anim-1 { animation: ageCalcFadeUp 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
               #lcViewAgeCalculator .age-tab-anim-2 { animation: ageCalcFadeUp 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.06s both; }
               #lcViewAgeCalculator .age-tab-anim-3 { animation: ageCalcFadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both; }
@@ -1742,10 +1775,41 @@
                 <div class="card-title" style="margin-bottom:10px;">
                   <i class="fas fa-graduation-cap" style="color:#16a34a;"></i> Grade Placement Result
                 </div>
-                <div id="lcAgeEmptyState" style="text-align:center;padding:24px 14px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;">
-                  <div class="age-empty-icon"><i class="fas fa-calculator"></i></div>
-                  <div style="font-size:0.9rem;font-weight:800;color:#1e293b;margin-bottom:4px;">Enter Date of Birth</div>
-                  <div style="font-size:0.76rem;color:#64748b;">Type <strong>DD / MM / YYYY</strong> on the left to calculate exact age and recommended class automatically.</div>
+                <div id="lcAgeEmptyState" style="text-align:center;padding:18px 14px;background:linear-gradient(135deg,#f8fafc,#eef2ff);border:1px dashed #c7d2fe;border-radius:12px;">
+                  <div style="display:inline-block;margin-bottom:6px;">
+                    <svg class="age-cartoon-svg" width="96" height="96" viewBox="0 0 110 110" aria-hidden="true">
+                      <!-- Floating Sparkles -->
+                      <polygon class="age-cartoon-star" points="16,24 19,30 25,31 20,35 21,41 16,38 11,41 12,35 7,31 13,30" fill="#fbbf24"/>
+                      <polygon class="age-cartoon-star" style="animation-delay:0.8s" points="92,18 94,23 99,24 95,27 96,32 92,29 88,32 89,27 85,24 90,23" fill="#60a5fa"/>
+                      <!-- Graduation Cap -->
+                      <polygon points="55,10 85,22 55,34 25,22" fill="#1e293b"/>
+                      <rect x="40" y="26" width="30" height="8" rx="3" fill="#334155"/>
+                      <line x1="82" y1="23" x2="82" y2="39" stroke="#f59e0b" stroke-width="2.5" stroke-linecap="round"/>
+                      <circle cx="82" cy="40" r="3" fill="#f59e0b"/>
+                      <!-- Head -->
+                      <circle cx="55" cy="50" r="21" fill="#fde68a" stroke="#f59e0b" stroke-width="2"/>
+                      <!-- Rosy Cheeks -->
+                      <circle cx="42" cy="54" r="3.5" fill="#fca5a5" opacity="0.7"/>
+                      <circle cx="68" cy="54" r="3.5" fill="#fca5a5" opacity="0.7"/>
+                      <!-- Blinking Eyes -->
+                      <circle class="age-cartoon-eye" cx="47" cy="48" r="3.2" fill="#0f172a"/>
+                      <circle class="age-cartoon-eye" cx="63" cy="48" r="3.2" fill="#0f172a"/>
+                      <!-- Smile -->
+                      <path d="M47 56 Q55 63 63 56" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round"/>
+                      <!-- Body -->
+                      <rect x="38" y="71" width="34" height="26" rx="12" fill="#4f46e5"/>
+                      <rect x="49" y="71" width="12" height="14" rx="4" fill="#ffffff"/>
+                      <!-- Left Arm -->
+                      <path d="M38 78 Q25 84 28 94" fill="none" stroke="#fde68a" stroke-width="6" stroke-linecap="round"/>
+                      <!-- Waving Right Arm -->
+                      <g class="age-cartoon-arm">
+                        <path d="M72 78 Q88 68 92 54" fill="none" stroke="#fde68a" stroke-width="6" stroke-linecap="round"/>
+                        <circle cx="92" cy="53" r="4.5" fill="#fde68a"/>
+                      </g>
+                    </svg>
+                  </div>
+                  <div style="font-size:0.9rem;font-weight:800;color:#1e293b;margin-bottom:4px;">Hi! Enter Date of Birth</div>
+                  <div style="font-size:0.76rem;color:#64748b;">Type <strong>DD / MM / YYYY</strong> on the left to see exact age &amp; grade!</div>
                 </div>
                 <div id="lcAgeResultBox" style="display: none; padding: 14px; border-radius: 12px; background: linear-gradient(135deg, #ecfdf5, #eff6ff); border: 1.5px solid #86efac;"></div>
               </div>
@@ -4402,13 +4466,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=584"></script>
-  <script src="/js/homework.js?v=584"></script>
-  <script src="/js/liveClasses.js?v=584"></script>
-  <script src="/js/examination.js?v=584"></script>
-  <script src="/js/questionGenerator.js?v=584"></script>
-  <script src="/js/competitions.js?v=584"></script>
-  <script src="/js/deviceSync.js?v=584"></script>
-  <script src="/js/notice.js?v=584"></script>
+  <script src="/js/app.js?v=585"></script>
+  <script src="/js/homework.js?v=585"></script>
+  <script src="/js/liveClasses.js?v=585"></script>
+  <script src="/js/examination.js?v=585"></script>
+  <script src="/js/questionGenerator.js?v=585"></script>
+  <script src="/js/competitions.js?v=585"></script>
+  <script src="/js/deviceSync.js?v=585"></script>
+  <script src="/js/notice.js?v=585"></script>
 </body>
 </html>
