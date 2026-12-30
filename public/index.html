@@ -723,11 +723,27 @@
       <!-- Admin Users Management Tab -->
       <div id="usersTab" class="tab-content">
         <div class="content">
+          <nav id="usersSubNav" class="tabs-navigation" style="margin-bottom: 14px;" aria-label="Users & Settings Sub-Navigation">
+            <button type="button" class="tab-button users-subtab-btn active" id="usersSubBtnUsers" onclick="switchUsersSubTab('users')">
+              <i class="fas fa-users"></i>
+              <span>Users</span>
+            </button>
+            <button type="button" class="tab-button users-subtab-btn" id="usersSubBtnBranding" onclick="switchUsersSubTab('branding')">
+              <i class="fas fa-image"></i>
+              <span>App Logo &amp; Branding</span>
+            </button>
+            <button type="button" class="tab-button users-subtab-btn" id="usersSubBtnAgeSettings" onclick="switchUsersSubTab('ageSettings')">
+              <i class="fas fa-sliders-h"></i>
+              <span>Age Calculator Settings</span>
+            </button>
+          </nav>
+
           <div class="page-heading">
-            <h1><i class="fas fa-users-cog"></i> User Management &amp; App Branding</h1>
-            <p class="page-subtitle">Manage app logo, teachers &amp; admins in Google Sheet</p>
+            <h1><i class="fas fa-users-cog"></i> User Management &amp; Settings</h1>
+            <p class="page-subtitle">Manage users, app logo &amp; branding, and Age Calculator cutoff settings</p>
           </div>
 
+          <div id="usersSubBranding" style="display: none;">
           <div class="card" id="appBrandingCard">
             <div class="card-title"><i class="fas fa-image"></i> App Logo &amp; Photo Watermark Logo</div>
             <div class="user-photo-picker" style="margin-bottom: 1rem;">
@@ -806,7 +822,9 @@
               </div>
             </div>
           </div>
+          </div>
 
+          <div id="usersSubUsers">
           <div class="card" id="userEditorCard">
             <div class="card-title"><i class="fas fa-user-plus"></i> <span id="userFormTitle">Add or Update User</span></div>
             <div class="user-photo-picker">
@@ -932,9 +950,11 @@
               </div>
             </div>
           </div>
+          </div>
 
-          <!-- Age Calculator Cutoff & Grade Mapping Settings (Moved to Users) -->
-          <div id="lcAgeSettingsWrap" style="margin-top: 14px;">
+          <!-- Age Calculator Cutoff & Grade Mapping Settings (Separate Subtab in Users) -->
+          <div id="usersSubAgeSettings" style="display: none;">
+          <div id="lcAgeSettingsWrap" style="margin-top: 0;">
             <div class="card" id="lcAgeSettingsPanel" style="padding: 14px 16px; border: 1px solid #cbd5e1;">
               <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid #e2e8f0;">
                 <strong style="font-size: 0.92rem; color: #0f172a;"><i class="fas fa-sliders-h" style="color:#4f46e5;"></i> Age Calculator: Cutoff &amp; Grade Mapping Settings</strong>
@@ -982,6 +1002,7 @@
                 </button>
               </div>
             </div>
+          </div>
           </div>
         </div>
       </div>
@@ -4297,13 +4318,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=574"></script>
-  <script src="/js/homework.js?v=574"></script>
-  <script src="/js/liveClasses.js?v=574"></script>
-  <script src="/js/examination.js?v=574"></script>
-  <script src="/js/questionGenerator.js?v=574"></script>
-  <script src="/js/competitions.js?v=574"></script>
-  <script src="/js/deviceSync.js?v=574"></script>
-  <script src="/js/notice.js?v=574"></script>
+  <script src="/js/app.js?v=575"></script>
+  <script src="/js/homework.js?v=575"></script>
+  <script src="/js/liveClasses.js?v=575"></script>
+  <script src="/js/examination.js?v=575"></script>
+  <script src="/js/questionGenerator.js?v=575"></script>
+  <script src="/js/competitions.js?v=575"></script>
+  <script src="/js/deviceSync.js?v=575"></script>
+  <script src="/js/notice.js?v=575"></script>
 </body>
 </html>
