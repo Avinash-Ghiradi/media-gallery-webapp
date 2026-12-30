@@ -1790,15 +1790,15 @@
                   <div class="age-dob-pill">
                     <div style="text-align: center;">
                       <div style="font-size: 0.66rem; font-weight: 800; color: #64748b; margin-bottom: 2px;">DD</div>
-                      <input type="text" id="lcAgeDobDay" inputmode="numeric" maxlength="2" placeholder="DD" oninput="onAgeDobPartInput(this, 'lcAgeDobMonth', 2)" onkeydown="if(event.key==='Enter') calculateAgePlacement()" style="width: 100%; border: none; outline: none; text-align: center; font-size: 1.12rem; font-weight: 800; color: #0f172a; background: transparent;">
+                      <input type="text" id="lcAgeDobDay" inputmode="numeric" maxlength="2" placeholder="DD" oninput="onAgeDobPartInput(this, 'lcAgeDobMonth', 2)" style="width: 100%; border: none; outline: none; text-align: center; font-size: 1.12rem; font-weight: 800; color: #0f172a; background: transparent;">
                     </div>
                     <div style="text-align: center; border-left: 1px solid #e2e8f0; border-right: 1px solid #e2e8f0;">
                       <div style="font-size: 0.66rem; font-weight: 800; color: #64748b; margin-bottom: 2px;">MM</div>
-                      <input type="text" id="lcAgeDobMonth" inputmode="numeric" maxlength="2" placeholder="MM" oninput="onAgeDobPartInput(this, 'lcAgeDobYear', 2)" onkeydown="if(event.key==='Enter') calculateAgePlacement()" style="width: 100%; border: none; outline: none; text-align: center; font-size: 1.12rem; font-weight: 800; color: #0f172a; background: transparent;">
+                      <input type="text" id="lcAgeDobMonth" inputmode="numeric" maxlength="2" placeholder="MM" oninput="onAgeDobPartInput(this, 'lcAgeDobYear', 2)" style="width: 100%; border: none; outline: none; text-align: center; font-size: 1.12rem; font-weight: 800; color: #0f172a; background: transparent;">
                     </div>
                     <div style="text-align: center;">
                       <div style="font-size: 0.66rem; font-weight: 800; color: #64748b; margin-bottom: 2px;">YYYY</div>
-                      <input type="text" id="lcAgeDobYear" inputmode="numeric" maxlength="4" placeholder="YYYY" onkeydown="if(event.key==='Enter') calculateAgePlacement()" style="width: 100%; border: none; outline: none; text-align: center; font-size: 1.12rem; font-weight: 800; color: #0f172a; background: transparent;">
+                      <input type="text" id="lcAgeDobYear" inputmode="numeric" maxlength="4" placeholder="YYYY" oninput="onAgeDobPartInput(this, null, 4)" style="width: 100%; border: none; outline: none; text-align: center; font-size: 1.12rem; font-weight: 800; color: #0f172a; background: transparent;">
                     </div>
                   </div>
                   <div id="lcAgeRangeHint1" style="font-size: 0.72rem; font-weight: 600; color: #475569; margin-top: 8px;">
@@ -1809,13 +1809,10 @@
                   </div>
                 </div>
 
-                <!-- Action Buttons -->
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px;">
-                  <button type="button" onclick="calculateAgePlacement()" class="age-calc-btn-primary">
-                    &#10024; Calculate Grade
-                  </button>
-                  <button type="button" onclick="resetAgeCalculator()" class="age-calc-btn-reset">
-                    <i class="fas fa-sync-alt"></i> Reset
+                <!-- Reset Button (Auto-calculates on input; auto-resets after 15s) -->
+                <div style="margin-bottom: 14px;">
+                  <button type="button" id="lcAgeResetBtn" onclick="resetAgeCalculator()" class="age-calc-btn-reset" style="width: 100%;">
+                    <i class="fas fa-sync-alt"></i> <span id="lcAgeResetLabel">Reset</span>
                   </button>
                 </div>
 
@@ -4475,13 +4472,13 @@
 
   <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
-  <script src="/js/app.js?v=576"></script>
-  <script src="/js/homework.js?v=576"></script>
-  <script src="/js/liveClasses.js?v=576"></script>
-  <script src="/js/examination.js?v=576"></script>
-  <script src="/js/questionGenerator.js?v=576"></script>
-  <script src="/js/competitions.js?v=576"></script>
-  <script src="/js/deviceSync.js?v=576"></script>
-  <script src="/js/notice.js?v=576"></script>
+  <script src="/js/app.js?v=577"></script>
+  <script src="/js/homework.js?v=577"></script>
+  <script src="/js/liveClasses.js?v=577"></script>
+  <script src="/js/examination.js?v=577"></script>
+  <script src="/js/questionGenerator.js?v=577"></script>
+  <script src="/js/competitions.js?v=577"></script>
+  <script src="/js/deviceSync.js?v=577"></script>
+  <script src="/js/notice.js?v=577"></script>
 </body>
 </html>
