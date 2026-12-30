@@ -3001,3 +3001,264 @@ async function resetAgeCalcSettingsDefaults() {
   populateAgeCalcSettingsForm();
   await saveAgeCalcSettings();
 }
+
+let loginAgeAutoResetTimer = null;
+let loginAgeAutoResetTick = null;
+
+function clearLoginAgeAutoReset() {
+  if (loginAgeAutoResetTimer) {
+    clearTimeout(loginAgeAutoResetTimer);
+    loginAgeAutoResetTimer = null;
+  }
+  if (loginAgeAutoResetTick) {
+    clearInterval(loginAgeAutoResetTick);
+    loginAgeAutoResetTick = null;
+  }
+  const h = document.getElementById('loginAgeAutoResetHint');
+  if (h) {
+    h.style.display = 'none';
+    h.textContent = '';
+  }
+}
+
+function resetLoginAgeCalculator() {
+  clearLoginAgeAutoReset();
+  ['loginAgeDobDay', 'loginAgeDobMonth', 'loginAgeDobYear'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const resBox = document.getElementById('loginAgeResultBox');
+  const emptyBox = document.getElementById('loginAgeEmptyState');
+  if (resBox) resBox.style.display = 'none';
+  if (emptyBox) emptyBox.style.display = 'block';
+  const dEl = document.getElementById('loginAgeDobDay');
+  if (dEl) dEl.focus();
+}
+
+function scheduleLoginAgeAutoReset() {
+  clearLoginAgeAutoReset();
+  let remaining = 15;
+  const h = document.getElementById('loginAgeAutoResetHint');
+  if (h) {
+    h.style.display = 'block';
+    h.textContent = `Auto-resetting in ${remaining}s...`;
+  }
+  loginAgeAutoResetTick = setInterval(() => {
+    remaining -= 1;
+    if (remaining <= 0) {
+      clearLoginAgeAutoReset();
+      return;
+    }
+    const el = document.getElementById('loginAgeAutoResetHint');
+    if (el) el.textContent = `Auto-resetting in ${remaining}s...`;
+  }, 1000);
+  loginAgeAutoResetTimer = setTimeout(() => {
+    resetLoginAgeCalculator();
+  }, 15000);
+}
+
+function onLoginAgeDobPartInput(el, nextId, maxLen) {
+  el.value = String(el.value || '').replace(/\D/g, '').slice(0, maxLen);
+  if (el.value.length >= maxLen && nextId) {
+    const nextEl = document.getElementById(nextId);
+    if (nextEl) nextEl.focus();
+  }
+  const dStr = document.getElementById('loginAgeDobDay')?.value || '';
+  const mStr = document.getElementById('loginAgeDobMonth')?.value || '';
+  const yStr = document.getElementById('loginAgeDobYear')?.value || '';
+  if (dStr.length >= 1 && mStr.length >= 1 && yStr.length === 4) {
+    calculateLoginAgePlacement();
+  } else {
+    clearLoginAgeAutoReset();
+    const resBox = document.getElementById('loginAgeResultBox');
+    const emptyBox = document.getElementById('loginAgeEmptyState');
+    if (resBox) resBox.style.display = 'none';
+    if (emptyBox) emptyBox.style.display = 'block';
+  }
+}
+
+function calculateLoginAgePlacement() {
+  const d = parseInt(document.getElementById('loginAgeDobDay')?.value || '', 10);
+  const m = parseInt(document.getElementById('loginAgeDobMonth')?.value || '', 10);
+  const yStr = document.getElementById('loginAgeDobYear')?.value || '';
+  const y = parseInt(yStr, 10);
+  const s = getCurrentAcademicSessionDates(lcAgeCalcSettings);
+  const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
+  const resBox = document.getElementById('loginAgeResultBox');
+  const emptyBox = document.getElementById('loginAgeEmptyState');
+
+  const showErr = (msg) => {
+    if (emptyBox) emptyBox.style.display = 'none';
+    if (resBox) {
+      resBox.style.display = 'block';
+      resBox.style.background = '#fef2f2';
+      resBox.style.borderColor = '#fca5a5';
+      resBox.innerHTML = `<div style="font-size:0.84rem;font-weight:700;color:#b91c1c;"><i class="fas fa-exclamation-circle"></i> ${escapeLcHtml(msg)}</div>`;
+    }
+  };
+
+  if (!d || !m || !y || yStr.length < 4) return showErr('Please enter complete Date of Birth (DD / MM / YYYY).');
+  if (m < 1 || m > 12) return showErr('Month must be between 1 and 12.');
+  if (d < 1 || d > 31) return showErr('Day must be between 1 and 31.');
+  if (y < minY || y > s.cutoffYear) return showErr(`Year must be between ${minY} and ${s.cutoffYear}.`);
+
+  const dob = new Date(y, m - 1, d);
+  if (dob.getFullYear() !== y || dob.getMonth() !== (m - 1) || dob.getDate() !== d) {
+    return showErr('Invalid calendar date. Please check Day and Month.');
+  }
+  const cutoffDate = new Date(s.cutoffYear, s.cutoffMonth - 1, s.cutoffDay);
+  if (dob > cutoffDate) {
+    return showErr(`Date of Birth cannot be after cutoff date (${s.cutoffMonthName} ${s.cutoffDay}, ${s.cutoffYear}).`);
+  }
+
+  let years = cutoffDate.getFullYear() - dob.getFullYear();
+  let months = cutoffDate.getMonth() - dob.getMonth();
+  let days = cutoffDate.getDate() - dob.getDate();
+  if (days < 0) {
+    months -= 1;
+    days += new Date(cutoffDate.getFullYear(), cutoffDate.getMonth(), 0).getDate();
+  }
+  if (months < 0) {
+    years -= 1;
+    months += 12;
+  }
+
+  const totalMonths = years * 12 + months;
+  const sortedGrades = [...(lcAgeCalcSettings.grades || [])].sort(
+    (a, b) => (a.minYears * 12 + a.minMonths) - (b.minYears * 12 + b.minMonths)
+  );
+  let matchedGrade = null;
+  for (const g of sortedGrades) {
+    if (totalMonths >= (Number(g.minYears) * 12 + Number(g.minMonths))) matchedGrade = g;
+  }
+
+  const dobFmt = `${String(d).padStart(2, '0')} ${LC_AGE_MONTH_SHORT[m - 1]} ${y}`;
+  const cutoffFmt = `${s.cutoffMonthName} ${s.cutoffDay}, ${s.cutoffYear}`;
+
+  if (emptyBox) emptyBox.style.display = 'none';
+  if (resBox) {
+    resBox.style.display = 'block';
+    if (matchedGrade) {
+      resBox.style.background = 'linear-gradient(135deg, #ecfdf5, #eff6ff)';
+      resBox.style.borderColor = '#86efac';
+      resBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <span style="font-size:0.72rem;font-weight:700;color:#475569;">DOB: <strong>${escapeLcHtml(dobFmt)}</strong></span>
+          <span style="font-size:0.72rem;font-weight:700;color:#475569;">As on ${escapeLcHtml(cutoffFmt)}</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;">
+          <div style="background:#ffffff;border:1px solid #c7d2fe;border-radius:10px;padding:6px;text-align:center;">
+            <div style="font-size:1.15rem;font-weight:900;color:#4338ca;line-height:1.1;">${years}</div>
+            <div style="font-size:0.64rem;font-weight:700;color:#64748b;text-transform:uppercase;">Years</div>
+          </div>
+          <div style="background:#ffffff;border:1px solid #c7d2fe;border-radius:10px;padding:6px;text-align:center;">
+            <div style="font-size:1.15rem;font-weight:900;color:#4338ca;line-height:1.1;">${months}</div>
+            <div style="font-size:0.64rem;font-weight:700;color:#64748b;text-transform:uppercase;">Months</div>
+          </div>
+          <div style="background:#ffffff;border:1px solid #c7d2fe;border-radius:10px;padding:6px;text-align:center;">
+            <div style="font-size:1.15rem;font-weight:900;color:#4338ca;line-height:1.1;">${days}</div>
+            <div style="font-size:0.64rem;font-weight:700;color:#64748b;text-transform:uppercase;">Days</div>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:10px 12px;background:#ffffff;border:1.5px solid #86efac;border-radius:10px;">
+          <div>
+            <div style="font-size:0.68rem;font-weight:700;color:#64748b;text-transform:uppercase;">Eligible Grade Placement</div>
+            <div style="font-size:1.22rem;font-weight:900;color:#15803d;">${escapeLcHtml(matchedGrade.grade)}</div>
+          </div>
+          <span style="background:#dcfce7;color:#166534;padding:4px 10px;border-radius:999px;font-size:0.72rem;font-weight:800;">Min: ${matchedGrade.minYears}y ${matchedGrade.minMonths}m</span>
+        </div>
+      `;
+    } else {
+      const firstG = sortedGrades[0];
+      resBox.style.background = '#fff7ed';
+      resBox.style.borderColor = '#fdba74';
+      resBox.innerHTML = `
+        <div style="font-size:0.9rem;font-weight:800;color:#0f172a;margin-bottom:4px;">
+          Exact Age: <span style="color:#c2410c;">${years} Years, ${months} Months, ${days} Days</span>
+        </div>
+        <div style="font-size:0.8rem;font-weight:700;color:#9a3412;">
+          Below minimum age for ${escapeLcHtml(firstG ? firstG.grade : 'Nursery')} (${firstG ? `${firstG.minYears}y ${firstG.minMonths}m` : '2y 10m'}).
+        </div>
+      `;
+    }
+    scheduleLoginAgeAutoReset();
+  }
+}
+
+async function openLoginAgeCalculatorModal() {
+  try {
+    const res = await fetch('/api/public/age-calculator-settings');
+    const json = await res.json();
+    if (json && json.status === 'success' && json.settings) {
+      lcAgeCalcSettings = json.settings;
+    }
+  } catch (_) {}
+
+  const existing = document.getElementById('loginAgeCalcModal');
+  if (existing) existing.remove();
+
+  const s = getCurrentAcademicSessionDates(lcAgeCalcSettings);
+  const minY = Number(lcAgeCalcSettings.minBirthYear) || 2010;
+
+  const modal = document.createElement('div');
+  modal.id = 'loginAgeCalcModal';
+  modal.setAttribute('role', 'dialog');
+  modal.setAttribute('aria-modal', 'true');
+  modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+  modal.innerHTML = `
+    <div style="width:100%;max-width:480px;background:#ffffff;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,0.32);border:1px solid #cbd5e1;overflow:hidden;animation:fadeIn 0.25s ease;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;background:linear-gradient(135deg,#1e3a8a,#4f46e5);color:#ffffff;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <i class="fas fa-birthday-cake"></i>
+          <div>
+            <div style="font-size:0.96rem;font-weight:800;">Age Calculator</div>
+            <div style="font-size:0.72rem;opacity:0.9;">Academic Year ${escapeLcHtml(s.acadLabel)} &bull; Cutoff: ${escapeLcHtml(s.cutoffMonthName)} ${s.cutoffDay}, ${s.cutoffYear}</div>
+          </div>
+        </div>
+        <button type="button" id="loginAgeCloseBtn" aria-label="Close" style="background:rgba(255,255,255,0.18);border:none;color:#ffffff;width:28px;height:28px;border-radius:999px;font-size:1rem;cursor:pointer;">&times;</button>
+      </div>
+      <div style="padding:16px 18px;">
+        <div style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;padding:6px 10px;font-size:0.74rem;font-weight:700;color:#713f12;margin-bottom:12px;text-align:center;">
+          &#128197; Session: ${escapeLcHtml(s.startMonthName)} ${s.startDay}, ${s.startYear} &ndash; ${escapeLcHtml(s.endMonthName)} ${s.endDay}, ${s.endActualYear}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <span style="font-size:0.72rem;font-weight:800;color:#334155;text-transform:uppercase;">Date of Birth (Manual Entry)</span>
+          <button type="button" onclick="resetLoginAgeCalculator()" style="padding:2px 9px;min-height:0;border:1px solid #cbd5e1;border-radius:999px;background:#f8fafc;color:#64748b;font-size:0.68rem;font-weight:700;cursor:pointer;">&times; Clear</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px;padding:10px 14px;border:1.5px solid #cbd5e1;border-radius:12px;background:#f8fafc;margin-bottom:8px;">
+          <div style="text-align:center;">
+            <div style="font-size:0.64rem;font-weight:800;color:#64748b;">DD</div>
+            <input type="text" id="loginAgeDobDay" inputmode="numeric" maxlength="2" placeholder="DD" oninput="onLoginAgeDobPartInput(this, 'loginAgeDobMonth', 2)" style="width:100%;border:none;outline:none;text-align:center;font-size:1.12rem;font-weight:800;color:#0f172a;background:transparent;">
+          </div>
+          <div style="text-align:center;border-left:1px solid #e2e8f0;border-right:1px solid #e2e8f0;">
+            <div style="font-size:0.64rem;font-weight:800;color:#64748b;">MM</div>
+            <input type="text" id="loginAgeDobMonth" inputmode="numeric" maxlength="2" placeholder="MM" oninput="onLoginAgeDobPartInput(this, 'loginAgeDobYear', 2)" style="width:100%;border:none;outline:none;text-align:center;font-size:1.12rem;font-weight:800;color:#0f172a;background:transparent;">
+          </div>
+          <div style="text-align:center;">
+            <div style="font-size:0.64rem;font-weight:800;color:#64748b;">YYYY</div>
+            <input type="text" id="loginAgeDobYear" inputmode="numeric" maxlength="4" placeholder="YYYY" oninput="onLoginAgeDobPartInput(this, null, 4)" style="width:100%;border:none;outline:none;text-align:center;font-size:1.12rem;font-weight:800;color:#0f172a;background:transparent;">
+          </div>
+        </div>
+        <div style="font-size:0.7rem;color:#64748b;margin-bottom:10px;">Valid year range: ${minY} to ${s.cutoffYear}</div>
+        <div id="loginAgeAutoResetHint" style="display:none;font-size:0.72rem;font-weight:800;color:#4f46e5;margin-bottom:8px;text-align:center;"></div>
+        <div id="loginAgeEmptyState" style="text-align:center;padding:18px 12px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:0.78rem;color:#64748b;">
+          Enter <strong>DD / MM / YYYY</strong> above to check exact age and eligible grade.
+        </div>
+        <div id="loginAgeResultBox" style="display:none;padding:12px;border-radius:12px;background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:1.5px solid #86efac;"></div>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(modal);
+  const close = () => {
+    clearLoginAgeAutoReset();
+    if (modal.parentNode) modal.remove();
+  };
+  document.getElementById('loginAgeCloseBtn').onclick = close;
+  modal.onclick = (e) => { if (e.target === modal) close(); };
+  setTimeout(() => {
+    const dEl = document.getElementById('loginAgeDobDay');
+    if (dEl) dEl.focus();
+  }, 50);
+}
