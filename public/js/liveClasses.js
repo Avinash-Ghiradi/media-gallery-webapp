@@ -3182,6 +3182,11 @@ function calculateLoginAgePlacement() {
       `;
     }
     scheduleLoginAgeAutoReset();
+    try {
+      const yEl = document.getElementById('loginAgeDobYear');
+      if (yEl && document.activeElement === yEl) yEl.blur();
+      resBox.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    } catch (_) {}
   }
 }
 
@@ -3204,48 +3209,46 @@ async function openLoginAgeCalculatorModal() {
   modal.id = 'loginAgeCalcModal';
   modal.setAttribute('role', 'dialog');
   modal.setAttribute('aria-modal', 'true');
-  modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;';
+  modal.style.cssText = 'position:fixed;inset:0;z-index:10060;background:rgba(15,23,42,0.58);backdrop-filter:blur(4px);display:flex;align-items:flex-start;justify-content:center;padding:12px;overflow-y:auto;-webkit-overflow-scrolling:touch;';
 
   modal.innerHTML = `
-    <div style="width:100%;max-width:480px;background:#ffffff;border-radius:18px;box-shadow:0 24px 60px rgba(15,23,42,0.32);border:1px solid #cbd5e1;overflow:hidden;animation:fadeIn 0.25s ease;">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:14px 18px;background:linear-gradient(135deg,#1e3a8a,#4f46e5);color:#ffffff;">
-        <div style="display:flex;align-items:center;gap:8px;">
+    <div style="width:100%;max-width:460px;margin:auto 0;max-height:calc(100dvh - 24px);display:flex;flex-direction:column;background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(15,23,42,0.32);border:1px solid #cbd5e1;overflow:hidden;animation:fadeIn 0.25s ease;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:linear-gradient(135deg,#1e3a8a,#4f46e5);color:#ffffff;flex-shrink:0;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;">
           <i class="fas fa-birthday-cake"></i>
-          <div>
-            <div style="font-size:0.96rem;font-weight:800;">Age Calculator</div>
-            <div style="font-size:0.72rem;opacity:0.9;">Academic Year ${escapeLcHtml(s.acadLabel)} &bull; Cutoff: ${escapeLcHtml(s.cutoffMonthName)} ${s.cutoffDay}, ${s.cutoffYear}</div>
+          <div style="min-width:0;">
+            <div style="font-size:0.94rem;font-weight:800;">Age Calculator</div>
+            <div style="font-size:0.7rem;opacity:0.92;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">AY ${escapeLcHtml(s.acadLabel)} &bull; Cutoff: ${escapeLcHtml(s.cutoffMonthName)} ${s.cutoffDay}, ${s.cutoffYear}</div>
           </div>
         </div>
-        <button type="button" id="loginAgeCloseBtn" aria-label="Close" style="background:rgba(255,255,255,0.18);border:none;color:#ffffff;width:28px;height:28px;border-radius:999px;font-size:1rem;cursor:pointer;">&times;</button>
+        <button type="button" id="loginAgeCloseBtn" class="lc-inline-btn" aria-label="Close" style="width:30px!important;height:30px;min-height:0;padding:0;flex:0 0 auto;background:rgba(255,255,255,0.18);border:none;color:#ffffff;border-radius:999px;font-size:1.05rem;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;">&times;</button>
       </div>
-      <div style="padding:16px 18px;">
-        <div style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;padding:6px 10px;font-size:0.74rem;font-weight:700;color:#713f12;margin-bottom:12px;text-align:center;">
+      <div style="padding:12px 14px;overflow-y:auto;flex:1;">
+        <div style="background:#fef9c3;border:1px solid #fde047;border-radius:8px;padding:5px 8px;font-size:0.72rem;font-weight:700;color:#713f12;margin-bottom:10px;text-align:center;">
           &#128197; Session: ${escapeLcHtml(s.startMonthName)} ${s.startDay}, ${s.startYear} &ndash; ${escapeLcHtml(s.endMonthName)} ${s.endDay}, ${s.endActualYear}
         </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-          <span style="font-size:0.72rem;font-weight:800;color:#334155;text-transform:uppercase;">Date of Birth (Manual Entry)</span>
-          <button type="button" onclick="resetLoginAgeCalculator()" style="padding:2px 9px;min-height:0;border:1px solid #cbd5e1;border-radius:999px;background:#f8fafc;color:#64748b;font-size:0.68rem;font-weight:700;cursor:pointer;">&times; Clear</button>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px;">
+          <span style="font-size:0.7rem;font-weight:800;color:#334155;text-transform:uppercase;white-space:nowrap;">Date of Birth (DD/MM/YYYY)</span>
+          <button type="button" onclick="resetLoginAgeCalculator()" class="lc-inline-btn" style="width:auto!important;flex:0 0 auto;padding:3px 10px;min-height:0;border:1px solid #cbd5e1;border-radius:999px;background:#f8fafc;color:#64748b;font-size:0.68rem;font-weight:700;cursor:pointer;">&times; Clear</button>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px;padding:10px 14px;border:1.5px solid #cbd5e1;border-radius:12px;background:#f8fafc;margin-bottom:8px;">
+        <div style="display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:6px;padding:8px 12px;border:1.5px solid #cbd5e1;border-radius:12px;background:#f8fafc;margin-bottom:6px;">
           <div style="text-align:center;">
-            <div style="font-size:0.64rem;font-weight:800;color:#64748b;">DD</div>
-            <input type="text" id="loginAgeDobDay" inputmode="numeric" maxlength="2" placeholder="DD" oninput="onLoginAgeDobPartInput(this, 'loginAgeDobMonth', 2)" style="width:100%;border:none;outline:none;text-align:center;font-size:1.12rem;font-weight:800;color:#0f172a;background:transparent;">
+            <div style="font-size:0.62rem;font-weight:800;color:#64748b;">DD</div>
+            <input type="text" id="loginAgeDobDay" inputmode="numeric" maxlength="2" placeholder="DD" oninput="onLoginAgeDobPartInput(this, 'loginAgeDobMonth', 2)" style="width:100%;border:none;outline:none;text-align:center;font-size:1.08rem;font-weight:800;color:#0f172a;background:transparent;">
           </div>
           <div style="text-align:center;border-left:1px solid #e2e8f0;border-right:1px solid #e2e8f0;">
-            <div style="font-size:0.64rem;font-weight:800;color:#64748b;">MM</div>
-            <input type="text" id="loginAgeDobMonth" inputmode="numeric" maxlength="2" placeholder="MM" oninput="onLoginAgeDobPartInput(this, 'loginAgeDobYear', 2)" style="width:100%;border:none;outline:none;text-align:center;font-size:1.12rem;font-weight:800;color:#0f172a;background:transparent;">
+            <div style="font-size:0.62rem;font-weight:800;color:#64748b;">MM</div>
+            <input type="text" id="loginAgeDobMonth" inputmode="numeric" maxlength="2" placeholder="MM" oninput="onLoginAgeDobPartInput(this, 'loginAgeDobYear', 2)" style="width:100%;border:none;outline:none;text-align:center;font-size:1.08rem;font-weight:800;color:#0f172a;background:transparent;">
           </div>
           <div style="text-align:center;">
-            <div style="font-size:0.64rem;font-weight:800;color:#64748b;">YYYY</div>
-            <input type="text" id="loginAgeDobYear" inputmode="numeric" maxlength="4" placeholder="YYYY" oninput="onLoginAgeDobPartInput(this, null, 4)" style="width:100%;border:none;outline:none;text-align:center;font-size:1.12rem;font-weight:800;color:#0f172a;background:transparent;">
+            <div style="font-size:0.62rem;font-weight:800;color:#64748b;">YYYY</div>
+            <input type="text" id="loginAgeDobYear" inputmode="numeric" maxlength="4" placeholder="YYYY" oninput="onLoginAgeDobPartInput(this, null, 4)" style="width:100%;border:none;outline:none;text-align:center;font-size:1.08rem;font-weight:800;color:#0f172a;background:transparent;">
           </div>
         </div>
-        <div style="font-size:0.7rem;color:#64748b;margin-bottom:10px;">Valid year range: ${minY} to ${s.cutoffYear}</div>
-        <div id="loginAgeAutoResetHint" style="display:none;font-size:0.72rem;font-weight:800;color:#4f46e5;margin-bottom:8px;text-align:center;"></div>
-        <div id="loginAgeEmptyState" style="text-align:center;padding:18px 12px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:10px;font-size:0.78rem;color:#64748b;">
-          Enter <strong>DD / MM / YYYY</strong> above to check exact age and eligible grade.
-        </div>
-        <div id="loginAgeResultBox" style="display:none;padding:12px;border-radius:12px;background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:1.5px solid #86efac;"></div>
+        <div style="font-size:0.68rem;color:#64748b;margin-bottom:8px;text-align:center;">Valid year range: ${minY} to ${s.cutoffYear} &bull; Auto-calculates on entry</div>
+        <div id="loginAgeAutoResetHint" style="display:none;font-size:0.7rem;font-weight:800;color:#4f46e5;margin-bottom:6px;text-align:center;"></div>
+        <div id="loginAgeEmptyState" style="display:none;"></div>
+        <div id="loginAgeResultBox" style="display:none;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,#ecfdf5,#eff6ff);border:1.5px solid #86efac;"></div>
       </div>
     </div>
   `;
