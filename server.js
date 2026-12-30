@@ -1011,6 +1011,10 @@ function loadAgeCalcSettings() {
   return { ...DEFAULT_AGE_CALC_SETTINGS, grades: DEFAULT_AGE_CALC_SETTINGS.grades.map(g => ({ ...g })) };
 }
 
+app.get('/api/public/age-calculator-settings', (req, res) => {
+  res.json({ status: 'success', settings: loadAgeCalcSettings() });
+});
+
 app.get('/api/live-classes/age-calculator-settings', auth.requireAuth, (req, res) => {
   res.json({ status: 'success', settings: loadAgeCalcSettings() });
 });
