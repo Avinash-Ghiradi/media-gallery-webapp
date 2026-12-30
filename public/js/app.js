@@ -458,6 +458,7 @@ function switchTab(tabName) {
     loadEventsForDeletion();
   } else if (tabName === 'users') {
     loadUsersForAdmin();
+    if (typeof initAgeCalculatorView === 'function') initAgeCalculatorView();
   }
 }
 
