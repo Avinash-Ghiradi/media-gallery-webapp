@@ -794,7 +794,7 @@ function maybeShowNewYearCelebrationModal() {
     const year = parts[0];
     const month = parts[1];
     const day = parts[2];
-    if (month !== 1 || day > 3) return;
+    if (month !== 1 || day !== 1) return;
     const seenKey = `mysuccess_ny_celebration_${year}`;
     if (sessionStorage.getItem(seenKey)) return;
     sessionStorage.setItem(seenKey, '1');
