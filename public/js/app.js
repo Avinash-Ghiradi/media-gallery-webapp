@@ -498,6 +498,7 @@ async function checkAuthentication() {
       return;
     }
   } catch (e) {}
+  maybeShowNewYearCelebrationModal();
   try {
     const authStatus = await apiCall('/api/auth/status');
     if (authStatus && authStatus.isAuthenticated) {
@@ -783,6 +784,158 @@ function showLoginGreetingToast(displayName, photoUrl = '', assignedClass = '') 
   };
 
   setTimeout(dismiss, 5500);
+}
+
+function maybeShowNewYearCelebrationModal() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(new Date()).split('-').map(Number);
+    const year = parts[0];
+    const month = parts[1];
+    const day = parts[2];
+    if (month !== 1 || day > 3) return;
+    const seenKey = `mysuccess_ny_celebration_${year}`;
+    if (sessionStorage.getItem(seenKey)) return;
+    sessionStorage.setItem(seenKey, '1');
+    showNewYearCelebrationModal(year);
+  } catch (_) {}
+}
+
+function showNewYearCelebrationModal(year = new Date().getFullYear()) {
+  const existing = document.getElementById('newYearCelebrationOverlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'newYearCelebrationOverlay';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.style.cssText = 'position:fixed;inset:0;z-index:11000;background:rgba(15,23,42,0.72);backdrop-filter:blur(2px);display:flex;align-items:center;justify-content:center;padding:16px;';
+
+  const canvas = document.createElement('canvas');
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;';
+  overlay.appendChild(canvas);
+
+  const card = document.createElement('div');
+  card.style.cssText = 'position:relative;z-index:1;width:100%;max-width:390px;background:#ffffff;border-radius:22px;padding:28px 24px 24px;text-align:center;box-shadow:0 24px 60px rgba(0,0,0,0.38);animation:fadeIn 0.35s cubic-bezier(0.22,1,0.36,1);';
+  card.innerHTML = `
+    <div style="font-size:3.1rem;line-height:1;margin-bottom:10px;display:inline-block;animation:ageCalcFloatIcon 2.4s ease-in-out infinite;">&#127881;</div>
+    <div style="font-size:1.45rem;font-weight:800;color:#1e3a8a;margin-bottom:2px;">Happy New Year</div>
+    <div style="font-size:2.85rem;font-weight:900;color:#1e3a8a;line-height:1.05;margin-bottom:10px;letter-spacing:1px;">${year}</div>
+    <p style="margin:0 0 20px 0;font-size:0.84rem;line-height:1.45;color:#475569;font-weight:600;">
+      Strengthening Knowledge Today, Brighter Futures Tomorrow &mdash; Success School, Indi!
+    </p>
+    <button type="button" id="nyCelebrationCloseBtn" style="width:100%;padding:11px 18px;border:none;border-radius:999px;background:#1e3a8a;color:#ffffff;font-size:0.9rem;font-weight:800;cursor:pointer;box-shadow:0 6px 16px rgba(30,58,138,0.28);">
+      Close
+    </button>
+  `;
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  const ctx = canvas.getContext('2d');
+  let rafId = null;
+  let running = true;
+
+  const resize = () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+  };
+  resize();
+  window.addEventListener('resize', resize);
+
+  const flakes = Array.from({ length: 85 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: 1.5 + Math.random() * 2.8,
+    vy: 0.7 + Math.random() * 1.4,
+    vx: -0.4 + Math.random() * 0.8,
+    alpha: 0.55 + Math.random() * 0.45
+  }));
+
+  const sparks = [];
+  const colors = ['#10b981', '#38bdf8', '#fbbf24', '#f472b6', '#a78bfa', '#fb7185'];
+  const spawnFirework = () => {
+    const cx = (0.12 + Math.random() * 0.76) * canvas.width;
+    const cy = (0.1 + Math.random() * 0.52) * canvas.height;
+    const color = colors[Math.floor(Math.random() * colors.length)];
+    const count = 26 + Math.floor(Math.random() * 16);
+    for (let i = 0; i < count; i++) {
+      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
+      const spd = 1.6 + Math.random() * 3.4;
+      sparks.push({
+        x: cx, y: cy,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        alpha: 1,
+        decay: 0.014 + Math.random() * 0.012,
+        color,
+        len: 4 + Math.random() * 5
+      });
+    }
+  };
+  spawnFirework();
+  const fwInterval = setInterval(() => {
+    if (running) spawnFirework();
+  }, 850);
+
+  const tick = () => {
+    if (!running) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Falling snow/confetti dots
+    for (const f of flakes) {
+      f.y += f.vy;
+      f.x += f.vx;
+      if (f.y > canvas.height + 6) {
+        f.y = -6;
+        f.x = Math.random() * canvas.width;
+      }
+      if (f.x < -6) f.x = canvas.width + 6;
+      if (f.x > canvas.width + 6) f.x = -6;
+      ctx.beginPath();
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${f.alpha})`;
+      ctx.fill();
+    }
+
+    // Firework bursts
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const s = sparks[i];
+      s.x += s.vx;
+      s.y += s.vy;
+      s.vy += 0.035;
+      s.vx *= 0.985;
+      s.alpha -= s.decay;
+      if (s.alpha <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = s.alpha;
+      ctx.strokeStyle = s.color;
+      ctx.lineWidth = 2.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(s.x, s.y);
+      ctx.lineTo(s.x - s.vx * 2.2, s.y - s.vy * 2.2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    rafId = requestAnimationFrame(tick);
+  };
+  rafId = requestAnimationFrame(tick);
+
+  const close = () => {
+    running = false;
+    clearInterval(fwInterval);
+    if (rafId) cancelAnimationFrame(rafId);
+    window.removeEventListener('resize', resize);
+    if (overlay.parentNode) overlay.remove();
+  };
+
+  document.getElementById('nyCelebrationCloseBtn').onclick = close;
+  overlay.onclick = (e) => { if (e.target === overlay) close(); };
 }
 
 function showMainApp(username, googleConfigured, assignedClass = '', photoUrl = '', fullName = '', mustChangePassword = false, details = '', secretChatAllowed = false) {
